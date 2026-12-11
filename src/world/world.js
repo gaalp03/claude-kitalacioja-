@@ -6,6 +6,7 @@ import * as L from './layout.js';
 import * as TX from './textures.js';
 import { mats } from './materials.js';
 import * as P from './props.js';
+import { Forest } from './foliage.js';
 import { box, mesh, bake } from './geo.js';
 
 function rectDist(x, z, cx, cz, w, d) {
@@ -154,7 +155,9 @@ export class World {
       dirt: dirt.map,
       gravel: TX.gravelTexture(256),
       detailN: TX.normalFromHeight(dirt.height, dirt.size, 3.0),
+      macro: TX.macroTexture(256),
     };
+    this.tex = tex;
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
     for (const k in tex) tex[k].anisotropy = Math.min(8, maxAniso);
     this.terrainMaterial = makeTerrainMaterial(tex);
@@ -481,7 +484,7 @@ export class World {
   }
 
   buildTrees() {
-    const forest = new P.Forest(this.group);
+    const forest = new Forest(this.group);
     const rng = makeRng(31);
     const T = this.terrain;
     const blocked = (x, z, m = 0) => {

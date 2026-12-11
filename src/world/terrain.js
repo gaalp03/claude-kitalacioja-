@@ -467,6 +467,7 @@ export function makeTerrainMaterial(tex) {
     shader.uniforms.tDirt = { value: tex.dirt };
     shader.uniforms.tGravel = { value: tex.gravel };
     shader.uniforms.tDetailN = { value: tex.detailN };
+    shader.uniforms.tMacro = { value: tex.macro };
     shader.uniforms.uPit = mat.userData.uPit;
     shader.uniforms.uPitY = mat.userData.uPitY;
     shader.uniforms.uPitOn = mat.userData.uPitOn;
@@ -477,7 +478,7 @@ export function makeTerrainMaterial(tex) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSplat = splat;\nvTPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTNor = normal;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform sampler2D tGrass; uniform sampler2D tDirt; uniform sampler2D tGravel; uniform sampler2D tDetailN;
+uniform sampler2D tGrass; uniform sampler2D tDirt; uniform sampler2D tGravel; uniform sampler2D tDetailN; uniform sampler2D tMacro;
 uniform vec4 uPit; uniform float uPitY; uniform float uPitOn; uniform vec4 uLot; uniform float uLotOn;
 varying vec4 vSplat; varying vec3 vTPos; varying vec3 vTNor;
 float tSlope; vec3 tW;`)
@@ -486,6 +487,13 @@ vec2 tuv = vTPos.xz * 0.34;
 vec2 tuv2 = vec2(vTPos.x * 0.061 - vTPos.z * 0.035, vTPos.z * 0.061 + vTPos.x * 0.035);
 vec3 cg = mix(texture2D(tGrass, tuv).rgb, texture2D(tGrass, tuv2).rgb, 0.4);
 vec3 cd = mix(texture2D(tDirt, tuv * 0.8).rgb, texture2D(tDirt, tuv2 * 1.3).rgb, 0.35);
+// large-scale variation: lush and dry meadow patches, darker clumps, so the tiling disappears
+vec3 mac = texture2D(tMacro, vTPos.xz * 0.0105).rgb;
+vec3 mac2 = texture2D(tMacro, vTPos.xz * 0.047 + 0.31).rgb;
+float dryA = smoothstep(0.38, 0.72, mac.r * 0.7 + mac2.g * 0.3);
+cg *= mix(vec3(0.74, 0.9, 0.66), vec3(1.2, 1.06, 0.7), dryA);
+cg *= 0.8 + 0.34 * mac2.b + 0.12 * mac.g;
+cd *= 0.88 + 0.24 * mac2.g;
 vec3 cv = texture2D(tGravel, tuv * 1.3).rgb;
 tSlope = 1.0 - normalize(vTNor).y;
 tW = vec3(vSplat.r, vSplat.g, max(0.0, 1.0 - vSplat.r - vSplat.g));

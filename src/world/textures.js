@@ -118,6 +118,25 @@ export function grassTexture(size = 512) {
   return toTexture(c);
 }
 
+// Large-scale variation for the ground (R: ~90 m patches, G: ~20 m patches, B: fine mottling).
+export function macroTexture(size = 256) {
+  const a = tileNoise(size, 4, 4, 31), b = tileNoise(size, 8, 3, 32), c = tileNoise(size, 32, 2, 33);
+  const data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    data[i * 4] = a[i] * 255;
+    data[i * 4 + 1] = b[i] * 255;
+    data[i * 4 + 2] = c[i] * 255;
+    data[i * 4 + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
 // Dirt albedo + a height field used for the shared ground normal map.
 export function dirtTextures(size = 512) {
   const c = canvas(size), ctx = c.getContext('2d');

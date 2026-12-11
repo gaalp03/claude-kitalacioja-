@@ -5,6 +5,11 @@ import { CameraRig } from '../core/camera.js';
 import { AudioSystem } from '../core/audio.js';
 import { Sdk } from '../core/sdk.js';
 import { SaveSystem } from '../core/save.js';
+import { Post } from '../core/post.js';
+import { FOLIAGE_TIME } from '../world/foliage.js';
+import { GrassField } from '../world/grass.js';
+import { lotHalf } from '../world/world.js';
+import { applyGrime, syncMachineColor } from '../vehicles/grime.js';
 import { World } from '../world/world.js';
 import { Sky } from '../world/sky.js';
 import { initMaterials, mats } from '../world/materials.js';
@@ -97,7 +102,7 @@ export class Game {
     this.container.appendChild(renderer.domElement);
     this.renderer = renderer;
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 1800);
+    this.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.22, 1800);
     this.input = new Input(renderer.domElement);
     this.audio = new AudioSystem();
     this.audio.settings.master = this.settings.master;
@@ -110,6 +115,8 @@ export class Game {
     });
     initMaterials();
     this.sky = new Sky(this.scene, renderer);
+    this.post = new Post(renderer);
+    this.post.settings.fogColor.copy(this.sky.colors.horizon).multiplyScalar(1.05);
     bootProgress(0.25, 'Shaping the valley…');
     await nextFrame();
     this.world = new World(this.scene);
@@ -125,6 +132,7 @@ export class Game {
     this.crane = new Crane(this);
     this.vehicles.push(this.excavator, this.truck, this.mixer, this.crane);
     this.delivery = new DeliveryTruck(this);
+    for (const v of [...this.vehicles, this.delivery]) applyGrime(v.root, this.world.tex.macro, v.type === 'crane' ? { lo: 0.4, hi: 2.2 } : {});
     const S = L.SPAWNS;
     this.excavator.place(S.excavator.x, S.excavator.z, S.excavator.yaw);
     this.truck.place(S.truck.x, S.truck.z, S.truck.yaw);
@@ -143,6 +151,12 @@ export class Game {
     if (!data || this.jobs.plots.every((p) => p.state === 'locked')) this.jobs.start();
     this.applyUpgrades();
     this.applyPaint(this.paint);
+    // grass blades (built after the restore so they see the saved ground)
+    this.grass = new GrassField(this.world, this.scene);
+    this.grass.setHoles(L.PLOTS.map((p) => {
+      const lh = lotHalf(p);
+      return { x0: p.x - lh.hx - 0.5, z0: p.z - lh.hz - 0.5, x1: p.x + lh.hx + 0.5, z1: p.z + lh.hz + 0.5 };
+    }));
     // UI
     this.hud = new Hud(this);
     this.menus = new Menus(this);
@@ -189,7 +203,9 @@ export class Game {
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.dirt.setScale(h * this.renderer.getPixelRatio());
+    const pr = this.renderer.getPixelRatio();
+    this.dirt.setScale(h * pr);
+    if (this.post) this.post.setSize(w * pr, h * pr);
   }
 
   // ---------- settings / quality ----------
@@ -213,6 +229,11 @@ export class Game {
     const pr = q === 'low' ? Math.min(dpr, 1) : q === 'medium' ? Math.min(dpr, 1.5) : Math.min(dpr, 2);
     this.renderer.setPixelRatio(pr);
     this.sky.setQuality(q);
+    this.post.setQuality(q);
+    // the post pass draws the haze itself; the simple path keeps three's fog
+    this.scene.fog = this.post.enabled ? null : this.sky.fog;
+    this.world?.setQuality?.(q);
+    this.grass?.setQuality(q);
     this.camera.far = q === 'low' ? 700 : 1800;
     this.camera.updateProjectionMatrix();
     this.onResize();
@@ -252,6 +273,7 @@ export class Game {
     const p = PAINTS.find((x) => x.id === id) || PAINTS[0];
     this.paint = p.id;
     mats().paintYellow.color.setHex(p.color);
+    syncMachineColor(mats().paintYellow);
   }
 
   applyUpgrades() {
@@ -481,17 +503,44 @@ export class Game {
     const focus = this.focusInfo();
     if (!this.debugCam) this.rig.update(dt, this.paused ? { dx: 0, dy: 0, wheel: 0 } : mouse, focus, t);
     this.sky.update(dt, this.debugFocus || focus.pos, this.camera);
+    FOLIAGE_TIME.value += dt;
+    if (this.grass) {
+      this.grass.setFlatteners(this.grassFlatteners());
+      this.grass.update(dt, this.camera);
+    }
     this.world.terrain.flush(10);
     if ((this._lodT = (this._lodT || 0) + 1) % 10 === 0) this.world.terrain.updateLod(this.camera.position, this.settings.quality === 'low' ? 40 : this.settings.quality === 'medium' ? 55 : 72);
     this.audio.update(this.camera);
+    this.renderDt = dt;
     if (this.audio.ready) {
       for (const v of this.vehicles) this.audio.updateMachine(v, v === this.active, this.rig.mode !== 'orbit');
       this.audio.updateMachine(this.delivery, false, false);
     }
     this.hud.update(dt);
     if (this.touch) this.touchUi.update();
-    this.renderer.render(this.scene, this.camera);
+    this.post.render(this.scene, this.camera, dt, this.sky.sunDir);
     this.input.endFrame();
+  }
+
+  // things that press the grass down, nearest to the camera first
+  grassFlatteners() {
+    const out = this._flat || (this._flat = []);
+    out.length = 0;
+    const add = (x, z, r) => out.push({ x, z, r });
+    const long = { truck: [2.3, 1.8], mixer: [2.3, 1.8], crane: [2.9, 1.9], delivery: [2.6, 1.8] };
+    for (const v of [...this.vehicles, this.delivery]) {
+      if (!v || !v.pos) continue;
+      const L2 = long[v.type];
+      if (!L2) { add(v.pos.x, v.pos.z, 2.5); continue; }
+      const f = v.forward();
+      add(v.pos.x + f.x * L2[0], v.pos.z + f.z * L2[0], L2[1]);
+      add(v.pos.x - f.x * L2[0], v.pos.z - f.z * L2[0], L2[1]);
+    }
+    if (!this.active) add(this.player.pos.x, this.player.pos.z, 0.6);
+    for (const w of this.crew?.workers || []) if (w.group.visible) add(w.pos.x, w.pos.z, 0.5);
+    const c = this.camera.position;
+    out.sort((a, b) => (a.x - c.x) ** 2 + (a.z - c.z) ** 2 - ((b.x - c.x) ** 2 + (b.z - c.z) ** 2));
+    return out;
   }
 
   trackFps(dt) {

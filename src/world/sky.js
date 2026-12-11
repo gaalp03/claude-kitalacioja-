@@ -27,17 +27,27 @@ float fbm(vec2 p) {
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
-  vec3 col = mix(uHorizon, uTop, pow(clamp(h, 0.0, 1.0), 0.5));
-  col = mix(col, uGround, smoothstep(0.0, -0.12, h));
-  float sd = max(dot(d, normalize(uSunDir)), 0.0);
-  col += uSun * (pow(sd, 1400.0) * 30.0 + pow(sd, 60.0) * 0.35 + pow(sd, 6.0) * 0.12);
+  vec3 sdir = normalize(uSunDir);
+  float sd = max(dot(d, sdir), 0.0);
+  // sky gradient with a bright, slightly warm haze band at the horizon
+  vec3 col = mix(uHorizon, uTop, pow(clamp(h, 0.0, 1.0), 0.45));
+  col = mix(col, uHorizon * 1.08 + vec3(0.03, 0.025, 0.01), exp(-max(h, 0.0) * 14.0) * 0.6);
+  col = mix(col, uGround, smoothstep(0.0, -0.1, h));
+  // sun disc, glare and a wide forward-scattering glow
+  col += uSun * (pow(sd, 2200.0) * 40.0 + pow(sd, 90.0) * 0.5 + pow(sd, 8.0) * 0.16 + pow(sd, 2.0) * 0.05);
   if (h > 0.0) {
-    vec2 uv = d.xz / (h + 0.15) * 1.6 + vec2(uTime * 0.004, uTime * 0.0015);
+    vec2 uv = d.xz / (h + 0.12) * 1.25 + vec2(uTime * 0.005, uTime * 0.002);
     float c = fbm(uv);
-    float cov = smoothstep(0.62 - uClouds * 0.25, 0.9, c) * smoothstep(0.0, 0.2, h);
-    vec3 cc = mix(vec3(1.0, 0.99, 0.97), uHorizon * 0.82, smoothstep(0.55, 1.0, c) * 0.6);
-    cc += uSun * pow(sd, 5.0) * 0.25;
-    col = mix(col, cc, cov * 0.9);
+    float cov = smoothstep(0.58 - uClouds * 0.25, 0.86, c);
+    // cheap self-shadowing: denser toward the sun -> darker underside
+    float c2 = fbm(uv + normalize(sdir.xz + 1e-4) * 0.09);
+    float lit = clamp(0.62 + (c - c2) * 4.0, 0.0, 1.0);
+    vec3 dark = mix(uHorizon, vec3(0.5, 0.55, 0.64), 0.55);
+    vec3 bright = vec3(1.0, 0.985, 0.96) + uSun * pow(sd, 6.0) * 0.45;
+    vec3 cc = mix(dark, bright, lit);
+    cc += uSun * pow(sd, 16.0) * (1.0 - cov) * 0.6; // silver lining
+    float fade = smoothstep(0.0, 0.14, h);
+    col = mix(col, cc, cov * fade * 0.94);
   }
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -47,12 +57,12 @@ void main() {
 export class Sky {
   constructor(scene, renderer) {
     this.scene = scene;
-    this.sunDir = new THREE.Vector3(-0.55, 0.62, 0.42).normalize();
+    this.sunDir = new THREE.Vector3(-0.7, 0.52, -0.16).normalize();
     this.colors = {
-      top: new THREE.Color(0x2f6fc0),
-      horizon: new THREE.Color(0xbcd6ea),
-      ground: new THREE.Color(0x8c8f80),
-      sun: new THREE.Color(0xfff0d6),
+      top: new THREE.Color(0x2a64b4),
+      horizon: new THREE.Color(0xc3d6e6),
+      ground: new THREE.Color(0x7d8170),
+      sun: new THREE.Color(0xffe8cc),
     };
     this.uniforms = {
       uSunDir: { value: this.sunDir },
@@ -76,9 +86,10 @@ export class Sky {
     this.dome.frustumCulled = false;
     scene.add(this.dome);
 
-    this.hemi = new THREE.HemisphereLight(0xc4dcf5, 0x7a6a4c, 0.85);
+    this.hemi = new THREE.HemisphereLight(0xb4cff0, 0x6b5f45, 0.72);
+    this.hemi.layers.enable(1);
     scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xfff0dc, 2.7);
+    this.sun = new THREE.DirectionalLight(0xffe6c8, 3.1);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     const sc = this.sun.shadow.camera;
@@ -86,9 +97,12 @@ export class Sky {
     sc.near = 1; sc.far = 260;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.035;
+    this.sun.shadow.radius = 2.2;
+    this.sun.layers.enable(1);
     scene.add(this.sun);
     scene.add(this.sun.target);
-    scene.fog = new THREE.Fog(this.colors.horizon.clone(), 140, 640);
+    this.fog = new THREE.Fog(this.colors.horizon.clone(), 140, 640);
+    scene.fog = this.fog;
 
     // Environment map from a sky-only scene, for glossy paint and glass.
     const envScene = new THREE.Scene();
@@ -103,7 +117,7 @@ export class Sky {
     this.envMap = pmrem.fromScene(envScene, 0.04).texture;
     pmrem.dispose();
     scene.environment = this.envMap;
-    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.55;
+    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.6;
   }
 
   setQuality(q) {
