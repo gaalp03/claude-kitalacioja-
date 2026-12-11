@@ -67,7 +67,7 @@ export class Menus {
       <div class="mbtns">
         <button class="mbtn primary" id="m-resume">Resume</button>
         <button class="mbtn" id="m-shop">Upgrades</button>
-        <button class="mbtn" id="m-help">Controls</button>
+        <div class="row2"><button class="mbtn" id="m-help">Controls</button><button class="mbtn" id="m-train">Replay training</button></div>
         <button class="mbtn" id="m-settings">Settings</button>
         ${this.game.jobs.plot ? '' : '<button class="mbtn" id="m-valley">Start a new valley (+25% pay)</button>'}
       </div>`);
@@ -75,6 +75,7 @@ export class Menus {
     this.bind('#m-resume', () => this.close());
     this.bind('#m-shop', () => this.openShop());
     this.bind('#m-help', () => this.openHelp());
+    this.bind('#m-train', () => { this.game.tutorial.restart(); this.close(); });
     this.bind('#m-settings', () => this.openSettings());
   }
 
@@ -129,8 +130,9 @@ export class Menus {
         <h3>Crane</h3>${row(k('Tab'), 'Outriggers')}${row(k('KeyA') + k('KeyD'), 'Slew')}${row(k('KeyW') + k('KeyS'), 'Boom up / down')}${row(k('ArrowLeft') + k('ArrowRight'), 'Telescope')}${row(k('ArrowUp') + k('ArrowDown'), 'Hoist')}${row(k('KeyQ') + k('KeyE'), 'Turn load')}${row(k('Space'), 'Hook / release')}${row(k('KeyC'), 'Hook camera')}
       </div>
       <p class="small">Gamepad: left stick drives, right stick works the tool, A = action, Y = get in/out, X = mode, B = camera.</p>
-      <div class="mbtns"><button class="mbtn primary" id="m-back">Got it</button></div>`);
+      <div class="mbtns row2"><button class="mbtn primary" id="m-back">Got it</button><button class="mbtn" id="m-train2">Replay training</button></div>`);
     this.bind('#m-back', () => this.close());
+    this.bind('#m-train2', () => { this.game.tutorial.restart(); this.close(); });
   }
 
   openShop() {

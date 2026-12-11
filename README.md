@@ -29,9 +29,17 @@ plot, until the whole valley is built.
   raise dust and beep when they reverse.
 - **More valleys**: when all six plots are built you can start a new valley, keeping your cash,
   upgrades and paint, with every contract paying 25% more each time.
-- **Landing straight in the game**: no menus before playing. The first house is the tutorial, with one
-  short tip at a time.
-- **Keyboard, gamepad and touch**: on phones and tablets there are two sticks and context buttons.
+- **Looks**: its own post-processing chain (HDR, ambient occlusion, bloom, height haze, filmic tone
+  mapping and colour grading), real grass blades that sway and get pressed flat under machines, trees
+  built from leaf and needle cards, clear-coated paint with mud and dust that climb up the machines,
+  a sky with lit clouds. Low / Medium / High presets, and it steps down by itself on slow machines.
+- **Training**: you land straight in the game and the first house is a guided course: 22 short steps
+  in five stages (on foot, digging, hauling, concrete, crane), each with a big live picture of the
+  controls, an arrow in the world, a progress bar and a check mark when it's done. Do things in any
+  order, skip it, or replay it from the pause menu.
+- **Keyboard, gamepad and touch**: the controls card shows real keycaps that light up while held (or
+  gamepad glyphs, as soon as you touch a pad); on phones and tablets there are two sticks and icon
+  buttons that change with the machine.
 - Every sound is a real recording (CC0 / CC BY, see [CREDITS.md](CREDITS.md)). The engines are layered
   loops pitched with the RPM; the reversing beeper beeps.
 - Progress (money, upgrades, every plot, the dug ground, machine positions) is saved, through the
@@ -79,13 +87,18 @@ src/game/designs.js      the six building designs
 src/game/elements.js     wall panels, roof halves and slabs (meshes)
 src/game/dirt.js         falling soil / concrete with real volume, dust, truck-body heaps
 src/game/delivery.js     the supplier's flatbed
-src/game/tutorial.js     in-game tips
+src/game/tutorial.js     the training course (steps, checks, world arrow)
 src/vehicles/*.js        vehicle base (driving, suspension, collisions) and the four machines
+src/vehicles/grime.js    clear-coat paint, mud and dust on the machines
 src/world/terrain.js     deformable height field, digging, repose, terrain shader
-src/world/world.js       the valley layout, roads, zones, props, trees
+src/world/world.js       the valley layout, roads, zones, props
+src/world/foliage.js     card-built trees and bushes with wind
+src/world/grass.js       instanced grass blades on the live height field
+src/world/sky.js         sky dome, clouds, sun, shadows, environment light
+src/core/post.js         HDR post-processing: AO, bloom, haze, tone mapping, grading
 src/core/audio.js        Web Audio mixer, engine layers, positional sound, music
 src/core/sdk.js          CrazyGames HTML5 SDK v3 wrapper (safe no-ops elsewhere)
-src/ui/*.js              HUD, menus, touch controls
+src/ui/*.js              HUD, controls card, glyphs, menus, touch controls
 ```
 
 ## CrazyGames integration

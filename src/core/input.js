@@ -33,6 +33,7 @@ export class Input {
     this.enabled = true;
     this.layoutMap = null;
     this.gamepadPrev = {};
+    this.pad = { connected: false, buttons: [], axes: [0, 0, 0, 0] }; // raw state, for on-screen glyphs
     this._bind();
     if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
       navigator.keyboard.getLayoutMap().then((m) => (this.layoutMap = m)).catch(() => {});
@@ -84,6 +85,7 @@ export class Input {
     window.addEventListener('wheel', (e) => {
       e.preventDefault();
       this.mouse.wheel += Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 60 + 0.5);
+      this.mouse.lastWheel = performance.now();
     }, { passive: false });
     dom.addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -138,7 +140,10 @@ export class Input {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null;
     for (const p of pads) if (p && p.connected) { gp = p; break; }
+    this.pad.connected = !!gp;
     if (!gp) return;
+    for (let i = 0; i < 16; i++) this.pad.buttons[i] = !!(gp.buttons[i] && gp.buttons[i].pressed);
+    for (let i = 0; i < 4; i++) this.pad.axes[i] = Math.abs(gp.axes[i] || 0) < 0.15 ? 0 : gp.axes[i];
     const dz = (v) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
     const lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
     const ax = this.axes;

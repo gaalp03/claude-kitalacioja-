@@ -3,6 +3,11 @@ import * as THREE from 'three';
 import { formatMoney, clamp } from '../core/util.js';
 import { MAT } from '../world/terrain.js';
 import * as L from '../world/layout.js';
+import { ICON, keycap } from './glyphs.js';
+import { ControlsPanel } from './controls.js';
+
+const ARC = 'M16.7 85 A50 50 0 1 1 103.3 85';
+const ARC2 = 'M24.5 80.5 A41 41 0 1 1 95.5 80.5';
 
 const ICONS = {
   excavator: '<svg viewBox="0 0 64 40"><path d="M6 30h30v6H6z M10 24h22v6H10z M16 14h10v10H16z M26 18l14-12 14 6-4 4-10-3-10 9z M50 12l6 14-8 2-4-10z" fill="currentColor"/></svg>',
@@ -30,13 +35,13 @@ export class Hud {
       <div class="hud-tr">
         <canvas id="minimap" width="180" height="180"></canvas>
         <div class="tr-buttons">
-          <button class="ibtn" id="btn-mute" title="Sound on / off">🔊</button>
-          <button class="ibtn" id="btn-shop" title="Upgrades (O)">🛠</button>
-          <button class="ibtn" id="btn-help" title="Controls (F1)">?</button>
-          <button class="ibtn" id="btn-pause" title="Pause (P)">❚❚</button>
+          <button class="ibtn" id="btn-mute" title="Sound on / off">${ICON.sound}</button>
+          <button class="ibtn" id="btn-shop" title="Upgrades (O)">${ICON.wrench}</button>
+          <button class="ibtn" id="btn-help" title="Controls (F1)">${ICON.help}</button>
+          <button class="ibtn" id="btn-pause" title="Pause (P)">${ICON.pause}</button>
         </div>
       </div>
-      <div class="hud-bl" id="keys"></div>
+      <div class="hud-bl ctl" id="keys"></div>
       <div class="hud-br" id="machine"></div>
       <div class="prompt" id="prompt"></div>
       <div class="hint" id="hint"></div>
@@ -70,12 +75,13 @@ export class Hud {
     this.bannerTimer = 0;
     this.shownMoney = 0;
     this._v = new THREE.Vector3();
+    this.controls = new ControlsPanel(game, this.keysEl);
     this.buildFleet();
     this.el('btn-pause').onclick = () => game.menus?.openPause();
     this.el('btn-help').onclick = () => game.menus?.openHelp();
     this.el('btn-shop').onclick = () => game.menus?.openShop();
     const mute = this.el('btn-mute');
-    const syncMute = () => { mute.textContent = game.settings.master > 0 ? '🔊' : '🔇'; };
+    const syncMute = () => { mute.innerHTML = game.settings.master > 0 ? ICON.sound : ICON.mute; };
     mute.onclick = () => {
       if (game.settings.master > 0) { this._lastMaster = game.settings.master; game.setSetting('master', 0); }
       else game.setSetting('master', this._lastMaster || 0.85);
@@ -167,7 +173,7 @@ export class Hud {
   updatePrompt() {
     const g = this.game;
     let txt = '';
-    const k = (c) => `<kbd>${g.input.keyLabel(c)}</kbd>`;
+    const k = (c) => keycap(g.input, c);
     if (!g.active) {
       const v = g.nearestVehicle();
       if (v) txt = (g.touch ? '' : k('KeyF') + ' ') + 'Get in the ' + (NAMES[v.type] || v.name);
@@ -197,63 +203,98 @@ export class Hud {
   }
 
   updateKeys() {
-    const g = this.game;
-    if (g.touch || !g.settings.hints) {
-      if (this.lastKeys) { this.keysEl.innerHTML = ''; this.lastKeys = ''; }
-      return;
-    }
-    const k = (c) => `<kbd>${g.input.keyLabel(c)}</kbd>`;
-    const rows = [];
-    const a = g.active;
-    if (!a) {
-      rows.push([k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Walk'], [k('ShiftLeft'), 'Run'], [k('KeyF'), 'Get in'], ['1-4', 'Call a machine'], ['Mouse drag', 'Look']);
-    } else if (a.type === 'excavator') {
-      if (a.mode === 'drive') {
-        rows.push([k('KeyW') + k('KeyS'), 'Tracks fwd / back'], [k('KeyA') + k('KeyD'), 'Turn'], [k('ArrowUp') + k('ArrowDown'), 'Boom up / down'], [k('ArrowLeft') + k('ArrowRight'), 'Bucket curl / open'], [k('Tab'), '<b>DIG mode</b>']);
-      } else {
-        rows.push([k('KeyW') + k('KeyS'), 'Raise / lower arm'], [k('KeyA') + k('KeyD'), 'Swing'], [k('ArrowUp') + k('ArrowDown'), 'Reach out / pull in'], [k('ArrowLeft'), 'Scoop (curl)'], [k('ArrowRight'), 'Dump (open)'], [k('Tab'), 'DRIVE mode']);
-      }
-    } else if (a.type === 'truck') {
-      rows.push([k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Drive'], [k('Space'), 'Brake'], [k('ArrowUp') + k('ArrowDown'), 'Tip body up / down'], [k('KeyH'), 'Horn']);
-    } else if (a.type === 'mixer') {
-      rows.push([k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Drive'], [k('Space'), 'Brake'], ['Stop under chute', 'Load concrete'], [k('ArrowUp'), 'Pour (hold)'], [k('KeyQ') + k('KeyE'), 'Swing chute']);
-    } else if (a.type === 'crane') {
-      if (a.mode === 'drive') rows.push([k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Drive'], [k('Space'), 'Brake'], [k('Tab'), '<b>Set up outriggers</b>']);
-      else if (a.controlScheme === 'simple') rows.push([k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Move the hook'], [k('ArrowUp') + k('ArrowDown'), 'Hoist up / down'], [k('KeyQ') + k('KeyE'), 'Turn load'], [k('Space'), 'Hook / release'], [k('Tab'), 'Stow & drive']);
-      else rows.push([k('KeyA') + k('KeyD'), 'Slew'], [k('KeyW') + k('KeyS'), 'Boom up / down'], [k('ArrowLeft') + k('ArrowRight'), 'Telescope in / out'], [k('ArrowUp') + k('ArrowDown'), 'Hoist up / down'], [k('KeyQ') + k('KeyE'), 'Turn load'], [k('Space'), 'Hook / release'], [k('Tab'), 'Stow & drive']);
-    }
-    if (a) rows.push([k('KeyF'), 'Get out'], [k('KeyC'), 'Camera']);
-    const html = rows.map(([kk, t]) => `<div class="krow"><span class="kk">${kk}</span><span>${t}</span></div>`).join('');
-    if (html !== this.lastKeys) {
-      this.lastKeys = html;
-      this.keysEl.innerHTML = html;
-    }
+    this.controls.update();
   }
 
   updateMachine() {
     const g = this.game, a = g.active;
+    const el = this.machineEl;
     if (!a) {
-      if (this.lastMachine) { this.machineEl.innerHTML = ''; this.machineEl.classList.remove('show'); this.lastMachine = ''; }
+      if (this.mKey) { el.innerHTML = ''; el.classList.remove('show'); this.mKey = ''; }
       return;
     }
     const h = a.hud();
-    let html = `<div class="m-name">${NAMES[a.type] || a.name}${h.mode ? `<span class="badge ${h.mode}">${h.mode === 'dig' ? 'DIG' : h.mode === 'work' ? 'CRANE' : 'DRIVE'}</span>` : ''}</div>`;
-    const gauge = (label, val, max, unit, cls = '') => `<div class="gauge ${cls}"><div class="g-row"><span>${label}</span><span>${val.toFixed(val < 10 ? 1 : 0)}${unit} / ${max}${unit}</span></div><div class="bar"><i style="width:${clamp((val / max) * 100, 0, 100)}%"></i></div></div>`;
-    if (a.type !== 'crane' || h.mode !== 'work') html += `<div class="speed"><b>${Math.round(h.speed)}</b> km/h${h.gear !== undefined ? `<span class="gear">${h.gear < 0 ? 'R' : h.speed < 0.5 ? 'N' : h.gear}</span>` : ''}</div>`;
-    if (a.type === 'excavator') html += gauge('Bucket', h.fill, h.capacity, ' m³');
-    if (a.type === 'truck') html += gauge('Load', h.load, h.capacity, ' m³') + (h.tip > 0.02 ? `<div class="g-note">Body raised ${Math.round(h.tip * 57)}°</div>` : '');
-    if (a.type === 'mixer') html += gauge('Concrete', h.load, h.capacity, ' m³', 'grey') + (h.pour > 0.05 ? '<div class="g-note pour">Pouring…</div>' : '');
-    if (a.type === 'crane' && h.mode === 'work') {
-      const util = clamp(h.util, 0, 1.2);
-      html += `<div class="crane-info"><div><span>Radius</span><b>${h.radius.toFixed(1)} m</b></div><div><span>Boom</span><b>${h.boom.toFixed(1)} m</b></div><div><span>Hook</span><b>${h.hookH.toFixed(1)} m</b></div><div><span>Load</span><b>${h.load.toFixed(1)} t</b></div></div>`;
-      html += `<div class="gauge lmi-g ${h.overload ? 'over' : util > 0.85 ? 'warn' : ''}"><div class="g-row"><span>Load moment</span><span>${Math.round(util * 100)}% · max ${h.capacity.toFixed(1)} t</span></div><div class="bar"><i style="width:${Math.min(100, util * 100)}%"></i></div></div>`;
-      if (h.overload) html += '<div class="g-note warn">OVERLOAD - raise the boom or pull it in</div>';
+    const crane = a.type === 'crane' && h.mode === 'work';
+    const key = a.type + '|' + (h.mode || '');
+    if (key !== this.mKey) {
+      this.mKey = key;
+      this.mVals = {};
+      const modeLbl = h.mode ? `<span class="ch-m ${h.mode}">${h.mode === 'dig' ? 'Dig' : h.mode === 'work' ? 'Crane' : 'Drive'}</span>` : '';
+      const stat = (id, label, cls = '') => `<div class="st ${cls}" id="st-${id}"><div class="st-r"><span>${label}</span><b></b></div><div class="bar"><i></i></div></div>`;
+      let stats = '';
+      if (a.type === 'excavator') stats = stat('a', 'Bucket');
+      if (a.type === 'truck') stats = stat('a', 'Load') + stat('b', 'Body', 'thin');
+      if (a.type === 'mixer') stats = stat('a', 'Concrete', 'grey');
+      if (a.type === 'crane' && !crane) stats = '<div class="st-note">Outriggers stowed</div>';
+      if (crane) stats = '<div class="cgrid"><div><span>Radius</span><b id="cr-r"></b></div><div><span>Boom</span><b id="cr-b"></b></div><div><span>Hook</span><b id="cr-h"></b></div><div><span>Load</span><b id="cr-l"></b></div></div>';
+      el.innerHTML = `
+        <div class="mh"><span class="mh-ic">${ICONS[a.type] || ''}</span><span class="mh-n">${NAMES[a.type] || a.name}</span>${modeLbl}</div>
+        <div class="mb">
+          <div class="dial${crane ? ' lmi' : ''}">
+            <svg viewBox="0 0 120 100"><path class="d-bg" d="${ARC}"/>${crane ? '' : `<path class="d-bg2" d="${ARC2}"/><path class="d-rpm" d="${ARC2}" pathLength="100"/>`}<path class="d-val" d="${ARC}" pathLength="100"/></svg>
+            <div class="d-num"><b>0</b><span>${crane ? 'load moment' : 'km/h'}</span></div>
+            ${crane ? '' : '<div class="d-gear">N</div>'}
+          </div>
+          <div class="mstats">${stats}</div>
+        </div>
+        <div class="mnote"></div>`;
+      const q = (s2) => el.querySelector(s2);
+      this.mEl = {
+        num: q('.d-num b'), val: q('.d-val'), rpm: q('.d-rpm'), gear: q('.d-gear'), dial: q('.dial'), note: q('.mnote'),
+        a: q('#st-a'), b: q('#st-b'), cr: crane ? { r: q('#cr-r'), b: q('#cr-b'), h: q('#cr-h'), l: q('#cr-l') } : null,
+      };
+      el.classList.remove('show');
+      void el.offsetWidth;
+      el.classList.add('show');
     }
-    if (html !== this.lastMachine) {
-      this.lastMachine = html;
-      this.machineEl.innerHTML = html;
-      this.machineEl.classList.add('show');
+    const E = this.mEl, V = this.mVals;
+    const set = (k, elx, txt) => { if (elx && V[k] !== txt) { V[k] = txt; elx.textContent = txt; } };
+    const dash = (k, elx, f) => {
+      const v = Math.round(clamp(f, 0, 1) * 1000) / 10;
+      if (elx && V[k] !== v) { V[k] = v; elx.style.strokeDasharray = `${v} 100`; elx.style.opacity = v > 0.4 ? 1 : 0; }
+    };
+    const statSet = (k, elx, val, max, unit, dec = 1) => {
+      if (!elx) return;
+      set(k + 't', elx.querySelector('b'), `${val.toFixed(dec)} / ${max.toFixed(dec)}${unit}`);
+      const w = Math.round(clamp(val / max, 0, 1) * 100);
+      if (V[k + 'w'] !== w) { V[k + 'w'] = w; elx.querySelector('i').style.width = w + '%'; }
+      elx.classList.toggle('full', val >= max - 0.01);
+    };
+    let note = '';
+    if (crane) {
+      const util = clamp(h.util, 0, 1.25);
+      set('num', E.num, Math.round(util * 100) + '%');
+      dash('val', E.val, util / 1.25);
+      const cls = h.overload ? 'over' : util > 0.85 ? 'warn' : '';
+      if (V.cls !== cls) { V.cls = cls; E.dial.classList.remove('warn', 'over'); if (cls) E.dial.classList.add(cls); }
+      set('r', E.cr.r, h.radius.toFixed(1) + ' m');
+      set('b', E.cr.b, h.boom.toFixed(1) + ' m');
+      set('h', E.cr.h, h.hookH.toFixed(1) + ' m');
+      set('l', E.cr.l, h.load.toFixed(1) + ' / ' + h.capacity.toFixed(1) + ' t');
+      if (h.overload) note = '<span class="warn">Overload — raise the boom or pull it in</span>';
+    } else {
+      const max = (a.drive?.maxSpeed || 10) * 3.6;
+      set('num', E.num, String(Math.round(h.speed)));
+      dash('val', E.val, h.speed / max);
+      dash('rpm', E.rpm, (h.rpm || 0) / 2400);
+      if (h.gear === undefined) { if (E.gear) E.gear.style.display = 'none'; }
+      else set('gear', E.gear, h.gear < 0 ? 'R' : h.speed < 0.5 ? 'N' : 'D');
     }
+    if (a.type === 'excavator') statSet('a', E.a, h.fill, h.capacity, ' m³');
+    if (a.type === 'truck') {
+      statSet('a', E.a, h.load, h.capacity, ' m³');
+      if (E.b) {
+        set('bt', E.b.querySelector('b'), Math.round(h.tip * 57) + '°');
+        const w = Math.round(clamp(h.tip / 0.9, 0, 1) * 100);
+        if (V.bw !== w) { V.bw = w; E.b.querySelector('i').style.width = w + '%'; }
+      }
+    }
+    if (a.type === 'mixer') {
+      statSet('a', E.a, h.load, h.capacity, ' m³');
+      if (h.loading) note = '<span class="info">Loading concrete…</span>';
+      else if (h.pour > 0.05) note = '<span class="info">Pouring…</span>';
+    }
+    if (note !== V.note) { V.note = note; E.note.innerHTML = note; }
   }
 
   updateWaypoint() {
