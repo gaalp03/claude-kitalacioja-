@@ -83,7 +83,7 @@ function wrapDraw(size, x, y, r, draw) {
 export function grassTexture(size = 512) {
   const c = canvas(size), ctx = c.getContext('2d');
   const n1 = tileNoise(size, 4, 4, 11), n2 = tileNoise(size, 16, 3, 12);
-  const dark = [54, 82, 30], light = [104, 132, 52], dry = [138, 132, 70];
+  const dark = [56, 76, 32], light = [102, 124, 56], dry = [152, 140, 84];
   fillFromNoise(ctx, size, (x, y, i) => {
     let col = mix3(dark, light, n1[i]);
     col = mix3(col, dry, Math.max(0, n2[i] - 0.55) * 1.6);

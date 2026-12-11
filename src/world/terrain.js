@@ -490,8 +490,8 @@ vec3 cd = mix(texture2D(tDirt, tuv * 0.8).rgb, texture2D(tDirt, tuv2 * 1.3).rgb,
 // large-scale variation: lush and dry meadow patches, darker clumps, so the tiling disappears
 vec3 mac = texture2D(tMacro, vTPos.xz * 0.0105).rgb;
 vec3 mac2 = texture2D(tMacro, vTPos.xz * 0.047 + 0.31).rgb;
-float dryA = smoothstep(0.38, 0.72, mac.r * 0.7 + mac2.g * 0.3);
-cg *= mix(vec3(0.74, 0.9, 0.66), vec3(1.2, 1.06, 0.7), dryA);
+float dryA = smoothstep(0.32, 0.7, mac.r * 0.7 + mac2.g * 0.3);
+cg *= mix(vec3(0.76, 0.88, 0.66), vec3(1.22, 1.08, 0.74), dryA);
 cg *= 0.8 + 0.34 * mac2.b + 0.12 * mac.g;
 cd *= 0.88 + 0.24 * mac2.g;
 vec3 cv = texture2D(tGravel, tuv * 1.3).rgb;

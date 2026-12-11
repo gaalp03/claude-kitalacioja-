@@ -107,6 +107,8 @@ const stage = () => {
   for (const v of [e, tr, g.mixer]) v.update(1 / 60, null);
   e.applyArm();
   document.getElementById('ui').style.display = 'none';
+  g.tutorial.off = true;
+  g.tutorial.marker.group.visible = false;
   const tc = document.querySelector('.touch');
   if (tc) tc.style.display = 'none';
   g.paused = false;

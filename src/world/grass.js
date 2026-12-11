@@ -90,8 +90,8 @@ export class GrassField {
     };
     this.material = this.makeMaterial();
     this.lods = [
-      { geo: patchGeometry(340, 3, 7, 1), max: 0 },
-      { geo: patchGeometry(64, 2, 8, 1.8), max: 0 },
+      { geo: patchGeometry(340, 3, 7, 1) },
+      { geo: patchGeometry(64, 2, 8, 1.8) },
     ];
     this.meshes = this.lods.map((l, i) => {
       const cap = 900;
@@ -194,7 +194,7 @@ for (int k = 0; k < ${MAX_HOLES}; k++) {
 }
 vec3 gMac = textureLod(tMacro, gRoot * 0.0105, 0.0).rgb;
 vec3 gMac2 = textureLod(tMacro, gRoot * 0.047 + 0.31, 0.0).rgb;
-float gDry = smoothstep(0.38, 0.72, gMac.r * 0.7 + gMac2.g * 0.3);
+float gDry = smoothstep(0.32, 0.7, gMac.r * 0.7 + gMac2.g * 0.3);
 float gAlive = step(aRand.x, gDens * aTile.z * (0.55 + 0.45 * gMac2.b));
 float gH = (0.17 + 0.3 * aRand.z) * (1.15 - 0.5 * gDry) * (0.55 + 0.45 * gDens) * gAlive;
 gH *= 1.0 - smoothstep(uFade.x, uFade.y, gDist);
@@ -212,7 +212,7 @@ float gT = aShape.y;
 vec3 objectNormal = normalize(vec3(gFace.x * 0.35, 1.0, gFace.y * 0.35));
 // colour: the ground's own grass colour at the root, darker at the base, sunlit tips
 vec3 gCol = textureLod(tGrass, gRoot * 0.34, 3.0).rgb;
-gCol *= mix(vec3(0.74, 0.9, 0.66), vec3(1.2, 1.06, 0.7), gDry);
+gCol *= mix(vec3(0.76, 0.88, 0.66), vec3(1.22, 1.08, 0.74), gDry);
 gCol *= 0.8 + 0.34 * gMac2.b + 0.12 * gMac.g;
 vGrassCol = gCol * mix(0.62, 1.2, gT) * (0.9 + 0.2 * aRand.z) + vec3(0.03, 0.025, 0.0) * gT * gDry;
 #ifdef USE_TANGENT

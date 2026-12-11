@@ -234,7 +234,7 @@ export class Post {
       bloom: 0.16,
       threshold: 1.4,
       exposure: 1.0,
-      saturation: 1.12,
+      saturation: 1.05,
       contrast: 1.06,
       vignette: 0.42,
       grain: 0.018,
@@ -246,17 +246,6 @@ export class Post {
       fogFalloff: 0.01,
       fogStart: 45,
     };
-    const kernel = [];
-    const SAMPLES = 14;
-    for (let i = 0; i < SAMPLES; i++) {
-      // cosine-ish hemisphere kernel, denser near the centre
-      const u = (i + 0.5) / SAMPLES;
-      const phi = i * 2.399963;
-      const r = Math.sqrt(u);
-      const v = new THREE.Vector3(Math.cos(phi) * r, Math.sin(phi) * r, Math.sqrt(1 - u) * 0.7 + 0.35).normalize();
-      v.multiplyScalar(0.15 + 0.85 * Math.pow((i + 1) / SAMPLES, 1.6));
-      kernel.push(v);
-    }
     this.uDepth = { value: null };
     this.uInvProj = { value: new THREE.Matrix4() };
     const mk = (fs, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false });
