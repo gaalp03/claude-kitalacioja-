@@ -1,0 +1,50 @@
+// Where everything is on the map. Units are metres, north is -Z.
+// The playable area is the 200 x 200 m square around the origin; hills rise beyond it.
+
+export const BOUND = 97;
+
+export const ROADS = [
+  { id: 'valley', x0: -112, z0: 0, x1: 112, z1: 0, w: 8, line: true },
+  { id: 'birch', x0: -50, z0: 3.5, x1: -50, z1: -86, w: 6, line: false },
+];
+
+export const DRIVES = [
+  { id: 'depot', x0: -58, z0: 3.6, x1: -58, z1: 29.5, w: 6.5 },
+  { id: 'plant', x0: 58, z0: 3.6, x1: 58, z1: 31.5, w: 7 },
+  { id: 'spoil', x0: 66, z0: -3.6, x1: 66, z1: -42.5, w: 7 },
+  { id: 'quarry', x0: -74, z0: -3.6, x1: -74, z1: -47.5, w: 6.5 },
+];
+
+export const ZONES = {
+  depot: { x: -58, z: 44, w: 40, d: 30, surface: 'gravel', name: 'Depot' },
+  plant: { x: 58, z: 46, w: 38, d: 30, surface: 'concrete', name: 'Concrete Plant' },
+  spoil: { x: 66, z: -62, w: 42, d: 40, surface: 'dirt', name: 'Spoil Yard', pit: { depth: 4.5, w: 28, d: 26 } },
+  quarry: { x: -74, z: -64, w: 36, d: 34, surface: 'gravel', name: 'Gravel Pit' },
+};
+
+// Building plots in the order the town is built. yaw turns the building so its front faces the road.
+// access = point on the road edge where the plot's gravel driveway starts.
+export const PLOTS = [
+  { id: 'A', name: 'Maple Bungalow', x: -32, z: -24, lotW: 20, lotD: 18, yaw: 0, design: 'bungalow', access: { x: -32, z: -4 } },
+  { id: 'B', name: 'Corner Garage', x: -4, z: -26, lotW: 22, lotD: 20, yaw: 0, design: 'garage', access: { x: -4, z: -4 } },
+  { id: 'C', name: 'Birch House', x: 26, z: -26, lotW: 22, lotD: 20, yaw: 0, design: 'house2', access: { x: 26, z: -4 } },
+  { id: 'D', name: 'Sunny Cottage', x: -12, z: 28, lotW: 20, lotD: 18, yaw: Math.PI, design: 'cottage', access: { x: -12, z: 4 } },
+  { id: 'E', name: 'Valley Workshop', x: 20, z: 30, lotW: 24, lotD: 20, yaw: Math.PI, design: 'workshop', access: { x: 20, z: 4 } },
+  { id: 'F', name: 'Hilltop Villa', x: -26, z: -62, lotW: 24, lotD: 22, yaw: -Math.PI / 2, design: 'villa', access: { x: -47, z: -62 } },
+];
+
+// Spots where parked machines start (yaw: 0 faces +Z / south).
+export const SPAWNS = {
+  player: { x: -31, z: -9.5, yaw: Math.PI * 0.8 },
+  excavator: { x: -23.6, z: -22.5, yaw: -Math.PI / 2 },
+  truck: { x: -22.0, z: -15.6, yaw: -Math.PI / 2 },
+  mixer: { x: -48, z: 38, yaw: Math.PI },
+  crane: { x: -66, z: 40, yaw: Math.PI },
+  loader: { x: -72, z: 52, yaw: Math.PI },
+  flatbed: { x: -110, z: 2, yaw: Math.PI / 2 },
+};
+
+// Concrete plant loading bay: mixers stop under the chute here.
+export const PLANT_BAY = { x: 50, z: 44, r: 3.4 };
+// Where delivery trucks drop prefab elements, in plot-local coordinates (+Z = front of the building).
+export const LAYDOWN_LOCAL = { x: -6.5, z: 6.2 };

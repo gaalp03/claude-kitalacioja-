@@ -1,0 +1,576 @@
+// All-terrain mobile crane: outriggers, slewing house, telescopic luffing boom, a hook on a real
+// pendulum, load moment limiter, and the logic for picking up and setting prefab elements.
+import * as THREE from 'three';
+import { Vehicle } from './vehicle.js';
+import { mats } from '../world/materials.js';
+import { box, rbox, cyl, cylX, cylZ, mesh, wheel, bake, keep, Ram } from '../world/geo.js';
+import { decalTexture } from '../world/textures.js';
+import { clamp, damp, approach, angleDiff } from '../core/util.js';
+
+const AXLES = [3.55, 1.95, -3.05];
+const TRACK = 1.08;
+const WHEEL_R = 0.66;
+const UPPER = new THREE.Vector3(0, 1.95, -1.4);
+const BOOM_FOOT = new THREE.Vector3(-0.25, 1.35, -1.9); // in house coordinates
+const BASE_LEN = 9.6;
+const SECTIONS = 3;
+const SEC_MAX = 5.8;
+const SIZES = [[0.92, 1.02], [0.8, 0.88], [0.68, 0.74], [0.56, 0.6]];
+
+export class Crane extends Vehicle {
+  constructor(game) {
+    super(game, {
+      type: 'crane',
+      name: 'Mobile Crane',
+      colliders: [{ x: 0, z: 4.0, r: 1.35 }, { x: 0, z: 1.4, r: 1.35 }, { x: 0, z: -1.2, r: 1.35 }, { x: 0, z: -3.9, r: 1.35 }],
+      contacts: (() => { const c = []; for (const z of AXLES) for (const x of [TRACK, -TRACK]) c.push({ x, z }); return c; })(),
+      drive: { maxSpeed: 12, reverseSpeed: 4, accel: 1.9, brake: 6.5, wheelbase: 6.2, maxSteer: 0.55, steerRate: 1.4 },
+      door: new THREE.Vector3(2.0, 0, 4.0),
+      camHeight: 4,
+      camDist: 18,
+      boundR: 5.5,
+    });
+    this.springK = 110;
+    this.springC = 14;
+    this.mode = 'drive';
+    this.outrig = 0; // 0 stowed .. 1 deployed
+    this.outrigTarget = 0;
+    this.slew = 0;
+    this.luff = 0.0;
+    this.ext = 0; // total telescopic extension
+    this.ropeLen = 3.2;
+    this.vel = { slew: 0, luff: 0, ext: 0, rope: 0, rot: 0 };
+    this.hook = new THREE.Vector3();
+    this.hookVel = new THREE.Vector3();
+    this.load = null; // attached element
+    this.loadYaw = 0;
+    this.loadYawVel = 0;
+    this.rigging = 1.6;
+    this.resting = false;
+    this.capacityTable = { k: 165, p: 1.2, max: 16 };
+    this.utilization = 0;
+    this.overload = false;
+    this.winchBoost = 1;
+    this.boomBoost = 0;
+    this._t = new THREE.Vector3();
+    this._a = new THREE.Vector3();
+    this._b = new THREE.Vector3();
+    this.build();
+    this.hookInit = false;
+  }
+
+  build() {
+    const M = mats();
+    const paint = M.paintYellow, dark = M.steelDark;
+    const b = this.body;
+    // ---------- carrier ----------
+    const car = new THREE.Group();
+    b.add(car);
+    rbox(2.55, 0.95, 10.4, 0.1, paint, car, 0, 1.38, -0.05);
+    box(2.3, 0.4, 10.0, dark, car, 0, 0.95, -0.05);
+    // fenders
+    for (const z of AXLES) for (const s of [1, -1]) box(0.75, 0.08, 1.7, dark, car, s * 1.12, 1.47, z);
+    // carrier cab (front left)
+    const cab = new THREE.Group();
+    cab.position.set(0.6, 1.85, 4.25);
+    car.add(cab);
+    box(1.15, 1.45, 1.9, M.glassDark, cab, 0, 0.72, 0);
+    rbox(1.2, 0.12, 1.98, 0.04, paint, cab, 0, 1.47, 0);
+    for (const [x, z] of [[0.55, 0.92], [-0.55, 0.92], [0.55, -0.92], [-0.55, -0.92]]) box(0.07, 1.45, 0.07, paint, cab, x, 0.72, z);
+    box(1.2, 0.4, 1.96, paint, cab, 0, 0.2, 0);
+    // front bumper and lights
+    box(2.6, 0.45, 0.3, dark, car, 0, 1.0, 5.25);
+    for (const s of [1, -1]) box(0.35, 0.16, 0.05, M.lightLens, car, s * 0.95, 1.15, 5.41);
+    box(2.0, 0.12, 0.08, M.hazard, car, 0, 1.55, 5.21).castShadow = false;
+    box(2.4, 0.12, 0.08, M.hazard, car, 0, 1.2, -5.26).castShadow = false;
+    for (const s of [1, -1]) box(0.3, 0.12, 0.05, M.tailLens, car, s * 1.0, 1.0, -5.27);
+    // boom rest at the front
+    box(0.25, 0.9, 0.25, dark, car, -0.25, 2.25, 3.9);
+    box(0.9, 0.12, 0.35, dark, car, -0.25, 2.7, 3.9);
+    // outrigger boxes
+    this.outriggers = [];
+    for (const z of [2.75, -4.4]) {
+      box(2.5, 0.42, 0.55, dark, car, 0, 1.0, z);
+      for (const s of [1, -1]) {
+        const beam = new THREE.Group();
+        beam.position.set(s * 0.9, 1.0, z);
+        car.add(beam);
+        box(1.8, 0.32, 0.42, paint, beam, s * 0.9, 0, 0);
+        const jack = new THREE.Group();
+        jack.position.set(s * 1.75, 0, 0);
+        beam.add(jack);
+        cyl(0.13, 0.13, 0.8, 12, paint, jack, 0, 0.15, 0);
+        const rod = cyl(0.09, 0.09, 1.0, 10, M.chrome, jack, 0, -0.4, 0);
+        const pad = cyl(0.38, 0.42, 0.1, 16, dark, jack, 0, -0.95, 0);
+        keep(beam);
+        this.outriggers.push({ beam, jack, rod, pad, s, z });
+      }
+    }
+    // wheels
+    for (let a = 0; a < AXLES.length; a++) {
+      for (const s of [1, -1]) {
+        const pivot = new THREE.Group();
+        pivot.position.set(s * TRACK, WHEEL_R, AXLES[a]);
+        b.add(pivot);
+        const w = wheel(M, WHEEL_R, 0.55, { rimMat: M.rimYellow });
+        pivot.add(w);
+        this.wheels.push({ obj: w, pivot, r: WHEEL_R, x: s * TRACK, z: AXLES[a], y: WHEEL_R, steer: a === 0 ? 1 : a === 1 ? 0.55 : 0 });
+      }
+    }
+    const decal = new THREE.MeshStandardMaterial({ map: decalTexture('HV LIFT 60', { color: '#1b1b1b' }), transparent: true, roughness: 0.5 });
+    for (const s of [1, -1]) {
+      const d = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), decal);
+      d.position.set(s * 1.285, 1.4, 0.8);
+      d.rotation.y = s * Math.PI / 2;
+      car.add(d);
+    }
+    bake(car);
+    this.seatObject = new THREE.Object3D();
+    this.seatObject.position.set(0.6, 3.25, 4.2);
+    b.add(this.seatObject);
+    // ---------- house ----------
+    const house = new THREE.Group();
+    house.position.copy(UPPER);
+    b.add(house);
+    this.house = house;
+    const hs = new THREE.Group();
+    house.add(hs);
+    cyl(1.15, 1.15, 0.25, 24, dark, hs, 0, 0.1, 0);
+    rbox(2.35, 0.9, 4.0, 0.08, paint, hs, -0.15, 0.7, -0.6);
+    rbox(2.45, 1.15, 1.25, 0.12, paint, hs, 0, 0.75, -3.0); // counterweight
+    const stripe = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.3), M.hazard);
+    stripe.position.set(0, 0.7, -3.63);
+    stripe.rotation.y = Math.PI;
+    hs.add(stripe);
+    cylX(0.42, 1.2, 16, dark, hs, -0.25, 1.45, -2.55); // winch drum
+    // operator cab (left of the boom)
+    const oc = new THREE.Group();
+    oc.position.set(0.95, 0.25, 0.65);
+    hs.add(oc);
+    box(0.92, 1.55, 1.7, M.glassDark, oc, 0, 0.78, 0);
+    rbox(0.98, 0.1, 1.76, 0.03, paint, oc, 0, 1.58, 0);
+    for (const [x, z] of [[0.43, 0.82], [-0.43, 0.82], [0.43, -0.82], [-0.43, -0.82]]) box(0.06, 1.55, 0.06, paint, oc, x, 0.78, z);
+    box(0.96, 0.35, 1.74, paint, oc, 0, 0.17, 0);
+    this.beaconMesh = keep(cyl(0.09, 0.11, 0.16, 12, M.beacon, oc, 0, 1.72, -0.5));
+    // boom foot
+    box(0.7, 0.9, 0.8, dark, hs, BOOM_FOOT.x, BOOM_FOOT.y - 0.45, BOOM_FOOT.z);
+    bake(hs);
+    this.opSeat = new THREE.Object3D();
+    this.opSeat.position.set(0.95, 1.6, 0.75);
+    house.add(this.opSeat);
+    // ---------- boom ----------
+    const boom = new THREE.Group();
+    boom.position.copy(BOOM_FOOT);
+    house.add(boom);
+    this.boom = boom;
+    this.sections = [];
+    for (let i = 0; i <= SECTIONS; i++) {
+      const sec = new THREE.Group();
+      boom.add(sec);
+      const [w, h] = SIZES[i];
+      const len = BASE_LEN + (i ? 0.2 : 0);
+      rbox(w, h, len, 0.08, paint, sec, 0, 0, len / 2 - (i ? 0.6 : 0.4));
+      if (i === 0) {
+        cylX(0.2, 1.0, 12, dark, sec, 0, -0.1, -0.2);
+        const dec = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.5), decal);
+        dec.position.set(w / 2 + 0.005, 0, 3.5);
+        dec.rotation.y = Math.PI / 2;
+        sec.add(dec);
+      }
+      this.sections.push(sec);
+    }
+    // boom head with sheaves (on the last section)
+    const head = new THREE.Group();
+    this.sections[SECTIONS].add(head);
+    head.position.set(0, 0, BASE_LEN - 0.4);
+    box(0.5, 0.65, 0.7, dark, head, 0, 0, 0.2);
+    cylX(0.34, 0.36, 18, M.steel, head, 0, 0.05, 0.55);
+    this.head = head;
+    this.tipObj = new THREE.Object3D();
+    this.tipObj.position.set(0, -0.2, 0.75);
+    head.add(this.tipObj);
+    // luffing ram
+    this.luffRam = new Ram(house, M, 0.17, 0.12);
+    // ---------- hook block (in world space) ----------
+    const hb = new THREE.Group();
+    this.game.scene.add(hb);
+    this.hookBlock = hb;
+    box(0.5, 0.7, 0.32, paint, hb, 0, -0.1, 0);
+    cylX(0.24, 0.36, 16, M.steel, hb, 0, 0.1, 0);
+    const hookG = new THREE.TorusGeometry(0.17, 0.05, 8, 16, Math.PI * 1.5);
+    const hk = mesh(hookG, M.steelDark, hb, 0, -0.7, 0);
+    hk.rotation.y = Math.PI / 2;
+    cyl(0.05, 0.05, 0.3, 8, M.steelDark, hb, 0, -0.42, 0);
+    // ropes as thin boxes stretched each frame
+    const ropeMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6, metalness: 0.6 });
+    const rg = new THREE.BoxGeometry(0.035, 0.035, 1);
+    rg.translate(0, 0, 0.5);
+    this.ropes = [mesh(rg, ropeMat, this.game.scene), mesh(rg, ropeMat, this.game.scene)];
+    for (const r of this.ropes) r.castShadow = false;
+    // slings from the hook to the load lugs
+    const sg = new THREE.BoxGeometry(0.025, 0.025, 1);
+    sg.translate(0, 0, 0.5);
+    this.slings = [];
+    for (let i = 0; i < 4; i++) {
+      const m = mesh(sg, new THREE.MeshStandardMaterial({ color: 0xd8b21c, roughness: 0.7 }), this.game.scene);
+      m.visible = false;
+      m.castShadow = false;
+      this.slings.push(m);
+    }
+    // a little ground marker under the hook
+    const shadowRing = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 24), new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.85, depthWrite: false }));
+    shadowRing.rotation.x = -Math.PI / 2;
+    shadowRing.visible = false;
+    this.game.scene.add(shadowRing);
+    this.hookMarker = shadowRing;
+  }
+
+  boomLen() {
+    return BASE_LEN + this.ext;
+  }
+
+  applyBoom() {
+    this.house.rotation.y = this.slew;
+    this.boom.rotation.x = -this.luff;
+    const per = this.ext / SECTIONS;
+    for (let i = 1; i <= SECTIONS; i++) this.sections[i].position.z = per * i;
+  }
+
+  tipWorld(out = this._t) {
+    return this.tipObj.getWorldPosition(out);
+  }
+
+  // horizontal distance from the slewing centre to the hook
+  radius() {
+    const c = this.toWorld(UPPER.x, UPPER.z);
+    return Math.hypot(this.hook.x - c.x, this.hook.z - c.z);
+  }
+
+  capacityAt(r) {
+    const t = this.capacityTable;
+    return clamp(t.k / Math.pow(Math.max(r, 2.5), t.p), 0.5, t.max);
+  }
+
+  setMode(m) {
+    if (m === 'work' && Math.abs(this.speed) > 0.3) return;
+    if (m === 'drive' && this.load) {
+      this.game.hint?.('Set the load down before stowing the outriggers.');
+      return;
+    }
+    this.mode = m;
+    this.outrigTarget = m === 'work' ? 1 : 0;
+    this.game.audio?.play('outrigger', { pos: this.pos, volume: 0.8 });
+  }
+
+  enter() {
+    super.enter();
+    if (!this.hookInit) this.resetHook();
+  }
+
+  resetHook() {
+    this.root.updateMatrixWorld(true);
+    const t = this.tipWorld();
+    this.hook.set(t.x, t.y - this.ropeLen, t.z);
+    this.hookVel.set(0, 0, 0);
+    this.hookInit = true;
+  }
+
+  update(dt, input) {
+    this.baseUpdate(dt);
+    let thr = 0, st = 0, brake = false;
+    let slewIn = 0, luffIn = 0, extIn = 0, ropeIn = 0, rotIn = 0;
+    if (input) {
+      if (input.pressed('mode')) this.setMode(this.mode === 'drive' ? 'work' : 'drive');
+      const mv = input.axis('move'), tl = input.axis('tool'), aux = input.axis('aux');
+      if (this.mode === 'drive') {
+        thr = mv.y;
+        st = mv.x;
+        brake = input.down('action');
+      } else {
+        slewIn = -mv.x;
+        luffIn = mv.y;
+        extIn = tl.x;
+        ropeIn = -tl.y;
+        rotIn = -aux.x;
+        if (input.pressed('action')) this.toggleHook();
+      }
+    }
+    const working = this.outrig > 0.98;
+    if (this.mode === 'work' || this.outrig > 0) brake = true;
+    this.driveWheeled(dt, this.mode === 'drive' && this.outrig < 0.02 ? thr : 0, st, brake || !this.occupied);
+    // outriggers
+    this.outrig = approach(this.outrig, this.outrigTarget, dt / 3.2);
+    for (const o of this.outriggers) {
+      const ext = clamp(this.outrig * 1.6, 0, 1);
+      const down = clamp(this.outrig * 1.6 - 0.6, 0, 1);
+      o.beam.position.x = o.s * (0.9 + ext * 1.9);
+      o.jack.position.y = 0;
+      o.rod.position.y = -0.4 - down * 0.45;
+      o.pad.position.y = -0.95 - down * 0.45;
+    }
+    this.jackLift = clamp(this.outrig * 1.6 - 0.6, 0, 1) * 0.12;
+    // ---------- crane functions (only with outriggers down) ----------
+    const v = this.vel;
+    const r = this.radius();
+    const weight = this.load ? this.load.e.weight : 0;
+    const cap = this.capacityAt(r);
+    this.capacity = cap;
+    this.utilization = weight / cap;
+    this.overload = this.utilization >= 1;
+    // LMI: no boom down, telescope out or hoist up while overloaded
+    if (this.overload) {
+      if (luffIn < 0) luffIn = 0;
+      if (extIn > 0) extIn = 0;
+      if (ropeIn < 0) ropeIn = 0;
+    }
+    const f = working ? 1 : 0;
+    v.slew = approach(v.slew, slewIn * 0.26 * f, 0.35 * dt);
+    v.luff = approach(v.luff, luffIn * 0.13 * f, 0.4 * dt);
+    v.ext = approach(v.ext, extIn * 1.25 * f, 3 * dt);
+    v.rope = approach(v.rope, ropeIn * 1.6 * this.winchBoost * f, 4 * dt);
+    this.slew += v.slew * dt;
+    const maxExt = SECTIONS * SEC_MAX + this.boomBoost;
+    this.luff = clamp(this.luff + v.luff * dt, 0, 1.38);
+    if (this.luff === 0 || this.luff === 1.38) v.luff = 0;
+    this.ext = clamp(this.ext + v.ext * dt, 0, maxExt);
+    if (this.ext === 0 || this.ext === maxExt) v.ext = 0;
+    // when stowed, the boom must be lowered and centred
+    if (!working && this.outrig < 0.5) {
+      this.slew = approach(this.slew, Math.round(this.slew / (Math.PI * 2)) * Math.PI * 2, 0.4 * dt);
+      this.luff = approach(this.luff, 0, 0.2 * dt);
+      this.ext = approach(this.ext, 0, 2 * dt);
+      this.ropeLen = approach(this.ropeLen, 2.0, 2 * dt);
+    }
+    this.hydraulicDemand = Math.abs(v.slew) * 2 + Math.abs(v.luff) * 4 + Math.abs(v.ext) * 0.5 + Math.abs(v.rope) * 0.3;
+    this.applyBoom();
+    // body: levelled on the outriggers, otherwise on its wheels
+    this._settle(dt);
+    if (this.outrig > 0.6) {
+      const k = clamp((this.outrig - 0.6) / 0.4, 0, 1);
+      this.pitch *= 1 - k;
+      this.roll *= 1 - k;
+      this.y += this.jackLift;
+    }
+    this.applyTransform();
+    this.updateWheels(dt);
+    this.root.updateMatrixWorld(true);
+    // luff ram
+    this.boom.updateMatrix();
+    this._a.set(-0.25, 0.55, 0.9);
+    this._b.set(0, -0.5, 3.6).applyMatrix4(this.boom.matrix);
+    this.luffRam.set(this._a, this._b.clone(), 1.9);
+    // ---------- hook and load ----------
+    this.ropeLen = clamp(this.ropeLen + v.rope * dt, 1.2, 40);
+    this.updateHook(dt, rotIn);
+    if (this.beaconMesh) this.beaconMesh.material.emissiveIntensity = this.engineOn ? 0.5 + 0.5 * Math.max(0, Math.sin(this.game.time * 8)) : 0.1;
+  }
+
+  updateHook(dt, rotIn) {
+    if (!this.hookInit) this.resetHook();
+    const T = this.tipWorld();
+    const P = this.hook, V = this.hookVel;
+    const g = 9.81;
+    V.y -= g * dt;
+    // air drag and a touch of damping so the swing settles in a few seconds
+    const dampK = this.load ? 0.35 : 0.5;
+    V.multiplyScalar(1 - dampK * dt);
+    P.addScaledVector(V, dt);
+    // rope constraint
+    const dx = P.x - T.x, dy = P.y - T.y, dz = P.z - T.z;
+    const d = Math.hypot(dx, dy, dz);
+    if (d > this.ropeLen) {
+      const nx = dx / d, ny = dy / d, nz = dz / d;
+      P.set(T.x + nx * this.ropeLen, T.y + ny * this.ropeLen, T.z + nz * this.ropeLen);
+      const vr = V.x * nx + V.y * ny + V.z * nz;
+      if (vr > 0) V.set(V.x - vr * nx, V.y - vr * ny, V.z - vr * nz);
+    }
+    // ground / support contact
+    this.resting = false;
+    const plot = this.game.jobs?.plotNear(P.x, P.z);
+    const support = (x, z, ex) => (plot ? plot.supportAt(x, z, ex) : this.game.world.terrain.heightAt(x, z));
+    if (this.load) {
+      const el = this.load;
+      // load yaw: Q/E rotator + ground crew alignment near the target
+      this.loadYawVel = approach(this.loadYawVel, rotIn * 0.55, 1.5 * dt);
+      el.yaw += this.loadYawVel * dt;
+      const s = el.slot;
+      const hd = Math.hypot(P.x - s.x, P.z - s.z);
+      const lowEnough = P.y - this.rigging - el.built.lift.y < s.y + 2.2;
+      if (hd < 3 && lowEnough && Math.abs(rotIn) < 0.01) {
+        let dyaw = angleDiff(el.yaw, s.yaw);
+        if (el.e.kind === 'floor' || el.e.roof === 'flat') {
+          const alt = angleDiff(el.yaw, s.yaw + Math.PI);
+          if (Math.abs(alt) < Math.abs(dyaw)) dyaw = alt;
+        }
+        el.yaw += clamp(dyaw, -0.5 * dt, 0.5 * dt) * (hd < 1.5 ? 1.5 : 0.8);
+        if (hd < 1.4) {
+          // taglines: the crew guides it the last bit
+          V.x += ((s.x - P.x) * 0.9 - V.x * 0.6) * dt;
+          V.z += ((s.z - P.z) * 0.9 - V.z * 0.6) * dt;
+        }
+      }
+      // place the load under the hook
+      const lift = el.built.lift;
+      const c = Math.cos(el.yaw), sn = Math.sin(el.yaw);
+      const lx = lift.x * c + lift.z * sn, lz = -lift.x * sn + lift.z * c;
+      el.pos.set(P.x - lx, P.y - this.rigging - lift.y, P.z - lz);
+      // feet against the ground / building
+      let pen = -Infinity;
+      for (const [fx, fz] of el.built.feet) {
+        const wx = el.pos.x + fx * c + fz * sn, wz = el.pos.z - fx * sn + fz * c;
+        const sup = support(wx, wz, el);
+        pen = Math.max(pen, sup - el.pos.y);
+      }
+      if (pen > -0.01) {
+        el.pos.y += Math.max(0, pen);
+        P.y += Math.max(0, pen);
+        if (V.y < 0) V.y = 0;
+        V.x *= 1 - Math.min(1, 7 * dt);
+        V.z *= 1 - Math.min(1, 7 * dt);
+        this.resting = true;
+        if (!this._wasResting && this._lastVy < -0.8) this.game.audio?.play('panelDown', { pos: P, volume: 0.7 });
+      }
+      this._lastVy = V.y;
+      this._wasResting = this.resting;
+      el.obj.position.copy(el.pos);
+      el.obj.rotation.y = el.yaw;
+      // ghost feedback
+      const chk = plot && el.plot === plot ? plot.checkSlot(el) : null;
+      this.slotCheck = chk;
+      if (el.ghost) {
+        el.ghost.visible = true;
+        const ok = chk && chk.ok;
+        el.ghost.traverse((o) => { if (o.isMesh) o.material = ok ? mats().ghostOk : mats().ghost; });
+      }
+    } else {
+      const hb = support(P.x, P.z, null) + 0.75;
+      if (P.y < hb) {
+        P.y = hb;
+        if (V.y < 0) V.y = 0;
+        V.x *= 1 - Math.min(1, 6 * dt);
+        V.z *= 1 - Math.min(1, 6 * dt);
+        this.resting = true;
+      }
+      this.slotCheck = null;
+    }
+    // visuals: hook block, ropes, slings, marker
+    const hbk = this.hookBlock;
+    hbk.position.set(P.x, P.y + 0.45, P.z);
+    hbk.rotation.y = this.load ? this.load.yaw : this.heading + this.slew;
+    for (let i = 0; i < 2; i++) {
+      const rp = this.ropes[i];
+      const off = (i - 0.5) * 0.18;
+      const ax = T.x + Math.cos(this.heading + this.slew) * off, az = T.z - Math.sin(this.heading + this.slew) * off;
+      const bx = P.x + Math.cos(this.heading + this.slew) * off, by = P.y + 0.55, bz = P.z - Math.sin(this.heading + this.slew) * off;
+      rp.position.set(ax, T.y, az);
+      const len = Math.hypot(bx - ax, by - T.y, bz - az);
+      rp.scale.set(1, 1, Math.max(0.01, len));
+      rp.lookAt(bx, by, bz);
+    }
+    if (this.load) {
+      const el = this.load, rig = el.built.rigging;
+      const c = Math.cos(el.yaw), sn = Math.sin(el.yaw);
+      for (let i = 0; i < 4; i++) {
+        const sl = this.slings[i];
+        if (i >= rig.length) { sl.visible = false; continue; }
+        const [rx, ry, rz] = rig[i];
+        const wx = el.pos.x + rx * c + rz * sn, wy = el.pos.y + ry, wz = el.pos.z - rx * sn + rz * c;
+        sl.visible = true;
+        sl.position.set(P.x, P.y - 0.7, P.z);
+        sl.scale.set(1, 1, Math.max(0.01, Math.hypot(wx - P.x, wy - P.y + 0.7, wz - P.z)));
+        sl.lookAt(wx, wy, wz);
+      }
+    } else for (const sl of this.slings) sl.visible = false;
+    const showMarker = this.occupied && this.mode === 'work';
+    this.hookMarker.visible = showMarker;
+    if (showMarker) {
+      const gy = support(P.x, P.z, this.load);
+      this.hookMarker.position.set(P.x, gy + 0.06, P.z);
+    }
+  }
+
+  toggleHook() {
+    const jobs = this.game.jobs;
+    if (this.load) {
+      if (!this.resting) {
+        this.game.hint?.('Lower the load until it rests, then release it.');
+        this.game.audio?.play('uiError', { volume: 0.5 });
+        return;
+      }
+      const el = this.load;
+      this.load = null;
+      el.hooked = false;
+      jobs?.onRelease(el, this);
+      this.game.audio?.play('chain', { pos: this.hook, volume: 0.7 });
+      return;
+    }
+    const el = jobs?.pickupCandidate(this.hook);
+    if (!el) {
+      this.game.hint?.('Bring the hook right above a lifting point (the steel lugs) to hook on.');
+      this.game.audio?.play('uiError', { volume: 0.5 });
+      return;
+    }
+    this.load = el;
+    el.state = 'hooked';
+    el.hooked = true;
+    // hang the element from the hook at its current height
+    const lift = el.built.lift;
+    this.rigging = clamp(this.hook.y - (el.pos.y + lift.y), 0.9, 2.4);
+    this.loadYawVel = 0;
+    this.game.audio?.play('chain', { pos: this.hook, volume: 0.8 });
+    jobs?.onHook(el, this);
+  }
+
+  focus() {
+    const f = super.focus();
+    if (this.mode === 'work') {
+      // centre the orbit camera between crane and hook
+      f.pos = (this._fp || (this._fp = new THREE.Vector3())).set((this.pos.x + this.hook.x) / 2, Math.min(this.hook.y, this.pos.y + 6), (this.pos.z + this.hook.z) / 2);
+      f.follow = false;
+      f.height = 1;
+      this.root.updateMatrixWorld(true);
+      f.cab = { pos: this.opSeat.getWorldPosition(new THREE.Vector3()), quat: this.house.getWorldQuaternion(new THREE.Quaternion()) };
+      f.cabYawHint = 0;
+      f.cabPitchHint = 0.25;
+    }
+    const t = this.tipWorld(new THREE.Vector3());
+    f.hook = { from: new THREE.Vector3(t.x, t.y - 0.6, t.z), at: new THREE.Vector3(this.hook.x, this.hook.y - 2, this.hook.z) };
+    f.heading = this.heading + this.slew;
+    return f;
+  }
+
+  hud() {
+    return {
+      speed: Math.abs(this.speed) * 3.6,
+      mode: this.mode,
+      outrig: this.outrig,
+      radius: this.radius(),
+      boom: this.boomLen(),
+      luff: this.luff,
+      hookH: this.hook.y - this.game.world.terrain.heightAt(this.hook.x, this.hook.z),
+      load: this.load ? this.load.e.weight : 0,
+      capacity: this.capacity || this.capacityAt(this.radius()),
+      util: this.utilization,
+      overload: this.overload,
+      resting: this.resting,
+      slot: this.slotCheck,
+      rpm: this.rpm,
+    };
+  }
+
+  serialize() {
+    return { ...super.serialize(), sl: +this.slew.toFixed(3), lf: +this.luff.toFixed(3), ex: +this.ext.toFixed(2), rl: +this.ropeLen.toFixed(2), m: this.mode };
+  }
+  restore(s) {
+    super.restore(s);
+    if (!s) return;
+    this.slew = s.sl || 0;
+    this.luff = s.lf || 0;
+    this.ext = s.ex || 0;
+    this.ropeLen = s.rl || 3.2;
+    if (s.m === 'work') { this.mode = 'work'; this.outrig = this.outrigTarget = 1; }
+    this.applyBoom();
+    this.root.updateMatrixWorld(true);
+    this.resetHook();
+  }
+}

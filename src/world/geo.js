@@ -1,0 +1,170 @@
+// Geometry helpers for building the procedural models.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+
+export function mesh(geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.castShadow = shadow;
+  m.receiveShadow = true;
+  if (parent) parent.add(m);
+  return m;
+}
+
+export function box(w, h, d, mat, parent, x = 0, y = 0, z = 0) {
+  return mesh(new THREE.BoxGeometry(w, h, d), mat, parent, x, y, z);
+}
+
+export function rbox(w, h, d, r, mat, parent, x = 0, y = 0, z = 0, seg = 2) {
+  return mesh(new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001)), mat, parent, x, y, z);
+}
+
+// Cylinder along Y.
+export function cyl(rt, rb, h, seg, mat, parent, x = 0, y = 0, z = 0) {
+  return mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat, parent, x, y, z);
+}
+
+// Cylinder along X (axles, drums, wheels).
+export function cylX(r, len, seg, mat, parent, x = 0, y = 0, z = 0) {
+  const g = new THREE.CylinderGeometry(r, r, len, seg);
+  g.rotateZ(Math.PI / 2);
+  return mesh(g, mat, parent, x, y, z);
+}
+
+// Cylinder along Z.
+export function cylZ(r, len, seg, mat, parent, x = 0, y = 0, z = 0, r2 = r) {
+  const g = new THREE.CylinderGeometry(r2, r, len, seg);
+  g.rotateX(Math.PI / 2);
+  return mesh(g, mat, parent, x, y, z);
+}
+
+// Prism from a 2D profile (in the Y/Z plane) extruded along X - for buckets, cabs, booms.
+export function profileX(points, width, mat, parent, x = 0, y = 0, z = 0, bevel = 0) {
+  const shape = new THREE.Shape();
+  shape.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
+  shape.closePath();
+  const g = new THREE.ExtrudeGeometry(shape, {
+    depth: width - bevel * 2,
+    bevelEnabled: bevel > 0,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 1,
+  });
+  // shape x -> local Z (forward), shape y -> Y, extrude -> X
+  g.translate(0, 0, -(width - bevel * 2) / 2);
+  g.rotateY(-Math.PI / 2);
+  return mesh(g, mat, parent, x, y, z);
+}
+
+// A hydraulic cylinder: barrel + chrome rod, re-aimed every frame between two points.
+export class Ram {
+  constructor(parent, mats, rBarrel = 0.09, rRod = 0.05, barrelMat = null) {
+    this.group = new THREE.Group();
+    parent.add(this.group);
+    const bg = new THREE.CylinderGeometry(rBarrel, rBarrel, 1, 12);
+    bg.translate(0, 0.5, 0);
+    bg.rotateX(Math.PI / 2);
+    this.barrel = mesh(bg, barrelMat || mats.paintYellow, this.group);
+    const rg = new THREE.CylinderGeometry(rRod, rRod, 1, 10);
+    rg.translate(0, -0.5, 0);
+    rg.rotateX(Math.PI / 2);
+    this.rod = mesh(rg, mats.chrome, this.group);
+    const cap = new THREE.SphereGeometry(rBarrel * 1.15, 10, 8);
+    this.capA = mesh(cap, mats.steelDark, this.group);
+    this.capB = mesh(cap, mats.steelDark, this.group);
+    this._a = new THREE.Vector3();
+    this._b = new THREE.Vector3();
+    this.minBarrel = 0.4;
+  }
+  // a, b in the parent's local space
+  set(a, b, barrelLen = null) {
+    const g = this.group;
+    g.position.copy(a);
+    const len = a.distanceTo(b);
+    this._b.copy(b).sub(a).multiplyScalar(1 / Math.max(1e-6, len));
+    g.quaternion.setFromUnitVectors(Ram.Z, this._b);
+    const bl = barrelLen || Math.max(this.minBarrel, len * 0.58);
+    this.barrel.scale.set(1, 1, Math.min(bl, len));
+    this.rod.position.set(0, 0, len);
+    this.rod.scale.set(1, 1, Math.max(0.05, len - bl * 0.85));
+    this.capA.position.set(0, 0, 0);
+    this.capB.position.set(0, 0, len);
+  }
+}
+Ram.Z = new THREE.Vector3(0, 0, 1);
+
+// Merge all meshes under `root` that share a material into one mesh per material.
+// Keeps children that are flagged userData.keep (moving parts).
+export function bake(root) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const byMat = new Map();
+  const remove = [];
+  root.traverse((o) => {
+    if (!o.isMesh || o === root || o.userData.keep || o.isInstancedMesh) return;
+    let p = o.parent, skip = false;
+    while (p && p !== root) {
+      if (p.userData.keep) { skip = true; break; }
+      p = p.parent;
+    }
+    if (skip) return;
+    const g = o.geometry.clone();
+    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    g.applyMatrix4(m);
+    const key = o.material;
+    if (!byMat.has(key)) byMat.set(key, { geos: [], shadow: false });
+    const e = byMat.get(key);
+    // normalise attributes so geometries merge
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    e.geos.push(g.index ? g.toNonIndexed() : g);
+    e.shadow = e.shadow || o.castShadow;
+    remove.push(o);
+  });
+  for (const o of remove) o.parent.remove(o);
+  for (const [mat, e] of byMat) {
+    const merged = mergeGeometries(e.geos, false);
+    if (!merged) continue;
+    const m = new THREE.Mesh(merged, mat);
+    m.castShadow = e.shadow;
+    m.receiveShadow = true;
+    root.add(m);
+    for (const g of e.geos) g.dispose();
+  }
+  return root;
+}
+
+export function keep(o) {
+  o.userData.keep = true;
+  return o;
+}
+
+// Wheel: tire + rim + hub, axis along X. Returns a group that spins about X.
+export function wheel(mats, r, w, opts = {}) {
+  const g = new THREE.Group();
+  const tireG = new THREE.CylinderGeometry(r, r, w, 28, 1, false);
+  tireG.rotateZ(Math.PI / 2);
+  // tread uv: wrap around
+  const t = mesh(tireG, mats.tire, g);
+  const sideG = new THREE.TorusGeometry(r * 0.86, r * 0.14, 8, 28);
+  sideG.rotateY(Math.PI / 2);
+  mesh(sideG, mats.rubber, g, w * 0.5 - r * 0.06, 0, 0);
+  mesh(sideG.clone(), mats.rubber, g, -w * 0.5 + r * 0.06, 0, 0);
+  const rimG = new THREE.CylinderGeometry(r * 0.6, r * 0.6, w * 0.92, 18);
+  rimG.rotateZ(Math.PI / 2);
+  mesh(rimG, opts.rimMat || mats.rim, g);
+  const hubG = new THREE.CylinderGeometry(r * 0.2, r * 0.26, w * 1.02, 10);
+  hubG.rotateZ(Math.PI / 2);
+  mesh(hubG, mats.steelDark, g);
+  // lug nuts
+  const nutG = new THREE.CylinderGeometry(r * 0.035, r * 0.035, w * 1.06, 6);
+  nutG.rotateZ(Math.PI / 2);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    mesh(nutG, mats.steel, g, 0, Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36, false);
+  }
+  t.userData.tire = true;
+  return g;
+}

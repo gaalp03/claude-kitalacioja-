@@ -1,0 +1,219 @@
+// Concrete mixer truck: rotating drum, loads under the plant chute, pours through a swinging chute.
+import * as THREE from 'three';
+import { Vehicle } from './vehicle.js';
+import { buildTruckBase, truckColliders, truckContacts } from './truck.js';
+import { mats } from '../world/materials.js';
+import { box, cyl, cylZ, mesh, bake, keep } from '../world/geo.js';
+import { clamp, damp, approach } from '../core/util.js';
+import { PLANT_BAY } from '../world/layout.js';
+
+function drumTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#e9ecee';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#2f5fa8';
+  for (let i = -2; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * 128, 0);
+    ctx.lineTo(i * 128 + 60, 0);
+    ctx.lineTo(i * 128 + 60 + 256, 256);
+    ctx.lineTo(i * 128 + 256, 256);
+    ctx.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+export class Mixer extends Vehicle {
+  constructor(game) {
+    super(game, {
+      type: 'mixer',
+      name: 'Concrete Mixer',
+      colliders: truckColliders(),
+      contacts: truckContacts(),
+      drive: { maxSpeed: 14, reverseSpeed: 4.5, accel: 2.3, brake: 7, wheelbase: 4.75, maxSteer: 0.6, steerRate: 1.6 },
+      door: new THREE.Vector3(2.0, 0, 3.3),
+      camHeight: 3.0,
+      camDist: 13,
+      boundR: 5,
+    });
+    this.springK = 120;
+    this.springC = 14;
+    this.capacity = 8;
+    this.load = 0;
+    this.drumAngle = 0;
+    this.drumSpeed = 0.5;
+    this.chuteYaw = 0;
+    this.chuteVel = 0;
+    this.pour = 0;
+    this.pourAcc = 0;
+    this.loading = false;
+    this.bayTimer = 0;
+    this.build();
+  }
+
+  build() {
+    const M = mats();
+    buildTruckBase(this, M.paintWhite, { brand: 'VALLEY MIX', brandColor: '#2f5fa8', rimMat: M.rim });
+    const b = this.body;
+    // drum on its cradle; the discharge end (rear) sits higher
+    const pivot = new THREE.Group();
+    pivot.position.set(0, 2.55, -0.7);
+    pivot.rotation.x = 0.2;
+    b.add(pivot);
+    const prof = [];
+    const pts = [[0.05, -2.45], [0.45, -2.4], [0.95, -1.9], [1.18, -0.9], [1.2, 0.2], [1.05, 1.3], [0.7, 2.1], [0.5, 2.45], [0.45, 2.5]];
+    for (const [r, z] of pts) prof.push(new THREE.Vector2(r, z));
+    const dg = new THREE.LatheGeometry(prof, 28);
+    dg.rotateX(-Math.PI / 2); // lathe axis Y -> Z: the narrow mouth ends up at the rear (-Z)
+    const dmat = new THREE.MeshStandardMaterial({ map: drumTexture(), roughness: 0.4, metalness: 0.2 });
+    dmat.map.repeat.set(2, 1);
+    this.drum = mesh(dg, dmat, pivot);
+    keep(this.drum);
+    // rollers and frame
+    box(0.3, 1.2, 0.3, M.steelDark, b, 0.9, 1.7, 1.5);
+    box(0.3, 1.2, 0.3, M.steelDark, b, -0.9, 1.7, 1.5);
+    box(2.0, 0.2, 0.3, M.steelDark, b, 0, 2.3, 1.5);
+    box(0.25, 1.6, 0.25, M.steelDark, b, 0.75, 1.9, -3.1);
+    box(0.25, 1.6, 0.25, M.steelDark, b, -0.75, 1.9, -3.1);
+    box(1.8, 0.2, 0.3, M.steelDark, b, 0, 2.7, -3.1);
+    // water tank behind the cab
+    cylZ(0.45, 0.9, 16, M.paintBlue, b, 0, 2.2, 2.0);
+    // hopper above the drum mouth
+    const hg = new THREE.CylinderGeometry(0.6, 0.22, 0.75, 14, 1, true);
+    const hmat = M.steelDark.clone();
+    hmat.side = THREE.DoubleSide;
+    mesh(hg, hmat, b, 0, 3.55, -3.55);
+    // ladder
+    for (let i = 0; i < 7; i++) box(0.5, 0.04, 0.04, M.steel, b, -0.95, 1.1 + i * 0.32, -3.9);
+    box(0.04, 2.2, 0.04, M.steel, b, -0.7, 2.1, -3.9);
+    box(0.04, 2.2, 0.04, M.steel, b, -1.2, 2.1, -3.9);
+    // swinging chute
+    const cp = new THREE.Group();
+    cp.position.set(0, 2.85, -3.95);
+    b.add(cp);
+    this.chutePivot = cp;
+    const chute = new THREE.Group();
+    chute.rotation.x = -0.42; // tilted down toward the rear
+    cp.add(chute);
+    this.chute = chute;
+    const cg = new THREE.CylinderGeometry(0.26, 0.26, 2.6, 12, 1, true, -Math.PI / 2, Math.PI);
+    cg.rotateX(Math.PI / 2);
+    cg.translate(0, 0, -1.3);
+    const cmat = M.steelWorn.clone();
+    cmat.side = THREE.DoubleSide;
+    mesh(cg, cmat, chute, 0, 0, 0);
+    box(0.06, 0.06, 2.6, M.paintBlue, chute, 0.27, 0.0, -1.3);
+    box(0.06, 0.06, 2.6, M.paintBlue, chute, -0.27, 0.0, -1.3);
+    this.chuteEnd = new THREE.Object3D();
+    this.chuteEnd.position.set(0, -0.05, -2.6);
+    chute.add(this.chuteEnd);
+    // aiming ring shown where the concrete will land
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.5, 24), new THREE.MeshBasicMaterial({ color: 0x9be7ff, transparent: true, opacity: 0.8, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.visible = false;
+    this.game.scene.add(ring);
+    this.aimRing = ring;
+    this._v = new THREE.Vector3();
+    this._v2 = new THREE.Vector3();
+  }
+
+  hopperWorld() {
+    return this.toWorld(0, -3.55, {});
+  }
+
+  update(dt, input) {
+    this.baseUpdate(dt);
+    let thr = 0, st = 0, brake = false, pourIn = 0, swing = 0;
+    if (input) {
+      const mv = input.axis('move'), tl = input.axis('tool'), aux = input.axis('aux');
+      thr = mv.y;
+      st = mv.x;
+      brake = input.down('action');
+      pourIn = tl.y > 0.2 ? tl.y : 0;
+      swing = -(aux.x || tl.x);
+    }
+    this.drive.accel = 2.4 / (1 + this.load / 12);
+    this.driveWheeled(dt, thr, st, brake || !this.occupied);
+    // chute swing
+    this.chuteVel = approach(this.chuteVel, swing * 0.9, 3 * dt);
+    this.chuteYaw = clamp(this.chuteYaw + this.chuteVel * dt, -1.45, 1.45);
+    this.chutePivot.rotation.y = this.chuteYaw;
+    // loading at the plant
+    const hp = this.hopperWorld();
+    const inBay = Math.hypot(hp.x - PLANT_BAY.x, hp.z - PLANT_BAY.z) < 1.8;
+    if (inBay && Math.abs(this.speed) < 0.3 && this.load < this.capacity - 0.01) this.bayTimer += dt;
+    else this.bayTimer = 0;
+    this.loading = this.bayTimer > 0.6;
+    if (this.loading) {
+      this.load = Math.min(this.capacity, this.load + 1.5 * dt);
+      this.game.onMixerLoading?.(this, dt);
+    }
+    this.inBay = inBay;
+    // pouring
+    this.pour = damp(this.pour, this.load > 0 && pourIn > 0 ? pourIn : 0, 5, dt);
+    if (this.pour > 0.02 && this.load > 0) {
+      const dv = Math.min(this.load, this.pour * 0.95 * dt);
+      this.load -= dv;
+      this.pourAcc += dv;
+      if (this.pourAcc > 0.03) {
+        this.root.updateMatrixWorld(true);
+        const p = this.chuteEnd.getWorldPosition(this._v);
+        const dir = this._v2.set(0, -0.35, -1).transformDirection(this.chuteEnd.matrixWorld);
+        const vx = Math.sin(this.heading) * this.speed, vz = Math.cos(this.heading) * this.speed;
+        this.game.dirt.emit(p.x, p.y, p.z, vx + dir.x * 1.6, dir.y * 1.6, vz + dir.z * 1.6, this.pourAcc, 'concrete', this);
+        this.pourAcc = 0;
+      }
+    }
+    // drum: slow mixing, fast reverse when discharging
+    const target = this.pour > 0.05 ? -2.6 : this.engineOn ? (this.load > 0 ? 0.9 : 0.45) : 0;
+    this.drumSpeed = damp(this.drumSpeed, target, 2, dt);
+    this.drumAngle += this.drumSpeed * dt;
+    this.drum.rotation.z = this.drumAngle;
+    this._settle(dt);
+    this.applyTransform();
+    this.updateWheels(dt);
+    // aiming ring (predicted landing point of the stream)
+    if (this.occupied && this.load > 0) {
+      this.root.updateMatrixWorld(true);
+      const p = this.chuteEnd.getWorldPosition(this._v);
+      const dir = this._v2.set(0, -0.35, -1).transformDirection(this.chuteEnd.matrixWorld);
+      const land = this.predictLanding(p, dir);
+      this.aimRing.visible = true;
+      this.aimRing.position.set(land.x, land.y + 0.05, land.z);
+    } else this.aimRing.visible = false;
+    if (this.beaconMesh) this.beaconMesh.material.emissiveIntensity = this.engineOn ? 0.5 + 0.5 * Math.max(0, Math.sin(this.game.time * 9 + 1)) : 0.1;
+  }
+
+  predictLanding(p, dir) {
+    let x = p.x, y = p.y, z = p.z;
+    let vx = dir.x * 1.6 + Math.sin(this.heading) * this.speed, vy = dir.y * 1.6, vz = dir.z * 1.6 + Math.cos(this.heading) * this.speed;
+    const step = 1 / 30;
+    for (let i = 0; i < 90; i++) {
+      vy -= 9.81 * step;
+      x += vx * step;
+      y += vy * step;
+      z += vz * step;
+      const g = this.game.groundAt ? this.game.groundAt(x, z) : this.game.world.terrain.heightAt(x, z);
+      if (y <= g) return { x, y: g, z };
+    }
+    return { x, y, z };
+  }
+
+  hud() {
+    return { speed: Math.abs(this.speed) * 3.6, gear: this.gear, rpm: this.rpm, load: this.load, capacity: this.capacity, pour: this.pour, loading: this.loading, inBay: this.inBay };
+  }
+
+  serialize() {
+    return { ...super.serialize(), l: +this.load.toFixed(2) };
+  }
+  restore(s) {
+    super.restore(s);
+    if (s) this.load = s.l || 0;
+  }
+}

@@ -1,0 +1,211 @@
+// Unified input: keyboard (physical key codes, so WASD stays WASD on AZERTY), mouse,
+// gamepad and on-screen touch controls all feed the same axes and buttons.
+//
+// Axes:    move (WASD / left stick)  tool (arrows / right stick)  aux (Q/E / bumpers)
+// Buttons: action (Space)  interact (F)  mode (Tab)  camera (C)  horn (H)  run (Shift)
+//          pause (P / Esc)  map (M)  help (F1 / ?)
+
+const KEY_AXES = {
+  KeyW: ['move', 'y', 1], KeyS: ['move', 'y', -1], KeyA: ['move', 'x', -1], KeyD: ['move', 'x', 1],
+  ArrowUp: ['tool', 'y', 1], ArrowDown: ['tool', 'y', -1], ArrowLeft: ['tool', 'x', -1], ArrowRight: ['tool', 'x', 1],
+  KeyI: ['tool', 'y', 1], KeyK: ['tool', 'y', -1], KeyJ: ['tool', 'x', -1], KeyL: ['tool', 'x', 1],
+  KeyQ: ['aux', 'x', -1], KeyE: ['aux', 'x', 1],
+};
+const KEY_BUTTONS = {
+  Space: 'action', KeyF: 'interact', Enter: 'interact', Tab: 'mode', KeyG: 'mode', KeyC: 'camera', KeyV: 'camera',
+  KeyH: 'horn', ShiftLeft: 'run', ShiftRight: 'run', KeyP: 'pause', Escape: 'pause', KeyM: 'map',
+  F1: 'help', Slash: 'help', KeyR: 'reset', KeyB: 'beacon', Digit1: 'v1', Digit2: 'v2', Digit3: 'v3', Digit4: 'v4',
+  Digit5: 'v5', KeyO: 'shop',
+};
+const PREVENT = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F1', 'Slash']);
+
+export class Input {
+  constructor(dom) {
+    this.dom = dom;
+    this.keys = new Set();
+    this.axes = { move: { x: 0, y: 0 }, tool: { x: 0, y: 0 }, aux: { x: 0, y: 0 } };
+    this.touchAxes = { move: { x: 0, y: 0 }, tool: { x: 0, y: 0 }, aux: { x: 0, y: 0 } };
+    this.touchButtons = new Set();
+    this.held = new Set();
+    this.pressedSet = new Set();
+    this.mouse = { dx: 0, dy: 0, wheel: 0, dragging: false, lastMove: 0 };
+    this.lastDevice = 'keyboard';
+    this.enabled = true;
+    this.layoutMap = null;
+    this.gamepadPrev = {};
+    this._bind();
+    if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
+      navigator.keyboard.getLayoutMap().then((m) => (this.layoutMap = m)).catch(() => {});
+    }
+  }
+
+  _bind() {
+    window.addEventListener('keydown', (e) => {
+      if (PREVENT.has(e.code)) e.preventDefault();
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+      this.lastDevice = 'keyboard';
+      if (!this.keys.has(e.code)) {
+        const b = KEY_BUTTONS[e.code];
+        if (b) this.pressedSet.add(b);
+      }
+      this.keys.add(e.code);
+    });
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+    });
+    window.addEventListener('blur', () => this.keys.clear());
+    // Mouse drag on the canvas orbits the camera.
+    const dom = this.dom;
+    let down = false, lx = 0, ly = 0;
+    dom.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') return;
+      down = true;
+      lx = e.clientX;
+      ly = e.clientY;
+      this.mouse.dragging = true;
+      this.lastDevice = 'keyboard';
+      try { dom.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+    });
+    dom.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' || !down) return;
+      this.mouse.dx += e.clientX - lx;
+      this.mouse.dy += e.clientY - ly;
+      lx = e.clientX;
+      ly = e.clientY;
+      this.mouse.lastMove = performance.now();
+    });
+    const up = (e) => {
+      if (e.pointerType === 'touch') return;
+      down = false;
+      this.mouse.dragging = false;
+    };
+    dom.addEventListener('pointerup', up);
+    dom.addEventListener('pointercancel', up);
+    window.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      this.mouse.wheel += Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 60 + 0.5);
+    }, { passive: false });
+    dom.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  // Touch UI calls these.
+  setTouchAxis(name, x, y) {
+    this.touchAxes[name].x = x;
+    this.touchAxes[name].y = y;
+    this.lastDevice = 'touch';
+  }
+  touchPress(name) {
+    this.pressedSet.add(name);
+    this.touchButtons.add(name);
+    this.lastDevice = 'touch';
+  }
+  touchRelease(name) {
+    this.touchButtons.delete(name);
+  }
+  // Camera drag from touch (one finger on empty screen area).
+  touchLook(dx, dy) {
+    this.mouse.dx += dx;
+    this.mouse.dy += dy;
+    this.mouse.lastMove = performance.now();
+  }
+  touchZoom(d) {
+    this.mouse.wheel += d;
+  }
+
+  update() {
+    const ax = this.axes;
+    for (const k in ax) { ax[k].x = 0; ax[k].y = 0; }
+    this.held.clear();
+    if (!this.enabled) {
+      this.pressedSet.clear();
+      return;
+    }
+    for (const code of this.keys) {
+      const a = KEY_AXES[code];
+      if (a) ax[a[0]][a[1]] += a[2];
+      const b = KEY_BUTTONS[code];
+      if (b) this.held.add(b);
+    }
+    for (const k in ax) {
+      ax[k].x = Math.max(-1, Math.min(1, ax[k].x + this.touchAxes[k].x));
+      ax[k].y = Math.max(-1, Math.min(1, ax[k].y + this.touchAxes[k].y));
+    }
+    for (const b of this.touchButtons) this.held.add(b);
+    this._pollGamepad();
+  }
+
+  _pollGamepad() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let gp = null;
+    for (const p of pads) if (p && p.connected) { gp = p; break; }
+    if (!gp) return;
+    const dz = (v) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
+    const lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
+    const ax = this.axes;
+    if (lx || ly || rx || ry) this.lastDevice = 'gamepad';
+    ax.move.x = clamp1(ax.move.x + lx);
+    ax.move.y = clamp1(ax.move.y - ly);
+    ax.tool.x = clamp1(ax.tool.x + rx);
+    ax.tool.y = clamp1(ax.tool.y - ry);
+    const btn = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
+    const map = { 0: 'action', 3: 'interact', 2: 'mode', 1: 'camera', 9: 'pause', 8: 'map', 10: 'run', 11: 'horn' };
+    for (const i in map) {
+      const p = btn(+i);
+      if (p) {
+        this.held.add(map[i]);
+        if (!this.gamepadPrev[i]) { this.pressedSet.add(map[i]); this.lastDevice = 'gamepad'; }
+      }
+      this.gamepadPrev[i] = p;
+    }
+    // Bumpers = aux axis, triggers scale throttle on the move axis when sticks are idle.
+    if (btn(4)) ax.aux.x -= 1;
+    if (btn(5)) ax.aux.x += 1;
+    const rt = gp.buttons[7] ? gp.buttons[7].value : 0;
+    const lt = gp.buttons[6] ? gp.buttons[6].value : 0;
+    if (rt > 0.05 || lt > 0.05) ax.move.y = clamp1(ax.move.y + rt - lt);
+    // D-pad mirrors the tool axis.
+    if (btn(12)) ax.tool.y = 1;
+    if (btn(13)) ax.tool.y = -1;
+    if (btn(14)) ax.tool.x = -1;
+    if (btn(15)) ax.tool.x = 1;
+  }
+
+  axis(name) {
+    return this.axes[name];
+  }
+  down(name) {
+    return this.held.has(name);
+  }
+  pressed(name) {
+    return this.pressedSet.has(name);
+  }
+  consume(name) {
+    const had = this.pressedSet.has(name);
+    this.pressedSet.delete(name);
+    return had;
+  }
+  takeMouse() {
+    const m = { dx: this.mouse.dx, dy: this.mouse.dy, wheel: this.mouse.wheel };
+    this.mouse.dx = 0;
+    this.mouse.dy = 0;
+    this.mouse.wheel = 0;
+    return m;
+  }
+  endFrame() {
+    this.pressedSet.clear();
+  }
+
+  // Human readable label for a physical key code, respecting the keyboard layout when known.
+  keyLabel(code) {
+    const special = { Space: 'Space', Tab: 'Tab', ShiftLeft: 'Shift', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Enter: 'Enter' };
+    if (special[code]) return special[code];
+    if (this.layoutMap && this.layoutMap.get(code)) return this.layoutMap.get(code).toUpperCase();
+    if (code.startsWith('Key')) return code.slice(3);
+    if (code.startsWith('Digit')) return code.slice(5);
+    return code;
+  }
+}
+
+function clamp1(v) {
+  return v < -1 ? -1 : v > 1 ? 1 : v;
+}

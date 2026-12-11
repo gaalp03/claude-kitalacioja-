@@ -1,0 +1,415 @@
+// One building plot: the pit to dig, the slab to pour, the prefab elements to lift, the finished house.
+import * as THREE from 'three';
+import { DESIGNS, WALL_H, FLOOR_T } from './designs.js';
+import { buildElement } from './elements.js';
+import { mats } from '../world/materials.js';
+import { box, mesh, bake } from '../world/geo.js';
+import { MAT } from '../world/terrain.js';
+import { clamp, makeRng, angleDiff } from '../core/util.js';
+import * as P from '../world/props.js';
+import { lotHalf } from '../world/world.js';
+
+export const PHASE_TITLES = {
+  dig: 'Dig the foundation pit',
+  pour: 'Pour the foundation slab',
+  cure: 'Slab curing',
+  finish: 'Finishing touches',
+  done: 'Complete',
+};
+
+export class Plot {
+  constructor(game, def, index) {
+    this.game = game;
+    this.def = def;
+    this.index = index;
+    this.id = def.id;
+    this.design = DESIGNS[def.design];
+    this.state = 'locked';
+    this.phaseIndex = -1; // index into design phases while placing elements
+    this.phases = this.design.phases();
+    const T = game.world.terrain;
+    this.lotLevel = T.h0[T.idx(Math.round(T.gi(def.x)), Math.round(T.gi(def.z)))];
+    this.pitDepth = this.design.pitDepth;
+    this.slabTop = this.lotLevel + 0.15;
+    this.yaw = def.yaw;
+    this.cos = Math.cos(def.yaw);
+    this.sin = Math.sin(def.yaw);
+    const rot = Math.abs(this.sin) > 0.7;
+    const W = this.design.W, D = this.design.D;
+    this.pit = { hx: (rot ? D : W) / 2, hz: (rot ? W : D) / 2 };
+    this.lot = lotHalf(def);
+    this.pitVolume = W * D * this.pitDepth;
+    this.spoilTarget = Math.round(this.pitVolume * 0.5);
+    this.spoil = 0;
+    this.dug = 0;
+    this.poured = 0;
+    this.pourTarget = this.design.concrete;
+    this.wasted = 0;
+    this.group = new THREE.Group();
+    game.scene.add(this.group);
+    this.elements = [];
+    this.placedSupports = [];
+    this.cureTimer = 0;
+    this.finishTimer = 0;
+    this._tmp = new THREE.Vector3();
+  }
+
+  // building coordinates -> world
+  toWorld(lx, lz) {
+    return { x: this.def.x + lx * this.cos + lz * this.sin, z: this.def.z - lx * this.sin + lz * this.cos };
+  }
+  toLocal(wx, wz) {
+    const dx = wx - this.def.x, dz = wz - this.def.z;
+    return { x: dx * this.cos - dz * this.sin, z: dx * this.sin + dz * this.cos };
+  }
+  inPit(x, z, m = 0) {
+    return Math.abs(x - this.def.x) <= this.pit.hx + m && Math.abs(z - this.def.z) <= this.pit.hz + m;
+  }
+  inLot(x, z, m = 0) {
+    return Math.abs(x - this.def.x) <= this.lot.hx + m && Math.abs(z - this.def.z) <= this.lot.hz + m;
+  }
+
+  // ---------- dig phase ----------
+  measurePit() {
+    const T = this.game.world.terrain;
+    let sum = 0, n = 0;
+    const d = this.pitDepth;
+    T.forRect(this.def.x - this.pit.hx, this.def.z - this.pit.hz, this.def.x + this.pit.hx, this.def.z + this.pit.hz, (k) => {
+      sum += clamp((T.h0[k] - T.h[k]) / d, 0, 1);
+      n++;
+    });
+    this.dug = n ? sum / n : 0;
+    return this.dug;
+  }
+
+  setOverlay(on) {
+    const u = this.game.world.terrainMaterial.userData;
+    if (on) {
+      u.uPit.value.set(this.def.x - this.pit.hx, this.def.z - this.pit.hz, this.def.x + this.pit.hx, this.def.z + this.pit.hz);
+      u.uPitY.value = this.lotLevel - this.pitDepth;
+      u.uPitOn.value = 1;
+    } else u.uPitOn.value = 0;
+  }
+
+  startDig() {
+    this.state = 'dig';
+    this.setOverlay(true);
+    this.buildStringLines();
+  }
+
+  buildStringLines() {
+    // batter boards and string lines around the pit
+    const M = mats();
+    const T = this.game.world.terrain;
+    const g = new THREE.Group();
+    const m = 1.6;
+    const hx = this.pit.hx, hz = this.pit.hz, x = this.def.x, z = this.def.z;
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (const [sx, sz] of corners) {
+      for (const along of ['x', 'z']) {
+        const b = P.batterBoard();
+        const bx = x + sx * (hx + (along === 'x' ? 0 : m)), bz = z + sz * (hz + (along === 'z' ? 0 : m));
+        b.position.set(bx, T.h0[T.idx(Math.round(T.gi(bx)), Math.round(T.gi(bz)))], bz);
+        b.rotation.y = along === 'x' ? 0 : Math.PI / 2;
+        g.add(b);
+      }
+    }
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xff4fa0 });
+    const y = this.lotLevel + 0.86;
+    const seg = (x0, z0, x1, z1) => {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, len), lineMat);
+      l.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+      l.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+      g.add(l);
+    };
+    seg(x - hx - m, z - hz, x + hx + m, z - hz);
+    seg(x - hx - m, z + hz, x + hx + m, z + hz);
+    seg(x - hx, z - hz - m, x - hx, z + hz + m);
+    seg(x + hx, z - hz - m, x + hx, z + hz + m);
+    this.group.add(g);
+    this.strings = g;
+  }
+
+  // ---------- pour phase ----------
+  startPour() {
+    this.state = 'pour';
+    this.setOverlay(false);
+    if (this.strings) { this.group.remove(this.strings); this.strings = null; }
+    const T = this.game.world.terrain;
+    const floorY = this.lotLevel - this.pitDepth;
+    // the crew grades the pit floor flat and dumps the leftover in the corner
+    const x0 = this.def.x - this.pit.hx, x1 = this.def.x + this.pit.hx, z0 = this.def.z - this.pit.hz, z1 = this.def.z + this.pit.hz;
+    T.levelRect(x0 - 0.01, z0 - 0.01, x1 + 0.01, z1 + 0.01, (k) => {
+      T.h[k] = floorY;
+      T.mat[k] = MAT.GRAVEL;
+    });
+    this.floorY = floorY;
+    // formwork + rebar
+    const M = mats();
+    const g = new THREE.Group();
+    const hx = this.pit.hx, hz = this.pit.hz, H = this.slabTop - floorY + 0.12;
+    const board = (w, d, px, pz) => box(w, H, d, M.plywood, g, px, floorY + H / 2, pz);
+    board(hx * 2 + 0.1, 0.05, this.def.x, this.def.z - hz - 0.025);
+    board(hx * 2 + 0.1, 0.05, this.def.x, this.def.z + hz + 0.025);
+    board(0.05, hz * 2, this.def.x - hx - 0.025, this.def.z);
+    board(0.05, hz * 2, this.def.x + hx + 0.025, this.def.z);
+    for (let i = -hx; i <= hx + 0.01; i += 1.5) {
+      for (const s of [-1, 1]) box(0.06, H + 0.2, 0.06, M.wood, g, this.def.x + i, floorY + (H + 0.2) / 2, this.def.z + s * (hz + 0.09));
+    }
+    const rebar = new THREE.Group();
+    const ry = floorY + (this.slabTop - floorY) * 0.55;
+    for (let i = -hx + 0.25; i < hx; i += 0.4) box(0.025, 0.025, hz * 2 - 0.2, M.rebar, rebar, this.def.x + i, ry, this.def.z).castShadow = false;
+    for (let j = -hz + 0.25; j < hz; j += 0.4) box(hx * 2 - 0.2, 0.025, 0.025, M.rebar, rebar, this.def.x, ry + 0.03, this.def.z + j).castShadow = false;
+    bake(rebar);
+    g.add(rebar);
+    bake(g);
+    this.group.add(g);
+    this.formwork = g;
+    // the rising concrete
+    const cg = new THREE.BoxGeometry(hx * 2 - 0.02, 1, hz * 2 - 0.02);
+    cg.translate(0, 0.5, 0);
+    this.concrete = mesh(cg, M.concreteWet, this.group, this.def.x, floorY, this.def.z);
+    this.concrete.scale.y = 0.001;
+    this.concrete.visible = false;
+    this.game.dirt.receivers.add(this);
+  }
+
+  catchPacket(p) {
+    if (this.state !== 'pour' || p.mat !== 'concrete') return false;
+    if (!this.inPit(p.x, p.z, -0.05)) return false;
+    const surf = this.concreteSurface();
+    if (p.y > surf + 0.2) return false;
+    this.poured += p.vol;
+    this.game.onPoured?.(this, p.vol);
+    if (Math.random() < 0.3) this.game.dirt.puff(p.x, surf, p.z, 1, 0.9, [0.62, 0.62, 0.6], 0.25, 0.2);
+    return true;
+  }
+
+  concreteSurface() {
+    const f = clamp(this.poured / this.pourTarget, 0, 1);
+    return this.floorY + (this.slabTop - this.floorY) * f;
+  }
+
+  updatePour(dt) {
+    const f = clamp(this.poured / this.pourTarget, 0, 1);
+    if (this.concrete) {
+      this.concrete.visible = f > 0.002;
+      this.concrete.scale.y = Math.max(0.001, (this.slabTop - this.floorY) * f);
+    }
+  }
+
+  startCure() {
+    this.state = 'cure';
+    this.cureTimer = 0;
+    this.game.dirt.receivers.delete(this);
+  }
+
+  finishSlab() {
+    const M = mats();
+    if (this.formwork) { this.group.remove(this.formwork); this.formwork = null; }
+    if (this.concrete) this.concrete.material = M.concrete;
+    // the slab becomes solid ground
+    const T = this.game.world.terrain;
+    const x0 = this.def.x - this.pit.hx, x1 = this.def.x + this.pit.hx, z0 = this.def.z - this.pit.hz, z1 = this.def.z + this.pit.hz;
+    T.levelRect(x0 + 0.01, z0 + 0.01, x1 - 0.01, z1 - 0.01, (k) => {
+      T.h[k] = this.slabTop - 0.02;
+      T.floor[k] = this.slabTop - 0.02;
+      T.hard[k] = 1;
+      T.mat[k] = MAT.BASE;
+    });
+    // backfill a strip around the slab so machines can drive up to it
+    T.levelRect(x0 - 1.5, z0 - 1.5, x1 + 1.5, z1 + 1.5, (k, wx, wz) => {
+      if (this.inPit(wx, wz, -0.02)) return;
+      if (T.h[k] < T.h0[k] - 0.05) T.h[k] = T.h0[k];
+    });
+    this.slabSupport = { x: this.def.x, z: this.def.z, hx: this.pit.hx, hz: this.pit.hz, yaw: 0, top: this.slabTop };
+  }
+
+  // ---------- element phases ----------
+  startElements(phaseIndex) {
+    this.phaseIndex = phaseIndex;
+    const ph = this.phases[phaseIndex];
+    this.state = ph.id;
+    // delivery: elements appear on timber bearers at the laydown area beside the building
+    const W = this.design.W;
+    const n = ph.elements.length;
+    const rng = makeRng(this.index * 31 + phaseIndex);
+    const M = mats();
+    const lay = new THREE.Group();
+    this.group.add(lay);
+    this.laydown = lay;
+    const bx0 = -(W / 2 + 1.0), bx1 = -(this.def.lotW / 2 - 0.4);
+    const wallsN = ph.elements.filter((e) => e.kind === 'wall' || e.kind === 'wall2').length;
+    const spacing = Math.min(0.85, (bx0 - bx1 - 0.5) / Math.max(1, wallsN - 1));
+    let wi = 0, ri = 0;
+    ph.elements.forEach((e, i) => {
+      const built = buildElement(e, this.design);
+      const el = { e, built, state: 'laydown', obj: built.group, yaw: 0, pos: new THREE.Vector3(), placedPos: null };
+      // slot (target) in world space
+      const sw = this.toWorld(e.pos[0], e.pos[2]);
+      el.slot = { x: sw.x, z: sw.z, y: this.slabTop + e.pos[1], yaw: this.yaw + e.yaw };
+      // laydown spot beside the building, on timber bearers
+      const isRoof = e.kind === 'roof' || e.kind === 'floor';
+      let ld;
+      if (isRoof) {
+        ld = this.toWorld((bx0 + bx1) / 2 - 0.3, (ri % 2) * 0.25 - 0.12);
+        el.stack = ri++;
+      } else {
+        ld = this.toWorld(bx0 - 0.35 - wi * spacing, 0);
+        wi++;
+      }
+      const T = this.game.world.terrain;
+      const ground = T.heightAt(ld.x, ld.z);
+      el.pos.set(ld.x, ground + 0.16 + (isRoof ? el.stack * 0.62 + 0.3 : 0), ld.z);
+      el.yaw = this.yaw + Math.PI / 2 + (rng() - 0.5) * 0.02;
+      el.obj.position.copy(el.pos);
+      el.obj.rotation.y = el.yaw;
+      this.group.add(el.obj);
+      // timber bearers under the element
+      if (!isRoof || el.stack === 0) {
+        for (const s of [-1, 1]) {
+          const bh = isRoof ? 0.45 : 0.15;
+          const b = box(isRoof ? 2.4 : 0.6, bh, 0.16, M.wood, lay, 0, 0, 0);
+          const off = isRoof ? (e.W || 3) * 0.3 : (e.len || 3) * 0.3;
+          b.position.set(el.pos.x + Math.cos(el.yaw) * s * off, ground + bh / 2, el.pos.z - Math.sin(el.yaw) * s * off);
+          b.rotation.y = el.yaw;
+        }
+      }
+      // ghost at the slot
+      const ghost = el.obj.clone(true);
+      ghost.traverse((o) => {
+        if (o.isMesh) {
+          o.material = M.ghost;
+          o.castShadow = false;
+          o.receiveShadow = false;
+        }
+      });
+      ghost.position.set(el.slot.x, el.slot.y, el.slot.z);
+      ghost.rotation.y = el.slot.yaw;
+      ghost.visible = false;
+      this.group.add(ghost);
+      el.ghost = ghost;
+      this.elements.push(el);
+    });
+    const c = this.toWorld((bx0 + bx1) / 2, 0);
+    this.laydownCentre = c;
+    this.game.dirt.puff(c.x, this.lotLevel + 0.3, c.z, 8, 2.5, [0.6, 0.55, 0.48], 0.4, 0.5);
+  }
+
+  activeElements() {
+    const ph = this.phases[this.phaseIndex];
+    if (!ph) return [];
+    return this.elements.filter((el) => ph.elements.includes(el.e));
+  }
+
+  remaining() {
+    return this.activeElements().filter((el) => el.state !== 'placed').length;
+  }
+
+  // ground height under a point, counting the slab and placed elements
+  supportAt(x, z, exclude = null) {
+    const T = this.game.world.terrain;
+    let h = T.heightAt(x, z);
+    for (const s of this.placedSupports) {
+      if (s.el === exclude) continue;
+      const dx = x - s.x, dz = z - s.z;
+      const c = Math.cos(s.yaw), sn = Math.sin(s.yaw);
+      const lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+      if (Math.abs(lx) <= s.hx && Math.abs(lz) <= s.hz && s.top > h) h = s.top;
+    }
+    return h;
+  }
+
+  // Where would this element settle and does that match its slot?
+  checkSlot(el) {
+    const s = el.slot;
+    const dist = Math.hypot(el.pos.x - s.x, el.pos.z - s.z);
+    let dyaw = Math.abs(angleDiff(el.yaw, s.yaw));
+    if (el.e.kind === 'floor' || (el.e.roof === 'flat')) dyaw = Math.min(dyaw, Math.abs(Math.PI - dyaw));
+    const dy = Math.abs(el.pos.y - s.y);
+    return { dist, dyaw, dy, ok: dist < 0.7 && dyaw < 0.22 && dy < 0.45, perfect: dist < 0.22 && dyaw < 0.07 };
+  }
+
+  place(el, perfect) {
+    el.state = 'placed';
+    el.pos.set(el.slot.x, el.slot.y, el.slot.z);
+    el.yaw = el.slot.yaw;
+    el.obj.position.copy(el.pos);
+    el.obj.rotation.y = el.yaw;
+    el.ghost.visible = false;
+    el.perfect = perfect;
+    const b = el.built;
+    this.placedSupports.push({ el, x: el.slot.x, z: el.slot.z, hx: b.half[0], hz: b.half[1], yaw: el.slot.yaw, top: el.slot.y + b.top });
+  }
+
+  // ---------- finishing ----------
+  startFinish() {
+    this.state = 'finish';
+    this.finishTimer = 0;
+    this.finishSteps = 0;
+    if (this.laydown) { this.group.remove(this.laydown); this.laydown = null; }
+  }
+
+  updateFinish(dt) {
+    this.finishTimer += dt;
+    const T = this.game.world.terrain;
+    if (this.finishSteps === 0 && this.finishTimer > 0.5) {
+      this.finishSteps = 1;
+      // landscaping: lot back to grass, a path to the door, garden bits
+      T.levelRect(this.def.x - this.lot.hx, this.def.z - this.lot.hz, this.def.x + this.lot.hx, this.def.z + this.lot.hz, (k, wx, wz) => {
+        if (this.inPit(wx, wz, 0.02)) return;
+        T.h[k] = T.h0[k];
+        T.mat[k] = MAT.GRASS;
+      });
+      this.addGarden();
+      this.game.dirt.puff(this.def.x, this.slabTop + 1, this.def.z, 14, 3.5, [0.85, 0.85, 0.8], 0.35, 0.8);
+    }
+    return this.finishTimer > 2.2;
+  }
+
+  addGarden() {
+    const M = mats();
+    const g = new THREE.Group();
+    const rng = makeRng(this.index * 7 + 3);
+    const T = this.game.world.terrain;
+    const D = this.design.D;
+    // paved path from the front door to the driveway
+    for (let z = D / 2 + 0.4; z < this.lot.hz + (Math.abs(this.sin) > 0.7 ? this.lot.hx - this.lot.hz : 0) + 0.3; z += 0.62) {
+      const p = this.toWorld(0, z);
+      const slab = box(1.1, 0.06, 0.55, M.concrete, g, p.x, T.heightAt(p.x, p.z) + 0.03, p.z);
+      slab.rotation.y = this.yaw;
+    }
+    // hedges and shrubs along the lot edges
+    const hedgeMat = M.leafDark;
+    for (let i = 0; i < 14; i++) {
+      const side = rng() < 0.5 ? -1 : 1;
+      const lz = (rng() - 0.5) * (this.design.D + 4);
+      const lx = side * (this.design.W / 2 + 1.5 + rng() * 2);
+      const w = this.toWorld(lx, lz);
+      const s = 0.5 + rng() * 0.5;
+      const bush = mesh(new THREE.IcosahedronGeometry(s, 1), rng() < 0.5 ? M.leaf : hedgeMat, g, w.x, T.heightAt(w.x, w.z) + s * 0.6, w.z);
+      bush.scale.y = 0.8;
+    }
+    // mailbox
+    const mb = this.toWorld(1.2, this.design.D / 2 + 4.5);
+    box(0.08, 1.0, 0.08, M.steelDark, g, mb.x, T.heightAt(mb.x, mb.z) + 0.5, mb.z);
+    box(0.25, 0.22, 0.4, M.paintRed, g, mb.x, T.heightAt(mb.x, mb.z) + 1.05, mb.z).rotation.y = this.yaw;
+    bake(g);
+    this.group.add(g);
+    this.garden = g;
+    // a soft lamp glow by the door
+  }
+
+  // ---------- persistence ----------
+  serialize() {
+    return {
+      st: this.state,
+      ph: this.phaseIndex,
+      sp: +this.spoil.toFixed(2),
+      po: +this.poured.toFixed(2),
+      el: this.elements.map((el) => (el.state === 'placed' ? 1 : 0)),
+      pf: this.elements.map((el) => (el.perfect ? 1 : 0)),
+    };
+  }
+}

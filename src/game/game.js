@@ -1,0 +1,512 @@
+// The game: owns the renderer, the world, the machines, the jobs and the main loop.
+import * as THREE from 'three';
+import { Input } from '../core/input.js';
+import { CameraRig } from '../core/camera.js';
+import { AudioSystem } from '../core/audio.js';
+import { Sdk } from '../core/sdk.js';
+import { SaveSystem } from '../core/save.js';
+import { World } from '../world/world.js';
+import { Sky } from '../world/sky.js';
+import { initMaterials, mats } from '../world/materials.js';
+import { Player } from './player.js';
+import { DirtSystem } from './dirt.js';
+import { Jobs } from './jobs.js';
+import { Tutorial } from './tutorial.js';
+import { Excavator } from '../vehicles/excavator.js';
+import { DumpTruck } from '../vehicles/truck.js';
+import { Mixer } from '../vehicles/mixer.js';
+import { Crane } from '../vehicles/crane.js';
+import { Hud } from '../ui/hud.js';
+import { Menus, UPGRADES, PAINTS } from '../ui/menus.js';
+import { TouchControls } from '../ui/touch.js';
+import * as L from '../world/layout.js';
+
+const DEFAULT_SETTINGS = { master: 0.85, sfx: 1, music: 0.45, quality: 'high', scheme: 'simple', hints: true, follow: true };
+
+function bootProgress(p, msg) {
+  const f = document.getElementById('boot-fill');
+  if (f) f.style.width = Math.round(p * 100) + '%';
+  const m = document.getElementById('boot-msg');
+  if (m && msg) m.textContent = msg;
+}
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+
+export class Game {
+  constructor(container) {
+    this.container = container;
+    this.vehicles = [];
+    this.active = null; // machine being driven, or null when on foot
+    this.time = 0;
+    this.playTime = 0;
+    this.paused = false;
+    this.debug = /[?&]dev=1/.test(location.search);
+    this.settings = { ...DEFAULT_SETTINGS };
+    this.upgrades = {};
+    this.paint = 'yellow';
+    this.ownedPaints = ['yellow'];
+    this.fps = 60;
+    this.fpsAcc = 0;
+    this.fpsN = 0;
+    this.lowFpsTime = 0;
+  }
+
+  async boot() {
+    this.sdk = new Sdk();
+    bootProgress(0.05, 'Connecting…');
+    await this.sdk.init(2500);
+    this.sdk.loadingStart();
+    this.save = new SaveSystem(this);
+    const savedSettings = this.save.loadSettings();
+    if (savedSettings) Object.assign(this.settings, savedSettings);
+    // device: trust the platform's device detection, fall back to media queries
+    const dt = this.sdk.deviceType();
+    this.touch = dt ? dt !== 'desktop' : window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(hover: hover)').matches;
+    if (/[?&]touch=1/.test(location.search)) this.touch = true;
+    if (!savedSettings && this.touch) this.settings.quality = 'low';
+
+    bootProgress(0.12, 'Pouring the foundations…');
+    await nextFrame();
+    const renderer = new THREE.WebGLRenderer({ antialias: !this.touch, powerPreference: 'high-performance', stencil: false });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.container.appendChild(renderer.domElement);
+    this.renderer = renderer;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 1800);
+    this.input = new Input(renderer.domElement);
+    this.audio = new AudioSystem();
+    this.audio.settings.master = this.settings.master;
+    this.audio.settings.sfx = this.settings.sfx;
+    this.audio.settings.music = this.settings.music;
+    this.audio.sdkMuted = this.sdk.muteAudio;
+    this.sdk.onSettings((s) => {
+      this.audio.sdkMuted = !!(s && s.muteAudio);
+      this.audio.applyVolumes();
+    });
+    initMaterials();
+    this.sky = new Sky(this.scene, renderer);
+    bootProgress(0.25, 'Shaping the valley…');
+    await nextFrame();
+    this.world = new World(this.scene);
+    this.world.build(renderer);
+    bootProgress(0.6, 'Parking the machines…');
+    await nextFrame();
+    this.dirt = new DirtSystem(this);
+    this.rig = new CameraRig(this.camera, this.world.terrain);
+    this.player = new Player(this);
+    this.excavator = new Excavator(this);
+    this.truck = new DumpTruck(this);
+    this.mixer = new Mixer(this);
+    this.crane = new Crane(this);
+    this.vehicles.push(this.excavator, this.truck, this.mixer, this.crane);
+    const S = L.SPAWNS;
+    this.excavator.place(S.excavator.x, S.excavator.z, S.excavator.yaw);
+    this.truck.place(S.truck.x, S.truck.z, S.truck.yaw);
+    this.mixer.place(S.mixer.x, S.mixer.z, S.mixer.yaw);
+    this.crane.place(S.crane.x, S.crane.z, S.crane.yaw);
+    this.player.setPosition(S.player.x, S.player.z, S.player.yaw);
+    this.rig.setOrbitBehind(S.player.yaw, 7.5);
+    bootProgress(0.8, 'Reading the plans…');
+    await nextFrame();
+    this.jobs = new Jobs(this);
+    this.tutorial = new Tutorial(this);
+    // restore progress
+    const data = this.save.load();
+    if (data) this.restore(data);
+    else this.jobs.start();
+    this.applyUpgrades();
+    this.applyPaint(this.paint);
+    // UI
+    this.hud = new Hud(this);
+    this.menus = new Menus(this);
+    this.touchUi = new TouchControls(this);
+    this.touchUi.show(this.touch);
+    this.applyQuality(this.settings.quality);
+    this.excavator.controlScheme = this.settings.scheme === 'pro' ? 'pro' : 'simple';
+    this.bindGlobalEvents();
+    this.onResize();
+    bootProgress(1, 'Ready!');
+    // warm up shaders with one render before showing
+    this.renderer.render(this.scene, this.camera);
+    this.last = performance.now();
+    this.renderer.setAnimationLoop((t) => this.frame(t));
+    this.ready = true;
+    const boot = document.getElementById('boot');
+    if (boot) boot.classList.add('hide');
+    this.sdk.loadingStop();
+    this.sdk.gameplayStart();
+    if (!data) this.hud.banner('Hardhat Valley', 'Your first job: the ' + this.jobs.plot.def.name + '. Hop in the excavator!', 5);
+    else this.hud.banner('Welcome back', this.jobs.objectives().title, 3.5);
+  }
+
+  bindGlobalEvents() {
+    window.addEventListener('resize', () => this.onResize());
+    const unlock = () => this.audio.unlock();
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    document.addEventListener('touchend', unlock);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.audio.suspend();
+        this.save.write();
+        if (!this.menus.open && !this.sdk.adRunning) this.menus.openPause();
+      } else if (!this.sdk.adRunning) this.audio.resume();
+    });
+    window.addEventListener('pagehide', () => this.save.write());
+  }
+
+  onResize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    this.renderer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.dirt.setScale(h * this.renderer.getPixelRatio());
+  }
+
+  // ---------- settings / quality ----------
+  setSetting(key, value) {
+    this.settings[key] = value;
+    if (key === 'master' || key === 'sfx' || key === 'music') {
+      this.audio.settings[key] = value;
+      this.audio.applyVolumes();
+      if (key === 'music' && value > 0 && !this.audio.musicStarted) this.audio.startMusic();
+    }
+    if (key === 'quality') this.applyQuality(value);
+    if (key === 'scheme') this.excavator.controlScheme = value === 'pro' ? 'pro' : 'simple';
+    this.save.saveSettings(this.settings);
+  }
+
+  applyQuality(q) {
+    const dpr = window.devicePixelRatio || 1;
+    const pr = q === 'low' ? Math.min(dpr, 1) : q === 'medium' ? Math.min(dpr, 1.5) : Math.min(dpr, 2);
+    this.renderer.setPixelRatio(pr);
+    this.sky.setQuality(q);
+    this.camera.far = q === 'low' ? 700 : 1800;
+    this.camera.updateProjectionMatrix();
+    this.onResize();
+  }
+
+  // ---------- upgrades & paint ----------
+  buyUpgrade(id) {
+    const u = UPGRADES.find((x) => x.id === id);
+    const lv = this.upgrades[id] || 0;
+    if (!u || lv >= u.prices.length) return false;
+    const price = u.prices[lv];
+    if (this.jobs.money < price) return false;
+    this.jobs.money -= price;
+    this.upgrades[id] = lv + 1;
+    this.applyUpgrades();
+    this.audio.play('cashBig');
+    this.hud.toast(u.title, 'Upgrade installed');
+    this.save.mark(true);
+    return true;
+  }
+
+  buyPaint(id) {
+    const p = PAINTS.find((x) => x.id === id);
+    if (!p) return false;
+    if (!this.ownedPaints.includes(id)) {
+      if (this.jobs.money < p.price) return false;
+      this.jobs.money -= p.price;
+      this.ownedPaints.push(id);
+      this.audio.play('cashBig');
+    }
+    this.applyPaint(id);
+    this.save.mark(true);
+    return true;
+  }
+
+  applyPaint(id) {
+    const p = PAINTS.find((x) => x.id === id) || PAINTS[0];
+    this.paint = p.id;
+    mats().paintYellow.color.setHex(p.color);
+  }
+
+  applyUpgrades() {
+    const u = this.upgrades;
+    this.excavator.capacity = 1.0 + 0.35 * (u.bucket || 0);
+    this.excavator.speedBoost = 1 + 0.25 * (u.hydraulics || 0);
+    this.truck.capacity = 10 + 3 * (u.body || 0);
+    this.truck.engineBoost = 1 + 0.2 * (u.engine || 0);
+    this.mixer.engineBoost = 1 + 0.2 * (u.engine || 0);
+    this.mixer.capacity = 8 + 2 * (u.drum || 0);
+    this.crane.winchBoost = 1 + 0.35 * (u.winch || 0);
+    this.crane.boomBoost = 6 * (u.boom || 0);
+  }
+
+  // ---------- machines ----------
+  collideWithVehicles(pos, r, self) {
+    let hit = false;
+    for (const v of this.vehicles) {
+      if (v === self || !v.collideCircle) continue;
+      if (v.collideCircle(pos, r)) hit = true;
+    }
+    return hit;
+  }
+
+  nearestVehicle(maxDist = 4.5) {
+    let best = null, bd = maxDist;
+    for (const v of this.vehicles) {
+      const d = v.doorWorld();
+      const dist = Math.hypot(d.x - this.player.pos.x, d.z - this.player.pos.z);
+      const centre = Math.hypot(v.pos.x - this.player.pos.x, v.pos.z - this.player.pos.z) - v.boundR * 0.6;
+      const e = Math.min(dist, centre);
+      if (e < bd) { bd = e; best = v; }
+    }
+    return best;
+  }
+
+  enterVehicle(v) {
+    this.active = v;
+    v.enter();
+    this.player.setVisible(false);
+    this.rig.setOrbitBehind(v.heading, v.camDist);
+    this.rig.snap();
+    if (this.rig.mode === 'hook' && v.type !== 'crane') this.rig.mode = 'orbit';
+    this.audio.play('door', { pos: v.pos, volume: 0.6 });
+    this.tutorial?.onEnter(v);
+  }
+
+  exitVehicle(force = false) {
+    const v = this.active;
+    if (!v) return;
+    if (!force && Math.abs(v.speed) > 3) return;
+    v.exit();
+    this.active = null;
+    const d = v.doorWorld();
+    const p = new THREE.Vector3(d.x, 0, d.z);
+    this.world.collide(p, 0.4);
+    this.collideWithVehicles(p, 0.4, null);
+    this.player.setPosition(p.x, p.z, v.heading + Math.PI / 2);
+    this.player.setVisible(true);
+    this.rig.mode = 'orbit';
+    this.rig.distTarget = 7.5;
+    this.audio.play('door', { pos: v.pos, volume: 0.6 });
+  }
+
+  // Jump straight into a machine (with a quick fade).
+  callMachine(v) {
+    if (this.active === v || this.switching) return;
+    this.switching = true;
+    this.hud.fade(true);
+    setTimeout(() => {
+      if (this.active) this.exitVehicle(true);
+      const d = v.doorWorld();
+      this.player.setPosition(d.x, d.z, v.heading);
+      this.enterVehicle(v);
+      this.rig.snap();
+      this.hud.fade(false);
+      this.switching = false;
+    }, 280);
+  }
+
+  // Ground height including slabs and placed building elements (for aiming aids).
+  groundAt(x, z) {
+    const p = this.jobs?.plotNear(x, z);
+    return p ? p.supportAt(x, z) : this.world.terrain.heightAt(x, z);
+  }
+
+  onConcrete(x, z) {
+    const p = this.jobs?.plotNear(x, z);
+    return !!(p && p.slabSupport && p.inPit(x, z));
+  }
+
+  // ---------- events from systems ----------
+  onDeposit(x, z, vol, mat) { this.jobs.onDeposit(x, z, vol, mat); }
+  onDug(vol) { this.jobs.onDug(vol); }
+  onPoured(plot, vol) { this.jobs.onPoured(plot, vol); }
+  onConcreteWasted(vol) { this.jobs.onConcreteWasted(vol); }
+  onMixerLoading(m, dt) {
+    if (Math.random() < dt * 8) {
+      const hp = m.hopperWorld();
+      this.dirt.puff(hp.x, m.pos.y + 3.8, hp.z, 1, 0.9, [0.7, 0.7, 0.68], 0.35, -0.5);
+    }
+  }
+  hint(text) { this.hud?.hint(text); }
+
+  onPlotComplete(plot, pay) {
+    this.sdk.happytime();
+    this.audio.play('fanfare');
+    setTimeout(() => this.audio.play('confetti'), 250);
+    this.confetti(plot);
+    this.hud.banner('Handed over!', plot.def.name + ' is finished.', 3);
+    setTimeout(() => {
+      if (this.active && Math.abs(this.active.speed) > 1) this.active.speed = 0;
+      this.menus.openResult(plot, pay);
+    }, 2200);
+  }
+
+  confetti(plot) {
+    const cols = [[1, 0.8, 0.1], [0.3, 0.8, 1], [1, 0.4, 0.4], [0.5, 1, 0.5]];
+    for (let i = 0; i < 40; i++) {
+      const c = cols[i % cols.length];
+      this.dirt.puff(plot.def.x + (Math.random() - 0.5) * 8, plot.slabTop + 4 + Math.random() * 3, plot.def.z + (Math.random() - 0.5) * 8, 1, 0.5, c, 0.9, -0.4);
+    }
+  }
+
+  focusNextPlot() {
+    const p = this.jobs.plot;
+    if (!p) {
+      this.hud.banner('Valley complete!', 'Every plot is built. Keep exploring - more contracts are coming soon.', 6);
+      return;
+    }
+    this.hud.banner('New contract', p.def.name + ' - plot ' + p.id + '. Dig the pit!', 5);
+  }
+
+  // ---------- ads ----------
+  async showMidgameAd() {
+    if (!this.sdk.active) return;
+    await this.sdk.requestAd('midgame', {
+      start: () => { this.audio.adMuted = true; this.audio.applyVolumes(); this.setPaused(true, true); },
+      end: () => { this.audio.adMuted = false; this.audio.applyVolumes(); this.setPaused(false, true); },
+    });
+  }
+
+  async showRewardedAd() {
+    if (!this.sdk.active) return false;
+    return this.sdk.requestAd('rewarded', {
+      start: () => { this.audio.adMuted = true; this.audio.applyVolumes(); },
+      end: () => { this.audio.adMuted = false; this.audio.applyVolumes(); },
+    });
+  }
+
+  setPaused(p, forAd = false) {
+    if (forAd) this.adPaused = p;
+    this.paused = p || !!this.adPaused || !!(this.menus && this.menus.open);
+    if (this.paused) this.sdk.gameplayStop();
+    else this.sdk.gameplayStart();
+  }
+
+  resetProgress() {
+    this.save.clear();
+    this.save.write = () => {};
+    location.reload();
+  }
+
+  // ---------- save / restore ----------
+  restore(data) {
+    try {
+      this.upgrades = data.upgrades || {};
+      this.paint = data.paint || 'yellow';
+      this.ownedPaints = data.ownedPaints || ['yellow', this.paint];
+      this.playTime = data.playTime || 0;
+      this.world.terrain.deserialize(data.terrain);
+      this.jobs.restore(data.jobs);
+      for (const v of this.vehicles) if (data.machines && data.machines[v.type]) v.restore(data.machines[v.type]);
+      if (data.player) this.player.setPosition(data.player.x, data.player.z, 0);
+      if (data.tutorial) this.tutorial.restore(data.tutorial);
+    } catch (e) {
+      console.warn('restore failed', e);
+    }
+  }
+
+  // ---------- loop ----------
+  frame(t) {
+    let dt = Math.min(0.1, Math.max(0, (t - this.last) / 1000));
+    this.last = t;
+    if (this.debugFixedDt) dt = this.debugFixedDt;
+    this.trackFps(dt);
+    this.input.update();
+    if (!this.paused) this.handleGlobalInput();
+    else if (this.input.pressed('pause') && this.menus.open && this.menus.open !== 'result') this.menus.close();
+    const steps = Math.max(1, Math.ceil(dt / (1 / 60) - 0.01));
+    const h = dt / steps;
+    if (!this.paused && dt > 0) {
+      for (let i = 0; i < steps; i++) this.step(h);
+      this.playTime += dt;
+      this.jobs.update(dt);
+      this.tutorial.update(dt);
+      this.save.update(dt);
+    }
+    const mouse = this.input.takeMouse();
+    const focus = this.focusInfo();
+    if (!this.debugCam) this.rig.update(dt, this.paused ? { dx: 0, dy: 0, wheel: 0 } : mouse, focus, t);
+    this.sky.update(dt, this.debugFocus || focus.pos, this.camera);
+    this.world.terrain.flush(10);
+    this.audio.update(this.camera);
+    if (this.audio.ready) for (const v of this.vehicles) this.audio.updateMachine(v, v === this.active, this.rig.mode !== 'orbit');
+    this.hud.update(dt);
+    if (this.touch) this.touchUi.update();
+    this.renderer.render(this.scene, this.camera);
+    this.input.endFrame();
+  }
+
+  trackFps(dt) {
+    if (dt <= 0) return;
+    this.fpsAcc += dt;
+    this.fpsN++;
+    if (this.fpsAcc > 1) {
+      this.fps = this.fpsN / this.fpsAcc;
+      this.fpsAcc = 0;
+      this.fpsN = 0;
+      // drop quality once if the machine struggles
+      if (this.fps < 32 && !this.paused) this.lowFpsTime++;
+      else this.lowFpsTime = Math.max(0, this.lowFpsTime - 1);
+      if (this.lowFpsTime > 6 && this.settings.quality !== 'low' && !this.autoDropped && !this.debug) {
+        this.autoDropped = true;
+        this.setSetting('quality', this.settings.quality === 'high' ? 'medium' : 'low');
+      }
+    }
+  }
+
+  handleGlobalInput() {
+    const inp = this.input;
+    if (inp.pressed('pause')) { this.menus.openPause(); return; }
+    if (inp.pressed('help')) { this.menus.openHelp(); return; }
+    if (inp.pressed('shop')) { this.menus.openShop(); return; }
+    if (inp.pressed('interact')) {
+      if (this.active) this.exitVehicle();
+      else {
+        const v = this.nearestVehicle();
+        if (v) this.enterVehicle(v);
+      }
+    }
+    for (let i = 0; i < this.vehicles.length; i++) if (inp.pressed('v' + (i + 1))) this.callMachine(this.vehicles[i]);
+    if (inp.pressed('camera') && this.active) {
+      const modes = this.active.type === 'crane' ? ['orbit', 'cab', 'hook'] : ['orbit', 'cab'];
+      const i = modes.indexOf(this.rig.mode);
+      this.rig.mode = modes[(i + 1) % modes.length];
+      this.rig.snap();
+    }
+    if (inp.pressed('horn') && this.active) this.audio.play('horn', { pos: this.active.pos, volume: 0.9, vary: false });
+  }
+
+  step(dt) {
+    this.time += dt;
+    if (!this.active) this.player.update(dt, this.input, this.rig.yaw);
+    for (const v of this.vehicles) v.update(dt, v === this.active ? this.input : null);
+    this.dirt.update(dt);
+  }
+
+  focusInfo() {
+    if (this.active) {
+      const f = this.active.focus();
+      if (!this.settings.follow) f.follow = false;
+      return f;
+    }
+    return { pos: this.player.pos, heading: this.player.heading, speed: this.player.speed, height: 1.5, follow: false };
+  }
+
+  // ---------- dev helpers ----------
+  debugStep(seconds, dt = 1 / 60) {
+    const n = Math.round(seconds / dt);
+    for (let i = 0; i < n; i++) {
+      this.input.update();
+      this.handleGlobalInput();
+      this.step(dt);
+      this.jobs.update(dt);
+      this.input.endFrame();
+    }
+    this.world.terrain.flush(1000);
+  }
+
+  debugView(px, py, pz, tx, ty, tz) {
+    this.debugCam = true;
+    this.debugFocus = new THREE.Vector3(tx, ty, tz);
+    this.camera.position.set(px, py, pz);
+    this.camera.lookAt(tx, ty, tz);
+  }
+}

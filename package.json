@@ -1,0 +1,22 @@
+{
+  "name": "hardhat-valley",
+  "version": "1.0.0",
+  "description": "Hardhat Valley - a 3D construction simulator for the browser: dig, haul, pour and lift your way from an empty plot to a finished house.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "watch": "node tools/build.mjs --watch",
+    "serve": "node tools/serve.mjs",
+    "release": "node tools/build.mjs && node tools/release.mjs",
+    "test": "node tools/test-unit.mjs",
+    "smoke": "node tools/smoke.mjs"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  }
+}

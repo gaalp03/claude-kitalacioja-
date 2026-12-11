@@ -1,0 +1,591 @@
+// Crawler excavator: tracks, a 360° swinging house, boom / stick / bucket with hydraulics,
+// and a bucket that really digs into the height field.
+import * as THREE from 'three';
+import { Vehicle } from './vehicle.js';
+import { mats } from '../world/materials.js';
+import { box, rbox, cyl, cylX, cylZ, mesh, profileX, Ram, bake, keep } from '../world/geo.js';
+import { decalTexture } from '../world/textures.js';
+import { clamp, damp, approach } from '../core/util.js';
+import { MAT } from '../world/terrain.js';
+
+const L1 = 5.2; // boom pivot -> stick pivot
+const L2 = 2.7; // stick pivot -> bucket pivot
+const LB = 1.3; // bucket pivot -> teeth
+const PIVOT = new THREE.Vector3(-0.2, 0.62, 0.95); // boom foot in house coordinates
+const HOUSE_Y = 1.0;
+const LIM = { boom: [-0.7, 1.05], stick: [0.42, 2.62], bucket: [-0.95, 2.7] };
+
+// Bucket shell spheres in bucket coordinates (the volume that carves the ground).
+const SHELL = [];
+for (const x of [-0.36, 0, 0.36]) {
+  for (const [z, y, r] of [[0.42, 0.28, 0.3], [0.82, 0.3, 0.3], [1.14, 0.12, 0.26]]) SHELL.push({ p: new THREE.Vector3(x, y, z), r });
+}
+
+export class Excavator extends Vehicle {
+  constructor(game) {
+    super(game, {
+      type: 'excavator',
+      name: 'Excavator',
+      colliders: [{ x: 0.85, z: 1.35, r: 0.95 }, { x: -0.85, z: 1.35, r: 0.95 }, { x: 0.85, z: -1.35, r: 0.95 }, { x: -0.85, z: -1.35, r: 0.95 }],
+      contacts: (() => {
+        const c = [];
+        for (const x of [1.15, -1.15]) for (const z of [-1.7, -0.85, 0, 0.85, 1.7]) c.push({ x, z });
+        return c;
+      })(),
+      drive: { climb: 0.8 },
+      door: new THREE.Vector3(2.2, 0, 0.6),
+      camHeight: 3.0,
+      camDist: 13,
+      boundR: 3.5,
+    });
+    this.springK = 220;
+    this.springC = 30;
+    this.swing = 0;
+    this.boomElev = 0.4;
+    this.stickAng = 2.2;
+    this.bucketAng = 2.2;
+    this.vel = { swing: 0, boom: 0, stick: 0, bucket: 0, r: 0, y: 0, phi: 0 };
+    this.mode = 'drive';
+    this.controlScheme = 'simple';
+    this.fill = 0;
+    this.fillMat = MAT.DIRT;
+    this.capacity = 1.0;
+    this.prevWant = 0;
+    this.prevHard = 0;
+    this.resist = 0;
+    this.spillAcc = 0;
+    this.digRate = 0;
+    this.spillRate = 0;
+    this.trackOffL = 0;
+    this.trackOffR = 0;
+    this.hydraulicDemand = 0;
+    this.lastTeeth = new THREE.Vector3();
+    this.mouth = new THREE.Vector3();
+    this.target = { r: 0, y: 0, phi: 0 };
+    this._spheres = SHELL.map((s) => ({ x: 0, y: 0, z: 0, r: s.r }));
+    this._v = new THREE.Vector3();
+    this._carve = { removed: 0 };
+    this.build();
+    this.applyArm();
+  }
+
+  build() {
+    const M = mats();
+    const paint = M.paintYellow;
+    const b = this.body;
+    // ---------- undercarriage ----------
+    const under = new THREE.Group();
+    b.add(under);
+    for (const s of [1, -1]) {
+      const x = s * 1.15;
+      box(0.42, 0.42, 3.1, M.steelDark, under, x, 0.44, 0);
+      box(0.2, 0.3, 2.6, M.steelDark, under, x - s * 0.25, 0.5, 0);
+      cylX(0.37, 0.46, 18, M.steelDark, under, x, 0.445, -1.72); // sprocket
+      cylX(0.37, 0.46, 18, M.steelDark, under, x, 0.445, 1.72); // idler
+      for (let i = 0; i < 5; i++) cylX(0.11, 0.4, 10, M.steel, under, x, 0.19, -1.15 + i * 0.575);
+      for (const z of [-0.6, 0.6]) cylX(0.09, 0.3, 8, M.steel, under, x, 0.72, z);
+      // sprocket teeth hub
+      cylX(0.18, 0.5, 8, M.steelWorn, under, x, 0.445, -1.72);
+    }
+    box(1.5, 0.45, 2.1, M.steelDark, under, 0, 0.62, 0);
+    cyl(0.95, 0.95, 0.14, 24, M.steelDark, under, 0, 0.92, 0);
+    // dozer blade on the front
+    box(2.6, 0.55, 0.12, paint, under, 0, 0.35, 2.38);
+    box(2.5, 0.08, 0.14, M.steelWorn, under, 0, 0.08, 2.4);
+    for (const s of [1, -1]) {
+      const arm = box(0.12, 0.12, 0.7, paint, under, s * 0.7, 0.42, 2.05);
+      arm.rotation.x = 0.15;
+    }
+    bake(under);
+    // track shoes (instanced, animated along the loop)
+    const shoeG = new THREE.BoxGeometry(0.6, 0.06, 0.19);
+    const grouser = new THREE.BoxGeometry(0.6, 0.05, 0.035);
+    grouser.translate(0, -0.05, 0);
+    const shoe = mergeTwo(shoeG, grouser);
+    this.trackLen = 2 * 3.44 + 2 * Math.PI * 0.395;
+    this.shoeCount = Math.round(this.trackLen / 0.205);
+    this.shoes = [];
+    for (const s of [1, -1]) {
+      const im = new THREE.InstancedMesh(shoe, M.steelWorn, this.shoeCount);
+      im.castShadow = true;
+      im.receiveShadow = true;
+      im.position.x = s * 1.15;
+      im.frustumCulled = false;
+      b.add(im);
+      this.shoes.push(im);
+    }
+    this._layTracks();
+    // ---------- house ----------
+    const house = new THREE.Group();
+    house.position.y = HOUSE_Y;
+    b.add(house);
+    this.house = house;
+    const shell = new THREE.Group();
+    house.add(shell);
+    box(2.5, 0.24, 3.75, M.steelDark, shell, 0, 0.12, -0.35);
+    rbox(2.5, 0.95, 0.85, 0.2, paint, shell, 0, 0.7, -2.02);
+    const stripe = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.32), M.hazard);
+    stripe.position.set(0, 0.62, -2.455);
+    stripe.rotation.y = Math.PI;
+    shell.add(stripe);
+    rbox(1.45, 0.78, 1.95, 0.12, paint, shell, -0.5, 0.62, -0.9);
+    for (let i = 0; i < 5; i++) box(0.9, 0.02, 0.06, M.black, shell, -0.5, 1.02, -1.5 + i * 0.22).castShadow = false;
+    rbox(0.95, 0.68, 1.15, 0.1, paint, shell, -0.74, 0.56, 0.82);
+    cyl(0.07, 0.07, 0.6, 10, M.black, shell, -0.95, 1.3, -0.55);
+    cyl(0.09, 0.09, 0.08, 10, M.steel, shell, -0.95, 1.6, -0.55);
+    // brand decal on the counterweight sides
+    const decal = new THREE.MeshStandardMaterial({ map: decalTexture('HV 220', { color: '#1b1b1b' }), transparent: true, roughness: 0.5 });
+    for (const s of [1, -1]) {
+      const d = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), decal);
+      d.position.set(s * 1.26, 0.82, -1.25);
+      d.rotation.y = s * Math.PI / 2;
+      shell.add(d);
+    }
+    // cab
+    const cab = new THREE.Group();
+    cab.position.set(0.72, 0.24, 0.55);
+    shell.add(cab);
+    box(0.98, 1.62, 1.48, M.glassDark, cab, 0, 0.83, 0);
+    const posts = [[0.47, 0.72], [-0.47, 0.72], [0.47, -0.72], [-0.47, -0.72]];
+    for (const [x, z] of posts) box(0.07, 1.64, 0.07, paint, cab, x, 0.83, z);
+    rbox(1.04, 0.12, 1.56, 0.04, paint, cab, 0, 1.68, -0.02);
+    box(1.0, 0.36, 1.5, paint, cab, 0, 0.18, 0);
+    box(0.07, 0.07, 1.46, paint, cab, 0.47, 1.0, 0);
+    // door handle + steps
+    box(0.02, 0.05, 0.2, M.steel, cab, 0.5, 0.95, 0.2);
+    box(0.3, 0.05, 0.25, M.steel, shell, 1.32, 0.05, 0.6);
+    // seat and operator seat camera anchor
+    box(0.5, 0.12, 0.5, M.seat, cab, 0, 0.5, -0.2);
+    box(0.5, 0.6, 0.12, M.seat, cab, 0, 0.82, -0.45);
+    // handrails
+    for (const z of [-1.7, -0.2]) cyl(0.025, 0.025, 0.45, 6, M.steel, shell, -0.4, 1.25, z);
+    const rail = cylZ(0.025, 1.5, 6, M.steel, shell, -0.4, 1.47, -0.95);
+    rail.castShadow = false;
+    // beacon on the cab roof
+    this.beaconMesh = cyl(0.09, 0.11, 0.16, 12, M.beacon, cab, -0.3, 1.82, -0.5);
+    keep(this.beaconMesh);
+    // working lights
+    box(0.18, 0.14, 0.1, M.black, cab, 0.3, 1.72, 0.72);
+    box(0.14, 0.1, 0.02, M.lightLens, cab, 0.3, 1.72, 0.775);
+    this.seatObject = new THREE.Object3D();
+    this.seatObject.position.set(0.72, 1.88, 0.58);
+    house.add(this.seatObject);
+    // boom foot bracket
+    box(0.7, 0.5, 0.6, M.steelDark, shell, PIVOT.x, PIVOT.y - 0.15, PIVOT.z - 0.1);
+    bake(shell);
+    // ---------- boom ----------
+    const boom = new THREE.Group();
+    boom.position.copy(PIVOT);
+    house.add(boom);
+    this.boom = boom;
+    profileX([[-0.35, -0.25], [0.4, -0.4], [2.35, 0.42], [5.25, -0.2], [5.42, 0.12], [5.2, 0.42], [2.6, 1.22], [0.25, 0.45], [-0.4, 0.18]], 0.56, paint, boom, 0, 0, 0, 0.03);
+    cylX(0.17, 0.7, 14, M.steelDark, boom, 0, 0, 0);
+    cylX(0.15, 0.62, 14, M.steelDark, boom, 0, 0, L1);
+    box(0.58, 0.04, 0.6, M.black, boom, 0, 0.92, 2.55).rotation.x = -0.32;
+    // ---------- stick ----------
+    const stick = new THREE.Group();
+    stick.position.set(0, 0, L1);
+    boom.add(stick);
+    this.stick = stick;
+    profileX([[-0.85, 0.32], [-0.62, 0.6], [0.3, 0.3], [2.75, 0.16], [2.8, -0.12], [0.05, -0.3], [-0.82, -0.02]], 0.42, paint, stick, 0, 0, 0, 0.02);
+    cylX(0.13, 0.5, 12, M.steelDark, stick, 0, 0, L2);
+    // ---------- bucket ----------
+    const bucket = new THREE.Group();
+    bucket.position.set(0, 0, L2);
+    stick.add(bucket);
+    this.bucket = bucket;
+    this.buildBucket(bucket, M);
+    // ---------- hydraulics ----------
+    this.rams = {
+      boomL: new Ram(house, M, 0.1, 0.055),
+      boomR: new Ram(house, M, 0.1, 0.055),
+      stick: new Ram(boom, M, 0.1, 0.055),
+      bucket: new Ram(stick, M, 0.085, 0.045),
+    };
+    // dirt in the bucket
+    const fillG = new THREE.SphereGeometry(1, 14, 10);
+    this.fillMesh = mesh(fillG, M.dirt, bucket, 0, 0.36, 0.7);
+    this.fillMesh.visible = false;
+  }
+
+  buildBucket(g, M) {
+    // curved back plate swept across the width, side plates, teeth
+    const curve = [[0, 0], [-0.06, 0.3], [0.12, 0.6], [0.52, 0.78], [0.94, 0.64], [1.2, 0.34], [1.3, 0.08], [LB + 0.02, -0.02]];
+    const w = 1.16;
+    const pos = [], idx = [];
+    for (let i = 0; i < curve.length; i++) {
+      const [z, y] = curve[i];
+      pos.push(-w / 2, y, z, w / 2, y, z);
+    }
+    for (let i = 0; i < curve.length - 1; i++) {
+      const a = i * 2;
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    bg.setIndex(idx);
+    bg.computeVertexNormals();
+    const plateMat = M.paintYellow.clone();
+    plateMat.side = THREE.DoubleSide;
+    mesh(bg, plateMat, g);
+    for (const s of [-1, 1]) profileX(curve, 0.04, M.paintYellow, g, s * (w / 2 + 0.02), 0, 0);
+    // wear strips and the cutting edge
+    box(w + 0.06, 0.05, 0.16, M.steelWorn, g, 0, 0.02, LB - 0.06);
+    for (let i = 0; i < 5; i++) {
+      const tooth = box(0.09, 0.07, 0.26, M.steelWorn, g, -0.46 + i * 0.23, 0.0, LB + 0.1);
+      tooth.scale.set(1, 1, 1);
+    }
+    // ears for the pins
+    for (const s of [-1, 1]) box(0.05, 0.4, 0.4, M.steelDark, g, s * 0.2, 0.15, 0.02);
+    cylX(0.1, 0.5, 10, M.steelDark, g, 0, 0, 0);
+  }
+
+  _layTracks() {
+    const d = new THREE.Object3D();
+    const L = this.trackLen, R = 0.395, cy = 0.445, half = 1.72;
+    for (let side = 0; side < 2; side++) {
+      const im = this.shoes[side];
+      const off = side === 0 ? this.trackOffL : this.trackOffR;
+      for (let i = 0; i < this.shoeCount; i++) {
+        let s = (((i / this.shoeCount) * L + off) % L + L) % L;
+        let y, z, ang;
+        if (s < 2 * half) { // bottom run, front -> rear
+          z = half - s; y = cy - R; ang = 0;
+        } else if ((s -= 2 * half) < Math.PI * R) { // around the sprocket (rear)
+          const a = s / R;
+          z = -half - Math.sin(a) * R; y = cy - Math.cos(a) * R; ang = -a;
+        } else if ((s -= Math.PI * R) < 2 * half) { // top run, rear -> front
+          z = -half + s; y = cy + R; ang = Math.PI;
+        } else { // around the idler (front)
+          s -= 2 * half;
+          const a = s / R;
+          z = half + Math.sin(a) * R; y = cy + Math.cos(a) * R; ang = Math.PI - a;
+        }
+        d.position.set(0, y, z);
+        d.rotation.set(ang, 0, 0);
+        d.updateMatrix();
+        im.setMatrixAt(i, d.matrix);
+      }
+      im.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  applyArm() {
+    this.house.rotation.y = this.swing;
+    this.boom.rotation.x = -this.boomElev;
+    this.stick.rotation.x = this.stickAng;
+    this.bucket.rotation.x = this.bucketAng;
+  }
+
+  _updateRams() {
+    const r = this.rams, v = this._v;
+    this.boom.updateMatrix();
+    this.stick.updateMatrix();
+    this.bucket.updateMatrix();
+    for (const [ram, x] of [[r.boomL, 0.3], [r.boomR, -0.3]]) {
+      const a = new THREE.Vector3(PIVOT.x + x, 0.35, PIVOT.z + 0.6);
+      v.set(x, -0.34, 2.05).applyMatrix4(this.boom.matrix);
+      ram.set(a, v.clone(), 1.5);
+    }
+    const sa = new THREE.Vector3(0, 1.08, 2.4);
+    v.set(0, 0.55, -0.72).applyMatrix4(this.stick.matrix);
+    r.stick.set(sa, v.clone(), 1.6);
+    const ba = new THREE.Vector3(0, 0.42, 0.05);
+    v.set(0, 0.62, 0.05).applyMatrix4(this.bucket.matrix);
+    r.bucket.set(ba, v.clone(), 1.1);
+  }
+
+  // forward kinematics in the arm plane (relative to the boom pivot): r forward, y up
+  fk(b = this.boomElev, s = this.stickAng, k = this.bucketAng) {
+    const sig = b - s, phi = sig - k;
+    const ex = L1 * Math.cos(b), ey = L1 * Math.sin(b);
+    const bx = ex + L2 * Math.cos(sig), by = ey + L2 * Math.sin(sig);
+    return { r: bx, y: by, phi, sig };
+  }
+
+  ik(r, y, phi) {
+    let d = Math.hypot(r, y);
+    d = clamp(d, Math.abs(L1 - L2) + 0.6, L1 + L2 - 0.05);
+    const beta = Math.atan2(y, r);
+    const alpha = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+    const gamma = Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1));
+    const b = beta + alpha;
+    const s = Math.PI - gamma;
+    const k = b - s - phi;
+    return { b, s, k };
+  }
+
+  enter() {
+    super.enter();
+    const f = this.fk();
+    this.target.r = f.r;
+    this.target.y = f.y;
+    this.target.phi = f.phi;
+  }
+
+  setMode(m) {
+    this.mode = m;
+    const f = this.fk();
+    this.target.r = f.r;
+    this.target.y = f.y;
+    this.target.phi = f.phi;
+    this.game.audio?.play('lever', { volume: 0.6 });
+  }
+
+  update(dt, input) {
+    this.baseUpdate(dt);
+    let fwd = 0, turn = 0;
+    const prev = { swing: this.swing, b: this.boomElev, s: this.stickAng, k: this.bucketAng };
+    const T0 = this.game.world.terrain;
+    const before = T0.carveSpheres(this._shell(), 0, this._before || (this._before = {}), true);
+    prev.want = before.want;
+    prev.hard = before.hardPen;
+    let armInput = { up: 0, reach: 0, curl: 0, swing: 0 };
+    if (input) {
+      if (input.pressed('mode')) this.setMode(this.mode === 'drive' ? 'dig' : 'drive');
+      const mv = input.axis('move'), tl = input.axis('tool');
+      if (this.mode === 'drive') {
+        fwd = mv.y;
+        turn = mv.x;
+        armInput = { up: tl.y, reach: 0, curl: tl.x, swing: 0 };
+      } else {
+        armInput = { up: mv.y, reach: tl.y, curl: tl.x, swing: -mv.x };
+      }
+    }
+    this.driveTracked(dt, fwd, turn, 1.7, 0.55);
+    // track animation
+    this.trackOffL += (this.trackL || 0) * dt;
+    this.trackOffR += (this.trackR || 0) * dt;
+    if (Math.abs(this.trackL || 0) + Math.abs(this.trackR || 0) > 0.01) this._layTracks();
+    // ---------- arm ----------
+    const slow = 1 - this.resist * 0.6;
+    const acc = 5 * dt;
+    const vel = this.vel;
+    vel.swing = approach(vel.swing, armInput.swing * 0.62, 1.4 * dt);
+    this.swing += vel.swing * dt;
+    let demand = Math.abs(vel.swing) * 1.2;
+    if (this.controlScheme === 'simple' && this.mode === 'dig') {
+      vel.y = approach(vel.y, armInput.up * 1.7 * slow, acc * 1.6);
+      vel.r = approach(vel.r, armInput.reach * 1.9 * slow, acc * 1.6);
+      vel.phi = approach(vel.phi, armInput.curl * 1.9 * slow, acc * 2.5);
+      const t = this.target;
+      t.y += vel.y * dt;
+      t.r += vel.r * dt;
+      t.phi = clamp(t.phi + vel.phi * dt, -3.95, 0.35);
+      const sol = this.ik(t.r, t.y, t.phi);
+      // hydraulic speed limits per joint
+      this.boomElev = approach(this.boomElev, clamp(sol.b, LIM.boom[0], LIM.boom[1]), 0.9 * dt);
+      this.stickAng = approach(this.stickAng, clamp(sol.s, LIM.stick[0], LIM.stick[1]), 1.5 * dt);
+      const f0 = this.fk(this.boomElev, this.stickAng, 0);
+      const kWanted = f0.sig - t.phi;
+      this.bucketAng = approach(this.bucketAng, clamp(kWanted, LIM.bucket[0], LIM.bucket[1]), 2.4 * dt);
+      // stop the target running away from what the arm can actually do
+      const act = this.fk();
+      t.r = damp(t.r, act.r, 4, dt);
+      t.y = damp(t.y, act.y, 4, dt);
+      t.phi = damp(t.phi, act.phi, 4, dt);
+      demand += Math.abs(vel.y) + Math.abs(vel.r) + Math.abs(vel.phi) * 0.5;
+    } else {
+      // direct joint control (also used for the arm while driving)
+      vel.boom = approach(vel.boom, armInput.up * 0.55 * slow, acc * 0.7);
+      vel.stick = approach(vel.stick, -armInput.reach * 0.8 * slow, acc * 0.9);
+      vel.bucket = approach(vel.bucket, -armInput.curl * 1.3 * slow, acc * 1.4);
+      this.boomElev = clamp(this.boomElev + vel.boom * dt, LIM.boom[0], LIM.boom[1]);
+      this.stickAng = clamp(this.stickAng + vel.stick * dt, LIM.stick[0], LIM.stick[1]);
+      this.bucketAng = clamp(this.bucketAng + vel.bucket * dt, LIM.bucket[0], LIM.bucket[1]);
+      demand += Math.abs(vel.boom) * 2 + Math.abs(vel.stick) * 1.5 + Math.abs(vel.bucket);
+    }
+    this.hydraulicDemand = damp(this.hydraulicDemand, clamp(demand, 0, 1.5), 8, dt);
+    this._settle(dt);
+    this.applyTransform();
+    this.applyArm();
+    this.root.updateMatrixWorld(true);
+    this._dig(dt, prev);
+    this._updateRams();
+    this._updateFill(dt);
+    if (this.beaconMesh) this.beaconMesh.material.emissiveIntensity = this.engineOn ? 0.5 + 0.5 * Math.max(0, Math.sin(this.game.time * 9)) : 0.1;
+  }
+
+  _shell() {
+    const m = this.bucket.matrixWorld;
+    for (let i = 0; i < SHELL.length; i++) {
+      this._v.copy(SHELL[i].p).applyMatrix4(m);
+      const s = this._spheres[i];
+      s.x = this._v.x;
+      s.y = this._v.y;
+      s.z = this._v.z;
+    }
+    return this._spheres;
+  }
+
+  _dig(dt, prev) {
+    const T = this.game.world.terrain;
+    const m = T.carveSpheres(this._shell(), 0, this._measure || (this._measure = {}), true);
+    const hardPen = m.hardPen;
+    // bucket mouth direction (bucket local -Y) and position
+    const q = this.bucket.getWorldQuaternion(this._q || (this._q = new THREE.Quaternion()));
+    this.mouth.set(0, -1, 0).applyQuaternion(q);
+    const mouthUp = this.mouth.y;
+    const revert = () => {
+      this.swing = prev.swing;
+      this.boomElev = prev.b;
+      this.stickAng = prev.s;
+      this.bucketAng = prev.k;
+      this.vel.boom = this.vel.stick = this.vel.bucket = this.vel.r = this.vel.y = this.vel.phi = 0;
+      this.vel.swing *= 0.3;
+      this.applyArm();
+      this.root.updateMatrixWorld(true);
+      const f = this.fk();
+      this.target.r = f.r; this.target.y = f.y; this.target.phi = f.phi;
+    };
+    if (hardPen > prev.hard + 0.004) {
+      revert();
+      if (!this._clunkT || this.game.time - this._clunkT > 0.5) {
+        this._clunkT = this.game.time;
+        this.game.audio?.play('clunk', { pos: this._teeth(), volume: 0.7 });
+        this.game.rig.shake = Math.max(this.game.rig.shake, 0.25);
+      }
+      this.digRate = damp(this.digRate, 0, 8, dt);
+      return;
+    }
+    let removed = 0;
+    const capLeft = Math.max(0, this.capacity - this.fill);
+    // which way is the bucket moving relative to its mouth?
+    const sp = this._spheres;
+    let cx = 0, cy = 0, cz = 0;
+    for (const q2 of sp) { cx += q2.x; cy += q2.y; cz += q2.z; }
+    cx /= sp.length; cy /= sp.length; cz /= sp.length;
+    const lc = this.lastCentroid || (this.lastCentroid = new THREE.Vector3(cx, cy, cz));
+    const mvx = cx - lc.x, mvy = cy - lc.y, mvz = cz - lc.z;
+    const mvl = Math.hypot(mvx, mvy, mvz);
+    lc.set(cx, cy, cz);
+    const backFirst = mvl > 1e-4 && (mvx * this.mouth.x + mvy * this.mouth.y + mvz * this.mouth.z) / mvl < -0.4;
+    if (m.want > prev.want + 0.0006 && backFirst && mouthUp > -0.25) {
+      revert();
+      lc.set(cx - mvx, cy - mvy, cz - mvz);
+      if (!this._thudT || this.game.time - this._thudT > 0.6) {
+        this._thudT = this.game.time;
+        this.game.audio?.play('bucketThud', { pos: this._teeth(), volume: 0.6 });
+      }
+      return;
+    }
+    if (m.want > 0.0004) {
+      if (mouthUp > -0.25) {
+        if (capLeft < 0.002 && m.want > prev.want + 0.0004) {
+          revert();
+          this.resist = 1;
+          return;
+        }
+        const r = T.carveSpheres(this._shell(), capLeft, this._carve);
+        removed = r.removed;
+        if (removed > 0) {
+          const t = this._teeth();
+          const mt = T.matAt(t.x, t.z);
+          this.fillMat = mt === MAT.GRASS || mt === MAT.BASE ? MAT.DIRT : mt;
+          this.fill += removed;
+          this.game.onDug?.(removed, t);
+        }
+      } else {
+        // bucket upside down: push the soil around instead of collecting it
+        const r = T.carveSpheres(this._shell(), 0.06, this._carve);
+        removed = r.removed;
+        if (removed > 0) {
+          const t = this._teeth();
+          const dx = t.x - this.lastTeeth.x, dz = t.z - this.lastTeeth.z;
+          const l = Math.hypot(dx, dz) || 1;
+          T.deposit(t.x + (dx / l) * 0.9, t.z + (dz / l) * 0.9, removed, 0.8, T.matAt(t.x, t.z) || MAT.DIRT);
+        }
+      }
+    }
+    this.digRate = damp(this.digRate, removed / dt, 8, dt);
+    this.resist = damp(this.resist, clamp(removed / dt / 1.2, 0, 0.8), 6, dt);
+    // spill when the mouth tips down and the bucket is out of the ground
+    if (this.fill > 0.0005 && mouthUp < 0.32 && m.want < 0.01) {
+      const rate = (0.32 - mouthUp) * 2.1;
+      const dv = Math.min(this.fill, rate * dt);
+      this.fill -= dv;
+      this.spillAcc += dv;
+      this.spillRate = damp(this.spillRate, dv / dt, 10, dt);
+      if (this.spillAcc > 0.022 || this.fill <= 0.0005) {
+        const p = this._v.set(0, 0.3, 0.8).applyMatrix4(this.bucket.matrixWorld);
+        const t = this._teeth();
+        const vx = (t.x - this.lastTeeth.x) / dt * 0.4, vz = (t.z - this.lastTeeth.z) / dt * 0.4;
+        this.game.dirt.emit(p.x + this.mouth.x * 0.2, p.y + this.mouth.y * 0.2, p.z + this.mouth.z * 0.2, vx + this.mouth.x * 0.8, -0.3, vz + this.mouth.z * 0.8, this.spillAcc, this.fillMat, this);
+        this.spillAcc = 0;
+      }
+      if (this.fill <= 0.0005) this.fill = 0;
+    } else this.spillRate = damp(this.spillRate, 0, 10, dt);
+    this.lastTeeth.copy(this._teeth());
+  }
+
+  _teeth() {
+    return (this._tv || (this._tv = new THREE.Vector3())).set(0, 0, LB + 0.15).applyMatrix4(this.bucket.matrixWorld);
+  }
+
+  _updateFill() {
+    const f = this.fill / this.capacity;
+    if (f < 0.02) {
+      this.fillMesh.visible = false;
+      return;
+    }
+    this.fillMesh.visible = true;
+    const s = Math.cbrt(f);
+    this.fillMesh.scale.set(0.5 * s + 0.05, 0.3 * s + 0.04, 0.5 * s + 0.05);
+    this.fillMesh.position.set(0, 0.42 - 0.12 * s, 0.68);
+    const M = mats();
+    this.fillMesh.material = this.fillMat === MAT.GRAVEL ? M.gravel : this.fillMat === MAT.SAND ? M.sand : M.dirt;
+  }
+
+  focus() {
+    const f = super.focus();
+    f.cabYawHint = this.swing;
+    f.cabPitchHint = this.mode === 'dig' ? -0.25 : -0.08;
+    // in dig mode the orbit camera centres between the cab and the bucket
+    if (this.mode === 'dig') {
+      const t = this._teeth();
+      f.pos = (this._fp || (this._fp = new THREE.Vector3())).set((this.pos.x * 2 + t.x) / 3, this.pos.y, (this.pos.z * 2 + t.z) / 3);
+      f.follow = false;
+    }
+    return f;
+  }
+
+  hud() {
+    return {
+      speed: Math.abs(this.speed) * 3.6,
+      mode: this.mode,
+      fill: this.fill,
+      capacity: this.capacity,
+      fillMat: this.fillMat,
+      rpm: this.rpm,
+    };
+  }
+
+  serialize() {
+    return { ...super.serialize(), sw: +this.swing.toFixed(3), b: +this.boomElev.toFixed(3), s: +this.stickAng.toFixed(3), k: +this.bucketAng.toFixed(3), f: +this.fill.toFixed(3), fm: this.fillMat };
+  }
+  restore(s) {
+    super.restore(s);
+    if (!s) return;
+    this.swing = s.sw ?? this.swing;
+    this.boomElev = s.b ?? this.boomElev;
+    this.stickAng = s.s ?? this.stickAng;
+    this.bucketAng = s.k ?? this.bucketAng;
+    this.fill = s.f || 0;
+    this.fillMat = s.fm ?? MAT.DIRT;
+    this.applyArm();
+  }
+}
+
+function mergeTwo(a, b) {
+  const ga = a.toNonIndexed(), gb = b.toNonIndexed();
+  const pos = new Float32Array(ga.attributes.position.count * 3 + gb.attributes.position.count * 3);
+  pos.set(ga.attributes.position.array, 0);
+  pos.set(gb.attributes.position.array, ga.attributes.position.array.length);
+  const nor = new Float32Array(pos.length);
+  nor.set(ga.attributes.normal.array, 0);
+  nor.set(gb.attributes.normal.array, ga.attributes.normal.array.length);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  return g;
+}
