@@ -13,6 +13,7 @@ import { DirtSystem } from './dirt.js';
 import { Jobs } from './jobs.js';
 import { Tutorial } from './tutorial.js';
 import { DeliveryTruck } from './delivery.js';
+import { Crew } from './workers.js';
 import { Excavator } from '../vehicles/excavator.js';
 import { DumpTruck } from '../vehicles/truck.js';
 import { Mixer } from '../vehicles/mixer.js';
@@ -31,6 +32,20 @@ function bootProgress(p, msg) {
   if (m && msg) m.textContent = msg;
 }
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+
+// Shown instead of the game when the browser can't draw 3D.
+function noWebGL() {
+  const m = document.getElementById('boot-msg');
+  const bar = document.querySelector('.boot-bar');
+  if (bar) bar.style.display = 'none';
+  if (m) {
+    m.style.maxWidth = '420px';
+    m.style.textAlign = 'center';
+    m.style.lineHeight = '1.5';
+    m.textContent = 'Hardhat Valley needs 3D graphics (WebGL), which this browser has switched off. Turn on hardware acceleration in your browser settings, or try another browser.';
+  }
+  window.__noWebGL = true;
+}
 
 export class Game {
   constructor(container) {
@@ -67,7 +82,13 @@ export class Game {
 
     bootProgress(0.12, 'Pouring the foundations…');
     await nextFrame();
-    const renderer = new THREE.WebGLRenderer({ antialias: !this.touch, powerPreference: 'high-performance', stencil: false });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: !this.touch, powerPreference: 'high-performance', stencil: false });
+    } catch (e) {
+      noWebGL();
+      throw e;
+    }
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
@@ -115,10 +136,11 @@ export class Game {
     await nextFrame();
     this.jobs = new Jobs(this);
     this.tutorial = new Tutorial(this);
+    this.crew = new Crew(this);
     // restore progress
     const data = this.save.load();
     if (data) this.restore(data);
-    else this.jobs.start();
+    if (!data || this.jobs.plots.every((p) => p.state === 'locked')) this.jobs.start();
     this.applyUpgrades();
     this.applyPaint(this.paint);
     // UI
@@ -142,6 +164,7 @@ export class Game {
     this.sdk.loadingStop();
     this.sdk.gameplayStart();
     if (!data) this.hud.banner('Hardhat Valley', 'Your first job: the ' + this.jobs.plot.def.name + '. Hop in the excavator!', 5);
+    else if (this.jobs.cycle && this.jobs.plots.every((p) => p.state !== 'done') && this.jobs.current === 0) this.hud.banner('A new valley', 'Contracts pay ' + Math.round(this.jobs.payMultiplier() * 100) + '% now. Your machines and upgrades came along.', 5);
     else this.hud.banner('Welcome back', this.jobs.objectives().title, 3.5);
   }
 
@@ -386,6 +409,27 @@ export class Game {
     else this.sdk.gameplayStart();
   }
 
+  // All plots built: start a fresh valley, keeping money, upgrades and paint, with better pay.
+  newValley() {
+    const j = this.jobs;
+    const data = {
+      v: 1,
+      t: Date.now(),
+      jobs: { cur: 0, money: j.money, earned: j.earned, stats: j.stats, cycle: (j.cycle || 0) + 1, plots: [] },
+      upgrades: this.upgrades,
+      paint: this.paint,
+      ownedPaints: this.ownedPaints,
+      machines: null,
+      player: null,
+      terrain: '',
+      tutorial: { d: this.tutorial.serialize().d, off: true },
+      playTime: Math.round(this.playTime || 0),
+    };
+    this.sdk.setItem('hardhat-valley-save-v1', JSON.stringify(data));
+    this.save.write = () => {};
+    location.reload();
+  }
+
   resetProgress() {
     this.save.clear();
     this.save.write = () => {};
@@ -495,6 +539,7 @@ export class Game {
     if (!this.active) this.player.update(dt, this.input, this.rig.yaw);
     for (const v of this.vehicles) v.update(dt, v === this.active ? this.input : null);
     this.delivery.update(dt);
+    this.crew.update(dt);
     this.dirt.update(dt);
   }
 

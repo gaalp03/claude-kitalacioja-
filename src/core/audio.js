@@ -348,8 +348,23 @@ export class AudioSystem {
 
   playTrack() {
     if (!this.musicEl || this.settings.music <= 0 || this.sdkMuted || this.adMuted) return;
-    this.musicEl.src = BASE + MUSIC[this.musicIndex] + '.mp3';
-    this.musicEl.play().catch(() => {});
+    const name = MUSIC[this.musicIndex];
+    const el = this.musicEl;
+    // fetched as a blob: works on any host, including sandboxed frames that block media URLs
+    this.musicBlobs = this.musicBlobs || {};
+    const start = (url) => {
+      el.src = url;
+      el.play().catch(() => {});
+    };
+    if (this.musicBlobs[name]) return start(this.musicBlobs[name]);
+    fetch(BASE + name + '.mp3')
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(name))))
+      .then((b) => {
+        const url = URL.createObjectURL(b);
+        this.musicBlobs[name] = url;
+        if (!this.sdkMuted && !this.adMuted && this.settings.music > 0) start(url);
+      })
+      .catch(() => {});
   }
 
   update(camera) {

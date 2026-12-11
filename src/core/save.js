@@ -61,6 +61,7 @@ export class SaveSystem {
       jobs: g.jobs.serialize(),
       upgrades: g.upgrades,
       paint: g.paint,
+      ownedPaints: g.ownedPaints,
       machines: Object.fromEntries(g.vehicles.map((v) => [v.type, v.serialize()])),
       player: g.active ? null : { x: +g.player.pos.x.toFixed(2), z: +g.player.pos.z.toFixed(2) },
       terrain: g.world.terrain.serialize(),

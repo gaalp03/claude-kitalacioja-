@@ -69,7 +69,9 @@ export class Menus {
         <button class="mbtn" id="m-shop">Upgrades</button>
         <button class="mbtn" id="m-help">Controls</button>
         <button class="mbtn" id="m-settings">Settings</button>
+        ${this.game.jobs.plot ? '' : '<button class="mbtn" id="m-valley">Start a new valley (+25% pay)</button>'}
       </div>`);
+    this.bind('#m-valley', () => this.game.newValley());
     this.bind('#m-resume', () => this.close());
     this.bind('#m-shop', () => this.openShop());
     this.bind('#m-help', () => this.openHelp());
@@ -169,7 +171,8 @@ export class Menus {
       <p style="text-align:center">${perfect} of ${els} elements set perfectly. The new owners are moving in!</p>
       <div class="mbtns">
         ${canAd ? `<button class="mbtn ad" id="m-double">Double the payout (watch an ad)</button>` : ''}
-        <button class="mbtn primary" id="m-next">${g.jobs.plot ? 'Next plot: ' + g.jobs.plot.def.name : 'Enjoy the valley'}</button>
+        <button class="mbtn primary" id="m-next">${g.jobs.plot ? 'Next plot: ' + g.jobs.plot.def.name : 'Keep exploring'}</button>
+        ${g.jobs.plot ? '' : '<button class="mbtn" id="m-valley">Start a new valley (+25% pay)</button>'}
       </div>
       <p class="small" style="text-align:center">Total earned: ${formatMoney(g.jobs.earned)} · Houses built: ${g.jobs.stats.built}</p>`);
     this.bind('#m-next', async () => {
@@ -178,6 +181,7 @@ export class Menus {
       this.watchedReward = false;
       g.focusNextPlot();
     });
+    this.bind('#m-valley', () => this.game.newValley());
     this.bind('#m-double', async () => {
       const btn = this.box.querySelector('#m-double');
       btn.disabled = true;

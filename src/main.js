@@ -7,6 +7,7 @@ const game = new Game(container);
 window.__game = game;
 game.boot().catch((e) => {
   console.error(e);
+  if (window.__noWebGL) return;
   const el = document.getElementById('boot-error');
   if (el) {
     el.style.display = 'block';

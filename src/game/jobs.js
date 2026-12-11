@@ -118,8 +118,12 @@ export class Jobs {
     }
   }
 
+  payMultiplier() {
+    return 1 + 0.25 * (this.cycle || 0);
+  }
+
   pay(amount, reason, pos = null) {
-    amount = Math.round(amount);
+    amount = Math.round(amount * this.payMultiplier());
     this.money += amount;
     this.earned += amount;
     this.game.hud?.toast('+' + formatMoney(amount), reason, 'money');
@@ -304,6 +308,7 @@ export class Jobs {
     this.earned = s.earned || 0;
     this.stats = Object.assign(this.stats, s.stats || {});
     this.current = s.cur || 0;
+    this.cycle = s.cycle || 0;
     (s.plots || []).forEach((ps, i) => {
       const p = this.plots[i];
       if (!p || !ps) return;

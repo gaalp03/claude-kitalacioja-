@@ -4,6 +4,56 @@ import { mats } from '../world/materials.js';
 import { box, cyl, mesh, rbox } from '../world/geo.js';
 import { clamp, damp, dampAngle } from '../core/util.js';
 
+// A person in work clothes. Returns the moving parts.
+export function buildPerson(g, opts = {}) {
+  const M = mats();
+  const body = new THREE.Group();
+  g.add(body);
+  const legG = new THREE.CapsuleGeometry(0.085, 0.62, 4, 8);
+  legG.translate(0, -0.36, 0);
+  const legL = new THREE.Group();
+  const legR = new THREE.Group();
+  legL.position.set(0.11, 0.92, 0);
+  legR.position.set(-0.11, 0.92, 0);
+  const trousers = opts.trousers || M.jeans;
+  mesh(legG, trousers, legL);
+  mesh(legG, trousers, legR);
+  box(0.15, 0.1, 0.28, M.boot, legL, 0, -0.84, 0.05);
+  box(0.15, 0.1, 0.28, M.boot, legR, 0, -0.84, 0.05);
+  body.add(legL, legR);
+  // torso with hi-vis vest
+  rbox(0.42, 0.56, 0.24, 0.08, opts.vest || M.hivis, body, 0, 1.22, 0);
+  box(0.43, 0.05, 0.25, M.reflect, body, 0, 1.12, 0).castShadow = false;
+  box(0.43, 0.05, 0.25, M.reflect, body, 0, 1.3, 0).castShadow = false;
+  rbox(0.4, 0.14, 0.22, 0.05, trousers, body, 0, 0.94, 0);
+  const armG = new THREE.CapsuleGeometry(0.065, 0.5, 4, 8);
+  armG.translate(0, -0.27, 0);
+  const armL = new THREE.Group();
+  const armR = new THREE.Group();
+  armL.position.set(0.27, 1.45, 0);
+  armR.position.set(-0.27, 1.45, 0);
+  const shirt = opts.shirt || (buildPerson._shirt || (buildPerson._shirt = new THREE.MeshStandardMaterial({ color: 0x3a4a5a, roughness: 0.8 })));
+  mesh(armG, shirt, armL);
+  mesh(armG, shirt, armR);
+  const handG = new THREE.SphereGeometry(0.065, 8, 6);
+  mesh(handG, M.skin, armL, 0, -0.6, 0);
+  mesh(handG, M.skin, armR, 0, -0.6, 0);
+  body.add(armL, armR);
+  const head = new THREE.Group();
+  head.position.set(0, 1.66, 0);
+  body.add(head);
+  mesh(new THREE.SphereGeometry(0.13, 14, 10), M.skin, head, 0, 0, 0);
+  const hatMat = opts.hat || M.helmet;
+  const hat = new THREE.SphereGeometry(0.155, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  mesh(hat, hatMat, head, 0, 0.05, 0);
+  cyl(0.19, 0.19, 0.02, 16, hatMat, head, 0, 0.05, 0.02);
+  box(0.08, 0.035, 0.12, hatMat, head, 0, 0.06, 0.17);
+  g.traverse((o) => {
+    if (o.isMesh) o.castShadow = true;
+  });
+  return { body, legL, legR, armL, armR, head };
+}
+
 export class Player {
   constructor(game) {
     this.game = game;
@@ -22,51 +72,7 @@ export class Player {
   }
 
   _build() {
-    const M = mats();
-    const g = this.group;
-    const body = new THREE.Group();
-    g.add(body);
-    this.body = body;
-    // legs
-    const legG = new THREE.CapsuleGeometry(0.085, 0.62, 4, 8);
-    legG.translate(0, -0.36, 0);
-    this.legL = new THREE.Group();
-    this.legR = new THREE.Group();
-    this.legL.position.set(0.11, 0.92, 0);
-    this.legR.position.set(-0.11, 0.92, 0);
-    mesh(legG, M.jeans, this.legL);
-    mesh(legG, M.jeans, this.legR);
-    box(0.15, 0.1, 0.28, M.boot, this.legL, 0, -0.84, 0.05);
-    box(0.15, 0.1, 0.28, M.boot, this.legR, 0, -0.84, 0.05);
-    body.add(this.legL, this.legR);
-    // torso with hi-vis vest
-    rbox(0.42, 0.56, 0.24, 0.08, M.hivis, body, 0, 1.22, 0);
-    box(0.43, 0.05, 0.25, M.reflect, body, 0, 1.12, 0).castShadow = false;
-    box(0.43, 0.05, 0.25, M.reflect, body, 0, 1.3, 0).castShadow = false;
-    rbox(0.4, 0.14, 0.22, 0.05, M.jeans, body, 0, 0.94, 0);
-    // arms
-    const armG = new THREE.CapsuleGeometry(0.065, 0.5, 4, 8);
-    armG.translate(0, -0.27, 0);
-    this.armL = new THREE.Group();
-    this.armR = new THREE.Group();
-    this.armL.position.set(0.27, 1.45, 0);
-    this.armR.position.set(-0.27, 1.45, 0);
-    const shirt = new THREE.MeshStandardMaterial({ color: 0x3a4a5a, roughness: 0.8 });
-    mesh(armG, shirt, this.armL);
-    mesh(armG, shirt, this.armR);
-    const handG = new THREE.SphereGeometry(0.065, 8, 6);
-    mesh(handG, M.skin, this.armL, 0, -0.6, 0);
-    mesh(handG, M.skin, this.armR, 0, -0.6, 0);
-    body.add(this.armL, this.armR);
-    // head + hard hat
-    mesh(new THREE.SphereGeometry(0.13, 14, 10), M.skin, body, 0, 1.66, 0);
-    const hat = new THREE.SphereGeometry(0.155, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-    mesh(hat, M.helmet, body, 0, 1.71, 0);
-    cyl(0.19, 0.19, 0.02, 16, M.helmet, body, 0, 1.71, 0.02);
-    box(0.08, 0.035, 0.12, M.helmet, body, 0, 1.72, 0.17);
-    g.traverse((o) => {
-      if (o.isMesh) o.castShadow = true;
-    });
+    Object.assign(this, buildPerson(this.group));
   }
 
   setPosition(x, z, heading = 0) {
