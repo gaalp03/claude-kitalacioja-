@@ -38,6 +38,10 @@ export const ICON = {
   truck: S('<path d="M2 7h12v9H2zM14 10h4l3 3.5V16h-7z" fill="currentColor"/><circle cx="6" cy="17.5" r="2" fill="currentColor"/><circle cx="17" cy="17.5" r="2" fill="currentColor"/>'),
   target: S(`<circle cx="12" cy="12" r="8" ${ST}/><circle cx="12" cy="12" r="3" fill="currentColor"/>`),
   star: S('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="currentColor"/>'),
+  calendar: S(`<rect x="3.5" y="5" width="17" height="15.5" rx="2" ${ST}/><path d="M3.5 10h17M8 3v4M16 3v4" ${ST}/><path d="M8.2 14.6l2.2 2.2 4.4-4.4" ${ST}/>`),
+  house: S('<path d="M3 11.5L12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" fill="currentColor"/>'),
+  gift: S(`<rect x="3.5" y="9" width="17" height="11.5" rx="1.5" ${ST}/><path d="M2.5 9h19M12 9v11.5M12 9c-1.5-4-6-4.5-6-1.5S10.5 9 12 9zm0 0c1.5-4 6-4.5 6-1.5S13.5 9 12 9z" ${ST}/>`),
+  coin: S('<circle cx="12" cy="12" r="9" fill="currentColor"/><path d="M12 6.5v11M14.8 8.8c-.6-.9-1.6-1.3-2.8-1.3-1.6 0-2.8.8-2.8 2.1 0 3 5.7 1.6 5.7 4.6 0 1.3-1.2 2.2-2.9 2.2-1.3 0-2.4-.5-3-1.5" fill="none" stroke="#5a3e00" stroke-width="1.8" stroke-linecap="round"/>'),
   school: S(`<path d="M2 9l10-5 10 5-10 5z" fill="currentColor"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5M21 9v6" ${ST}/>`),
 };
 

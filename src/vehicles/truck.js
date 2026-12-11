@@ -198,7 +198,10 @@ export class DumpTruck extends Vehicle {
     this._inv.copy(this.bed.matrixWorld).invert();
     lp.applyMatrix4(this._inv);
     const { L, W, floor } = this.bedDim;
-    if (Math.abs(lp.x) > W / 2 - 0.05 || lp.z < 0.05 || lp.z > L - 0.08) return false;
+    // a little forgiving at the edges: soil that brushes the top of a side board still goes in
+    if (Math.abs(lp.x) > W / 2 + 0.4 || lp.z < -0.15 || lp.z > L + 0.1) return false;
+    lp.x = clamp(lp.x, -W / 2 + 0.08, W / 2 - 0.08);
+    lp.z = clamp(lp.z, 0.08, L - 0.1);
     const hz = (lp.z - L / 2) / this.heap.mesh.scale.z;
     const surf = floor + this.heapHeight(lp.x, hz);
     if (lp.y > surf + 0.12 || lp.y < floor - 0.6) return false;

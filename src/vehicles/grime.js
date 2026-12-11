@@ -86,10 +86,15 @@ export function machineMaterial(src) {
   return v;
 }
 
-// keep the machine copy of a shared colour in step (fleet paint)
-export function syncMachineColor(src) {
+// keep the machine copy of a shared colour in step (fleet paint); finish = metallic look or null
+export function syncMachineColor(src, finish = null) {
   const v = variants.get(src);
-  if (v) v.color.copy(src.color);
+  if (!v) return;
+  v.color.copy(src.color);
+  if (!v.userData.base) v.userData.base = { metalness: v.metalness, roughness: v.roughness };
+  const f = finish || v.userData.base;
+  v.metalness = f.metalness;
+  v.roughness = f.roughness;
 }
 
 function smooth(a, b, x) {

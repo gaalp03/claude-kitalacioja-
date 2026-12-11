@@ -53,6 +53,7 @@ export class Jobs {
       this._spoilPay = (this._spoilPay || 0) + vol * PRICES.spoilPerM3;
       this._spoilVol = (this._spoilVol || 0) + vol;
       this._spoilT = 0.6;
+      this._spoilPos = { x, y: this.game.world.terrain.heightAt(x, z), z };
     }
   }
 
@@ -129,6 +130,8 @@ export class Jobs {
     this.money += amount;
     this.earned += amount;
     this.game.hud?.toast('+' + formatMoney(amount), reason, 'money');
+    if (pos) this.game.hud?.floatMoney(amount, pos);
+    if (amount >= 250) this.game.hud?.coinBurst(amount);
     this.game.audio?.play('cash', { volume: 0.6 });
     this.game.save?.mark();
   }
@@ -139,7 +142,7 @@ export class Jobs {
     if (this._spoilT > 0) {
       this._spoilT -= dt;
       if (this._spoilT <= 0 && this._spoilPay > 0) {
-        this.pay(this._spoilPay, (this._spoilVol || 0).toFixed(1) + ' m³ of spoil delivered');
+        this.pay(this._spoilPay, (this._spoilVol || 0).toFixed(1) + ' m³ of spoil delivered', this._spoilPos);
         this._spoilPay = 0;
         this._spoilVol = 0;
       }
@@ -221,6 +224,7 @@ export class Jobs {
     this.stats.built++;
     const pay = p.design.pay;
     this.pay(pay, p.def.name + ' handed over');
+    this.game.meta?.onHouseBuilt(Math.round(pay * this.payMultiplier()));
     this.game.onPlotComplete?.(p, pay);
     // next plot
     this.current++;

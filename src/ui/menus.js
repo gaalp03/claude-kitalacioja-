@@ -1,5 +1,7 @@
 // Modal screens: pause, settings, controls, upgrades shop and the "house handed over" results.
 import { formatMoney } from '../core/util.js';
+import { ICON } from './glyphs.js';
+import { STREAK } from '../game/meta.js';
 
 export const UPGRADES = [
   { id: 'bucket', title: 'Bigger bucket', desc: '+0.4 m³ per scoop', prices: [5000, 9000] },
@@ -18,6 +20,7 @@ export const PAINTS = [
   { id: 'green', title: 'Forest Green', color: 0x3d7a43, price: 4000 },
   { id: 'blue', title: 'Royal Blue', color: 0x2f5fa8, price: 4000 },
   { id: 'black', title: 'Night Black', color: 0x2a2c30, price: 6000 },
+  { id: 'gold', title: 'Streak Gold', color: 0xd9a92b, price: null, streak: 7, metal: true },
 ];
 
 export class Menus {
@@ -149,16 +152,94 @@ export class Menus {
     const paints = PAINTS.map((p) => {
       const owned = (g.ownedPaints || []).includes(p.id) || p.price === 0;
       const on = g.paint === p.id;
-      const can = owned || g.jobs.money >= p.price;
+      const can = owned || (p.price !== null && g.jobs.money >= p.price);
       const col = '#' + p.color.toString(16).padStart(6, '0');
-      return `<div class="shop-item"><div style="display:flex;gap:10px;align-items:center"><span style="width:30px;height:30px;border-radius:8px;background:${col};display:inline-block;border:2px solid rgba(255,255,255,.4)"></span><div class="si-t">${p.title}</div></div>
-        <button class="mbtn ${on ? '' : can ? 'primary' : ''}" data-paint="${p.id}" ${on || !can ? 'disabled' : ''}>${on ? 'In use' : owned ? 'Paint' : formatMoney(p.price)}</button></div>`;
+      const label = on ? 'In use' : owned ? 'Paint' : p.streak ? `${p.streak}-day streak` : formatMoney(p.price);
+      return `<div class="shop-item"><div style="display:flex;gap:10px;align-items:center"><span class="swatch${p.metal ? ' metal' : ''}" style="background:${col}"></span><div><div class="si-t">${p.title}</div>${p.streak && !owned ? '<div class="si-d">Log in 7 days in a row to unlock</div>' : ''}</div></div>
+        <button class="mbtn ${on ? '' : can ? 'primary' : ''}" data-paint="${p.id}" ${on || !can ? 'disabled' : ''}>${label}</button></div>`;
     }).join('');
     this.show('shop', `<h2>Upgrades</h2><div class="money-line">Cash: ${formatMoney(g.jobs.money)}</div>${items}<h2 style="font-size:26px;margin-top:16px">Fleet paint</h2>${paints}
       <div class="mbtns"><button class="mbtn" id="m-back">Close</button></div>`);
     for (const b of this.box.querySelectorAll('[data-up]')) b.onclick = () => { if (g.buyUpgrade(b.dataset.up)) this.openShop(); };
     for (const b of this.box.querySelectorAll('[data-paint]')) b.onclick = () => { if (g.buyPaint(b.dataset.paint)) this.openShop(); };
     this.bind('#m-back', () => this.close());
+  }
+
+  // what the next visit holds, shown under the payout
+  resultMeta() {
+    const M = this.game.meta;
+    if (!M) return '';
+    const rph = M.rentPerHour();
+    return `<div class="res-meta">
+      <div>${ICON.house}<span>Your houses now pay <b>${formatMoney(rph)}/h</b> in rent — even while you are away.</span></div>
+      <div id="res-daily">${this.resultDaily()}</div>
+    </div>`;
+  }
+
+  resultDaily() {
+    const M = this.game.meta;
+    if (M.daily.claimed) return `${ICON.calendar}<span>Come back tomorrow: <b>day ${M.daily.streak + 1}</b> bonus <b>${formatMoney(M.streakReward(M.daily.streak + 1))}</b> + the rent that piled up.</span>`;
+    return `${ICON.calendar}<span>Your <b>day ${M.daily.streak}</b> streak bonus is ready.</span><button class="mini-claim" id="res-claim">Claim ${formatMoney(M.streakReward())}</button>`;
+  }
+
+  // daily streak, daily jobs, rank and rent — also the welcome-back card
+  openDaily(welcome = false) {
+    const g = this.game, M = g.meta;
+    if (!M) return;
+    M.accrueRent();
+    const day = Math.min(M.daily.streak, 7);
+    const cells = STREAK.map((amt, i) => {
+      const d = i + 1;
+      const got = d < day || (d === day && M.daily.claimed);
+      const cls = got ? 'got' : d === day ? 'now' : 'next';
+      return `<div class="sk ${cls}${d === 7 ? ' seven' : ''}"><span>Day ${d}</span>${d === 7 ? `<i class="sk-gift">${ICON.gift}</i>` : ''}<b>${formatMoney(Math.round(amt * M.mult))}</b>${got ? `<i class="sk-ok">${ICON.check}</i>` : ''}</div>`;
+    }).join('');
+    const jobs = (M.jobs ? M.jobs.list : []).map((j) => {
+      const f = M.jobInfo(j);
+      if (!f) return '';
+      const have = f.unit === '$' ? formatMoney(f.have) : (Number.isInteger(f.have) ? f.have : f.have.toFixed(1)) + (f.unit && f.unit !== '$' ? ' ' + f.unit : '');
+      const tgt = f.unit === '$' ? formatMoney(f.target) : f.target + (f.unit ? ' ' + f.unit : '');
+      return `<div class="dj-row ${f.done ? 'done' : ''}"><div class="dj-t"><span>${f.text}</span><b>${f.done ? ICON.check : '+' + formatMoney(f.reward)}</b></div><div class="bar"><i style="width:${Math.round(f.progress * 100)}%"></i></div><div class="dj-n">${f.done ? 'Done' : have + ' / ' + tgt}</div></div>`;
+    }).join('');
+    const ms = M.msToMidnight();
+    const hh = Math.floor(ms / 3.6e6), mm = Math.floor(ms / 6e4) % 60;
+    const r = M.rank();
+    const claimNow = M.canClaimDaily() ? M.streakReward() : 0;
+    const rentNow = welcome ? Math.floor(M.rent.bank) : 0;
+    const total = claimNow + rentNow;
+    const rph = M.rentPerHour();
+    const claimBtns = total > 0 ? `<div class="mbtns d-cta">
+        <button class="mbtn primary" id="d-claim">Collect ${formatMoney(total)}</button>
+        ${g.sdk.active ? `<button class="mbtn ad" id="d-double">Collect ${formatMoney(total * 2)} — watch an ad</button>` : ''}
+      </div>` : '';
+    this.show('daily', `<h2>${welcome ? 'Welcome back!' : 'Daily'}</h2>
+      ${welcome && rentNow > 0 ? `<div class="wb-rent">${ICON.house}<div>Your ${M.houses} house${M.houses === 1 ? '' : 's'} earned <b>${formatMoney(rentNow)}</b> in rent while you were away.</div></div>` : ''}
+      <div class="sk-row">${cells}</div>
+      <div class="sk-note">${M.daily.claimed ? `Come back tomorrow for <b>${formatMoney(M.streakReward(M.daily.streak + 1))}</b>.` : `Your <b>day ${M.daily.streak}</b> bonus is ready!`} Day 7 unlocks the <b>gold paint</b>. Miss a day and the streak starts over.</div>
+      ${claimBtns}
+      <h3 class="dj-h"><span>Daily jobs</span><span class="dj-time">new jobs in ${hh}h ${mm}m</span></h3>
+      <div class="dj">${jobs}</div>
+      <div class="dj-all ${M.jobs && M.jobs.all ? 'done' : ''}">All three done: <b>+${formatMoney(M.allBonus())}</b></div>
+      <div class="rk-line"><div class="rk-big"><b>${r.level}</b></div><div class="rk-info"><div class="rk-name"><b>${r.name}</b><span>level ${r.level}</span></div><div class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, r.progress)) * 100)}%"></i></div><div class="small">${formatMoney(Math.max(0, r.next - g.jobs.earned))} more earnings to level ${r.level + 1}</div></div></div>
+      <div class="rent-info">${ICON.house}<span>${rph > 0 ? `Your houses pay <b>${formatMoney(rph)}/h</b> in rent, even while you are away (up to 10 hours).` : 'Every house you hand over pays rent from then on — even while you are away.'}</span></div>
+      <div class="mbtns"><button class="mbtn" id="d-close">${total > 0 ? 'Later' : 'Back to work'}</button></div>`);
+    const collect = (times) => {
+      M.claimDaily(times);
+      if (welcome) M.collectRent(times, 'Rent while you were away');
+      g.audio?.play('cashBig', { volume: 0.7 });
+      this.close();
+      g.hud?.refreshMeta();
+    };
+    this.bind('#d-claim', () => collect(1));
+    this.bind('#d-close', () => this.close());
+    this.bind('#d-double', async () => {
+      const btn = this.box.querySelector('#d-double');
+      btn.disabled = true;
+      btn.textContent = 'Loading ad…';
+      const ok = await g.showRewardedAd();
+      if (ok) collect(2);
+      else btn.textContent = 'No ad available right now';
+    });
   }
 
   openResult(plot, pay) {
@@ -176,6 +257,7 @@ export class Menus {
         <button class="mbtn primary" id="m-next">${g.jobs.plot ? 'Next plot: ' + g.jobs.plot.def.name : 'Keep exploring'}</button>
         ${g.jobs.plot ? '' : '<button class="mbtn" id="m-valley">Start a new valley (+25% pay)</button>'}
       </div>
+      ${this.resultMeta()}
       <p class="small" style="text-align:center">Total earned: ${formatMoney(g.jobs.earned)} · Houses built: ${g.jobs.stats.built}</p>`);
     this.bind('#m-next', async () => {
       this.close();
@@ -184,6 +266,14 @@ export class Menus {
       g.focusNextPlot();
     });
     this.bind('#m-valley', () => this.game.newValley());
+    const wireClaim = () => this.bind('#res-claim', () => {
+      g.meta.claimDaily(1);
+      g.audio?.play('cashBig', { volume: 0.7 });
+      const row = this.box.querySelector('#res-daily');
+      if (row) row.innerHTML = this.resultDaily();
+      g.hud?.refreshMeta();
+    });
+    wireClaim();
     this.bind('#m-double', async () => {
       const btn = this.box.querySelector('#m-double');
       btn.disabled = true;

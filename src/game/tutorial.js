@@ -93,7 +93,7 @@ export class Tutorial {
     const vehTarget = (v, h = 4.4) => ({ x: v.pos.x, z: v.pos.z, y: g.world.terrain.heightAt(v.pos.x, v.pos.z) + h, r: 2.6 });
     const pitTarget = () => { const p = plot(); return { x: p.def.x, z: p.def.z, r: 2.4 }; };
     const bedWorld = () => { const t = tr(); const w = t.toWorld(0, -1.2); return { x: w.x, z: w.z, y: t.y + 3.6, ring: false }; };
-    const bucketPos = () => ex().bucket.getWorldPosition(this._v || (this._v = new THREE.Vector3()));
+    const bucketPos = () => ex().dropPoint(this._v || (this._v = new THREE.Vector3()));
     const spoil = ZONES.spoil;
     // "get back into X" in the words of the device in use
     const back = (name, key) => (dev) => (dev === 'touch' ? `Get back into the ${name} — tap its button at the bottom.` : dev === 'pad' ? `Get back into the ${name}.` : `Get back into the ${name} (<b>${key}</b>).`);
@@ -151,15 +151,15 @@ export class Tutorial {
       },
       {
         id: 'swing', ph: 1, title: 'Swing over the truck',
-        kb: () => keys(I, 'KeyW') + plus + keys(I, 'KeyA', 'KeyD'), pad: () => pad('LS'), touch: () => tStick('up', 'left stick'),
-        text: { kb: 'Raise the arm with <b>W</b>, then swing with <b>A</b> / <b>D</b> until the bucket is over the truck body.', pad: 'Left stick <b>up</b> raises the arm, <b>left/right</b> swings. Bring the bucket over the truck body.', touch: 'Left stick <b>up</b> raises the arm, <b>left/right</b> swings. Bring the bucket over the truck body.' },
+        kb: () => keys(I, 'KeyW') + plus + keys(I, 'ArrowUp') + plus + keys(I, 'KeyA', 'KeyD'), pad: () => pad('LS') + plus + pad('RS'), touch: () => tStick('up', 'left') + plus + tStick('up', 'right'),
+        text: { kb: 'Lift with <b>W</b>, reach out with <b>↑</b> and swing with <b>A</b> / <b>D</b> until the bucket is over the truck body.', pad: 'Left stick <b>up</b> lifts, right stick <b>up</b> reaches out, left stick <b>sideways</b> swings. Get the bucket over the truck body.', touch: 'Left stick <b>up</b> lifts, right stick <b>up</b> reaches out, left stick <b>sideways</b> swings. Get the bucket over the truck body.' },
         target: bedWorld,
         pre: () => g.active === ex() && (ex().fill > 0.12 || tr().load() > 0.3),
         alt: (dev) => (g.active !== ex() ? back('excavator', '1')(dev) : 'The bucket is empty — scoop another load in the <b>orange</b> area.'),
         done: () => {
           if (tr().load() > 0.3) return true;
           const b = bucketPos(), w = tr().toWorld(0, -1.2);
-          return Math.hypot(b.x - w.x, b.z - w.z) < 2.6 && b.y > tr().y + 2.4;
+          return Math.hypot(b.x - w.x, b.z - w.z) < 1.8 && b.y > tr().y + 2.4;
         },
       },
       {
@@ -175,9 +175,14 @@ export class Tutorial {
       {
         id: 'fill', ph: 1, title: 'Fill the truck',
         kb: () => `<span class="tg-ic">${ICON.truck}</span>`, pad: () => `<span class="tg-ic">${ICON.truck}</span>`, touch: () => `<span class="tg-ic">${ICON.truck}</span>`,
-        text: { kb: 'Dig, swing, dump — again! Load about <b>5 m³</b> into the truck.', pad: 'Dig, swing, dump — again! Load about <b>5 m³</b> into the truck.', touch: 'Dig, swing, dump — again! Load about <b>5 m³</b> into the truck.' },
-        progress: () => tr().load() / 5,
-        done: () => tr().load() >= 5 || g.active === tr() || st() !== 'dig',
+        text: {
+          kb: 'Dig, swing, dump — again! One full truck load does the job.',
+          pad: 'Dig, swing, dump — again! One full truck load does the job.',
+          touch: 'Dig, swing, dump — again! One full truck load does the job.',
+        },
+        // enough for what the plot still needs, never more than the body holds
+        progress: () => tr().load() / Math.max(1, Math.min(tr().capacity * 0.9, (plot() ? plot().spoilTarget - plot().spoil : 5))),
+        done: () => tr().load() >= Math.max(1, Math.min(tr().capacity * 0.9, (plot() ? plot().spoilTarget - plot().spoil : 5))) || g.active === tr() || st() !== 'dig',
       },
       {
         id: 'totruck', ph: 2, title: 'Take the truck',

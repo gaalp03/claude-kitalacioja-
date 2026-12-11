@@ -66,6 +66,7 @@ export class SaveSystem {
       player: g.active ? null : { x: +g.player.pos.x.toFixed(2), z: +g.player.pos.z.toFixed(2) },
       terrain: g.world.terrain.serialize(),
       tutorial: g.tutorial ? g.tutorial.serialize() : null,
+      meta: g.meta ? g.meta.serialize() : null,
       playTime: Math.round(g.playTime || 0),
     };
     try {

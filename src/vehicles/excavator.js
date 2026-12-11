@@ -506,15 +506,22 @@ export class Excavator extends Vehicle {
       this.spillAcc += dv;
       this.spillRate = damp(this.spillRate, dv / dt, 10, dt);
       if (this.spillAcc > 0.022 || this.fill <= 0.0005) {
-        const p = this._v.set(0, 0.3, 0.8).applyMatrix4(this.bucket.matrixWorld);
+        // soil leaves from the middle of the bucket, not the lip, so it lands under the bucket
+        // (with the lip it flew a metre past where players aim when they open the bucket)
+        const p = this.dropPoint(this._v);
         const t = this._teeth();
-        const vx = (t.x - this.lastTeeth.x) / dt * 0.4, vz = (t.z - this.lastTeeth.z) / dt * 0.4;
-        this.game.dirt.emit(p.x + this.mouth.x * 0.2, p.y + this.mouth.y * 0.2, p.z + this.mouth.z * 0.2, vx + this.mouth.x * 0.8, -0.3, vz + this.mouth.z * 0.8, this.spillAcc, this.fillMat, this);
+        const vx = (t.x - this.lastTeeth.x) / dt * 0.15, vz = (t.z - this.lastTeeth.z) / dt * 0.15;
+        this.game.dirt.emit(p.x + this.mouth.x * 0.1, p.y + this.mouth.y * 0.1, p.z + this.mouth.z * 0.1, vx + this.mouth.x * 0.35, -0.3, vz + this.mouth.z * 0.35, this.spillAcc, this.fillMat, this);
         this.spillAcc = 0;
       }
       if (this.fill <= 0.0005) this.fill = 0;
     } else this.spillRate = damp(this.spillRate, 0, 10, dt);
     this.lastTeeth.copy(this._teeth());
+  }
+
+  // where spilled soil leaves the bucket (world space)
+  dropPoint(out = new THREE.Vector3()) {
+    return out.set(0, 0.35, 0.42).applyMatrix4(this.bucket.matrixWorld);
   }
 
   _teeth() {

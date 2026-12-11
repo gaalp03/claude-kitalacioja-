@@ -25,16 +25,19 @@ export class Hud {
     this.root = root;
     root.innerHTML = `
       <div class="hud-tl">
-        <div class="money"><span class="coin">$</span><span id="money">0</span></div>
+        <div class="tl-row"><div class="money"><span class="coin">$</span><span id="money">0</span></div><button class="rank" id="rank" title="Your builder rank and daily rewards"><svg viewBox="0 0 40 40"><circle class="rk-bg" cx="20" cy="20" r="16"/><circle class="rk-fg" cx="20" cy="20" r="16" pathLength="100"/></svg><b id="rank-n">1</b><span id="rank-t">Apprentice</span></button></div>
+        <div class="rent-line" id="rent-line"></div>
         <div class="contract" id="contract">
           <div class="c-title" id="c-title"></div>
           <div class="c-sub" id="c-sub"></div>
           <div class="c-items" id="c-items"></div>
+          <div class="c-pay" id="c-pay"></div>
         </div>
       </div>
       <div class="hud-tr">
         <canvas id="minimap" width="180" height="180"></canvas>
         <div class="tr-buttons">
+          <button class="ibtn" id="btn-daily" title="Daily rewards and jobs">${ICON.calendar}<i class="badge-dot"></i></button>
           <button class="ibtn" id="btn-mute" title="Sound on / off">${ICON.sound}</button>
           <button class="ibtn" id="btn-shop" title="Upgrades (O)">${ICON.wrench}</button>
           <button class="ibtn" id="btn-help" title="Controls (F1)">${ICON.help}</button>
@@ -57,6 +60,7 @@ export class Hud {
     this.titleEl = this.el('c-title');
     this.subEl = this.el('c-sub');
     this.itemsEl = this.el('c-items');
+    this.payEl = this.el('c-pay');
     this.keysEl = this.el('keys');
     this.machineEl = this.el('machine');
     this.promptEl = this.el('prompt');
@@ -78,6 +82,11 @@ export class Hud {
     this.controls = new ControlsPanel(game, this.keysEl);
     this.buildFleet();
     this.el('btn-pause').onclick = () => game.menus?.openPause();
+    this.el('btn-daily').onclick = () => game.menus?.openDaily();
+    this.el('rank').onclick = () => game.menus?.openDaily();
+    this.rankEl = { n: this.el('rank-n'), t: this.el('rank-t'), fg: root.querySelector('.rk-fg'), box: this.el('rank') };
+    this.rentEl = this.el('rent-line');
+    this.dailyBtn = this.el('btn-daily');
     this.el('btn-help').onclick = () => game.menus?.openHelp();
     this.el('btn-shop').onclick = () => game.menus?.openShop();
     const mute = this.el('btn-mute');
@@ -104,6 +113,89 @@ export class Hud {
       this.fleetEl.appendChild(b);
       v._fleetBtn = b;
     });
+  }
+
+  // ---------- rank, rent, daily badge ----------
+  refreshMeta() {
+    const g = this.game, M = g.meta;
+    if (!M || !this.rankEl) return;
+    const r = M.rank();
+    if (this.rankEl.n.textContent !== String(r.level)) {
+      this.rankEl.n.textContent = r.level;
+      this.rankEl.box.classList.remove('up');
+      void this.rankEl.box.offsetWidth;
+      this.rankEl.box.classList.add('up');
+    }
+    if (this.rankEl.t.textContent !== r.name) this.rankEl.t.textContent = r.name;
+    const pct = Math.round(Math.max(0, Math.min(1, r.progress)) * 100);
+    if (this._rankPct !== pct) { this._rankPct = pct; this.rankEl.fg.style.strokeDasharray = pct + ' 100'; }
+    const rph = M.rentPerHour();
+    const rent = rph > 0 ? `${ICON.house}<span>Rent <b>+${formatMoney(rph)}</b>/h · ${M.houses} house${M.houses === 1 ? '' : 's'}</span>` : '';
+    if (rent !== this._rent) { this._rent = rent; this.rentEl.innerHTML = rent; }
+    const claim = M.canClaimDaily();
+    this.dailyBtn.classList.toggle('has', claim);
+  }
+
+  // coins fly from the middle of the screen into the money counter
+  coinBurst(amount = 0) {
+    const n = Math.min(10, 3 + Math.floor(Math.log10(Math.max(10, amount)) * 1.5));
+    const target = this.moneyEl.getBoundingClientRect();
+    const tx = target.left + 6, ty = target.top + target.height / 2;
+    const W = window.innerWidth, H = window.innerHeight;
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement('div');
+      c.className = 'fly-coin';
+      c.innerHTML = ICON.coin;
+      const sx = W / 2 + (Math.random() - 0.5) * 160, sy = H * 0.42 + (Math.random() - 0.5) * 90;
+      c.style.left = sx + 'px';
+      c.style.top = sy + 'px';
+      this.root.appendChild(c);
+      const delay = i * 55;
+      c.animate([
+        { transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 },
+        { transform: `translate(calc(-50% + ${(Math.random() - 0.5) * 60}px), calc(-50% - 40px)) scale(1.1)`, opacity: 1, offset: 0.25 },
+        { transform: `translate(calc(-50% + ${tx - sx}px), calc(-50% + ${ty - sy}px)) scale(.55)`, opacity: 0.9 },
+      ], { duration: 820, delay, easing: 'cubic-bezier(.5,0,.75,.2)', fill: 'forwards' }).onfinish = () => {
+        c.remove();
+        this.bumpMoney();
+      };
+    }
+  }
+
+  // "+$300" rising from where the money was earned
+  floatMoney(amount, pos) {
+    const el = document.createElement('div');
+    el.className = 'float-money' + (amount >= 1000 ? ' big' : '');
+    el.textContent = '+' + formatMoney(amount);
+    this.root.appendChild(el);
+    (this.floaters || (this.floaters = [])).push({ el, x: pos.x, y: pos.y, z: pos.z, t: 0 });
+  }
+
+  updateFloaters(dt) {
+    const list = this.floaters;
+    if (!list || !list.length) return;
+    const cam = this.game.camera, W = window.innerWidth, H = window.innerHeight;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const f = list[i];
+      f.t += dt;
+      const p = this._v.set(f.x, f.y + 1.6 + f.t * 1.3, f.z).project(cam);
+      const vis = p.z < 1 && f.t < 1.6;
+      if (!vis) {
+        f.el.remove();
+        list.splice(i, 1);
+        continue;
+      }
+      const sc = f.t < 0.15 ? 0.6 + f.t / 0.15 * 0.5 : 1.1 - Math.min(0.1, (f.t - 0.15));
+      f.el.style.transform = `translate(${(p.x * 0.5 + 0.5) * W}px, ${(-p.y * 0.5 + 0.5) * H}px) translate(-50%, -50%) scale(${sc.toFixed(3)})`;
+      f.el.style.opacity = String(Math.max(0, Math.min(1, (1.6 - f.t) / 0.4)));
+    }
+  }
+
+  bumpMoney() {
+    const m = this.moneyEl.parentElement;
+    m.classList.remove('bump');
+    void m.offsetWidth;
+    m.classList.add('bump');
   }
 
   // ---------- messages ----------
@@ -152,6 +244,12 @@ export class Hud {
       this.itemsEl.innerHTML = o.items
         .map((it) => `<div class="c-item ${it.progress >= 1 ? 'done' : ''}"><div class="c-row"><span>${it.text}</span><span class="c-val">${it.label}</span></div><div class="bar"><i style="width:${Math.round(it.progress * 100)}%"></i></div></div>`)
         .join('');
+      // what the house is worth: the handover price and the rent it pays from then on
+      const p = g.jobs.plot;
+      if (p && p.design) {
+        const price = Math.round(p.design.pay * g.jobs.payMultiplier());
+        this.payEl.innerHTML = `${ICON.house}<span>Handover <b>${formatMoney(price)}</b> · then <b>+${formatMoney(Math.round(price * 0.02))}/h</b> rent</span>`;
+      } else this.payEl.innerHTML = '';
     }
     // timers
     if (this.hintTimer > 0) {
@@ -162,6 +260,9 @@ export class Hud {
       this.bannerTimer -= dt;
       if (this.bannerTimer <= 0) this.bannerEl.classList.remove('show');
     }
+    this._metaT = (this._metaT || 0) - dt;
+    if (this._metaT <= 0) { this._metaT = 0.5; this.refreshMeta(); }
+    this.updateFloaters(dt);
     this.updatePrompt();
     this.updateKeys();
     this.updateMachine();

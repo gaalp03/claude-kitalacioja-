@@ -598,6 +598,9 @@ export const QUARRY_PILES = [
 ];
 
 export function lotHalf(p) {
+  // called for every terrain vertex while the valley is generated: cache it on the plot
+  if (p._lh) return p._lh;
   const rot = Math.abs(Math.sin(p.yaw)) > 0.7;
-  return rot ? { hx: p.lotD / 2, hz: p.lotW / 2 } : { hx: p.lotW / 2, hz: p.lotD / 2 };
+  p._lh = rot ? { hx: p.lotD / 2, hz: p.lotW / 2 } : { hx: p.lotW / 2, hz: p.lotD / 2 };
+  return p._lh;
 }

@@ -66,7 +66,8 @@ function floorSlabs(W, D, H, n) {
 export const DESIGNS = {
   bungalow: {
     title: 'Bungalow',
-    W: 9, D: 7, pitDepth: 0.4, concrete: 12, wallMat: 'plaster', roofMat: 'roofRed', pay: 9000,
+    // the first house is the training: one truck of spoil and one drum of concrete
+    W: 9, D: 7, pitDepth: 0.4, concrete: 8, spoilFactor: 0.36, wallMat: 'plaster', roofMat: 'roofRed', pay: 9000,
     phases() {
       const W = this.W, D = this.D;
       const walls = wallsRect(W, D, {

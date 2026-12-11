@@ -39,7 +39,7 @@ export class Plot {
     this.pit = { hx: (rot ? D : W) / 2, hz: (rot ? W : D) / 2 };
     this.lot = lotHalf(def);
     this.pitVolume = W * D * this.pitDepth;
-    this.spoilTarget = Math.round(this.pitVolume * 0.5);
+    this.spoilTarget = Math.round(this.pitVolume * (this.design.spoilFactor || 0.5));
     this.spoil = 0;
     this.dug = 0;
     this.poured = 0;

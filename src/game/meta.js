@@ -1,0 +1,311 @@
+// Reasons to come back tomorrow: a daily login streak, rent from every house your company has
+// built (it keeps coming in while you are away, up to a cap), three fresh daily jobs, and a
+// builder rank that grows with everything you earn. All of it is saved with the game.
+import { makeRng, formatMoney } from '../core/util.js';
+
+export const STREAK = [500, 1000, 1500, 2500, 3500, 5000, 8000]; // day 1..7 (7 repeats)
+export const STREAK_PAINT = 'gold'; // the day-7 prize
+const RENT_RATE = 0.02; // of a house's price, per hour
+const RENT_CAP_H = 10; // the rent box holds this many hours
+const RENT_PAYOUT_S = 240; // while playing, rent is paid out this often
+
+const RANK_NAMES = [
+  [1, 'Apprentice'], [2, 'Labourer'], [4, 'Operator'], [6, 'Foreman'], [9, 'Site Manager'], [12, 'Contractor'], [16, 'Developer'], [21, 'Tycoon'],
+];
+
+export function dayKey(d = new Date()) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+export function daysBetween(a, b) {
+  const pa = a.split('-').map(Number), pb = b.split('-').map(Number);
+  return Math.round((new Date(pb[0], pb[1] - 1, pb[2]) - new Date(pa[0], pa[1] - 1, pa[2])) / 86400000);
+}
+function hash(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+// three groups so a day always mixes earthworks, building and money
+const JOBS = [
+  [
+    { id: 'haul', stat: 'hauled', unit: 'm³', targets: [10, 14, 20], reward: 2000, text: (n) => `Haul ${n} m³ of spoil` },
+    { id: 'dig', stat: 'dug', unit: 'm³', targets: [12, 18, 24], reward: 2000, text: (n) => `Dig ${n} m³ of ground` },
+  ],
+  [
+    { id: 'pour', stat: 'poured', unit: 'm³', targets: [8, 12, 16], reward: 2500, text: (n) => `Pour ${n} m³ of concrete` },
+    { id: 'lift', stat: 'lifted', unit: '', targets: [6, 10, 14], reward: 2500, text: (n) => `Set ${n} elements with the crane` },
+    { id: 'perfect', stat: 'perfect', unit: '', targets: [3, 5, 8], reward: 3000, text: (n) => `Get ${n} perfect fits` },
+  ],
+  [
+    { id: 'earn', stat: 'earned', unit: '$', targets: [8000, 15000, 25000], reward: 2500, text: (n) => `Earn ${formatMoney(n)}` },
+    { id: 'build', stat: 'built', unit: '', targets: [1], reward: 4000, text: () => 'Hand over a house' },
+  ],
+];
+const ALL_JOBS = JOBS.flat();
+const ALL_BONUS = 3000;
+
+export function rankFor(earned) {
+  // level L needs 4000 * (L-1)^1.6 earned in total
+  let L = 1;
+  while (4000 * Math.pow(L, 1.6) <= earned) L++;
+  const lo = 4000 * Math.pow(L - 1, 1.6), hi = 4000 * Math.pow(L, 1.6);
+  let name = RANK_NAMES[0][1];
+  for (const [lv, n] of RANK_NAMES) if (L >= lv) name = n;
+  return { level: L, name, progress: (earned - lo) / (hi - lo), next: hi };
+}
+
+export class Meta {
+  constructor(game) {
+    this.game = game;
+    this.daily = { last: null, streak: 0, claimed: true };
+    this.rent = { bank: 0, last: Date.now(), paid: 0 };
+    this.portfolio = 0; // total price of every house the company owns
+    this.houses = 0;
+    this.jobs = null; // { day, list: [{ id, target, base, done }], all }
+    this.rankShown = 1;
+    this.sessions = 0;
+    this.today = null;
+    this.away = { rent: 0, hours: 0 }; // what came in while the player was gone
+    this.payoutT = RENT_PAYOUT_S;
+    this.tick = 0;
+    this.fresh = true;
+  }
+
+  get mult() {
+    return this.game.jobs ? this.game.jobs.payMultiplier() : 1;
+  }
+
+  // ---------- day handling ----------
+  checkDay() {
+    const today = dayKey();
+    if (today === this.today) return false;
+    this.today = today;
+    const last = this.daily.last;
+    if (last !== today) {
+      const gap = last ? daysBetween(last, today) : null;
+      this.daily.streak = gap === 1 ? this.daily.streak + 1 : 1;
+      this.daily.claimed = false;
+      this.daily.last = today;
+    }
+    if (!this.jobs || this.jobs.day !== today) this.makeJobs(today);
+    return true;
+  }
+
+  streakReward(day = this.daily.streak) {
+    return Math.round(STREAK[Math.min(STREAK.length, Math.max(1, day)) - 1] * this.mult);
+  }
+
+  canClaimDaily() {
+    return !this.daily.claimed;
+  }
+
+  claimDaily(times = 1) {
+    if (this.daily.claimed) return 0;
+    const amount = this.streakReward() * times;
+    this.daily.claimed = true;
+    this.give(amount, `Day ${this.daily.streak} streak bonus`);
+    if (this.daily.streak >= 7) this.unlockStreakPaint();
+    this.game.save?.mark(true);
+    return amount;
+  }
+
+  unlockStreakPaint() {
+    const g = this.game;
+    g.ownedPaints = g.ownedPaints || ['yellow'];
+    if (!g.ownedPaints.includes(STREAK_PAINT)) {
+      g.ownedPaints.push(STREAK_PAINT);
+      g.hud?.toast('Gold paint unlocked!', 'Your 7-day streak prize — find it in Upgrades', 'money');
+    }
+  }
+
+  // ---------- daily jobs ----------
+  statNow(stat) {
+    const J = this.game.jobs;
+    if (!J) return 0;
+    return stat === 'earned' ? J.earned : J.stats[stat] || 0;
+  }
+
+  makeJobs(day) {
+    const rng = makeRng(hash('hv' + day));
+    const list = JOBS.map((group) => {
+      const def = group[Math.floor(rng() * group.length)];
+      const target = def.targets[Math.floor(rng() * def.targets.length)];
+      return { id: def.id, target, base: this.statNow(def.stat), done: false };
+    });
+    this.jobs = { day, list, all: false };
+  }
+
+  jobInfo(j) {
+    const def = ALL_JOBS.find((d) => d.id === j.id);
+    if (!def) return null;
+    const have = Math.max(0, this.statNow(def.stat) - j.base);
+    return {
+      text: def.text(j.target),
+      have: Math.min(have, j.target),
+      target: j.target,
+      unit: def.unit,
+      progress: Math.min(1, have / j.target),
+      reward: Math.round(def.reward * this.mult),
+      done: j.done,
+    };
+  }
+
+  allBonus() {
+    return Math.round(ALL_BONUS * this.mult);
+  }
+
+  checkJobs() {
+    if (!this.jobs) return;
+    let changed = false;
+    for (const j of this.jobs.list) {
+      if (j.done) continue;
+      const info = this.jobInfo(j);
+      // a nudge halfway, so the daily jobs get noticed during play
+      if (info && !j.half && info.progress >= 0.5 && info.progress < 1 && info.target > 1) {
+        j.half = true;
+        this.game.hud?.toast('Daily job halfway!', info.text + ' · +' + formatMoney(info.reward), '');
+      }
+      if (info && info.progress >= 1) {
+        j.done = true;
+        changed = true;
+        this.give(info.reward, 'Daily job done: ' + info.text);
+        this.game.audio?.play('stageDone', { volume: 0.7 });
+      }
+    }
+    if (!this.jobs.all && this.jobs.list.every((j) => j.done)) {
+      this.jobs.all = true;
+      changed = true;
+      setTimeout(() => {
+        this.give(this.allBonus(), 'All three daily jobs done!');
+        this.game.audio?.play('cashBig', { volume: 0.8 });
+      }, 900);
+    }
+    if (changed) {
+      this.game.hud?.refreshMeta?.();
+      this.game.save?.mark(true);
+    }
+  }
+
+  msToMidnight() {
+    const n = new Date();
+    const m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
+    return m - n;
+  }
+
+  // ---------- rent ----------
+  rentPerHour() {
+    return Math.round(this.portfolio * RENT_RATE);
+  }
+  rentCap() {
+    return this.rentPerHour() * RENT_CAP_H;
+  }
+  accrueRent() {
+    const now = Date.now();
+    const h = Math.max(0, (now - this.rent.last) / 3.6e6);
+    this.rent.last = now;
+    this.rent.bank = Math.min(this.rentCap(), this.rent.bank + this.rentPerHour() * h);
+  }
+  collectRent(times = 1, reason = 'Rent from your houses') {
+    this.accrueRent();
+    const amount = Math.floor(this.rent.bank) * times;
+    this.rent.bank -= Math.floor(this.rent.bank);
+    if (amount > 0) {
+      this.rent.paid += amount;
+      this.give(amount, reason);
+    }
+    return amount;
+  }
+
+  // a house is handed over: it joins the rental portfolio
+  onHouseBuilt(pay) {
+    this.accrueRent();
+    this.portfolio += pay;
+    this.houses++;
+    this.game.save?.mark(true);
+  }
+
+  // ---------- money that is not wages ----------
+  give(amount, reason) {
+    const J = this.game.jobs;
+    if (!J || amount <= 0) return;
+    J.money += amount;
+    this.game.hud?.toast('+' + formatMoney(amount), reason, 'money');
+    this.game.hud?.coinBurst?.(amount);
+    this.game.audio?.play('cash', { volume: 0.6 });
+    this.game.save?.mark();
+  }
+
+  // ---------- rank ----------
+  rank() {
+    return rankFor(this.game.jobs ? this.game.jobs.earned : 0);
+  }
+  checkRank() {
+    const r = this.rank();
+    if (r.level > this.rankShown) {
+      const from = this.rankShown;
+      this.rankShown = r.level;
+      let bonus = 0;
+      for (let L = from + 1; L <= r.level; L++) bonus += L * 500;
+      bonus = Math.round(bonus * this.mult);
+      this.game.hud?.banner('Level ' + r.level + '!', 'You are now a ' + r.name + '. Bonus: ' + formatMoney(bonus), 3.5);
+      this.game.audio?.play('fanfare', { volume: 0.6 });
+      setTimeout(() => this.give(bonus, 'Level ' + r.level + ' bonus'), 600);
+      this.game.hud?.refreshMeta?.();
+      this.game.save?.mark(true);
+    }
+  }
+
+  // ---------- lifecycle ----------
+  // called once the game (and the save) is loaded
+  start(isNewPlayer) {
+    this.sessions++;
+    this.fresh = isNewPlayer;
+    // what came in while away
+    const awayH = Math.max(0, (Date.now() - this.rent.last) / 3.6e6);
+    this.accrueRent();
+    this.away = { rent: Math.floor(this.rent.bank), hours: awayH };
+    this.checkDay();
+    this.rankShown = Math.max(this.rankShown, this.rank().level);
+    // older saves: count the houses already standing
+    if (!this.portfolio && this.game.jobs) {
+      for (const p of this.game.jobs.plots) if (p.state === 'done') { this.portfolio += p.design.pay; this.houses++; }
+    }
+  }
+
+  // show the welcome-back card? (not on the very first visit)
+  wantsWelcome() {
+    if (this.fresh) return false;
+    return this.canClaimDaily() || (this.away.hours > 1.5 && this.rent.bank >= 100);
+  }
+
+  update(dt) {
+    this.tick -= dt;
+    if (this.tick > 0) return;
+    this.tick = 1;
+    this.accrueRent();
+    if (this.checkDay()) this.game.hud?.toast('A new day!', 'Fresh daily jobs and your streak bonus are waiting', 'money');
+    this.checkJobs();
+    this.checkRank();
+    // while playing, rent trickles in every few minutes
+    this.payoutT -= 1;
+    if (this.payoutT <= 0) {
+      this.payoutT = RENT_PAYOUT_S;
+      if (this.rent.bank >= 1 && !this.game.menus?.open) this.collectRent(1, `Rent from ${this.houses} house${this.houses === 1 ? '' : 's'}`);
+    }
+  }
+
+  serialize() {
+    return { d: this.daily, r: { b: Math.floor(this.rent.bank), l: this.rent.last, p: this.rent.paid }, pf: this.portfolio, h: this.houses, j: this.jobs, rk: this.rankShown, s: this.sessions };
+  }
+  restore(s) {
+    if (!s) return;
+    if (s.d) this.daily = Object.assign(this.daily, s.d);
+    if (s.r) this.rent = { bank: s.r.b || 0, last: s.r.l || Date.now(), paid: s.r.p || 0 };
+    this.portfolio = s.pf || 0;
+    this.houses = s.h || 0;
+    this.jobs = s.j || null;
+    this.rankShown = s.rk || 1;
+    this.sessions = s.s || 0;
+  }
+}

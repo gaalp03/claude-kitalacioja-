@@ -17,6 +17,8 @@ import { Player } from './player.js';
 import { DirtSystem } from './dirt.js';
 import { Jobs } from './jobs.js';
 import { Tutorial } from './tutorial.js';
+import { Meta } from './meta.js';
+import { pickQuality } from '../core/gpu.js';
 import { DeliveryTruck } from './delivery.js';
 import { Crew } from './workers.js';
 import { Excavator } from '../vehicles/excavator.js';
@@ -83,7 +85,6 @@ export class Game {
     const dt = this.sdk.deviceType();
     this.touch = dt ? dt !== 'desktop' : window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(hover: hover)').matches;
     if (/[?&]touch=1/.test(location.search)) this.touch = true;
-    if (!savedSettings && this.touch) this.settings.quality = 'low';
 
     bootProgress(0.12, 'Pouring the foundations…');
     await nextFrame();
@@ -101,6 +102,10 @@ export class Game {
     renderer.shadowMap.type = THREE.PCFShadowMap;
     this.container.appendChild(renderer.domElement);
     this.renderer = renderer;
+    // first run: pick the preset from the GPU (a ?q=low|medium|high link overrides, for testing)
+    if (!savedSettings && !this.debug) this.settings.quality = pickQuality(renderer, { mobile: this.touch });
+    const qp = /[?&]q=(low|medium|high)/.exec(location.search);
+    if (qp) this.settings.quality = qp[1];
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.22, 1800);
     this.input = new Input(renderer.domElement);
@@ -144,11 +149,13 @@ export class Game {
     await nextFrame();
     this.jobs = new Jobs(this);
     this.tutorial = new Tutorial(this);
+    this.meta = new Meta(this);
     this.crew = new Crew(this);
     // restore progress
     const data = this.save.load();
     if (data) this.restore(data);
     if (!data || this.jobs.plots.every((p) => p.state === 'locked')) this.jobs.start();
+    this.meta.start(!data);
     this.applyUpgrades();
     this.applyPaint(this.paint);
     // grass blades (built after the restore so they see the saved ground)
@@ -168,7 +175,15 @@ export class Game {
     this.bindGlobalEvents();
     this.onResize();
     bootProgress(1, 'Ready!');
-    // warm up shaders with one render before showing
+    // compile the shaders in parallel where the browser can (keeps the loading screen alive),
+    // then one render to warm up the rest before showing
+    try {
+      if (this.renderer.compileAsync) {
+        this.camera.layers.enable(1);
+        await Promise.race([this.renderer.compileAsync(this.scene, this.camera), new Promise((r) => setTimeout(r, 6000))]);
+        this.camera.layers.disable(1);
+      }
+    } catch (_) { /* fall back to compiling on first use */ }
     this.renderer.render(this.scene, this.camera);
     this.last = performance.now();
     this.renderer.setAnimationLoop((t) => this.frame(t));
@@ -180,6 +195,8 @@ export class Game {
     if (!data) this.hud.banner('Hardhat Valley', 'Your first job: the ' + this.jobs.plot.def.name + '. Hop in the excavator!', 5);
     else if (this.jobs.cycle && this.jobs.plots.every((p) => p.state !== 'done') && this.jobs.current === 0) this.hud.banner('A new valley', 'Contracts pay ' + Math.round(this.jobs.payMultiplier() * 100) + '% now. Your machines and upgrades came along.', 5);
     else this.hud.banner('Welcome back', this.jobs.objectives().title, 3.5);
+    // returning players: streak bonus and the rent that came in while they were away
+    if (this.meta.wantsWelcome()) setTimeout(() => { if (!this.menus.open) this.menus.openDaily(true); }, 1200);
   }
 
   bindGlobalEvents() {
@@ -268,7 +285,7 @@ export class Game {
     const p = PAINTS.find((x) => x.id === id);
     if (!p) return false;
     if (!this.ownedPaints.includes(id)) {
-      if (this.jobs.money < p.price) return false;
+      if (p.price === null || this.jobs.money < p.price) return false;
       this.jobs.money -= p.price;
       this.ownedPaints.push(id);
       this.audio.play('cashBig');
@@ -282,7 +299,7 @@ export class Game {
     const p = PAINTS.find((x) => x.id === id) || PAINTS[0];
     this.paint = p.id;
     mats().paintYellow.color.setHex(p.color);
-    syncMachineColor(mats().paintYellow);
+    syncMachineColor(mats().paintYellow, p.metal ? { metalness: 0.8, roughness: 0.28 } : null);
   }
 
   applyUpgrades() {
@@ -454,6 +471,7 @@ export class Game {
       player: null,
       terrain: '',
       tutorial: { d: this.tutorial.serialize().d, off: true },
+      meta: this.meta.serialize(),
       playTime: Math.round(this.playTime || 0),
     };
     this.sdk.setItem('hardhat-valley-save-v1', JSON.stringify(data));
@@ -479,6 +497,7 @@ export class Game {
       for (const v of this.vehicles) if (data.machines && data.machines[v.type]) v.restore(data.machines[v.type]);
       if (data.player) this.player.setPosition(data.player.x, data.player.z, 0);
       if (data.tutorial) this.tutorial.restore(data.tutorial);
+      if (data.meta) this.meta.restore(data.meta);
     } catch (e) {
       console.warn('restore failed', e);
     }
@@ -500,6 +519,7 @@ export class Game {
       this.playTime += dt;
       this.jobs.update(dt);
       this.tutorial.update(dt);
+      this.meta.update(dt);
       this.save.update(dt);
     }
     const mouse = this.input.takeMouse();
@@ -563,9 +583,11 @@ export class Game {
       // drop quality once if the machine struggles
       if (this.fps < 32 && !this.paused) this.lowFpsTime++;
       else this.lowFpsTime = Math.max(0, this.lowFpsTime - 1);
-      if (this.lowFpsTime > 6 && this.settings.quality !== 'low' && !this.autoDropped && !this.debug) {
-        this.autoDropped = true;
+      if (this.lowFpsTime > 6 && this.settings.quality !== 'low' && (this.autoDropped || 0) < 2 && !this.debug) {
+        this.autoDropped = (this.autoDropped || 0) + 1;
+        this.lowFpsTime = 0;
         this.setSetting('quality', this.settings.quality === 'high' ? 'medium' : 'low');
+        this.hud?.toast('Graphics set to ' + this.settings.quality, 'to keep things smooth · change it in Settings');
       }
     }
   }
