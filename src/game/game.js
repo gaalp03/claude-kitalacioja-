@@ -198,8 +198,19 @@ export class Game {
     window.addEventListener('pagehide', () => this.save.write());
   }
 
+  // device pixels, capped by a pixel budget so big Retina / 4K screens stay smooth
+  pixelRatio(q = this.settings.quality) {
+    const dpr = window.devicePixelRatio || 1;
+    const cap = q === 'low' ? 1 : q === 'medium' ? 1.5 : 2;
+    const budget = q === 'low' ? 1.3e6 : q === 'medium' ? 2.2e6 : 3.7e6;
+    const area = Math.max(1, window.innerWidth * window.innerHeight);
+    return Math.max(0.6, Math.min(dpr, cap, Math.sqrt(budget / area)));
+  }
+
   onResize() {
     const w = window.innerWidth, h = window.innerHeight;
+    const prWanted = this.pixelRatio();
+    if (Math.abs(this.renderer.getPixelRatio() - prWanted) > 0.01) this.renderer.setPixelRatio(prWanted);
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -225,9 +236,7 @@ export class Game {
   }
 
   applyQuality(q) {
-    const dpr = window.devicePixelRatio || 1;
-    const pr = q === 'low' ? Math.min(dpr, 1) : q === 'medium' ? Math.min(dpr, 1.5) : Math.min(dpr, 2);
-    this.renderer.setPixelRatio(pr);
+    this.renderer.setPixelRatio(this.pixelRatio(q));
     this.sky.setQuality(q);
     this.post.setQuality(q);
     // the post pass draws the haze itself; the simple path keeps three's fog
