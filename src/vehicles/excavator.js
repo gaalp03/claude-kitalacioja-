@@ -134,6 +134,7 @@ export class Excavator extends Vehicle {
     rbox(0.95, 0.68, 1.15, 0.1, paint, shell, -0.74, 0.56, 0.82);
     cyl(0.07, 0.07, 0.6, 10, M.black, shell, -0.95, 1.3, -0.55);
     cyl(0.09, 0.09, 0.08, 10, M.steel, shell, -0.95, 1.6, -0.55);
+    this.exhaust = { pos: new THREE.Vector3(-0.95, 1.7, -0.55), parent: house };
     // brand decal on the counterweight sides
     const decal = new THREE.MeshStandardMaterial({ map: decalTexture('HV 220', { color: '#1b1b1b' }), transparent: true, roughness: 0.5 });
     for (const s of [1, -1]) {
@@ -542,7 +543,9 @@ export class Excavator extends Vehicle {
     if (this.mode === 'dig') {
       const t = this._teeth();
       f.pos = (this._fp || (this._fp = new THREE.Vector3())).set((this.pos.x * 2 + t.x) / 3, this.pos.y, (this.pos.z * 2 + t.z) / 3);
-      f.follow = false;
+      f.heading = this.heading + this.swing;
+      f.follow = true;
+      f.followAlways = true;
     }
     return f;
   }

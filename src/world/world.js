@@ -282,16 +282,18 @@ export class World {
       strip(-r.w / 2 + 0.3, 0.14, edgeMat, 1);
       strip(r.w / 2 - 0.3, 0.14, edgeMat, 1);
     }
-    // street lamps along the avenue
-    for (let x = -90; x <= 90; x += 30) {
-      for (const s of [-1, 1]) {
-        if ((s < 0 && Math.abs(x + 32) < 6) || Math.abs(x - 58) < 6 || Math.abs(x + 58) < 6) continue;
+    // street lamps along the avenue, kept clear of every junction
+    const junctions = [...L.DRIVES.map((d) => ({ x: d.x0, side: Math.sign(d.z1 - d.z0) })), ...L.PLOTS.map((p) => ({ x: p.access.x, side: Math.sign(p.access.z) })), { x: -50, side: -1 }];
+    for (let x = -96; x <= 96; x += 24) {
+      for (const sd of [-1, 1]) {
+        const lx = x + (sd > 0 ? 12 : 0);
+        if (junctions.some((j) => j.side === sd && Math.abs(j.x - lx) < 10)) continue;
         const lamp = P.streetLamp();
-        const z = s * 5.6;
-        lamp.position.set(x + (s > 0 ? 15 : 0), T.heightAt(x, z), z);
-        lamp.rotation.y = s > 0 ? Math.PI : 0;
+        const z = sd * 5.6;
+        lamp.position.set(lx, T.heightAt(lx, z), z);
+        lamp.rotation.y = sd > 0 ? Math.PI : 0;
         this.props.add(lamp);
-        this.colliders.push({ x: lamp.position.x, z, r: 0.25 });
+        this.colliders.push({ x: lx, z, r: 0.25 });
       }
     }
   }
@@ -458,7 +460,6 @@ export class World {
       sign.position.set(sx, T.heightAt(sx, sz), sz);
       sign.rotation.y = Math.atan2(p.access.x - p.x, p.access.z - p.z);
       g.add(sign);
-      this.colliders.push({ x: sx, z: sz, r: 0.3 });
       this.props.add(g);
       this.plotDecor[p.id] = { group: g, sign };
     }

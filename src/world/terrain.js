@@ -105,6 +105,16 @@ export class Terrain {
       }
     }
     const index = new THREE.BufferAttribute(new Uint16Array(idx), 1);
+    // half-resolution index for distant chunks (same vertices, every other row/column)
+    const half = [];
+    for (let j = 0; j < CHUNK; j += 2) {
+      for (let i = 0; i < CHUNK; i += 2) {
+        const a = j * verts + i, b = a + 2, c = a + verts * 2, d = c + 2;
+        half.push(a, c, d, a, d, b);
+      }
+    }
+    this.indexFull = index;
+    this.indexHalf = new THREE.BufferAttribute(new Uint16Array(half), 1);
     for (let cj = 0; cj < this.cps; cj++) {
       for (let ci = 0; ci < this.cps; ci++) {
         const g = new THREE.BufferGeometry();
@@ -190,6 +200,19 @@ export class Terrain {
     g.boundingBox.max.set(x0 + s, maxY + 0.1, z0 + s);
     if (!g.boundingSphere) g.boundingSphere = new THREE.Sphere();
     g.boundingBox.getBoundingSphere(g.boundingSphere);
+  }
+
+  // pick full or half resolution per chunk from the camera distance
+  updateLod(cam, far = 75) {
+    const f2 = far * far;
+    for (const m of this.chunks) {
+      const bs = m.geometry.boundingSphere;
+      if (!bs) continue;
+      const dx = bs.center.x - cam.x, dz = bs.center.z - cam.z;
+      const d2 = Math.max(0, Math.hypot(dx, dz) - bs.radius * 0.7) ** 2;
+      const want = d2 > f2 ? this.indexHalf : this.indexFull;
+      if (m.geometry.index !== want) m.geometry.setIndex(want);
+    }
   }
 
   markDirty(i0, j0, i1, j1) {

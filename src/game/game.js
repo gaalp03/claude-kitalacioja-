@@ -438,6 +438,7 @@ export class Game {
     if (!this.debugCam) this.rig.update(dt, this.paused ? { dx: 0, dy: 0, wheel: 0 } : mouse, focus, t);
     this.sky.update(dt, this.debugFocus || focus.pos, this.camera);
     this.world.terrain.flush(10);
+    if ((this._lodT = (this._lodT || 0) + 1) % 10 === 0) this.world.terrain.updateLod(this.camera.position, this.settings.quality === 'low' ? 40 : this.settings.quality === 'medium' ? 55 : 72);
     this.audio.update(this.camera);
     if (this.audio.ready) {
       for (const v of this.vehicles) this.audio.updateMachine(v, v === this.active, this.rig.mode !== 'orbit');

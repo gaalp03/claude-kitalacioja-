@@ -350,7 +350,41 @@ export class Vehicle {
     };
   }
 
+  // exhaust smoke and dust, called from baseUpdate
+  effects(dt) {
+    const dirt = this.game.dirt;
+    if (!dirt) return;
+    if (this.engineOn && this.exhaust) {
+      this._smokeT = (this._smokeT || 0) - dt;
+      const load = this.engineLoad || 0;
+      if (this._smokeT <= 0) {
+        this._smokeT = 0.32 - load * 0.22 + Math.random() * 0.1;
+        const p = this.exhaustWorld();
+        const g = 0.32 - load * 0.12;
+        dirt.puff(p.x, p.y, p.z, 1, 0.35 + load * 0.5, [g, g, g * 1.02], 0.18 + load * 0.3, 1.4);
+      }
+    }
+    const sp = Math.abs(this.speed);
+    if (sp > 4 && (this.lastSurface === 'dirt' || this.lastSurface === 'gravel' || this.lastSurface === 'sand')) {
+      this._dustT = (this._dustT || 0) - dt * sp * 0.25;
+      if (this._dustT <= 0) {
+        this._dustT = 1;
+        const w = this.toWorld((Math.random() - 0.5) * 2, -2.5, {});
+        dirt.puff(w.x, this.pos.y + 0.2, w.z, 1, 1.6, [0.62, 0.55, 0.45], 0.22, 0.3);
+      }
+    }
+  }
+
+  exhaustWorld() {
+    const o = this.exhaust;
+    const v = this._exv || (this._exv = new THREE.Vector3());
+    v.copy(o.pos);
+    (o.parent || this.root).updateMatrixWorld(false);
+    return v.applyMatrix4((o.parent || this.root).matrixWorld);
+  }
+
   baseUpdate(dt) {
+    this.effects(dt);
     if (!this.occupied) {
       // parked machines idle for a bit, then shut down
       if (this.engineOn) {

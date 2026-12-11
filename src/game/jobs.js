@@ -72,7 +72,7 @@ export class Jobs {
   }
 
   pickupCandidate(hook) {
-    let best = null, bd = 1.6;
+    let best = null, bd = 3;
     for (const p of this.plots) {
       for (const el of p.elements) {
         if (el.state !== 'laydown' && el.state !== 'free') continue;
@@ -82,8 +82,10 @@ export class Jobs {
         const lx = el.pos.x + l.x * c + l.z * s, ly = el.pos.y + l.y, lz = el.pos.z - l.x * s + l.z * c;
         const dh = Math.hypot(hook.x - lx, hook.z - lz);
         const dv = hook.y - ly;
-        if (dv < -0.6 || dv > 3.2) continue;
-        if (dh < bd) { bd = dh; best = el; el.plot = p; }
+        if (dv < -0.6 || dv > 3.2 || dh > 1.6) continue;
+        // prefer the closest lug, and the top of a stack
+        const score = Math.hypot(dh, dv * 0.6);
+        if (score < bd) { bd = score; best = el; el.plot = p; }
       }
     }
     return best;

@@ -82,6 +82,7 @@ export function buildTruckBase(v, cabMat, opts = {}) {
   v.beaconMesh2 = keep(cyl(0.1, 0.12, 0.18, 12, M.beacon, cab, -0.6, 3.37, -0.3));
   // exhaust stack and air intake behind the cab
   cyl(0.08, 0.08, 1.7, 10, M.steel, b, -1.05, 2.7, 2.15);
+  v.exhaust = { pos: new THREE.Vector3(-1.05, 3.6, 2.15), parent: null };
   cyl(0.16, 0.16, 0.9, 12, M.black, b, 1.05, 2.9, 2.15);
   // brand decal on the doors
   const decal = new THREE.MeshStandardMaterial({ map: decalTexture(opts.brand || 'HARDHAT', { color: opts.brandColor || '#1b1b1b', font: '900 70px Arial Black, Arial, sans-serif' }), transparent: true, roughness: 0.5 });

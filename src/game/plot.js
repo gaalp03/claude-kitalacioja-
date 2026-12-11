@@ -237,6 +237,7 @@ export class Plot {
     const n = ph.elements.length;
     const rng = makeRng(this.index * 31 + phaseIndex);
     const M = mats();
+    if (this.laydown) this.group.remove(this.laydown);
     const lay = new THREE.Group();
     this.group.add(lay);
     this.laydown = lay;
@@ -253,7 +254,12 @@ export class Plot {
       // laydown spot beside the building, on timber bearers
       const isRoof = e.kind === 'roof' || e.kind === 'floor';
       let ld;
-      if (isRoof) {
+      if (isRoof && e.roof === 'gable') {
+        const side = ri % 2 ? 1 : -1;
+        ld = this.toWorld(side * ((bx0 + bx1) / -2 + 0.3), 0);
+        el.stack = 0;
+        ri++;
+      } else if (isRoof) {
         ld = this.toWorld((bx0 + bx1) / 2 - 0.3, (ri % 2) * 0.25 - 0.12);
         el.stack = ri++;
       } else {
@@ -262,13 +268,14 @@ export class Plot {
       }
       const T = this.game.world.terrain;
       const ground = T.heightAt(ld.x, ld.z);
-      el.pos.set(ld.x, ground + 0.16 + (isRoof ? el.stack * 0.62 + 0.3 : 0), ld.z);
+      el.pos.set(ld.x, ground + 0.16 + (isRoof ? el.stack * 0.45 + 0.3 : 0), ld.z);
       el.yaw = this.yaw + Math.PI / 2 + (rng() - 0.5) * 0.02;
       el.obj.position.copy(el.pos);
       el.obj.rotation.y = el.yaw;
       this.group.add(el.obj);
       // timber bearers under the element
       if (!isRoof || el.stack === 0) {
+        // (gable halves each get their own bearers)
         for (const s of [-1, 1]) {
           const bh = isRoof ? 0.45 : 0.15;
           const b = box(isRoof ? 2.4 : 0.6, bh, 0.16, M.wood, lay, 0, 0, 0);
@@ -376,7 +383,7 @@ export class Plot {
     const T = this.game.world.terrain;
     const D = this.design.D;
     // paved path from the front door to the driveway
-    for (let z = D / 2 + 0.4; z < this.lot.hz + (Math.abs(this.sin) > 0.7 ? this.lot.hx - this.lot.hz : 0) + 0.3; z += 0.62) {
+    for (let z = D / 2 + 0.4; z < this.def.lotD / 2 + 0.3; z += 0.62) {
       const p = this.toWorld(0, z);
       const slab = box(1.1, 0.06, 0.55, M.concrete, g, p.x, T.heightAt(p.x, p.z) + 0.03, p.z);
       slab.rotation.y = this.yaw;

@@ -37,9 +37,9 @@ export class CameraRig {
       this.pitch = clamp(this.pitch + mouse.dy * sens, -0.15, 1.35);
       if (mouse.wheel) this.distTarget = clamp(this.distTarget * Math.pow(1.12, mouse.wheel), this.minDist, this.maxDist);
       // drift back behind the machine while driving, unless the player looked around recently
-      if (focus.follow && Math.abs(focus.speed) > 1.2 && now - this.lastLook > 1800) {
-        const behind = focus.heading + Math.PI + (focus.speed < 0 ? Math.PI : 0);
-        this.yaw = dampAngle(this.yaw, behind, 1.6, dt);
+      if (focus.follow && (Math.abs(focus.speed) > 1.2 || focus.followAlways) && now - this.lastLook > 1800) {
+        const behind = focus.heading + Math.PI + (focus.speed < -0.5 ? Math.PI : 0);
+        this.yaw = dampAngle(this.yaw, behind, focus.followAlways ? 1.1 : 1.6, dt);
       }
       this.target.copy(focus.pos);
       this.target.y += focus.height || 1.6;

@@ -30,6 +30,7 @@ export class Hud {
       <div class="hud-tr">
         <canvas id="minimap" width="180" height="180"></canvas>
         <div class="tr-buttons">
+          <button class="ibtn" id="btn-mute" title="Sound on / off">🔊</button>
           <button class="ibtn" id="btn-shop" title="Upgrades (O)">🛠</button>
           <button class="ibtn" id="btn-help" title="Controls (F1)">?</button>
           <button class="ibtn" id="btn-pause" title="Pause (P)">❚❚</button>
@@ -73,6 +74,14 @@ export class Hud {
     this.el('btn-pause').onclick = () => game.menus?.openPause();
     this.el('btn-help').onclick = () => game.menus?.openHelp();
     this.el('btn-shop').onclick = () => game.menus?.openShop();
+    const mute = this.el('btn-mute');
+    const syncMute = () => { mute.textContent = game.settings.master > 0 ? '🔊' : '🔇'; };
+    mute.onclick = () => {
+      if (game.settings.master > 0) { this._lastMaster = game.settings.master; game.setSetting('master', 0); }
+      else game.setSetting('master', this._lastMaster || 0.85);
+      syncMute();
+    };
+    syncMute();
     for (const b of root.querySelectorAll('button')) b.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.drawMapBase();
   }

@@ -151,7 +151,7 @@ export class Mixer extends Vehicle {
     this.chutePivot.rotation.y = this.chuteYaw;
     // loading at the plant
     const hp = this.hopperWorld();
-    const inBay = Math.hypot(hp.x - PLANT_BAY.x, hp.z - PLANT_BAY.z) < 2.6;
+    const inBay = Math.hypot(hp.x - PLANT_BAY.x, hp.z - PLANT_BAY.z) < 3.2;
     if (inBay && Math.abs(this.speed) < 0.3 && this.load < this.capacity - 0.01) this.bayTimer += dt;
     else this.bayTimer = 0;
     this.loading = this.bayTimer > 0.6;

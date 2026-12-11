@@ -85,6 +85,9 @@ export class Crane extends Vehicle {
     box(2.0, 0.12, 0.08, M.hazard, car, 0, 1.55, 5.21).castShadow = false;
     box(2.4, 0.12, 0.08, M.hazard, car, 0, 1.2, -5.26).castShadow = false;
     for (const s of [1, -1]) box(0.3, 0.12, 0.05, M.tailLens, car, s * 1.0, 1.0, -5.27);
+    // exhaust stack behind the carrier cab
+    cyl(0.08, 0.08, 1.1, 10, M.steel, car, -0.95, 2.4, 3.0);
+    this.exhaust = { pos: new THREE.Vector3(-0.95, 3.0, 3.0), parent: null };
     // boom rest at the front
     box(0.25, 0.9, 0.25, dark, car, -0.25, 2.25, 3.9);
     box(0.9, 0.12, 0.35, dark, car, -0.25, 2.7, 3.9);

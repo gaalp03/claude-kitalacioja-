@@ -415,10 +415,13 @@ export function batchingPlant() {
     sc.rotation.z = 0.25;
   }
   // mixer tower over the loading bay (bay is at local 0,0)
-  for (const [x, z] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) box(0.3, 6.4, 0.3, grey, g, x, 3.2, z);
-  box(5.2, 3.2, 5.2, grey, g, 0, 8, 0);
-  box(5.4, 0.25, 5.4, yellow, g, 0, 6.35, 0);
-  box(4.6, 2.2, 0.08, M.windowGlass, g, 0, 8.4, 2.62);
+  for (const [x, z] of [[-3.3, -3.0], [3.3, -3.0], [-3.3, 3.0], [3.3, 3.0]]) box(0.34, 6.4, 0.34, grey, g, x, 3.2, z);
+  box(7.0, 3.2, 6.4, grey, g, 0, 8, 0);
+  box(7.2, 0.25, 6.6, yellow, g, 0, 6.35, 0);
+  box(6.2, 2.2, 0.08, M.windowGlass, g, 0, 8.4, 3.22);
+  // drive-through markings
+  box(0.25, 0.02, 6.0, M.hazard, g, -2.0, 0.02, 0).castShadow = false;
+  box(0.25, 0.02, 6.0, M.hazard, g, 2.0, 0.02, 0).castShadow = false;
   // the discharge chute hanging over the bay
   const chute = cyl(0.55, 0.25, 1.6, 12, M.steelDark, g, 0, 5.4, 0);
   chute.userData.chute = true;
@@ -444,7 +447,7 @@ export function batchingPlant() {
   cyl(1.4, 1.4, 3, 16, M.paintBlue, g, -12, 1.5, 9);
   const colliders = [
     ...silos.map((s) => ({ x: s.x, z: s.z, r: s.r })),
-    { x: -2.2, z: -2.2, r: 0.35 }, { x: 2.2, z: -2.2, r: 0.35 }, { x: -2.2, z: 2.2, r: 0.35 }, { x: 2.2, z: 2.2, r: 0.35 },
+    { x: -3.3, z: -3.0, r: 0.4 }, { x: 3.3, z: -3.0, r: 0.4 }, { x: -3.3, z: 3.0, r: 0.4 }, { x: 3.3, z: 3.0, r: 0.4 },
     { box: true, x: -10, z: 0.3, hx: 2.3, hz: 7.2 },
     { box: true, x: 10, z: 7, hx: 1.3, hz: 3.1 },
     { x: -12, z: 9, r: 1.5 },
