@@ -62,6 +62,7 @@ export function profileX(points, width, mat, parent, x = 0, y = 0, z = 0, bevel 
 export class Ram {
   constructor(parent, mats, rBarrel = 0.09, rRod = 0.05, barrelMat = null) {
     this.group = new THREE.Group();
+    this.group.userData.keep = true;
     parent.add(this.group);
     const bg = new THREE.CylinderGeometry(rBarrel, rBarrel, 1, 12);
     bg.translate(0, 0.5, 0);
@@ -103,7 +104,7 @@ export function bake(root) {
   const byMat = new Map();
   const remove = [];
   root.traverse((o) => {
-    if (!o.isMesh || o === root || o.userData.keep || o.isInstancedMesh) return;
+    if (!o.isMesh || o === root || o.userData.keep || o.isInstancedMesh || Array.isArray(o.material) || o.isSkinnedMesh) return;
     let p = o.parent, skip = false;
     while (p && p !== root) {
       if (p.userData.keep) { skip = true; break; }
@@ -150,21 +151,22 @@ export function wheel(mats, r, w, opts = {}) {
   const t = mesh(tireG, mats.tire, g);
   const sideG = new THREE.TorusGeometry(r * 0.86, r * 0.14, 8, 28);
   sideG.rotateY(Math.PI / 2);
-  mesh(sideG, mats.rubber, g, w * 0.5 - r * 0.06, 0, 0);
-  mesh(sideG.clone(), mats.rubber, g, -w * 0.5 + r * 0.06, 0, 0);
+  mesh(sideG, mats.tire, g, w * 0.5 - r * 0.06, 0, 0);
+  mesh(sideG.clone(), mats.tire, g, -w * 0.5 + r * 0.06, 0, 0);
   const rimG = new THREE.CylinderGeometry(r * 0.6, r * 0.6, w * 0.92, 18);
   rimG.rotateZ(Math.PI / 2);
   mesh(rimG, opts.rimMat || mats.rim, g);
   const hubG = new THREE.CylinderGeometry(r * 0.2, r * 0.26, w * 1.02, 10);
   hubG.rotateZ(Math.PI / 2);
-  mesh(hubG, mats.steelDark, g);
+  mesh(hubG, opts.rimMat || mats.rim, g);
   // lug nuts
   const nutG = new THREE.CylinderGeometry(r * 0.035, r * 0.035, w * 1.06, 6);
   nutG.rotateZ(Math.PI / 2);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    mesh(nutG, mats.steel, g, 0, Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36, false);
+    mesh(nutG, opts.rimMat || mats.rim, g, 0, Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36, false);
   }
   t.userData.tire = true;
+  bake(g);
   return g;
 }

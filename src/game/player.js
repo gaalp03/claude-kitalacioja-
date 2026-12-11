@@ -106,7 +106,7 @@ export class Player {
     this.pos.z += dirZ * this.speed * dt;
     // jump and gravity
     const ground = T.heightAt(this.pos.x, this.pos.z);
-    if (this.onGround && input.pressed('action')) {
+    if (this.onGround && input.consume('action')) {
       this.vel.y = 4.2;
       this.onGround = false;
     }

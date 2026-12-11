@@ -166,10 +166,11 @@ export class Jobs {
         if (p.cureTimer > 2.5) {
           p.finishSlab();
           this.pay(PRICES.slabDone, 'Slab poured');
-          p.startElements(0);
-          this.game.hud?.banner('Delivery!', 'Prefab ' + p.phases[0].title.toLowerCase().replace('set the ', '') + ' have arrived. Set them with the crane.');
+          this.requestDelivery(p, 0);
           this.game.save?.mark(true);
         }
+        break;
+      case 'delivery':
         break;
       case 'finish':
         if (p.updateFinish(dt)) this.completePlot(p);
@@ -181,9 +182,8 @@ export class Jobs {
         // element phases
         if (p.remaining() === 0) {
           if (p.phaseIndex + 1 < p.phases.length) {
-            p.startElements(p.phaseIndex + 1);
+            this.requestDelivery(p, p.phaseIndex + 1);
             this.game.audio?.play('stageDone', { volume: 0.8 });
-            this.game.hud?.banner('Next delivery', p.phases[p.phaseIndex].title + '.');
           } else {
             p.startFinish();
             this.game.audio?.play('stageDone', { volume: 0.8 });
@@ -192,6 +192,20 @@ export class Jobs {
         }
       }
     }
+  }
+
+  requestDelivery(p, idx) {
+    p.state = 'delivery';
+    p.pendingPhase = idx;
+    const what = p.phases[idx].title.toLowerCase().replace('set the ', '');
+    this.game.hud?.banner('Delivery on its way', 'The supplier is bringing the ' + what + '.', 3.5);
+    const arrive = () => {
+      p.startElements(idx);
+      this.game.hud?.banner('Delivery!', 'The ' + what + ' have arrived. Set them with the crane.');
+      this.game.save?.mark(true);
+    };
+    if (this.game.delivery) this.game.delivery.dispatch(p, arrive);
+    else arrive();
   }
 
   completePlot(p) {
@@ -226,6 +240,10 @@ export class Jobs {
         sub = 'Load concrete at the plant and pour the slab';
         items.push({ text: 'Pour the slab', progress: clamp(p.poured / p.pourTarget, 0, 1), label: p.poured.toFixed(1) + ' / ' + p.pourTarget + ' m³' });
         break;
+      case 'delivery':
+        sub = 'The prefab elements are on their way…';
+        items.push({ text: 'Delivery truck', progress: this.game.delivery ? this.game.delivery.progress() : 1, label: '' });
+        break;
       case 'cure':
         sub = 'The slab is curing…';
         items.push({ text: 'Curing', progress: clamp(p.cureTimer / 2.5, 0, 1), label: '' });
@@ -254,7 +272,7 @@ export class Jobs {
     if (!p) return null;
     const a = g.active;
     if (p.state === 'dig') {
-      if (a && a.type === 'truck' && a.load && a.heap.volume() > 4) return { x: ZONES.spoil.x, z: ZONES.spoil.z, label: 'Spoil Yard' };
+      if (a && a.type === 'truck' && a.heap.volume() > 4) return { x: ZONES.spoil.x, z: ZONES.spoil.z, label: 'Spoil Yard' };
       return { x: p.def.x, z: p.def.z, label: 'Pit' };
     }
     if (p.state === 'pour') {
@@ -262,6 +280,10 @@ export class Jobs {
       return { x: p.def.x, z: p.def.z, label: 'Formwork' };
     }
     if (p.state === 'cure' || p.state === 'finish') return null;
+    if (p.state === 'delivery') {
+      const d = this.game.delivery;
+      return d && d.root.visible ? { x: d.pos.x, z: d.pos.z, label: 'Delivery' } : null;
+    }
     // element phases: crane at the plot
     if (!a || a.type !== 'crane') return { x: p.def.x, z: p.def.z, label: p.def.name };
     if (a.load) return { x: a.load.slot.x, z: a.load.slot.z, y: a.load.slot.y, label: 'Target' };

@@ -12,6 +12,7 @@ import { Player } from './player.js';
 import { DirtSystem } from './dirt.js';
 import { Jobs } from './jobs.js';
 import { Tutorial } from './tutorial.js';
+import { DeliveryTruck } from './delivery.js';
 import { Excavator } from '../vehicles/excavator.js';
 import { DumpTruck } from '../vehicles/truck.js';
 import { Mixer } from '../vehicles/mixer.js';
@@ -102,6 +103,7 @@ export class Game {
     this.mixer = new Mixer(this);
     this.crane = new Crane(this);
     this.vehicles.push(this.excavator, this.truck, this.mixer, this.crane);
+    this.delivery = new DeliveryTruck(this);
     const S = L.SPAWNS;
     this.excavator.place(S.excavator.x, S.excavator.z, S.excavator.yaw);
     this.truck.place(S.truck.x, S.truck.z, S.truck.yaw);
@@ -126,6 +128,7 @@ export class Game {
     this.touchUi.show(this.touch);
     this.applyQuality(this.settings.quality);
     this.excavator.controlScheme = this.settings.scheme === 'pro' ? 'pro' : 'simple';
+    this.crane.controlScheme = this.settings.scheme === 'pro' ? 'pro' : 'simple';
     this.bindGlobalEvents();
     this.onResize();
     bootProgress(1, 'Ready!');
@@ -175,7 +178,10 @@ export class Game {
       if (key === 'music' && value > 0 && !this.audio.musicStarted) this.audio.startMusic();
     }
     if (key === 'quality') this.applyQuality(value);
-    if (key === 'scheme') this.excavator.controlScheme = value === 'pro' ? 'pro' : 'simple';
+    if (key === 'scheme') {
+      this.excavator.controlScheme = value === 'pro' ? 'pro' : 'simple';
+      this.crane.controlScheme = value === 'pro' ? 'pro' : 'simple';
+    }
     this.save.saveSettings(this.settings);
   }
 
@@ -227,7 +233,7 @@ export class Game {
 
   applyUpgrades() {
     const u = this.upgrades;
-    this.excavator.capacity = 1.0 + 0.35 * (u.bucket || 0);
+    this.excavator.capacity = 1.2 + 0.4 * (u.bucket || 0);
     this.excavator.speedBoost = 1 + 0.25 * (u.hydraulics || 0);
     this.truck.capacity = 10 + 3 * (u.body || 0);
     this.truck.engineBoost = 1 + 0.2 * (u.engine || 0);
@@ -422,12 +428,21 @@ export class Game {
       this.save.update(dt);
     }
     const mouse = this.input.takeMouse();
+    // on foot the right stick (or arrow keys) turns the camera
+    if (!this.active && !this.paused) {
+      const t = this.input.axis('tool');
+      mouse.dx += t.x * 260 * dt;
+      mouse.dy -= t.y * 160 * dt;
+    }
     const focus = this.focusInfo();
     if (!this.debugCam) this.rig.update(dt, this.paused ? { dx: 0, dy: 0, wheel: 0 } : mouse, focus, t);
     this.sky.update(dt, this.debugFocus || focus.pos, this.camera);
     this.world.terrain.flush(10);
     this.audio.update(this.camera);
-    if (this.audio.ready) for (const v of this.vehicles) this.audio.updateMachine(v, v === this.active, this.rig.mode !== 'orbit');
+    if (this.audio.ready) {
+      for (const v of this.vehicles) this.audio.updateMachine(v, v === this.active, this.rig.mode !== 'orbit');
+      this.audio.updateMachine(this.delivery, false, false);
+    }
     this.hud.update(dt);
     if (this.touch) this.touchUi.update();
     this.renderer.render(this.scene, this.camera);
@@ -478,6 +493,7 @@ export class Game {
     this.time += dt;
     if (!this.active) this.player.update(dt, this.input, this.rig.yaw);
     for (const v of this.vehicles) v.update(dt, v === this.active ? this.input : null);
+    this.delivery.update(dt);
     this.dirt.update(dt);
   }
 

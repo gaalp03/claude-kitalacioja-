@@ -124,17 +124,28 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border-radius: 5
 /* ---------- touch controls ---------- */
 .touch { position: fixed; inset: 0; z-index: 20; pointer-events: none; display: none; }
 .touch.show { display: block; }
-.stick { position: absolute; width: 150px; height: 150px; border-radius: 50%; background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.25); pointer-events: auto; touch-action: none; }
+.stick { position: absolute; width: 140px; height: 140px; border-radius: 50%; background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.25); pointer-events: auto; touch-action: none; }
 .stick .nub { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; background: rgba(242,183,5,.75); box-shadow: 0 2px 8px rgba(0,0,0,.4); }
 .stick .lbl { position: absolute; left: 0; right: 0; bottom: -22px; text-align: center; font: 700 13px Arial; color: rgba(255,255,255,.8); }
-.stick.left { left: max(26px, env(safe-area-inset-left)); bottom: 40px; }
-.stick.right { right: max(26px, env(safe-area-inset-right)); bottom: 40px; }
+.stick.left { left: max(24px, env(safe-area-inset-left)); bottom: 34px; }
+.stick.right { right: max(24px, env(safe-area-inset-right)); bottom: 34px; }
 .tbtn { position: absolute; width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(16,20,26,.65); color: #fff; font: 800 13px Arial; pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center; text-align: center; }
 .tbtn.on { background: rgba(242,183,5,.8); color: #1d1d1d; }
-body.is-touch .hud-br { bottom: 210px; width: 210px; font-size: 13px; }
-body.is-touch .fleet { bottom: 6px; transform: translateX(-50%) scale(.8); }
-body.is-touch .hud-tl { width: 240px; transform-origin: top left; transform: scale(.85); }
-body.is-touch #minimap { width: 110px; height: 110px; }
+body.is-touch .hud-br { top: max(8px, env(safe-area-inset-top)); bottom: auto; right: 136px; width: 190px; padding: 6px 10px 8px; transform-origin: top right; }
+body.is-touch .hud-br.show { transform: scale(.82); }
+body.is-touch .hud-br .speed b { font-size: 22px; }
+body.is-touch .fleet { bottom: 4px; transform: translateX(-50%) scale(.72); transform-origin: bottom center; }
+body.is-touch .hud-tl { width: 250px; transform-origin: top left; transform: scale(.74); }
+body.is-touch .c-sub { display: none; }
+body.is-touch #minimap { width: 92px; height: 92px; }
+body.is-touch .hud-tr { gap: 6px; }
+body.is-touch .hud-br { right: 118px; }
+.touch .tbtn { width: 58px; height: 58px; }
+body.is-touch .tr-buttons { transform: scale(.85); transform-origin: top right; }
+body.is-touch .banner .b-title { font-size: 34px; }
+body.is-touch .banner .b-text { font-size: 16px; max-width: 60vw; margin: 4px auto 0; }
+body.is-touch .prompt { bottom: 96px; font-size: 16px; }
+body.is-touch .waypoint .wp-label { font-size: 13px; }
 @media (max-height: 560px) {
   .hud-tl { transform: scale(.82); transform-origin: top left; }
   .hud-br { transform-origin: bottom right; }
@@ -149,4 +160,5 @@ body.is-touch #minimap { width: 110px; height: 110px; }
 .coach kbd { background: #1d1d1d; color: #fff; box-shadow: 0 2px 0 #000; }
 .coach-ic { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #f2b705; color: #1d1d1d; display: grid; place-items: center; font-size: 22px; font-weight: 800; }
 .coach-x { position: absolute; right: 6px; top: 6px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(0,0,0,.08); color: #333; cursor: pointer; pointer-events: auto; font-size: 13px; }
-body.is-touch .coach { top: 70px; font-size: 15px; max-width: 58vw; }
+body.is-touch .coach { top: auto; bottom: 120px; font-size: 14px; max-width: 44vw; padding: 7px 34px 7px 8px; }
+body.is-touch .coach-ic { width: 26px; height: 26px; font-size: 17px; }

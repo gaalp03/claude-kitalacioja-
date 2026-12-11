@@ -1,1 +1,92 @@
-# claude-kitalacioja-
+# Hardhat Valley
+
+A 3D construction simulator for the browser. Take an empty plot all the way to a finished house:
+dig the foundation pit with an excavator, haul the spoil away in a dump truck, pour the slab with a
+concrete mixer and set prefab walls and roofs with a mobile crane. Then do it again on the next
+plot, until the whole valley is built.
+
+![Hardhat Valley](docs/screenshot.jpg)
+
+## What's in it
+
+- **Four machines, all driveable**: a crawler excavator (tracks, 360° swing, boom / stick / bucket on
+  hydraulic rams), a three-axle dump truck with a tipping body, a concrete mixer with a rotating drum
+  and swinging chute, and an all-terrain mobile crane with outriggers, a telescopic boom and a hook
+  that really swings.
+- **Ground you can dig**: the terrain is a 0.5 m height field. The bucket cuts it, the soil goes into
+  the bucket, falls out as real volume, lands in the truck body as a heap, slides out when you tip it
+  and piles up where it lands at its natural angle of repose.
+- **Six plots, six designs**: bungalow, garage, two-storey house, cottage, workshop and villa. Each
+  one: pit → haul → pour → walls → (floor → upper walls) → roof → landscaping.
+- **Contracts and money**: you're paid for every cubic metre hauled, every phase and every element set
+  (more for a perfect fit). Spend it on upgrades (bigger bucket, faster hydraulics, bigger truck body,
+  turbo engines, bigger drum, faster winch, longer boom) and fleet paint jobs.
+- **Easy or pro controls**: in Easy mode the excavator moves its bucket in straight lines (inverse
+  kinematics) and the crane follows the hook you steer. Pro mode gives you the individual joints.
+- **Landing straight in the game**: no menus before playing. The first house is the tutorial, with one
+  short tip at a time.
+- **Keyboard, gamepad and touch**: on phones and tablets there are two sticks and context buttons.
+- Every sound is a real recording (CC0 / CC BY, see [CREDITS.md](CREDITS.md)). The engines are layered
+  loops pitched with the RPM; the reversing beeper beeps.
+- Progress (money, upgrades, every plot, the dug ground, machine positions) is saved, through the
+  CrazyGames data module when available.
+
+## Controls
+
+| | Keyboard | Gamepad |
+| --- | --- | --- |
+| Walk / drive | `W` `A` `S` `D` | left stick, triggers |
+| Get in / out | `F` | Y |
+| Call a machine | `1` – `4` or the buttons at the bottom | |
+| Camera | mouse drag, wheel; `C` cycles orbit / cab / hook camera | right stick (on foot), B |
+| Excavator | `Tab` drive / dig mode · `W` `S` arm up/down · `A` `D` swing · `↑` `↓` reach · `←` scoop · `→` dump | sticks, X = mode |
+| Dump truck | `↑` `↓` tip the body · `Space` brake · `H` horn | |
+| Mixer | stop under the plant chute to load · hold `↑` to pour · `Q` `E` swing the chute | |
+| Crane | `Tab` outriggers · Easy: `W` `A` `S` `D` move the hook · `↑` `↓` hoist · `Q` `E` turn the load · `Space` hook / release | A = hook |
+| Pause | `P` or `Esc` | Start |
+
+## Run it
+
+It is a static site: serve the folder with any web server.
+
+```bash
+npm install
+npm run build      # src/ -> build/game.js (three.js bundled, no CDN)
+npm run serve      # http://localhost:8080
+```
+
+`npm run watch` rebuilds on change, `npm run release` builds and packs
+`release/hardhat-valley-crazygames.zip` with `index.html` at the root (about 10 MB, 70 files;
+the first load before gameplay is about 1 MB because sounds stream in afterwards).
+
+`tools/make_audio.py <raw-dir>` rebuilds every file in `assets/audio/` from the downloaded source
+recordings and documents the exact cuts.
+
+## Code map
+
+```
+src/main.js              entry
+src/game/game.js         boot, loop, machines, ads, saving, settings
+src/game/jobs.js         contracts, payments, phase logic, waypoints
+src/game/plot.js         one building plot: pit, formwork, slab, prefab elements, landscaping
+src/game/designs.js      the six building designs
+src/game/elements.js     wall panels, roof halves and slabs (meshes)
+src/game/dirt.js         falling soil / concrete with real volume, dust, truck-body heaps
+src/game/delivery.js     the supplier's flatbed
+src/game/tutorial.js     in-game tips
+src/vehicles/*.js        vehicle base (driving, suspension, collisions) and the four machines
+src/world/terrain.js     deformable height field, digging, repose, terrain shader
+src/world/world.js       the valley layout, roads, zones, props, trees
+src/core/audio.js        Web Audio mixer, engine layers, positional sound, music
+src/core/sdk.js          CrazyGames HTML5 SDK v3 wrapper (safe no-ops elsewhere)
+src/ui/*.js              HUD, menus, touch controls
+```
+
+## CrazyGames integration
+
+SDK v3 from `https://sdk.crazygames.com/crazygames-sdk-v3.js`: `loadingStart/Stop`,
+`gameplayStart/Stop` (stopped while a menu, the results screen or an ad is open), `happytime` when a
+house is handed over, `muteAudio` respected (and the settings listener), a rewarded ad to double a
+house's payout (optional, never during play), a midgame ad request after the results screen, the data
+module for progress, and the platform's device detection for touch controls. Off-platform every call
+is a no-op, so the same build runs anywhere.

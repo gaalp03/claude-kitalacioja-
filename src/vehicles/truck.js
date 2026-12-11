@@ -105,6 +105,7 @@ export function buildTruckBase(v, cabMat, opts = {}) {
     for (const s of [1, -1]) {
       const pivot = new THREE.Group();
       pivot.position.set(s * TRUCK.trackX, TRUCK.wheelR, z);
+      pivot.userData.keep = true;
       b.add(pivot);
       const wd = a === 0 ? 0.42 : 0.68;
       const w = wheel(M, TRUCK.wheelR, wd, { rimMat: opts.rimMat });
@@ -145,6 +146,7 @@ export class DumpTruck extends Vehicle {
     // tipper body, hinged at the rear
     const bed = new THREE.Group();
     bed.position.set(0, 1.32, -3.78);
+    bed.userData.keep = true;
     this.body.add(bed);
     this.bed = bed;
     const steel = M.paintYellow;
@@ -176,6 +178,11 @@ export class DumpTruck extends Vehicle {
     bed.add(this.heap.mesh);
     // hydraulic ram (front of the body)
     this.ram = new Ram(this.body, M, 0.12, 0.08, M.steelDark);
+    // merge the static parts of the body (bed contents separately, keeping the gate and heap)
+    this.gate.userData.keep = true;
+    this.heap.mesh.userData.keep = true;
+    bake(this.bed);
+    bake(this.body);
     this._ramA = new THREE.Vector3(0, 0.95, 0.75);
     this._ramB = new THREE.Vector3();
     this._inv = new THREE.Matrix4();
@@ -223,8 +230,9 @@ export class DumpTruck extends Vehicle {
       tipIn = tl.y || aux.x;
     }
     const loadV = this.heap.volume();
-    this.drive.accel = 2.5 / (1 + loadV / 14);
-    this.drive.maxSpeed = this.tip > 0.06 ? 2.2 : 15;
+    const eb = this.engineBoost || 1;
+    this.drive.accel = (2.5 * eb) / (1 + loadV / 14);
+    this.drive.maxSpeed = this.tip > 0.06 ? 2.2 : 15 * (0.85 + 0.15 * eb);
     this.driveWheeled(dt, thr, st, brake || (!this.occupied && true));
     // tipping
     this.tipVel = approach(this.tipVel, tipIn * (tipIn > 0 ? 0.24 : 0.36), 1.5 * dt);

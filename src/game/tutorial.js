@@ -48,7 +48,7 @@ export class Tutorial {
       { id: 'setup', when: elementPhase && g.active === cr && cr.mode === 'drive', done: () => cr.mode === 'work',
         text: t ? 'Tap SETUP to lower the outriggers.' : 'Press <kbd>Tab</kbd> to lower the outriggers.' },
       { id: 'hook', when: elementPhase && g.active === cr && cr.mode === 'work' && !cr.load, done: () => !!cr.load,
-        text: t ? 'Swing and lower the hook right above a panel, then tap HOOK.' : 'Slew <kbd>A</kbd><kbd>D</kbd>, boom <kbd>W</kbd><kbd>S</kbd>, telescope <kbd>←</kbd><kbd>→</kbd>, hoist <kbd>↑</kbd><kbd>↓</kbd>. Hook on over the lugs with <kbd>Space</kbd>.' },
+        text: t ? 'Move the hook over a panel with the left stick, lower it with the right stick, then tap HOOK.' : (cr.controlScheme === 'simple' ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move the hook, <kbd>↑</kbd><kbd>↓</kbd> hoist. Lower it onto a panel\'s lugs and press <kbd>Space</kbd>.' : 'Slew <kbd>A</kbd><kbd>D</kbd>, boom <kbd>W</kbd><kbd>S</kbd>, telescope <kbd>←</kbd><kbd>→</kbd>, hoist <kbd>↑</kbd><kbd>↓</kbd>. Hook on over the lugs with <kbd>Space</kbd>.') },
       { id: 'place', when: elementPhase && g.active === cr && !!cr.load, done: () => g.jobs.stats.lifted > 0,
         text: t ? 'Lift it to the blue outline, turn it with ⟲ ⟳, lower until it sits, then tap HOOK.' : 'Lift it to the <b>blue outline</b>, turn it with <kbd>Q</kbd> <kbd>E</kbd>, lower until it sits (it turns green) and press <kbd>Space</kbd>.' },
     ];

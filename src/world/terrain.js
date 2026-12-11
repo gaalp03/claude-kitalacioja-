@@ -5,7 +5,7 @@ import { clamp } from '../core/util.js';
 
 export const MAT = { GRASS: 0, DIRT: 1, GRAVEL: 2, BASE: 3, SAND: 4 };
 
-const CHUNK = 32; // cells per chunk side
+const CHUNK = 64; // cells per chunk side
 
 export class Terrain {
   constructor(size = 224, cell = 0.5) {
@@ -481,8 +481,8 @@ if (uPitOn > 0.5 && vTPos.x > uPit.x && vTPos.x < uPit.z && vTPos.z > uPit.y && 
   float hatch = step(0.5, fract((vTPos.x + vTPos.z) * 1.1));
   float edge = min(min(vTPos.x - uPit.x, uPit.z - vTPos.x), min(vTPos.z - uPit.y, uPit.w - vTPos.z));
   float above = vTPos.y - uPitY;
-  vec3 tint = above > 0.06 ? mix(vec3(1.0, 0.55, 0.1), vec3(1.0, 0.75, 0.2), hatch) : vec3(0.25, 0.95, 0.35);
-  float amt = above > 0.06 ? 0.16 + 0.14 * hatch * smoothstep(0.06, 0.4, above) : 0.22;
+  vec3 tint = above > 0.06 ? mix(vec3(1.0, 0.55, 0.1), vec3(1.0, 0.75, 0.2), hatch) : vec3(0.45, 0.85, 0.35);
+  float amt = above > 0.06 ? 0.16 + 0.14 * hatch * smoothstep(0.06, 0.4, above) : 0.12;
   groundCol = mix(groundCol, tint, amt);
   groundCol = mix(groundCol, vec3(0.97, 0.96, 0.9), (1.0 - smoothstep(0.08, 0.16, edge)) * 0.9);
 }

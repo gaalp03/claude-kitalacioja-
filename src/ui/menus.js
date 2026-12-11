@@ -2,7 +2,7 @@
 import { formatMoney } from '../core/util.js';
 
 export const UPGRADES = [
-  { id: 'bucket', title: 'Bigger bucket', desc: '+0.35 m³ per scoop', prices: [5000, 9000] },
+  { id: 'bucket', title: 'Bigger bucket', desc: '+0.4 m³ per scoop', prices: [5000, 9000] },
   { id: 'hydraulics', title: 'Hydraulic pump', desc: 'Excavator arm moves 25% faster', prices: [4000, 8000] },
   { id: 'body', title: 'Truck body extension', desc: '+3 m³ per load', prices: [6000, 10000] },
   { id: 'engine', title: 'Turbo engines', desc: 'Trucks and mixer: +20% power and top speed', prices: [4000, 8000] },

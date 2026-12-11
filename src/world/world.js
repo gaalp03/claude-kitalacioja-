@@ -26,6 +26,9 @@ export class World {
     this.group = new THREE.Group();
     this.group.name = 'world';
     scene.add(this.group);
+    // everything static and opaque goes in here and gets merged per material after building
+    this.props = new THREE.Group();
+    this.group.add(this.props);
     this.colliders = []; // {x,z,r} circles or {box:true,x,z,hx,hz,yaw}
     this.noise = new Noise2D(2024);
     this.signs = {};
@@ -166,6 +169,7 @@ export class World {
     this.buildNeighbourhood();
     this.buildTrees();
     this.buildBoundary();
+    bake(this.props);
   }
 
   buildOuter(tex) {
@@ -286,7 +290,7 @@ export class World {
         const z = s * 5.6;
         lamp.position.set(x + (s > 0 ? 15 : 0), T.heightAt(x, z), z);
         lamp.rotation.y = s > 0 ? Math.PI : 0;
-        this.group.add(lamp);
+        this.props.add(lamp);
         this.colliders.push({ x: lamp.position.x, z, r: 0.25 });
       }
     }
@@ -295,7 +299,7 @@ export class World {
   place(obj, x, z, yaw = 0, colliders = null) {
     obj.position.set(x, this.terrain.heightAt(x, z), z);
     obj.rotation.y = yaw;
-    this.group.add(obj);
+    this.props.add(obj);
     if (colliders) for (const c of colliders) this.colliders.push(c);
     return obj;
   }
@@ -313,7 +317,7 @@ export class World {
     const o2 = P.containerOffice(M.paintBlue, false, null);
     o2.position.set(z.x - 14, this.terrain.heightAt(z.x - 14, z.z + 4) + 2.75, z.z + 4);
     o2.rotation.y = Math.PI / 2;
-    this.group.add(o2);
+    this.props.add(o2);
     this.addBoxCollider(z.x - 14, z.z + 4, 3.2, 1.4, 0, 5.4);
     this.officePos = { x: z.x - 14, z: z.z + 1.3 };
     const o3 = P.containerOffice(M.paintGrey, true, 'STORE');
@@ -361,7 +365,7 @@ export class World {
       g.rotateX(-Math.PI / 2);
       const m = new THREE.Mesh(g, lineMat);
       m.position.set(x, this.terrain.heightAt(x, z.z - 4) + 0.04, z.z - 4);
-      this.group.add(m);
+      this.props.add(m);
     }
     const sign = P.signBoard(['DEPOT', 'Hardhat Valley Works'], { width: 3.4, height: 1.6 });
     this.place(sign, -64, 7.5, 0);
@@ -385,7 +389,7 @@ export class World {
     const { group, colliders } = P.batchingPlant();
     const bx = L.PLANT_BAY.x, bz = L.PLANT_BAY.z;
     group.position.set(bx, T.heightAt(bx, bz), bz);
-    this.group.add(group);
+    this.props.add(group);
     for (const c of colliders) this.colliders.push({ ...c, x: c.x + bx, z: c.z + bz });
     this.plantChute = group.children.find((c) => c.userData.chute);
     const sign = P.signBoard(['CONCRETE', 'Load under the chute'], { width: 3.4, height: 1.6, bg: '#e8e8e8' });
@@ -415,7 +419,7 @@ export class World {
       this.place(m, x, zz, rng() * 6);
       this.colliders.push({ x, z: zz, r: s * 0.9 });
     }
-    for (let i = 0; i < 6; i++) P.cone(this.group, 63 + (i % 2) * 6, this.terrain.heightAt(63, -40 + i), -40 - Math.floor(i / 2) * 1.5);
+    for (let i = 0; i < 6; i++) P.cone(this.props, 63 + (i % 2) * 6, this.terrain.heightAt(63, -40 + i), -40 - Math.floor(i / 2) * 1.5);
   }
 
   buildQuarry() {
@@ -455,7 +459,7 @@ export class World {
       sign.rotation.y = Math.atan2(p.access.x - p.x, p.access.z - p.z);
       g.add(sign);
       this.colliders.push({ x: sx, z: sz, r: 0.3 });
-      this.group.add(g);
+      this.props.add(g);
       this.plotDecor[p.id] = { group: g, sign };
     }
   }

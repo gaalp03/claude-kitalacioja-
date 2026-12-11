@@ -96,6 +96,7 @@ export class Mixer extends Vehicle {
     // swinging chute
     const cp = new THREE.Group();
     cp.position.set(0, 2.85, -3.95);
+    cp.userData.keep = true;
     b.add(cp);
     this.chutePivot = cp;
     const chute = new THREE.Group();
@@ -121,6 +122,8 @@ export class Mixer extends Vehicle {
     this.aimRing = ring;
     this._v = new THREE.Vector3();
     this._v2 = new THREE.Vector3();
+    bake(chute);
+    bake(b);
   }
 
   hopperWorld() {
@@ -138,7 +141,9 @@ export class Mixer extends Vehicle {
       pourIn = tl.y > 0.2 ? tl.y : 0;
       swing = -(aux.x || tl.x);
     }
-    this.drive.accel = 2.4 / (1 + this.load / 12);
+    const eb = this.engineBoost || 1;
+    this.drive.accel = (2.4 * eb) / (1 + this.load / 12);
+    this.drive.maxSpeed = 14 * (0.85 + 0.15 * eb);
     this.driveWheeled(dt, thr, st, brake || !this.occupied);
     // chute swing
     this.chuteVel = approach(this.chuteVel, swing * 0.9, 3 * dt);
@@ -146,7 +151,7 @@ export class Mixer extends Vehicle {
     this.chutePivot.rotation.y = this.chuteYaw;
     // loading at the plant
     const hp = this.hopperWorld();
-    const inBay = Math.hypot(hp.x - PLANT_BAY.x, hp.z - PLANT_BAY.z) < 1.8;
+    const inBay = Math.hypot(hp.x - PLANT_BAY.x, hp.z - PLANT_BAY.z) < 2.6;
     if (inBay && Math.abs(this.speed) < 0.3 && this.load < this.capacity - 0.01) this.bayTimer += dt;
     else this.bayTimer = 0;
     this.loading = this.bayTimer > 0.6;

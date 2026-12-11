@@ -49,7 +49,7 @@ export class Excavator extends Vehicle {
     this.controlScheme = 'simple';
     this.fill = 0;
     this.fillMat = MAT.DIRT;
-    this.capacity = 1.0;
+    this.capacity = 1.2;
     this.prevWant = 0;
     this.prevHard = 0;
     this.resist = 0;
@@ -118,6 +118,7 @@ export class Excavator extends Vehicle {
     // ---------- house ----------
     const house = new THREE.Group();
     house.position.y = HOUSE_Y;
+    house.userData.keep = true;
     b.add(house);
     this.house = house;
     const shell = new THREE.Group();
@@ -164,9 +165,6 @@ export class Excavator extends Vehicle {
     // beacon on the cab roof
     this.beaconMesh = cyl(0.09, 0.11, 0.16, 12, M.beacon, cab, -0.3, 1.82, -0.5);
     keep(this.beaconMesh);
-    // working lights
-    box(0.18, 0.14, 0.1, M.black, cab, 0.3, 1.72, 0.72);
-    box(0.14, 0.1, 0.02, M.lightLens, cab, 0.3, 1.72, 0.775);
     this.seatObject = new THREE.Object3D();
     this.seatObject.position.set(0.72, 1.88, 0.58);
     house.add(this.seatObject);
@@ -206,6 +204,13 @@ export class Excavator extends Vehicle {
     const fillG = new THREE.SphereGeometry(1, 14, 10);
     this.fillMesh = mesh(fillG, M.dirt, bucket, 0, 0.36, 0.7);
     this.fillMesh.visible = false;
+    this.fillMesh.userData.keep = true;
+    // merge each rigid arm segment (inner moving parts are kept)
+    stick.userData.keep = true;
+    bucket.userData.keep = true;
+    bake(bucket);
+    bake(stick);
+    bake(boom);
   }
 
   buildBucket(g, M) {
@@ -342,7 +347,7 @@ export class Excavator extends Vehicle {
     prev.hard = before.hardPen;
     let armInput = { up: 0, reach: 0, curl: 0, swing: 0 };
     if (input) {
-      if (input.pressed('mode')) this.setMode(this.mode === 'drive' ? 'dig' : 'drive');
+      if (input.consume('mode')) this.setMode(this.mode === 'drive' ? 'dig' : 'drive');
       const mv = input.axis('move'), tl = input.axis('tool');
       if (this.mode === 'drive') {
         fwd = mv.y;
@@ -358,7 +363,7 @@ export class Excavator extends Vehicle {
     this.trackOffR += (this.trackR || 0) * dt;
     if (Math.abs(this.trackL || 0) + Math.abs(this.trackR || 0) > 0.01) this._layTracks();
     // ---------- arm ----------
-    const slow = 1 - this.resist * 0.6;
+    const slow = (1 - this.resist * 0.6) * (this.speedBoost || 1);
     const acc = 5 * dt;
     const vel = this.vel;
     vel.swing = approach(vel.swing, armInput.swing * 0.62, 1.4 * dt);
@@ -460,15 +465,8 @@ export class Excavator extends Vehicle {
     const mvl = Math.hypot(mvx, mvy, mvz);
     lc.set(cx, cy, cz);
     const backFirst = mvl > 1e-4 && (mvx * this.mouth.x + mvy * this.mouth.y + mvz * this.mouth.z) / mvl < -0.4;
-    if (m.want > prev.want + 0.0006 && backFirst && mouthUp > -0.25) {
-      revert();
-      lc.set(cx - mvx, cy - mvy, cz - mvz);
-      if (!this._thudT || this.game.time - this._thudT > 0.6) {
-        this._thudT = this.game.time;
-        this.game.audio?.play('bucketThud', { pos: this._teeth(), volume: 0.6 });
-      }
-      return;
-    }
+    // pushing the back of the bucket into the ground still cuts, just slower (more resistance)
+    if (backFirst && m.want > prev.want + 0.0006) this.resist = Math.min(1, this.resist + 0.15);
     if (m.want > 0.0004) {
       if (mouthUp > -0.25) {
         if (capLeft < 0.002 && m.want > prev.want + 0.0004) {

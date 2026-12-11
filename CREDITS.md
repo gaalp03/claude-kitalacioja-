@@ -1,0 +1,77 @@
+# Hardhat Valley — Credits
+
+Game design, code, 3D models, textures, shaders and interface: made for this project. Every model and
+texture is generated procedurally in code; there are no third-party art assets.
+
+Every sound in the game is a real recording. The files in `assets/audio/` were cut, looped,
+re-pitched, filtered and level-matched from the sources below by `tools/make_audio.py`
+(the script lists the exact cut points).
+
+## Sound effects
+
+### Freesound.org — CC0 1.0 (public domain)
+
+| In game | Recording | Author |
+| --- | --- | --- |
+| `engine_idle` | [tractor idle engine motor close2](https://freesound.org/s/637884/) | kyles |
+| `engine_load` | [Truck Engine Idle Loops](https://freesound.org/s/187564/) | qubodup |
+| `engine_start`, `engine_stop` | [Diesel Start-Idle-Revs MZ000004](https://freesound.org/s/443319/) | DAVESTALKER |
+| `tracks` | [tracks moving](https://freesound.org/s/849062/) | christerljung |
+| `machine_work` | [construction equipment tracked](https://freesound.org/s/88422/) | cognito perceptu |
+| `hydraulic`, `winch` | [SFX Electric Actuator Under Load 1](https://freesound.org/s/683806/) | mpuffenbarger |
+| `tip_hydraulic` | [Hydraulic Dump Truck Dumping Dirt](https://freesound.org/s/872390/) | MillennialGhost |
+| `dig_*` | [Shovel_dirt](https://freesound.org/s/353907/) | dr19 |
+| `dirt_drop_*` | [construction backhoe digger scoop shovel dirt into dumptruck](https://freesound.org/s/453820/) | kyles |
+| `rockslide_*`, `dirt_pour` | [RockFall1b](https://freesound.org/s/381645/) | AlanCat |
+| `mixer_drum` | [Concrete Mixer](https://freesound.org/s/464647/) | Breviceps |
+| `air_brake` | [air_brakes_loud_fade_out](https://freesound.org/s/504865/) | rabbydaw |
+| `horn` | [truck real horn honk quick polite warning](https://freesound.org/s/637923/) | kyles |
+| `chain_*` | [Chain Rattling - 1](https://freesound.org/s/401622/) | Roxis_Boy |
+| `amb_birds` | [Woods ambience summer UK birds light wind through trees](https://freesound.org/s/523372/) | nickmaysoundmusic |
+
+### Oculus Audio Pack 01 — CC BY 4.0
+
+"Oculus Audio Pack 01" by Oculus VR, LLC
+(https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Files renamed to the UCS naming convention; OGG
+previews transcoded from the original WAVs (distributed via https://github.com/facebookincubator/Meta-open-sound).
+**Changes made for this game:** trimmed, faded, re-pitched, filtered and transcoded to MP3 / WAV.
+Used for: the distant construction-site ambience (`amb_site`), outrigger hydraulics (`hydraulic_hit`),
+control lever (`lever`), cab door (`door`), dirt footsteps (`step_dirt_*`) and the slowed-down
+water run that became pouring concrete (`concrete_pour`).
+
+### Kenney — CC0 1.0 — https://kenney.nl
+Packs: **Impact Sounds** (machine bumps, bucket clunks, panels landing, grass and concrete footsteps)
+and **Interface Sounds** (menu clicks, open/close, error, tick, confirm).
+
+### Wyzowl SFX Kit — CC0 1.0 — https://github.com/wyzowl/sfx-kit
+Used for: payments (`cash`, `cash_big`), placement and success jingles (`placed`, `perfect`,
+`stage_done`, `fanfare`) and the confetti burst (`confetti`).
+
+The reversing beeper is a synthesised 1.18 kHz tone, as on real machines.
+
+## Music — CC0 1.0 (public domain), via FreePD.com
+
+| Track | Artist |
+| --- | --- |
+| "Construction" | Alexander Nakarada |
+| "Funshine" | Kevin MacLeod |
+| "Gotta Keep On Movin'" | Bryan Teoh |
+
+Obtained through the SoundSafari CC0-1.0-Music collection (https://github.com/SoundSafari/CC0-1.0-Music),
+loudness-normalised and re-encoded.
+
+## Font — SIL Open Font License 1.1
+
+**Barlow Condensed** by Jeremy Tribby (The Barlow Project Authors). The licence is in
+`assets/fonts/OFL.txt`.
+
+## Libraries
+
+- **three.js** — MIT License — https://threejs.org (bundled into `build/game.js`, nothing loads from a CDN)
+- **esbuild** — MIT License — build tool only
+
+## Platform
+
+The CrazyGames HTML5 SDK v3 is loaded from CrazyGames' servers when the game runs on their
+platform; every call is a safe no-op elsewhere.

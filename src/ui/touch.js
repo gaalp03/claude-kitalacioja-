@@ -10,12 +10,12 @@ export class TouchControls {
     root.innerHTML = `
       <div class="stick left" data-axis="move"><div class="nub"></div><div class="lbl" id="t-lbl-l"></div></div>
       <div class="stick right" data-axis="tool"><div class="nub"></div><div class="lbl" id="t-lbl-r"></div></div>
-      <button class="tbtn" data-btn="interact" style="right:200px;bottom:170px">GET<br>IN</button>
-      <button class="tbtn" data-btn="mode" style="right:28px;bottom:232px">MODE</button>
-      <button class="tbtn" data-btn="action" style="right:104px;bottom:232px">BRAKE</button>
-      <button class="tbtn" data-btn="camera" style="left:28px;bottom:232px">CAM</button>
-      <button class="tbtn" data-aux="-1" style="right:200px;bottom:90px">⟲</button>
-      <button class="tbtn" data-aux="1" style="right:200px;bottom:20px">⟳</button>
+      <button class="tbtn" data-btn="interact" style="right:188px;bottom:18px">GET<br>IN</button>
+      <button class="tbtn" data-btn="mode" style="right:30px;bottom:182px">MODE</button>
+      <button class="tbtn" data-btn="action" style="right:100px;bottom:182px">BRAKE</button>
+      <button class="tbtn" data-btn="camera" style="left:188px;bottom:18px">CAM</button>
+      <button class="tbtn" data-aux="-1" style="left:186px;bottom:88px">⟲</button>
+      <button class="tbtn" data-aux="1" style="left:252px;bottom:88px">⟳</button>
     `;
     document.body.appendChild(root);
     this.root = root;
@@ -129,6 +129,7 @@ export class TouchControls {
     const L = this.root.querySelector('#t-lbl-l'), R = this.root.querySelector('#t-lbl-r');
     let l = 'MOVE', r = '';
     if (a && a.type === 'excavator') { l = a.mode === 'dig' ? 'ARM / SWING' : 'DRIVE'; r = a.mode === 'dig' ? 'REACH / BUCKET' : 'BOOM / BUCKET'; }
+    else if (a && a.type === 'crane' && a.mode === 'work' && a.controlScheme === 'simple') { l = 'MOVE HOOK'; r = 'HOIST'; }
     else if (a && a.type === 'truck') { l = 'DRIVE'; r = 'TIP'; }
     else if (a && a.type === 'mixer') { l = 'DRIVE'; r = 'POUR / CHUTE'; }
     else if (a && a.type === 'crane') { l = a.mode === 'work' ? 'SLEW / BOOM' : 'DRIVE'; r = a.mode === 'work' ? 'TELE / HOIST' : ''; }

@@ -52,6 +52,7 @@ export class Crane extends Vehicle {
     this.overload = false;
     this.winchBoost = 1;
     this.boomBoost = 0;
+    this.controlScheme = 'simple';
     this._t = new THREE.Vector3();
     this._a = new THREE.Vector3();
     this._b = new THREE.Vector3();
@@ -90,14 +91,15 @@ export class Crane extends Vehicle {
     // outrigger boxes
     this.outriggers = [];
     for (const z of [2.75, -4.4]) {
-      box(2.5, 0.42, 0.55, dark, car, 0, 1.0, z);
+      box(2.56, 0.46, 0.62, dark, car, 0, 1.0, z);
       for (const s of [1, -1]) {
+        // the two beams sit side by side in the box so each can span most of the width
         const beam = new THREE.Group();
-        beam.position.set(s * 0.9, 1.0, z);
+        beam.position.set(0, 1.0, z + s * 0.13);
         car.add(beam);
-        box(1.8, 0.32, 0.42, paint, beam, s * 0.9, 0, 0);
+        box(2.4, 0.3, 0.24, paint, beam, s * 0.05, 0, 0);
         const jack = new THREE.Group();
-        jack.position.set(s * 1.75, 0, 0);
+        jack.position.set(s * 1.18, 0, 0);
         beam.add(jack);
         cyl(0.13, 0.13, 0.8, 12, paint, jack, 0, 0.15, 0);
         const rod = cyl(0.09, 0.09, 1.0, 10, M.chrome, jack, 0, -0.4, 0);
@@ -111,6 +113,7 @@ export class Crane extends Vehicle {
       for (const s of [1, -1]) {
         const pivot = new THREE.Group();
         pivot.position.set(s * TRACK, WHEEL_R, AXLES[a]);
+        pivot.userData.keep = true;
         b.add(pivot);
         const w = wheel(M, WHEEL_R, 0.55, { rimMat: M.rimYellow });
         pivot.add(w);
@@ -131,6 +134,7 @@ export class Crane extends Vehicle {
     // ---------- house ----------
     const house = new THREE.Group();
     house.position.copy(UPPER);
+    house.userData.keep = true;
     b.add(house);
     this.house = house;
     const hs = new THREE.Group();
@@ -191,6 +195,8 @@ export class Crane extends Vehicle {
     head.add(this.tipObj);
     // luffing ram
     this.luffRam = new Ram(house, M, 0.17, 0.12);
+    for (let i = 1; i <= SECTIONS; i++) this.sections[i].userData.keep = true;
+    for (let i = SECTIONS; i >= 0; i--) bake(this.sections[i]);
     // ---------- hook block (in world space) ----------
     const hb = new THREE.Group();
     this.game.scene.add(hb);
@@ -223,6 +229,8 @@ export class Crane extends Vehicle {
     shadowRing.visible = false;
     this.game.scene.add(shadowRing);
     this.hookMarker = shadowRing;
+    bake(hb);
+    bake(b);
   }
 
   boomLen() {
@@ -258,6 +266,7 @@ export class Crane extends Vehicle {
       return;
     }
     this.mode = m;
+    this.tgt = null;
     this.outrigTarget = m === 'work' ? 1 : 0;
     this.game.audio?.play('outrigger', { pos: this.pos, volume: 0.8 });
   }
@@ -278,21 +287,25 @@ export class Crane extends Vehicle {
   update(dt, input) {
     this.baseUpdate(dt);
     let thr = 0, st = 0, brake = false;
-    let slewIn = 0, luffIn = 0, extIn = 0, ropeIn = 0, rotIn = 0;
+    let slewIn = 0, luffIn = 0, extIn = 0, ropeIn = 0, rotIn = 0, hookMove = null;
     if (input) {
-      if (input.pressed('mode')) this.setMode(this.mode === 'drive' ? 'work' : 'drive');
+      if (input.consume('mode')) this.setMode(this.mode === 'drive' ? 'work' : 'drive');
       const mv = input.axis('move'), tl = input.axis('tool'), aux = input.axis('aux');
       if (this.mode === 'drive') {
         thr = mv.y;
         st = mv.x;
         brake = input.down('action');
       } else {
-        slewIn = -mv.x;
-        luffIn = mv.y;
-        extIn = tl.x;
+        if (this.controlScheme === 'simple') {
+          hookMove = { x: mv.x, y: mv.y };
+        } else {
+          slewIn = -mv.x;
+          luffIn = mv.y;
+          extIn = tl.x;
+        }
         ropeIn = -tl.y;
         rotIn = -aux.x;
-        if (input.pressed('action')) this.toggleHook();
+        if (input.consume('action')) this.toggleHook();
       }
     }
     const working = this.outrig > 0.98;
@@ -303,7 +316,7 @@ export class Crane extends Vehicle {
     for (const o of this.outriggers) {
       const ext = clamp(this.outrig * 1.6, 0, 1);
       const down = clamp(this.outrig * 1.6 - 0.6, 0, 1);
-      o.beam.position.x = o.s * (0.9 + ext * 1.9);
+      o.beam.position.x = o.s * ext * 2.05;
       o.jack.position.y = 0;
       o.rod.position.y = -0.4 - down * 0.45;
       o.pad.position.y = -0.95 - down * 0.45;
@@ -324,16 +337,22 @@ export class Crane extends Vehicle {
       if (ropeIn < 0) ropeIn = 0;
     }
     const f = working ? 1 : 0;
-    v.slew = approach(v.slew, slewIn * 0.26 * f, 0.35 * dt);
-    v.luff = approach(v.luff, luffIn * 0.13 * f, 0.4 * dt);
-    v.ext = approach(v.ext, extIn * 1.25 * f, 3 * dt);
-    v.rope = approach(v.rope, ropeIn * 1.6 * this.winchBoost * f, 4 * dt);
-    this.slew += v.slew * dt;
     const maxExt = SECTIONS * SEC_MAX + this.boomBoost;
-    this.luff = clamp(this.luff + v.luff * dt, 0, 1.38);
-    if (this.luff === 0 || this.luff === 1.38) v.luff = 0;
-    this.ext = clamp(this.ext + v.ext * dt, 0, maxExt);
-    if (this.ext === 0 || this.ext === maxExt) v.ext = 0;
+    v.rope = approach(v.rope, ropeIn * 1.6 * this.winchBoost * f, 4 * dt);
+    if (this.controlScheme === 'simple' && this.mode === 'work') {
+      if (working) this.simpleControl(dt, hookMove, maxExt);
+      else this.tgt = null;
+    } else {
+      this.tgt = null;
+      v.slew = approach(v.slew, slewIn * 0.26 * this.winchBoost * f, 0.35 * dt);
+      v.luff = approach(v.luff, luffIn * 0.13 * f, 0.4 * dt);
+      v.ext = approach(v.ext, extIn * 1.25 * f, 3 * dt);
+      this.slew += v.slew * dt;
+      this.luff = clamp(this.luff + v.luff * dt, 0, 1.38);
+      if (this.luff === 0 || this.luff === 1.38) v.luff = 0;
+      this.ext = clamp(this.ext + v.ext * dt, 0, maxExt);
+      if (this.ext === 0 || this.ext === maxExt) v.ext = 0;
+    }
     // when stowed, the boom must be lowered and centred
     if (!working && this.outrig < 0.5) {
       this.slew = approach(this.slew, Math.round(this.slew / (Math.PI * 2)) * Math.PI * 2, 0.4 * dt);
@@ -363,6 +382,64 @@ export class Crane extends Vehicle {
     this.ropeLen = clamp(this.ropeLen + v.rope * dt, 1.2, 40);
     this.updateHook(dt, rotIn);
     if (this.beaconMesh) this.beaconMesh.material.emissiveIntensity = this.engineOn ? 0.5 + 0.5 * Math.max(0, Math.sin(this.game.time * 8)) : 0.1;
+  }
+
+  // Easy mode: steer the hook itself (camera relative); slew, luff and telescope follow.
+  simpleControl(dt, mv, maxExt) {
+    const C = this.toWorld(UPPER.x, UPPER.z, {});
+    if (!this.tgt) {
+      const t = this.tipWorld();
+      this.tgt = { x: t.x, z: t.z };
+    }
+    const tgt = this.tgt;
+    const cd = this._cd || (this._cd = new THREE.Vector3());
+    this.game.camera.getWorldDirection(cd);
+    let fx = cd.x, fz = cd.z;
+    const fl = Math.hypot(fx, fz) || 1;
+    fx /= fl;
+    fz /= fl;
+    const rx = -fz, rz = fx;
+    const sp = 3.2 * this.winchBoost;
+    if (mv && (mv.x || mv.y)) {
+      tgt.x += (fx * mv.y + rx * mv.x) * sp * dt;
+      tgt.z += (fz * mv.y + rz * mv.x) * sp * dt;
+    }
+    const Lmin = BASE_LEN + 0.35, Lmax = BASE_LEN + 0.35 + maxExt;
+    let dx = tgt.x - C.x, dz = tgt.z - C.z;
+    let r = Math.hypot(dx, dz) || 0.001;
+    const rNow = this.radius();
+    let rMax = (Lmax - 1.9) * 0.97;
+    if (this.overload) rMax = Math.min(rMax, rNow);
+    const rc = clamp(r, 3.5, rMax);
+    if (rc !== r) {
+      dx *= rc / r;
+      dz *= rc / r;
+      r = rc;
+      tgt.x = C.x + dx;
+      tgt.z = C.z + dz;
+    }
+    const rf = r + 1.9;
+    const L = clamp(rf / Math.cos(1.13), Lmin, Lmax);
+    const a = clamp(Math.acos(clamp(rf / L, 0, 1)), 0, 1.38);
+    const c = Math.cos(this.heading), s = Math.sin(this.heading);
+    const lx = dx * c - dz * s, lz = dx * s + dz * c;
+    const slewT = Math.atan2(lx, lz);
+    const v = this.vel;
+    const prevS = this.slew, prevL = this.luff, prevE = this.ext;
+    const sr = 0.3 * this.winchBoost * dt;
+    this.slew += clamp(angleDiff(this.slew, slewT), -sr, sr);
+    this.luff = approach(this.luff, a, 0.16 * dt);
+    this.ext = approach(this.ext, clamp(L - Lmin, 0, maxExt), 1.6 * dt);
+    v.slew = (this.slew - prevS) / dt;
+    v.luff = (this.luff - prevL) / dt;
+    v.ext = (this.ext - prevE) / dt;
+    // keep the target from running far ahead of the real hook
+    const t = this.tipWorld();
+    const lag = Math.hypot(tgt.x - t.x, tgt.z - t.z);
+    if (lag > 3) {
+      tgt.x = t.x + ((tgt.x - t.x) * 3) / lag;
+      tgt.z = t.z + ((tgt.z - t.z) * 3) / lag;
+    }
   }
 
   updateHook(dt, rotIn) {

@@ -127,6 +127,7 @@ export class Plot {
     seg(x - hx - m, z + hz, x + hx + m, z + hz);
     seg(x - hx, z - hz - m, x - hx, z + hz + m);
     seg(x + hx, z - hz - m, x + hx, z + hz + m);
+    bake(g);
     this.group.add(g);
     this.strings = g;
   }
@@ -405,7 +406,7 @@ export class Plot {
   serialize() {
     return {
       st: this.state,
-      ph: this.phaseIndex,
+      ph: this.state === 'delivery' ? this.pendingPhase : this.phaseIndex,
       sp: +this.spoil.toFixed(2),
       po: +this.poured.toFixed(2),
       el: this.elements.map((el) => (el.state === 'placed' ? 1 : 0)),
