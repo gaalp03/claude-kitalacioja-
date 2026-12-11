@@ -22,7 +22,13 @@ plot, until the whole valley is built.
   (more for a perfect fit). Spend it on upgrades (bigger bucket, faster hydraulics, bigger truck body,
   turbo engines, bigger drum, faster winch, longer boom) and fleet paint jobs.
 - **Easy or pro controls**: in Easy mode the excavator moves its bucket in straight lines (inverse
-  kinematics) and the crane follows the hook you steer. Pro mode gives you the individual joints.
+  kinematics) and the crane follows the hook you steer, with an anti-sway assist. Pro mode gives you
+  the individual joints and a freely swinging hook.
+- **A site that lives**: the supplier's flatbed drives in with each delivery, a small ground crew works
+  the plot, steps out of the way of machines and signals the crane loads in, and the machines smoke,
+  raise dust and beep when they reverse.
+- **More valleys**: when all six plots are built you can start a new valley, keeping your cash,
+  upgrades and paint, with every contract paying 25% more each time.
 - **Landing straight in the game**: no menus before playing. The first house is the tutorial, with one
   short tip at a time.
 - **Keyboard, gamepad and touch**: on phones and tablets there are two sticks and context buttons.

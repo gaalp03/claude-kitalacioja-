@@ -454,6 +454,13 @@ export class Crane extends Vehicle {
     // air drag and a touch of damping so the swing settles in a few seconds
     const dampK = this.load ? 0.35 : 0.5;
     V.multiplyScalar(1 - dampK * dt);
+    // anti-sway: damp the hook's swing relative to the boom tip (strong in easy mode)
+    const lt = this._lastTip || (this._lastTip = T.clone());
+    const tvx = (T.x - lt.x) / Math.max(dt, 1e-4), tvz = (T.z - lt.z) / Math.max(dt, 1e-4);
+    lt.copy(T);
+    const sway = (this.controlScheme === 'simple' ? 2.6 : 0.5) * (this.load ? 0.85 : 1);
+    V.x -= (V.x - tvx) * Math.min(1, sway * dt);
+    V.z -= (V.z - tvz) * Math.min(1, sway * dt);
     P.addScaledVector(V, dt);
     // rope constraint
     const dx = P.x - T.x, dy = P.y - T.y, dz = P.z - T.z;

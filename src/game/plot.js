@@ -299,6 +299,7 @@ export class Plot {
       this.group.add(ghost);
       el.ghost = ghost;
       this.elements.push(el);
+      this.addCollider(el);
     });
     const c = this.toWorld((bx0 + bx1) / 2, 0);
     this.laydownCentre = c;
@@ -339,6 +340,22 @@ export class Plot {
     return { dist, dyaw, dy, ok: dist < 0.7 && dyaw < 0.22 && dy < 0.45, perfect: dist < 0.22 && dyaw < 0.07 };
   }
 
+  // machines and people bump into wall panels (in the rack, set down, or standing in place)
+  addCollider(el) {
+    if (el.e.kind !== 'wall' && el.e.kind !== 'wall2') return;
+    this.removeCollider(el);
+    const b = el.built;
+    el.collider = { box: true, x: el.pos.x, z: el.pos.z, hx: b.half[0], hz: b.half[1] + 0.04, yaw: el.yaw, top: el.pos.y + b.top };
+    this.game.world.colliders.push(el.collider);
+  }
+  removeCollider(el) {
+    if (!el.collider) return;
+    const list = this.game.world.colliders;
+    const i = list.indexOf(el.collider);
+    if (i >= 0) list.splice(i, 1);
+    el.collider = null;
+  }
+
   place(el, perfect) {
     el.state = 'placed';
     el.pos.set(el.slot.x, el.slot.y, el.slot.z);
@@ -349,6 +366,7 @@ export class Plot {
     el.perfect = perfect;
     const b = el.built;
     this.placedSupports.push({ el, x: el.slot.x, z: el.slot.z, hx: b.half[0], hz: b.half[1], yaw: el.slot.yaw, top: el.slot.y + b.top });
+    this.addCollider(el);
   }
 
   // ---------- finishing ----------

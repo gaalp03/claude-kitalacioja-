@@ -219,7 +219,7 @@ export class Hud {
       rows.push([k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Drive'], [k('Space'), 'Brake'], ['Stop under chute', 'Load concrete'], [k('ArrowUp'), 'Pour (hold)'], [k('KeyQ') + k('KeyE'), 'Swing chute']);
     } else if (a.type === 'crane') {
       if (a.mode === 'drive') rows.push([k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Drive'], [k('Space'), 'Brake'], [k('Tab'), '<b>Set up outriggers</b>']);
-      else if (a.controlScheme === 'simple') rows.push([k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Move the hook'], [k('ArrowUp') + k('ArrowDown'), 'Hoist up / down'], [k('KeyQ') + k('KeyE'), 'Turn load'], [k('Space'), 'Hook / release'], [k('KeyC'), 'Hook camera'], [k('Tab'), 'Stow & drive']);
+      else if (a.controlScheme === 'simple') rows.push([k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Move the hook'], [k('ArrowUp') + k('ArrowDown'), 'Hoist up / down'], [k('KeyQ') + k('KeyE'), 'Turn load'], [k('Space'), 'Hook / release'], [k('Tab'), 'Stow & drive']);
       else rows.push([k('KeyA') + k('KeyD'), 'Slew'], [k('KeyW') + k('KeyS'), 'Boom up / down'], [k('ArrowLeft') + k('ArrowRight'), 'Telescope in / out'], [k('ArrowUp') + k('ArrowDown'), 'Hoist up / down'], [k('KeyQ') + k('KeyE'), 'Turn load'], [k('Space'), 'Hook / release'], [k('Tab'), 'Stow & drive']);
     }
     if (a) rows.push([k('KeyF'), 'Get out'], [k('KeyC'), 'Camera']);
