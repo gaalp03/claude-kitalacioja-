@@ -110,7 +110,9 @@ export class Guide {
       this.arrow.rotation.y = cur + d * Math.min(1, dt * 8);
       const s = (v ? 1.25 : 0.7) * (0.94 + 0.06 * Math.sin(this.t * 6));
       this.arrow.scale.setScalar(s * Math.max(0.2, this.alpha));
-      for (const m of this.tilt.children) m.material.opacity = (m.renderOrder === 31 ? 0.96 : 0.7) * this.alpha;
+      const cd = g.camera.position.distanceTo(this.arrow.position);
+      const camFade = Math.min(1, Math.max(0, (cd - 3) / 4));
+      for (const m of this.tilt.children) m.material.opacity = (m.renderOrder === 31 ? 0.96 : 0.7) * this.alpha * camFade;
     }
     // beam on the destination, fading in with distance
     const wantB = t ? Math.min(1, Math.max(0, (dist - 8) / 10)) : 0;
@@ -119,7 +121,10 @@ export class Guide {
     if (this.beam.visible && t) {
       const gy = g.world.terrain.heightAt(t.x, t.z);
       this.beam.position.set(t.x, gy - 0.5, t.z);
-      this.beamU.uAlpha.value = 0.55 * this.beamAlpha;
+      // fade out when the camera is right next to it: up close it is a wall of yellow, not a marker
+      const c = g.camera.position;
+      const near = Math.min(1, Math.max(0, (Math.hypot(c.x - t.x, c.z - t.z) - 7) / 16));
+      this.beamU.uAlpha.value = 0.55 * this.beamAlpha * near;
       // a bit wider far away so it stays a few pixels thick on screen
       const w = Math.min(3.2, Math.max(1, dist / 40));
       this.beam.scale.set(w, 1, w);

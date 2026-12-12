@@ -21,6 +21,7 @@ class Marker {
     const hdr = (r, g, b) => new THREE.Color(r, g, b);
     this.group = new THREE.Group();
     const matA = new THREE.MeshBasicMaterial({ color: hdr(2.4, 1.6, 0.15), depthTest: false, depthWrite: false, transparent: true, opacity: 0.95, toneMapped: false });
+    this.matA = matA;
     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.9, 20), matA);
     cone.rotation.x = Math.PI;
     cone.position.y = 0.45;
@@ -38,7 +39,7 @@ class Marker {
     scene.add(this.group);
     this.t = 0;
   }
-  show(target, terrain, dt) {
+  show(target, terrain, dt, camera = null) {
     if (!target) {
       this.group.visible = false;
       return;
@@ -54,6 +55,9 @@ class Marker {
     const y = (target.y ?? gy + 2.2) + 0.35 * Math.abs(Math.sin(this.t * 3));
     this.arrow.position.set(target.x, y, target.z);
     this.arrow.rotation.y += dt * 1.6;
+    // right in front of the lens it is just a yellow blur: fade it out up close
+    const cd = camera ? camera.position.distanceTo(this.arrow.position) : 99;
+    this.matA.opacity = 0.95 * Math.min(1, Math.max(0, (cd - 4) / 6));
   }
 }
 
@@ -420,7 +424,7 @@ export class Tutorial {
     if (this.cur) {
       this.sync.refresh(g.input);
       const t = this.preOk && this.cur.target ? this.cur.target() : null;
-      this.marker.show(g.menus?.open ? null : t, g.world.terrain, dt);
+      this.marker.show(g.menus?.open ? null : t, g.world.terrain, dt, g.camera);
     }
   }
 

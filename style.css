@@ -487,3 +487,5 @@ body.is-touch .waypoint .wp-label { font-size: 15px; }
 .lang-sel { appearance: none; -webkit-appearance: none; background: #2b3038 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23ffc21a' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 10px center / 12px 8px; color: #fff; border: 1px solid #454c57; border-radius: 9px; padding: 7px 32px 7px 12px; font: inherit; font-size: 16px; cursor: pointer; min-width: 150px; }
 .lang-sel:focus { outline: 2px solid #ffc21a; outline-offset: 1px; }
 .lang-sel option { background: #22262c; color: #fff; }
+body.hud-tight #keys .cxs { display: none; }
+body.hud-tight #keys .ct span { display: none; }

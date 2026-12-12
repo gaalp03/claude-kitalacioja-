@@ -203,6 +203,7 @@ export class Hud {
   medal(a, amount) {
     const el = document.createElement('div');
     el.className = 'medal-pop';
+    if (this.medalTop) el.style.top = this.medalTop + 'px';
     el.innerHTML = `<div class="mp-ic">${ICON[a.icon] || ICON.star}</div><div class="mp-tx"><span>${t('Medal unlocked')}</span><b>${a.title}</b><em>${a.desc}</em></div><div class="mp-r">+${formatMoney(amount)}</div>`;
     this.root.appendChild(el);
     requestAnimationFrame(() => el.classList.add('in'));
@@ -281,6 +282,8 @@ export class Hud {
     }
     this._metaT = (this._metaT || 0) - dt;
     if (this._metaT <= 0) { this._metaT = 0.5; this.refreshMeta(); }
+    this._stackT = (this._stackT || 0) - dt;
+    if (this._stackT <= 0) { this._stackT = 0.2; this.stackLayout(); }
     this.updateFloaters(dt);
     this.updatePrompt();
     this.updateKeys();
@@ -433,6 +436,9 @@ export class Hud {
     const tg = g.guide ? g.guide.target() : null;
     if (!tg) return g.jobs.waypoint();
     if (tg.label) return tg;
+    // the same stop as the job's own waypoint: use its name (Next element, Target, Formwork...)
+    const jw = g.jobs.waypoint();
+    if (jw && Math.hypot(jw.x - tg.x, jw.z - tg.z) < 1.5) return jw;
     let label = tk('Go here');
     for (const v of g.vehicles) if (Math.hypot(v.pos.x - tg.x, v.pos.z - tg.z) < 4.5) label = NAMES[v.type] || label;
     const p = g.jobs.plot;
@@ -468,11 +474,28 @@ export class Hud {
       this.wpEl.style.display = 'none';
       return;
     }
-    x = clamp(x, m, W - m);
+    // label first, so the chip is kept on screen by its real width
+    const label = t(w.label) + (dist > 8 ? ' · ' + Math.round(dist) + ' m' : '');
+    const lab = this.wpEl.querySelector('.wp-label');
+    if (label !== this._wpLabel) {
+      this._wpLabel = label;
+      lab.textContent = label;
+      this._wpHalf = 0;
+    }
+    if (!this._wpHalf) { this.wpEl.style.display = 'block'; this._wpHalf = Math.max(24, lab.offsetWidth / 2); }
+    const hw = this._wpHalf + 8;
+    x = clamp(x, hw, W - hw);
     yy = clamp(yy, m + 60, bottom);
-    // corners hold the contract card (top left) and the minimap and buttons (top right)
-    if (x > W - 330 && yy < 250) yy = 250;
-    if (x < 330 && yy < 260) yy = 260;
+    // never on top of a HUD panel: slide the chip above or below whatever it would cover
+    const rects = this.panelRects();
+    for (let pass = 0; pass < 3; pass++) {
+      const box = { l: x - hw, r: x + hw, t: yy - 30, b: yy + 42 };
+      const hit = rects.find((r) => box.l < r.right && box.r > r.left && box.t < r.bottom && box.b > r.top);
+      if (!hit) break;
+      const up = hit.top - 46, down = hit.bottom + 32;
+      yy = up > m + 60 && (yy < (hit.top + hit.bottom) / 2 || down > bottom) ? up : down;
+      if (yy > H - 40) { yy = up; break; }
+    }
     this.wpEl.style.display = 'block';
     this.wpEl.style.transform = `translate(${x}px, ${yy}px)`;
     this.wpEl.classList.toggle('edge', off);
@@ -480,11 +503,54 @@ export class Hud {
       const ang = Math.atan2(yy - H / 2, x - W / 2);
       this.wpEl.querySelector('.wp-arrow').style.transform = `rotate(${ang + Math.PI / 2}rad)`;
     } else this.wpEl.querySelector('.wp-arrow').style.transform = '';
-    const label = t(w.label) + (dist > 8 ? ' · ' + Math.round(dist) + ' m' : '');
-    if (label !== this._wpLabel) {
-      this._wpLabel = label;
-      this.wpEl.querySelector('.wp-label').textContent = label;
+  }
+
+  // the centre column holds the training card, the toasts, the banner and the hint: stack them
+  // by their real sizes so none sits on another (sizes change with language and device)
+  stackLayout() {
+    const box = (el) => (el && el.offsetParent !== null ? el.getBoundingClientRect() : null);
+    const tut = document.querySelector('.tut.show');
+    const tr = tut ? box(tut) : null;
+    const toastTop = tr ? Math.round(tr.bottom + 8) : null;
+    const tv = toastTop === null ? '' : toastTop + 'px';
+    if (this.toastsEl.style.top !== tv) this.toastsEl.style.top = tv;
+    const minBanner = tr ? Math.round(tr.bottom + 12) : 0;
+    const bv = minBanner > window.innerHeight * 0.3 ? minBanner + 'px' : '';
+    if (this.bannerEl.style.top !== bv) this.bannerEl.style.top = bv;
+    let hintTop = 0;
+    if (tr) hintTop = tr.bottom + 10;
+    const tb = this.toastsEl.children.length ? box(this.toastsEl) : null;
+    if (tb && tb.height > 4) hintTop = Math.max(hintTop, tb.bottom + 8);
+    if (this.bannerEl.classList.contains('show')) {
+      const bb = box(this.bannerEl);
+      if (bb) hintTop = Math.max(hintTop, bb.bottom + 10);
     }
+    const hv = hintTop ? Math.round(hintTop) + 'px' : '';
+    if (this.hintEl.style.top !== hv) this.hintEl.style.top = hv;
+    // short screens: if the controls card reaches up into the contract card, drop its small print
+    const cc = box(this.root.querySelector('.hud-tl')), kc = box(this.root.querySelector('#keys'));
+    const tight = !!(cc && kc && kc.height > 4 && kc.top < cc.bottom + 6);
+    if (tight || (this._tight && kc && kc.top < cc.bottom + 90)) { if (!this._tight) { this._tight = true; document.body.classList.add('hud-tight'); } }
+    else if (this._tight) { this._tight = false; document.body.classList.remove('hud-tight'); }
+    // medal cards slide in under the top-right buttons, wherever those ended up
+    const btns = box(this.root.querySelector('.tr-buttons'));
+    this.medalTop = btns ? Math.round(btns.bottom + 10) : null;
+  }
+
+  // screen boxes of the HUD panels the waypoint chip must not cover (re-read twice a second)
+  panelRects() {
+    const now = performance.now();
+    if (this._pr && now - this._prT < 500) return this._pr;
+    this._prT = now;
+    const sel = ['.hud-tl', '.hud-tr', '#keys', '#machine', '#fleet', '.tut.show', '#banner.show', '.touch.show .stick', '.touch.show .tbtn'];
+    const out = [];
+    for (const q of sel) for (const el of document.querySelectorAll(q)) {
+      if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width > 4 && r.height > 4) out.push(r);
+    }
+    this._pr = out;
+    return out;
   }
 
   updateFleet() {
