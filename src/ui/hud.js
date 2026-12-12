@@ -445,13 +445,18 @@ export class Hud {
     const behind = p.z > 1;
     if (behind) { x = W - x; yy = H - yy; }
     const m = 46;
-    const off = behind || x < m || x > W - m || yy < m + 60 || yy > H - m - 70;
+    // keep clear of the bottom panels (controls, machine card, machine buttons)
+    const bottom = H * 0.7;
+    const off = behind || x < m || x > W - m || yy < m + 60 || yy > bottom;
     if (dist < 7 && !off && w.label !== 'Target' && w.label !== 'Next element') {
       this.wpEl.style.display = 'none';
       return;
     }
     x = clamp(x, m, W - m);
-    yy = clamp(yy, m + 60, H - m - 70);
+    yy = clamp(yy, m + 60, bottom);
+    // corners hold the contract card (top left) and the minimap and buttons (top right)
+    if (x > W - 330 && yy < 250) yy = 250;
+    if (x < 330 && yy < 260) yy = 260;
     this.wpEl.style.display = 'block';
     this.wpEl.style.transform = `translate(${x}px, ${yy}px)`;
     this.wpEl.classList.toggle('edge', off);

@@ -18,6 +18,7 @@ import { DirtSystem } from './dirt.js';
 import { Jobs } from './jobs.js';
 import { Tutorial } from './tutorial.js';
 import { Meta } from './meta.js';
+import { Guide } from './guide.js';
 import { pickQuality } from '../core/gpu.js';
 import { DeliveryTruck } from './delivery.js';
 import { Crew } from './workers.js';
@@ -150,6 +151,7 @@ export class Game {
     this.jobs = new Jobs(this);
     this.tutorial = new Tutorial(this);
     this.meta = new Meta(this);
+    this.guide = new Guide(this);
     this.crew = new Crew(this);
     // restore progress
     const data = this.save.load();
@@ -553,6 +555,7 @@ export class Game {
     if (!this.debugCam) this.rig.update(dt, this.paused ? { dx: 0, dy: 0, wheel: 0 } : mouse, focus, t);
     this.sky.update(dt, this.debugFocus || focus.pos, this.camera);
     FOLIAGE_TIME.value += dt;
+    this.guide?.update(dt);
     if (this.grass) {
       this.grass.setFlatteners(this.grassFlatteners());
       this.grass.update(dt, this.camera);

@@ -469,12 +469,21 @@ export class Excavator extends Vehicle {
     // pushing the back of the bucket into the ground still cuts, just slower (more resistance)
     if (backFirst && m.want > prev.want + 0.0006) this.resist = Math.min(1, this.resist + 0.15);
     if (m.want > 0.0004) {
-      if (mouthUp > -0.25) {
-        if (capLeft < 0.002 && m.want > prev.want + 0.0004) {
-          revert();
-          this.resist = 1;
-          return;
+      if (mouthUp > -0.25 && capLeft < 0.002 && m.want > prev.want + 0.0004) {
+        // full bucket moving through the ground: shove the soil aside (heavy, but it never jams;
+        // blocking here left a buried, full bucket unable to move at all)
+        const r = T.carveSpheres(this._shell(), 0.05, this._carve);
+        removed = r.removed;
+        if (removed > 0) {
+          const t = this._teeth();
+          let dx = t.x - this.lastTeeth.x, dz = t.z - this.lastTeeth.z;
+          let l = Math.hypot(dx, dz);
+          if (l < 0.01) { dx = t.x - this.pos.x; dz = t.z - this.pos.z; l = Math.hypot(dx, dz) || 1; }
+          T.deposit(t.x + (dx / l) * 1.1, t.z + (dz / l) * 1.1, removed, 0.8, T.matAt(t.x, t.z) || MAT.DIRT);
         }
+        this.resist = Math.min(0.85, this.resist + 0.12);
+        removed = 0;
+      } else if (mouthUp > -0.25) {
         const r = T.carveSpheres(this._shell(), capLeft, this._carve);
         removed = r.removed;
         if (removed > 0) {

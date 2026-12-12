@@ -479,3 +479,8 @@ body.is-touch .medal-pop { top: 120px; width: 270px; transform-origin: top right
 .md-tx .bar { height: 5px; margin-top: 5px; }
 .md-r { flex: none; font-size: 14px; font-weight: 800; color: #8dff9f; display: inline-flex; } .md-r svg { width: 20px; height: 20px; }
 @media (max-width: 620px) { .md-list { grid-template-columns: minmax(0, 1fr); } }
+/* bigger, clearer destination marker on the screen edge */
+.wp-arrow { margin: -20px 0 0 -16px; border-left-width: 16px; border-right-width: 16px; border-top-width: 24px; }
+.wp-label { top: 8px; font-size: 17px; font-weight: 800; padding: 3px 11px; }
+.waypoint.edge .wp-label { background: linear-gradient(180deg, rgba(70,52,8,.92), rgba(24,20,12,.92)); border-color: rgba(255,214,90,.7); color: #ffe48a; }
+body.is-touch .waypoint .wp-label { font-size: 15px; }

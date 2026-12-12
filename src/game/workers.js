@@ -53,18 +53,29 @@ class Worker {
   update(dt, crane) {
     if (!this.group.visible) return;
     const g = this.game;
-    // keep clear of machines
-    let away = null, near = 1e9;
-    for (const v of g.vehicles) {
-      const d = Math.hypot(v.pos.x - this.pos.x, v.pos.z - this.pos.z) - v.boundR * 0.55;
-      if (d < near) { near = d; away = v; }
+    // keep clear of machines: step away from all of them at once (one at a time used to bounce a
+    // worker back and forth between the truck and the excavator)
+    let rx = 0, rz = 0, near = 1e9;
+    for (const v of [...g.vehicles, g.delivery]) {
+      if (!v || !v.pos || (v.root && !v.root.visible)) continue;
+      const dx = this.pos.x - v.pos.x, dz = this.pos.z - v.pos.z, l = Math.hypot(dx, dz) || 0.01;
+      const d = l - (v.boundR || 4) * 0.55;
+      near = Math.min(near, d);
+      if (d < 3.5) { const w = (3.5 - d) / 3.5; rx += (dx / l) * w; rz += (dz / l) * w; }
     }
     let tx = this.home.x, tz = this.home.z;
-    if (away && near < 3.5) {
-      const dx = this.pos.x - away.pos.x, dz = this.pos.z - away.pos.z, l = Math.hypot(dx, dz) || 1;
-      tx = this.pos.x + (dx / l) * 4;
-      tz = this.pos.z + (dz / l) * 4;
+    if (near < 3.5) {
+      const l = Math.hypot(rx, rz) || 1;
+      tx = this.pos.x + (rx / l) * 4;
+      tz = this.pos.z + (rz / l) * 4;
       this.state = 'dodge';
+      this.dodgeT = (this.dodgeT || 0) + dt;
+      // boxed in for a while: slip out to a free spot
+      if (this.dodgeT > 3 && this.crew) {
+        const spot = this.crew.freeSpot(this.pos.x, this.pos.z);
+        if (spot) { this.pos.set(spot.x, this.ground(spot.x, spot.z), spot.z); this.home.set(spot.x, 0, spot.z); }
+        this.dodgeT = 0;
+      }
     } else if (this.kind === 'banksman' && crane && crane.load && crane.mode === 'work') {
       // stand off the slot, facing the load
       const s = crane.load.slot;
@@ -73,6 +84,7 @@ class Worker {
       tz = s.z - (vx / l) * 4.5;
       this.state = 'signal';
     } else this.state = 'idle';
+    if (this.state !== 'dodge') this.dodgeT = 0;
     const dx = tx - this.pos.x, dz = tz - this.pos.z, dist = Math.hypot(dx, dz);
     const want = dist > 0.4 ? Math.min(this.state === 'dodge' ? 3.2 : 1.6, dist * 1.5) : 0;
     this.speed = damp(this.speed, want, 6, dt);
@@ -129,6 +141,39 @@ export class Crew {
     ];
     this.plot = null;
     this.state = '';
+    this.checkT = 0;
+    for (const w of this.workers) w.crew = this;
+  }
+
+  // a standing spot with no machine (or wall) nearby, out of the pit
+  clear(x, z) {
+    const g = this.game;
+    for (const v of [...g.vehicles, g.delivery]) {
+      if (!v || !v.pos || (v.root && !v.root.visible)) continue;
+      if (Math.hypot(x - v.pos.x, z - v.pos.z) - (v.boundR || 4) * 0.55 < 4.5) return false;
+    }
+    const p = this.plot;
+    if (p && (p.state === 'dig' || p.state === 'pour') && p.inPit(x, z, 0.8)) return false;
+    if (g.world.collide({ x, z }, 0.6)) return false;
+    return true;
+  }
+
+  freeSpot(x, z) {
+    const p = this.plot;
+    const cx = p ? p.def.x : x, cz = p ? p.def.z : z;
+    const hx = p ? p.lot.hx + 1 : 6, hz = p ? p.lot.hz + 1 : 6;
+    let best = null, bd = Infinity;
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      // points around the lot edge
+      const k = Math.min(hx / Math.abs(Math.cos(a) || 1e-6), hz / Math.abs(Math.sin(a) || 1e-6)) * 0.85;
+      const px = cx + Math.cos(a) * k, pz = cz + Math.sin(a) * k;
+      if (!this.clear(px, pz)) continue;
+      if (this.workers.some((w) => w.home && Math.hypot(w.home.x - px, w.home.z - pz) < 2.5 && w.home.x !== x)) continue;
+      const d = Math.hypot(px - x, pz - z);
+      if (d < bd) { bd = d; best = { x: px, z: pz }; }
+    }
+    return best;
   }
 
   update(dt) {
@@ -138,6 +183,16 @@ export class Crew {
       this.plot = p;
       this.state = p ? p.state : '';
       this.place(p);
+    }
+    // every so often: anyone whose spot now has a machine parked on it moves somewhere clear
+    this.checkT -= dt;
+    if (this.checkT <= 0 && this.plot) {
+      this.checkT = 1.5;
+      for (const w of this.workers) {
+        if (!w.group.visible || this.clear(w.home.x, w.home.z)) continue;
+        const spot = this.freeSpot(w.home.x, w.home.z);
+        if (spot) w.home.set(spot.x, 0, spot.z);
+      }
     }
     for (const w of this.workers) w.update(dt, g.crane);
   }
@@ -155,9 +210,11 @@ export class Crew {
       other: [[W / 2 + 2.2, -D / 2 - 1.5], [-W / 2 - 1.0, -D / 2 - 1.6], [W / 2 + 1.8, D / 2 + 1.8]],
     };
     const list = spots[p.state] || spots.other;
+    this.plot = p;
     this.workers.forEach((w, i) => {
       const [lx, lz] = list[i];
-      const wp = p.toWorld(lx, lz);
+      let wp = p.toWorld(lx, lz);
+      if (!this.clear(wp.x, wp.z)) wp = this.freeSpot(wp.x, wp.z) || wp;
       const c = p.toWorld(0, 0);
       w.setHome(wp.x, wp.z, Math.atan2(c.x - wp.x, c.z - wp.z));
     });
