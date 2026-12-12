@@ -66,18 +66,21 @@ function floorSlabs(W, D, H, n) {
 export const DESIGNS = {
   bungalow: {
     title: 'Bungalow',
-    // the first house is the training: one truck of spoil and one drum of concrete
-    W: 9, D: 7, pitDepth: 0.4, concrete: 8, spoilFactor: 0.36, wallMat: 'plaster', roofMat: 'roofRed', pay: 9000,
+    // the first house is the training: a small, shallow pit (a handful of scoops), one truck of
+    // spoil, one drum of concrete and four wall panels
+    W: 6.5, D: 5.5, pitDepth: 0.25, digTarget: 0.8, concrete: 6, spoilFactor: 0.45, wallMat: 'plaster', roofMat: 'roofRed', pay: 9000,
     phases() {
       const W = this.W, D = this.D;
       const walls = wallsRect(W, D, {
-        front: (i, l) => (i === 0 ? [door(l * 0.3), win(l * 0.72)] : [win(l * 0.5, 2.0)]),
-        back: (i, l) => [win(l * 0.5)],
-        side: () => [win(3.2, 1.6)],
+        frontSplit: 1,
+        backSplit: 1,
+        front: () => [door(W * 0.3), win(W * 0.72, 1.3)],
+        back: () => [win(W * 0.5)],
+        side: () => [win(2.5, 1.3)],
       });
       return [
         { id: 'walls', title: 'Set the wall panels', elements: walls },
-        { id: 'roof', title: 'Set the roof', elements: gableRoof(W, D, WALL_H, 2.1, 0.45, 'roofRed') },
+        { id: 'roof', title: 'Set the roof', elements: gableRoof(W, D, WALL_H, 1.7, 0.45, 'roofRed') },
       ];
     },
   },

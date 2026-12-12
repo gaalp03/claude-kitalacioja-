@@ -129,3 +129,19 @@ export function applyGrime(root, tex, { lo = 0.25, hi = 1.9 } = {}) {
     g.setAttribute('aGrime', new THREE.BufferAttribute(arr, 1));
   });
 }
+
+// In the cab the windows must be see-through (they are dark tinted boxes seen from outside).
+export function setCabGlass(on) {
+  const M = mats();
+  for (const src of [M.glassDark, M.glass]) {
+    const v = variants.get(src) || src;
+    for (const m of new Set([v, src])) {
+      if (!m.userData.cabBase) m.userData.cabBase = { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite };
+      const b = m.userData.cabBase;
+      m.transparent = on ? true : b.transparent;
+      m.opacity = on ? 0.14 : b.opacity;
+      m.depthWrite = on ? false : b.depthWrite;
+      m.needsUpdate = true;
+    }
+  }
+}

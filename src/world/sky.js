@@ -88,6 +88,7 @@ export class Sky {
 
     this.hemi = new THREE.HemisphereLight(0xb4cff0, 0x6b5f45, 0.72);
     this.hemi.layers.enable(1);
+    this.hemi.layers.enable(2);
     scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xffe6c8, 3.1);
     this.sun.castShadow = true;
@@ -99,6 +100,7 @@ export class Sky {
     this.sun.shadow.normalBias = 0.035;
     this.sun.shadow.radius = 2.2;
     this.sun.layers.enable(1);
+    this.sun.layers.enable(2);
     scene.add(this.sun);
     scene.add(this.sun.target);
     this.fog = new THREE.Fog(this.colors.horizon.clone(), 140, 640);

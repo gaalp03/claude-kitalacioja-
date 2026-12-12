@@ -324,9 +324,11 @@ export class Post {
     const r = this.renderer;
     if (!this.enabled) {
       camera.layers.enable(1);
+      camera.layers.enable(2);
       r.setRenderTarget(null);
       r.render(scene, camera);
       camera.layers.disable(1);
+      camera.layers.disable(2);
       return;
     }
     if (!this.targets) this.alloc(this.w, this.h);
@@ -360,6 +362,11 @@ export class Post {
     r.autoClear = false;
     r.setRenderTarget(t.scene);
     r.render(scene, camera);
+    // layer 2 (the cab dashboard and frame) goes on top of everything
+    if (this.cockpitOn) {
+      camera.layers.set(2);
+      r.render(scene, camera);
+    }
     r.autoClear = autoClear;
     r.shadowMap.autoUpdate = autoShadow;
     camera.layers.set(0);

@@ -36,8 +36,8 @@ export const PLOTS = [
 // Spots where parked machines start (yaw: 0 faces +Z / south).
 export const SPAWNS = {
   player: { x: -16.5, z: -12.5, yaw: -Math.PI * 0.8 }, // a clear walk to the excavator, truck and pit in view
-  excavator: { x: -23.6, z: -22.5, yaw: -Math.PI / 2 },
-  truck: { x: -25.3, z: -16.4, yaw: -Math.PI / 2 }, // body right beside the excavator: a 90° swing and an easy reach
+  excavator: { x: -25.6, z: -24, yaw: -Math.PI / 2 }, // right at the first pit: every scoop in reach without driving
+  truck: { x: -27.3, z: -17.9, yaw: -Math.PI / 2 }, // body right beside the excavator: a 90° swing and an easy reach
   mixer: { x: -48, z: 38, yaw: Math.PI },
   crane: { x: -66, z: 40, yaw: Math.PI },
   loader: { x: -72, z: 52, yaw: Math.PI },

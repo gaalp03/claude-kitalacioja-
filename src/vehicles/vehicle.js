@@ -352,6 +352,8 @@ export class Vehicle {
       height: this.camHeight,
       follow: true,
       cab: this.cabWorld(),
+      accel: this.accel || 0,
+      vy: this.vy || 0,
     };
   }
 

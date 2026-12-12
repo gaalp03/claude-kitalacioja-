@@ -80,9 +80,14 @@ export class CameraRig {
         this.cabPitch = damp(this.cabPitch, focus.cabPitchHint ?? -0.08, 1.2, dt);
       }
       const cam = this.camera;
+      // the head sways with braking and accelerating and bobs over bumps
+      this.cabLean = damp(this.cabLean || 0, clamp(-(focus.accel || 0) * 0.012, -0.06, 0.06), 5, dt);
+      this.cabBob = damp(this.cabBob || 0, clamp((focus.vy || 0) * 0.02, -0.04, 0.04), 8, dt);
       cam.position.copy(focus.cab.pos);
-      this._q.setFromEuler(new THREE.Euler(this.cabPitch, this.cabYaw + Math.PI, 0, 'YXZ'));
+      this._q.setFromEuler(new THREE.Euler(this.cabPitch + this.cabLean * 0.8, this.cabYaw + Math.PI, 0, 'YXZ'));
       cam.quaternion.copy(focus.cab.quat).multiply(this._q);
+      this._v.set(0, this.cabBob, this.cabLean).applyQuaternion(focus.cab.quat);
+      cam.position.add(this._v);
     } else if (this.mode === 'hook' && focus.hook) {
       const cam = this.camera;
       cam.position.copy(focus.hook.from);

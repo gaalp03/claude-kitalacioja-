@@ -57,8 +57,11 @@ export class Jobs {
     }
   }
 
-  onDug(vol) {
+  onDug(vol, at) {
     this.stats.dug += vol;
+    // soil taken out of the pit counts toward it, even if some falls back in later
+    const p = this.plot;
+    if (p && p.state === 'dig' && at && p.inPit(at.x, at.z, 0.6)) p.dugVol = (p.dugVol || 0) + vol;
   }
 
   onPoured(plot, vol) {
@@ -155,7 +158,7 @@ export class Jobs {
           this._measureT = 0.25;
           p.measurePit();
         }
-        if (p.dug >= 0.9 && p.spoil >= p.spoilTarget - 0.05) {
+        if (p.dug >= p.digTarget && p.spoil >= p.spoilTarget - 0.05) {
           this.stats.pits = (this.stats.pits || 0) + 1;
           this.pay(PRICES.pitDone, 'Foundation pit finished');
           p.startPour();
@@ -246,7 +249,7 @@ export class Jobs {
     switch (p.state) {
       case 'dig':
         sub = 'Dig the foundation pit and haul the spoil away';
-        items.push({ text: 'Dig the pit (orange area)', progress: clamp(p.dug / 0.9, 0, 1), label: Math.round(clamp(p.dug / 0.9, 0, 1) * 100) + '%' });
+        items.push({ text: 'Dig the pit (orange area)', progress: clamp(p.dug / p.digTarget, 0, 1), label: Math.round(clamp(p.dug / p.digTarget, 0, 1) * 100) + '%' });
         items.push({ text: 'Haul spoil to the Spoil Yard', progress: clamp(p.spoil / p.spoilTarget, 0, 1), label: p.spoil.toFixed(1) + ' / ' + p.spoilTarget + ' m³' });
         break;
       case 'pour':
@@ -285,7 +288,7 @@ export class Jobs {
     if (!p) return null;
     const a = g.active;
     if (p.state === 'dig') {
-      if (a && a.type === 'truck' && a.heap.volume() > 4) return { x: ZONES.spoil.x, z: ZONES.spoil.z, label: 'Spoil Yard' };
+      if (a && a.type === 'truck' && a.heap.volume() > Math.max(1, Math.min(4, p.spoilTarget - p.spoil - 0.3))) return { x: ZONES.spoil.x, z: ZONES.spoil.z, label: 'Spoil Yard' };
       return { x: p.def.x, z: p.def.z, label: 'Pit' };
     }
     if (p.state === 'pour') {
@@ -320,6 +323,7 @@ export class Jobs {
       const p = this.plots[i];
       if (!p || !ps) return;
       p.spoil = ps.sp || 0;
+      p.dugVol = ps.dv || 0;
       p.poured = ps.po || 0;
       const st = ps.st;
       if (st === 'done') {

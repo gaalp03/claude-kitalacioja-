@@ -40,6 +40,7 @@ export class Plot {
     this.lot = lotHalf(def);
     this.pitVolume = W * D * this.pitDepth;
     this.spoilTarget = Math.round(this.pitVolume * (this.design.spoilFactor || 0.5));
+    this.digTarget = this.design.digTarget || 0.9; // share of the pit that must be dug out
     this.spoil = 0;
     this.dug = 0;
     this.poured = 0;
@@ -78,7 +79,8 @@ export class Plot {
       sum += clamp((T.h0[k] - T.h[k]) / d, 0, 1);
       n++;
     });
-    this.dug = n ? sum / n : 0;
+    // the shape of the hole, or the volume already taken out of it, whichever is further along
+    this.dug = Math.max(n ? sum / n : 0, Math.min(1, (this.dugVol || 0) / this.pitVolume));
     return this.dug;
   }
 
@@ -442,6 +444,7 @@ export class Plot {
       st: this.state,
       ph: this.state === 'delivery' ? this.pendingPhase : this.phaseIndex,
       sp: +this.spoil.toFixed(2),
+      dv: +(this.dugVol || 0).toFixed(2),
       po: +this.poured.toFixed(2),
       el: this.elements.map((el) => (el.state === 'placed' ? 1 : 0)),
       pf: this.elements.map((el) => (el.perfect ? 1 : 0)),

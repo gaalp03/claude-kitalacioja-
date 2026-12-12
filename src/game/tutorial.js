@@ -176,9 +176,9 @@ export class Tutorial {
         id: 'fill', ph: 1, title: 'Fill the truck',
         kb: () => `<span class="tg-ic">${ICON.truck}</span>`, pad: () => `<span class="tg-ic">${ICON.truck}</span>`, touch: () => `<span class="tg-ic">${ICON.truck}</span>`,
         text: {
-          kb: 'Dig, swing, dump — again! One full truck load does the job.',
-          pad: 'Dig, swing, dump — again! One full truck load does the job.',
-          touch: 'Dig, swing, dump — again! One full truck load does the job.',
+          kb: 'Dig, swing, dump — again, until the bar is full. One trip does the job.',
+          pad: 'Dig, swing, dump — again, until the bar is full. One trip does the job.',
+          touch: 'Dig, swing, dump — again, until the bar is full. One trip does the job.',
         },
         // enough for what the plot still needs, never more than the body holds
         progress: () => tr().load() / Math.max(1, Math.min(tr().capacity * 0.9, (plot() ? plot().spoilTarget - plot().spoil : 5))),
@@ -215,7 +215,7 @@ export class Tutorial {
         id: 'finishdig', ph: 2, title: 'Finish the pit',
         kb: () => keys(I, 'Digit1') + keys(I, 'Digit2'), pad: () => pad('Y'), touch: () => tBtn('dig', 'Machines'),
         text: { kb: 'Dig out the whole orange area and haul the spoil. <b>1</b> and <b>2</b> swap machines in a blink.', pad: 'Dig out the whole orange area and haul the spoil away.', touch: 'Dig out the whole orange area and haul the spoil. The buttons at the bottom swap machines.' },
-        progress: () => { const p = plot(); return p ? Math.min(1, (p.dug / 0.9) * 0.5 + Math.min(1, p.spoil / p.spoilTarget) * 0.5) : 1; },
+        progress: () => { const p = plot(); return p ? Math.min(1, Math.min(1, p.dug / p.digTarget) * 0.5 + Math.min(1, p.spoil / p.spoilTarget) * 0.5) : 1; },
         done: () => st() !== 'dig',
       },
       {

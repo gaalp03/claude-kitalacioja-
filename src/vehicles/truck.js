@@ -98,7 +98,7 @@ export function buildTruckBase(v, cabMat, opts = {}) {
   const sw = cyl(0.2, 0.2, 0.04, 16, M.black, cab, 0.55, 2.35, 0.45);
   sw.rotation.x = -1.0;
   v.seatObject = new THREE.Object3D();
-  v.seatObject.position.set(0.55, 2.75, -0.05);
+  v.seatObject.position.set(0.55, 3.0, 0.05);
   cab.add(v.seatObject);
   // wheels
   for (let a = 0; a < TRUCK.axles.length; a++) {

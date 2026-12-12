@@ -9,7 +9,8 @@ import { Post } from '../core/post.js';
 import { FOLIAGE_TIME } from '../world/foliage.js';
 import { GrassField } from '../world/grass.js';
 import { lotHalf } from '../world/world.js';
-import { applyGrime, syncMachineColor } from '../vehicles/grime.js';
+import { applyGrime, syncMachineColor, setCabGlass } from '../vehicles/grime.js';
+import { Cockpit } from '../core/cockpit.js';
 import { World } from '../world/world.js';
 import { Sky } from '../world/sky.js';
 import { initMaterials, mats } from '../world/materials.js';
@@ -110,6 +111,8 @@ export class Game {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.22, 1800);
     this.input = new Input(renderer.domElement);
+    this.scene.add(this.camera); // the cab dashboard hangs off the camera
+    this.cockpit = new Cockpit(this.camera);
     this.audio = new AudioSystem();
     this.audio.settings.master = this.settings.master;
     this.audio.settings.sfx = this.settings.sfx;
@@ -414,7 +417,7 @@ export class Game {
 
   // ---------- events from systems ----------
   onDeposit(x, z, vol, mat) { this.jobs.onDeposit(x, z, vol, mat); }
-  onDug(vol) { this.jobs.onDug(vol); }
+  onDug(vol, at) { this.jobs.onDug(vol, at); }
   onPoured(plot, vol) { this.jobs.onPoured(plot, vol); }
   onConcreteWasted(vol) { this.jobs.onConcreteWasted(vol); }
   onMixerLoading(m, dt) {
@@ -553,6 +556,7 @@ export class Game {
     }
     const focus = this.focusInfo();
     if (!this.debugCam) this.rig.update(dt, this.paused ? { dx: 0, dy: 0, wheel: 0 } : mouse, focus, t);
+    this.updateCabView(dt);
     this.sky.update(dt, this.debugFocus || focus.pos, this.camera);
     FOLIAGE_TIME.value += dt;
     this.guide?.update(dt);
@@ -639,6 +643,25 @@ export class Game {
     }
     if (inp.pressed('horn') && this.active) this.audio.play('horn', { pos: this.active.pos, volume: 0.9, vary: false });
     if (inp.pressed('reset') && this.active) this.recoverVehicle(this.active);
+  }
+
+  // ---------- cab view ----------
+  // Inside the cab: see-through windows, a wider lens, a near plane that clips the cab shell at
+  // the eye, and the dashboard / pillars / roof frame drawn on top.
+  updateCabView(dt) {
+    const a = this.active;
+    const on = !!a && this.rig.mode === 'cab' && !this.debugCam;
+    const key = on ? a.type + ':' + (a.mode || '') : '';
+    if (key !== this._cabKey) {
+      this._cabKey = key;
+      setCabGlass(on);
+      this.camera.fov = on ? 66 : 58;
+      this.camera.near = on ? 0.45 : 0.22;
+      this.camera.updateProjectionMatrix();
+      this.cockpit.show(on, a && a.type, a && a.mode);
+      this.post.cockpitOn = on;
+    }
+    if (on) this.cockpit.update(dt, a, this.input);
   }
 
   // ---------- getting unstuck ----------

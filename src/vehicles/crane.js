@@ -132,7 +132,7 @@ export class Crane extends Vehicle {
     }
     bake(car);
     this.seatObject = new THREE.Object3D();
-    this.seatObject.position.set(0.6, 3.25, 4.2);
+    this.seatObject.position.set(0.6, 2.9, 4.05);
     b.add(this.seatObject);
     // ---------- house ----------
     const house = new THREE.Group();
