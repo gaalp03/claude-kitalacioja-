@@ -2,25 +2,26 @@
 import { formatMoney } from '../core/util.js';
 import { ICON } from './glyphs.js';
 import { STREAK } from '../game/meta.js';
+import { t, tk, LANGS, lang } from '../core/i18n.js';
 
 export const UPGRADES = [
-  { id: 'bucket', title: 'Bigger bucket', desc: '+0.4 m³ per scoop', prices: [5000, 9000] },
-  { id: 'hydraulics', title: 'Hydraulic pump', desc: 'Excavator arm moves 25% faster', prices: [4000, 8000] },
-  { id: 'body', title: 'Truck body extension', desc: '+3 m³ per load', prices: [6000, 10000] },
-  { id: 'engine', title: 'Turbo engines', desc: 'Trucks and mixer: +20% power and top speed', prices: [4000, 8000] },
-  { id: 'drum', title: 'Large mixer drum', desc: '+2 m³ of concrete per trip', prices: [5000, 9000] },
-  { id: 'winch', title: 'Crane winch & slew motors', desc: 'Hoist and slew 35% faster', prices: [4000, 7000] },
-  { id: 'boom', title: 'Extra boom section', desc: '+6 m of reach', prices: [9000] },
+  { id: 'bucket', title: tk('Bigger bucket'), desc: tk('+0.4 m³ per scoop'), prices: [5000, 9000] },
+  { id: 'hydraulics', title: tk('Hydraulic pump'), desc: tk('Excavator arm moves 25% faster'), prices: [4000, 8000] },
+  { id: 'body', title: tk('Truck body extension'), desc: tk('+3 m³ per load'), prices: [6000, 10000] },
+  { id: 'engine', title: tk('Turbo engines'), desc: tk('Trucks and mixer: +20% power and top speed'), prices: [4000, 8000] },
+  { id: 'drum', title: tk('Large mixer drum'), desc: tk('+2 m³ of concrete per trip'), prices: [5000, 9000] },
+  { id: 'winch', title: tk('Crane winch & slew motors'), desc: tk('Hoist and slew 35% faster'), prices: [4000, 7000] },
+  { id: 'boom', title: tk('Extra boom section'), desc: tk('+6 m of reach'), prices: [9000] },
 ];
 
 export const PAINTS = [
-  { id: 'yellow', title: 'Hardhat Yellow', color: 0xf0b21a, price: 0 },
-  { id: 'orange', title: 'Safety Orange', color: 0xe8761c, price: 3000 },
-  { id: 'white', title: 'Arctic White', color: 0xe9ecee, price: 3000 },
-  { id: 'green', title: 'Forest Green', color: 0x3d7a43, price: 4000 },
-  { id: 'blue', title: 'Royal Blue', color: 0x2f5fa8, price: 4000 },
-  { id: 'black', title: 'Night Black', color: 0x2a2c30, price: 6000 },
-  { id: 'gold', title: 'Streak Gold', color: 0xd9a92b, price: null, streak: 7, metal: true },
+  { id: 'yellow', title: tk('Hardhat Yellow'), color: 0xf0b21a, price: 0 },
+  { id: 'orange', title: tk('Safety Orange'), color: 0xe8761c, price: 3000 },
+  { id: 'white', title: tk('Arctic White'), color: 0xe9ecee, price: 3000 },
+  { id: 'green', title: tk('Forest Green'), color: 0x3d7a43, price: 4000 },
+  { id: 'blue', title: tk('Royal Blue'), color: 0x2f5fa8, price: 4000 },
+  { id: 'black', title: tk('Night Black'), color: 0x2a2c30, price: 6000 },
+  { id: 'gold', title: tk('Streak Gold'), color: 0xd9a92b, price: null, streak: 7, metal: true },
 ];
 
 export class Menus {
@@ -65,15 +66,15 @@ export class Menus {
 
   openPause() {
     if (this.open === 'pause') return this.close();
-    this.show('pause', `<h2>Paused</h2><p>${this.game.jobs.objectives().title}</p>
+    this.show('pause', `<h2>${t('Paused')}</h2><p>${this.game.jobs.objectives().title}</p>
       <div class="mbtns">
-        <button class="mbtn primary" id="m-resume">Resume</button>
-        <button class="mbtn" id="m-shop">Upgrades</button>
-        <div class="row2"><button class="mbtn" id="m-help">Controls</button><button class="mbtn" id="m-train">Replay training</button></div>
-        <div class="row2"><button class="mbtn" id="m-daily">Daily</button><button class="mbtn" id="m-medals">Medals</button></div>
-        <button class="mbtn" id="m-settings">Settings</button>
-        ${this.game.active ? '<button class="mbtn" id="m-free">Machine stuck? Free it</button>' : ''}
-        ${this.game.jobs.plot ? '' : '<button class="mbtn" id="m-valley">Start a new valley (+25% pay)</button>'}
+        <button class="mbtn primary" id="m-resume">${t('Resume')}</button>
+        <button class="mbtn" id="m-shop">${t('Upgrades')}</button>
+        <div class="row2"><button class="mbtn" id="m-help">${t('Controls')}</button><button class="mbtn" id="m-train">${t('Replay training')}</button></div>
+        <div class="row2"><button class="mbtn" id="m-daily">${t('Daily')}</button><button class="mbtn" id="m-medals">${t('Medals')}</button></div>
+        <button class="mbtn" id="m-settings">${t('Settings')}</button>
+        ${this.game.active ? `<button class="mbtn" id="m-free">${t('Machine stuck? Free it')}</button>` : ''}
+        ${this.game.jobs.plot ? '' : `<button class="mbtn" id="m-valley">${t('Start a new valley (+25% pay)')}</button>`}
       </div>`);
     this.bind('#m-valley', () => this.game.newValley());
     this.bind('#m-free', () => { this.close(); this.game.recoverVehicle(); });
@@ -88,16 +89,18 @@ export class Menus {
 
   openSettings() {
     const g = this.game, s = g.settings;
-    const seg = (key, opts) => `<span class="seg" data-key="${key}">${opts.map(([v, t]) => `<button data-v="${v}" class="${String(s[key]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</span>`;
-    this.show('settings', `<h2>Settings</h2>
-      <div class="setting"><span>Master volume</span><input type="range" min="0" max="1" step="0.05" value="${s.master}" data-key="master"></div>
-      <div class="setting"><span>Effects</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-key="sfx"></div>
-      <div class="setting"><span>Music</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-key="music"></div>
-      <div class="setting"><span>Graphics</span>${seg('quality', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}</div>
-      <div class="setting"><span>Excavator controls</span>${seg('scheme', [['simple', 'Simple'], ['pro', 'Pro']])}</div>
-      <div class="setting"><span>Key hints</span>${seg('hints', [['true', 'On'], ['false', 'Off']])}</div>
-      <div class="setting"><span>Camera follows machine</span>${seg('follow', [['true', 'On'], ['false', 'Off']])}</div>
-      <div class="mbtns"><button class="mbtn primary" id="m-back">Done</button><button class="mbtn" id="m-reset">Start over</button></div>`);
+    const seg = (key, opts) => `<span class="seg" data-key="${key}">${opts.map(([v, label]) => `<button data-v="${v}" class="${String(s[key]) === String(v) ? 'on' : ''}">${t(label)}</button>`).join('')}</span>`;
+    const langs = `<select class="lang-sel" data-key="lang"><option value="auto">${t('Automatic')}</option>${LANGS.map(([id, name]) => `<option value="${id}" ${s.lang === id ? 'selected' : ''}>${name}</option>`).join('')}</select>`;
+    this.show('settings', `<h2>${t('Settings')}</h2>
+      <div class="setting"><span>${t('Language')}</span>${langs}</div>
+      <div class="setting"><span>${t('Master volume')}</span><input type="range" min="0" max="1" step="0.05" value="${s.master}" data-key="master"></div>
+      <div class="setting"><span>${t('Effects')}</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-key="sfx"></div>
+      <div class="setting"><span>${t('Music')}</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-key="music"></div>
+      <div class="setting"><span>${t('Graphics')}</span>${seg('quality', [['low', tk('Low')], ['medium', tk('Medium')], ['high', tk('High')]])}</div>
+      <div class="setting"><span>${t('Excavator controls')}</span>${seg('scheme', [['simple', tk('Simple')], ['pro', tk('Pro')]])}</div>
+      <div class="setting"><span>${t('Key hints')}</span>${seg('hints', [['true', tk('On')], ['false', tk('Off')]])}</div>
+      <div class="setting"><span>${t('Camera follows machine')}</span>${seg('follow', [['true', tk('On')], ['false', tk('Off')]])}</div>
+      <div class="mbtns"><button class="mbtn primary" id="m-back">${t('Done')}</button><button class="mbtn" id="m-reset">${t('Start over')}</button></div>`);
     for (const r of this.box.querySelectorAll('input[type=range]')) {
       r.oninput = () => g.setSetting(r.dataset.key, parseFloat(r.value));
     }
@@ -113,13 +116,23 @@ export class Menus {
         };
       }
     }
+    const ls = this.box.querySelector('.lang-sel');
+    if (ls) {
+      ls.value = s.lang || 'auto';
+      ls.onchange = () => {
+        g.setSetting('lang', ls.value);
+        g.save?.write?.();
+        // texts are set up once per page load: restart in the new language (progress is saved)
+        setTimeout(() => location.reload(), 120);
+      };
+    }
     this.bind('#m-back', () => this.close());
     this.bind('#m-reset', () => this.openReset());
   }
 
   openReset() {
-    this.show('reset', `<h2>Start over?</h2><p>This wipes your money, upgrades and every building in the valley.</p>
-      <div class="row2"><button class="mbtn" id="m-no">Keep playing</button><button class="mbtn primary" id="m-yes">Start over</button></div>`);
+    this.show('reset', `<h2>${t('Start over?')}</h2><p>${t('This wipes your money, upgrades and every building in the valley.')}</p>
+      <div class="row2"><button class="mbtn" id="m-no">${t('Keep playing')}</button><button class="mbtn primary" id="m-yes">${t('Start over')}</button></div>`);
     this.bind('#m-no', () => this.openSettings());
     this.bind('#m-yes', () => this.game.resetProgress());
   }
@@ -127,17 +140,17 @@ export class Menus {
   openHelp() {
     const g = this.game;
     const k = (c) => `<kbd>${g.input.keyLabel(c)}</kbd>`;
-    const row = (a, b) => `<div class="krow"><span>${b}</span><span>${a}</span></div>`;
-    this.show('help', `<h2>How to build</h2>
-      <p>1. Dig the pit with the <b>excavator</b> and load the <b>dump truck</b>. 2. Tip the spoil at the <b>Spoil Yard</b>. 3. Fetch concrete with the <b>mixer</b> and pour the slab. 4. Set the walls and roof with the <b>crane</b>.</p>
+    const row = (a, b) => `<div class="krow"><span>${t(b)}</span><span>${a}</span></div>`;
+    this.show('help', `<h2>${t('How to build')}</h2>
+      <p>${t('1. Dig the pit with the <b>excavator</b> and load the <b>dump truck</b>. 2. Tip the spoil at the <b>Spoil Yard</b>. 3. Fetch concrete with the <b>mixer</b> and pour the slab. 4. Set the walls and roof with the <b>crane</b>.')}</p>
       <div class="help-grid">
-        <h3>On foot</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Walk')}${row(k('KeyF'), 'Get in / out')}${row('1 – 4', 'Call a machine')}${row('Drag / wheel', 'Camera')}${row(k('KeyR'), 'Free a stuck machine')}${row(k('KeyC'), 'Chase / cab / hook camera')}
-        <h3>Excavator</h3>${row(k('Tab'), 'Drive / Dig mode')}${row(k('KeyW') + k('KeyS'), 'Arm up / down')}${row(k('KeyA') + k('KeyD'), 'Swing')}${row(k('ArrowUp') + k('ArrowDown'), 'Reach out / in')}${row(k('ArrowLeft'), 'Scoop')}${row(k('ArrowRight'), 'Dump')}
-        <h3>Trucks</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Drive')}${row(k('Space'), 'Brake')}${row(k('ArrowUp') + k('ArrowDown'), 'Tip body')}${row(k('ArrowUp'), 'Pour (mixer)')}${row(k('KeyQ') + k('KeyE'), 'Swing chute')}${row(k('KeyH'), 'Horn')}
-        <h3>Crane</h3>${row(k('Tab'), 'Outriggers')}${row(k('KeyA') + k('KeyD'), 'Slew')}${row(k('KeyW') + k('KeyS'), 'Boom up / down')}${row(k('ArrowLeft') + k('ArrowRight'), 'Telescope')}${row(k('ArrowUp') + k('ArrowDown'), 'Hoist')}${row(k('KeyQ') + k('KeyE'), 'Turn load')}${row(k('Space'), 'Hook / release')}${row(k('KeyC'), 'Hook camera')}
+        <h3>${t('On foot')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Walk')}${row(k('KeyF'), 'Get in / out')}${row('1 – 4', 'Call a machine')}${row('Drag / wheel', 'Camera')}${row(k('KeyR'), 'Free a stuck machine')}${row(k('KeyC'), 'Chase / cab / hook camera')}
+        <h3>${t('Excavator')}</h3>${row(k('Tab'), 'Drive / Dig mode')}${row(k('KeyW') + k('KeyS'), 'Arm up / down')}${row(k('KeyA') + k('KeyD'), 'Swing')}${row(k('ArrowUp') + k('ArrowDown'), 'Reach out / in')}${row(k('ArrowLeft'), 'Scoop')}${row(k('ArrowRight'), 'Dump')}
+        <h3>${t('Trucks')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Drive')}${row(k('Space'), 'Brake')}${row(k('ArrowUp') + k('ArrowDown'), 'Tip body')}${row(k('ArrowUp'), 'Pour (mixer)')}${row(k('KeyQ') + k('KeyE'), 'Swing chute')}${row(k('KeyH'), 'Horn')}
+        <h3>${t('Crane')}</h3>${row(k('Tab'), 'Outriggers')}${row(k('KeyA') + k('KeyD'), 'Slew')}${row(k('KeyW') + k('KeyS'), 'Boom up / down')}${row(k('ArrowLeft') + k('ArrowRight'), 'Telescope')}${row(k('ArrowUp') + k('ArrowDown'), 'Hoist')}${row(k('KeyQ') + k('KeyE'), 'Turn load')}${row(k('Space'), 'Hook / release')}${row(k('KeyC'), 'Hook camera')}
       </div>
-      <p class="small">Gamepad: left stick drives, right stick works the tool, A = action, Y = get in/out, X = mode, B = camera.</p>
-      <div class="mbtns row2"><button class="mbtn primary" id="m-back">Got it</button><button class="mbtn" id="m-train2">Replay training</button></div>`);
+      <p class="small">${t('Gamepad: left stick drives, right stick works the tool, A = action, Y = get in/out, X = mode, B = camera.')}</p>
+      <div class="mbtns row2"><button class="mbtn primary" id="m-back">${t('Got it')}</button><button class="mbtn" id="m-train2">${t('Replay training')}</button></div>`);
     this.bind('#m-back', () => this.close());
     this.bind('#m-train2', () => { this.game.tutorial.restart(); this.close(); });
   }
@@ -150,20 +163,20 @@ export class Menus {
       const max = lv >= u.prices.length;
       const price = max ? 0 : u.prices[lv];
       const can = !max && g.jobs.money >= price;
-      return `<div class="shop-item"><div><div class="si-t">${u.title}</div><div class="si-d">${u.desc}</div><div class="si-lv">Level ${lv} / ${u.prices.length}</div></div>
-        <button class="mbtn ${can ? 'primary' : ''}" data-up="${u.id}" ${can ? '' : 'disabled'}>${max ? 'Maxed' : formatMoney(price)}</button></div>`;
+      return `<div class="shop-item"><div><div class="si-t">${t(u.title)}</div><div class="si-d">${t(u.desc)}</div><div class="si-lv">${t('Level {a} / {b}', { a: lv, b: u.prices.length })}</div></div>
+        <button class="mbtn ${can ? 'primary' : ''}" data-up="${u.id}" ${can ? '' : 'disabled'}>${max ? t('Maxed') : formatMoney(price)}</button></div>`;
     }).join('');
     const paints = PAINTS.map((p) => {
       const owned = (g.ownedPaints || []).includes(p.id) || p.price === 0;
       const on = g.paint === p.id;
       const can = owned || (p.price !== null && g.jobs.money >= p.price);
       const col = '#' + p.color.toString(16).padStart(6, '0');
-      const label = on ? 'In use' : owned ? 'Paint' : p.streak ? `${p.streak}-day streak` : formatMoney(p.price);
-      return `<div class="shop-item"><div style="display:flex;gap:10px;align-items:center"><span class="swatch${p.metal ? ' metal' : ''}" style="background:${col}"></span><div><div class="si-t">${p.title}</div>${p.streak && !owned ? '<div class="si-d">Log in 7 days in a row to unlock</div>' : ''}</div></div>
+      const label = on ? t('In use') : owned ? t('Paint') : p.streak ? t('{n}-day streak', { n: p.streak }) : formatMoney(p.price);
+      return `<div class="shop-item"><div style="display:flex;gap:10px;align-items:center"><span class="swatch${p.metal ? ' metal' : ''}" style="background:${col}"></span><div><div class="si-t">${t(p.title)}</div>${p.streak && !owned ? `<div class="si-d">${t('Log in 7 days in a row to unlock')}</div>` : ''}</div></div>
         <button class="mbtn ${on ? '' : can ? 'primary' : ''}" data-paint="${p.id}" ${on || !can ? 'disabled' : ''}>${label}</button></div>`;
     }).join('');
-    this.show('shop', `<h2>Upgrades</h2><div class="money-line">Cash: ${formatMoney(g.jobs.money)}</div>${items}<h2 style="font-size:26px;margin-top:16px">Fleet paint</h2>${paints}
-      <div class="mbtns"><button class="mbtn" id="m-back">Close</button></div>`);
+    this.show('shop', `<h2>${t('Upgrades')}</h2><div class="money-line">${t('Cash: {v}', { v: formatMoney(g.jobs.money) })}</div>${items}<h2 style="font-size:26px;margin-top:16px">${t('Fleet paint')}</h2>${paints}
+      <div class="mbtns"><button class="mbtn" id="m-back">${t('Close')}</button></div>`);
     for (const b of this.box.querySelectorAll('[data-up]')) b.onclick = () => { if (g.buyUpgrade(b.dataset.up)) this.openShop(); };
     for (const b of this.box.querySelectorAll('[data-paint]')) b.onclick = () => { if (g.buyPaint(b.dataset.paint)) this.openShop(); };
     this.bind('#m-back', () => this.close());
@@ -175,15 +188,15 @@ export class Menus {
     if (!M) return '';
     const rph = M.rentPerHour();
     return `<div class="res-meta">
-      <div>${ICON.house}<span>Your houses now pay <b>${formatMoney(rph)}/h</b> in rent — even while you are away.</span></div>
+      <div>${ICON.house}<span>${t('Your houses now pay <b>{v}/h</b> in rent — even while you are away.', { v: formatMoney(rph) })}</span></div>
       <div id="res-daily">${this.resultDaily()}</div>
     </div>`;
   }
 
   resultDaily() {
     const M = this.game.meta;
-    if (M.daily.claimed) return `${ICON.calendar}<span>Come back tomorrow: <b>day ${M.daily.streak + 1}</b> bonus <b>${formatMoney(M.streakReward(M.daily.streak + 1))}</b> + the rent that piled up.</span>`;
-    return `${ICON.calendar}<span>Your <b>day ${M.daily.streak}</b> streak bonus is ready.</span><button class="mini-claim" id="res-claim">Claim ${formatMoney(M.streakReward())}</button>`;
+    if (M.daily.claimed) return `${ICON.calendar}<span>${t('Come back tomorrow: <b>day {d}</b> bonus <b>{v}</b> + the rent that piled up.', { d: M.daily.streak + 1, v: formatMoney(M.streakReward(M.daily.streak + 1)) })}</span>`;
+    return `${ICON.calendar}<span>${t('Your <b>day {d}</b> streak bonus is ready.', { d: M.daily.streak })}</span><button class="mini-claim" id="res-claim">${t('Claim {v}', { v: formatMoney(M.streakReward()) })}</button>`;
   }
 
   // daily streak, daily jobs, rank and rent — also the welcome-back card
@@ -196,14 +209,14 @@ export class Menus {
       const d = i + 1;
       const got = d < day || (d === day && M.daily.claimed);
       const cls = got ? 'got' : d === day ? 'now' : 'next';
-      return `<div class="sk ${cls}${d === 7 ? ' seven' : ''}"><span>Day ${d}</span>${d === 7 ? `<i class="sk-gift">${ICON.gift}</i>` : ''}<b>${formatMoney(Math.round(amt * M.mult))}</b>${got ? `<i class="sk-ok">${ICON.check}</i>` : ''}</div>`;
+      return `<div class="sk ${cls}${d === 7 ? ' seven' : ''}"><span>${t('Day {d}', { d })}</span>${d === 7 ? `<i class="sk-gift">${ICON.gift}</i>` : ''}<b>${formatMoney(Math.round(amt * M.mult))}</b>${got ? `<i class="sk-ok">${ICON.check}</i>` : ''}</div>`;
     }).join('');
     const jobs = (M.jobs ? M.jobs.list : []).map((j) => {
       const f = M.jobInfo(j);
       if (!f) return '';
       const have = f.unit === '$' ? formatMoney(f.have) : (Number.isInteger(f.have) ? f.have : f.have.toFixed(1)) + (f.unit && f.unit !== '$' ? ' ' + f.unit : '');
       const tgt = f.unit === '$' ? formatMoney(f.target) : f.target + (f.unit ? ' ' + f.unit : '');
-      return `<div class="dj-row ${f.done ? 'done' : ''}"><div class="dj-t"><span>${f.text}</span><b>${f.done ? ICON.check : '+' + formatMoney(f.reward)}</b></div><div class="bar"><i style="width:${Math.round(f.progress * 100)}%"></i></div><div class="dj-n">${f.done ? 'Done' : have + ' / ' + tgt}</div></div>`;
+      return `<div class="dj-row ${f.done ? 'done' : ''}"><div class="dj-t"><span>${f.text}</span><b>${f.done ? ICON.check : '+' + formatMoney(f.reward)}</b></div><div class="bar"><i style="width:${Math.round(f.progress * 100)}%"></i></div><div class="dj-n">${f.done ? t('Done') : have + ' / ' + tgt}</div></div>`;
     }).join('');
     const ms = M.msToMidnight();
     const hh = Math.floor(ms / 3.6e6), mm = Math.floor(ms / 6e4) % 60;
@@ -213,24 +226,24 @@ export class Menus {
     const total = claimNow + rentNow;
     const rph = M.rentPerHour();
     const claimBtns = total > 0 ? `<div class="mbtns d-cta">
-        <button class="mbtn primary" id="d-claim">Collect ${formatMoney(total)}</button>
-        ${g.sdk.active ? `<button class="mbtn ad" id="d-double">Collect ${formatMoney(total * 2)} — watch an ad</button>` : ''}
+        <button class="mbtn primary" id="d-claim">${t('Collect {v}', { v: formatMoney(total) })}</button>
+        ${g.sdk.active ? `<button class="mbtn ad" id="d-double">${t('Collect {v} — watch an ad', { v: formatMoney(total * 2) })}</button>` : ''}
       </div>` : '';
-    this.show('daily', `<h2>${welcome ? 'Welcome back!' : 'Daily'}</h2>
-      ${welcome && rentNow > 0 ? `<div class="wb-rent">${ICON.house}<div>Your ${M.houses} house${M.houses === 1 ? '' : 's'} earned <b>${formatMoney(rentNow)}</b> in rent while you were away.</div></div>` : ''}
+    this.show('daily', `<h2>${welcome ? t('Welcome back!') : t('Daily')}</h2>
+      ${welcome && rentNow > 0 ? `<div class="wb-rent">${ICON.house}<div>${M.houses === 1 ? t('Your house earned <b>{v}</b> in rent while you were away.', { v: formatMoney(rentNow) }) : t('Your {n} houses earned <b>{v}</b> in rent while you were away.', { n: M.houses, v: formatMoney(rentNow) })}</div></div>` : ''}
       <div class="sk-row">${cells}</div>
-      <div class="sk-note">${M.daily.claimed ? `Come back tomorrow for <b>${formatMoney(M.streakReward(M.daily.streak + 1))}</b>.` : `Your <b>day ${M.daily.streak}</b> bonus is ready!`} Day 7 unlocks the <b>gold paint</b>. Miss a day and the streak starts over.</div>
+      <div class="sk-note">${M.daily.claimed ? t('Come back tomorrow for <b>{v}</b>.', { v: formatMoney(M.streakReward(M.daily.streak + 1)) }) : t('Your <b>day {d}</b> bonus is ready!', { d: M.daily.streak })} ${t('Day 7 unlocks the <b>gold paint</b>. Miss a day and the streak starts over.')}</div>
       ${claimBtns}
-      <h3 class="dj-h"><span>Daily jobs</span><span class="dj-time">new jobs in ${hh}h ${mm}m</span></h3>
+      <h3 class="dj-h"><span>${t('Daily jobs')}</span><span class="dj-time">${t('new jobs in {h}h {m}m', { h: hh, m: mm })}</span></h3>
       <div class="dj">${jobs}</div>
-      <div class="dj-all ${M.jobs && M.jobs.all ? 'done' : ''}">All three done: <b>+${formatMoney(M.allBonus())}</b></div>
-      <div class="rk-line"><div class="rk-big"><b>${r.level}</b></div><div class="rk-info"><div class="rk-name"><b>${r.name}</b><span>level ${r.level}</span></div><div class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, r.progress)) * 100)}%"></i></div><div class="small">${formatMoney(Math.max(0, r.next - g.jobs.earned))} more earnings to level ${r.level + 1}</div></div></div>
-      <button class="medal-link" id="d-medals">${ICON.star}<span>Medals <b>${M.ach.length} / ${M.achievementList().length}</b></span><i>›</i></button>
-      <div class="rent-info">${ICON.house}<span>${rph > 0 ? `Your houses pay <b>${formatMoney(rph)}/h</b> in rent, even while you are away (up to 10 hours).` : 'Every house you hand over pays rent from then on — even while you are away.'}</span></div>
-      <div class="mbtns"><button class="mbtn" id="d-close">${total > 0 ? 'Later' : 'Back to work'}</button></div>`);
+      <div class="dj-all ${M.jobs && M.jobs.all ? 'done' : ''}">${t('All three done: <b>+{v}</b>', { v: formatMoney(M.allBonus()) })}</div>
+      <div class="rk-line"><div class="rk-big"><b>${r.level}</b></div><div class="rk-info"><div class="rk-name"><b>${t(r.name)}</b><span>${t('level {n}', { n: r.level })}</span></div><div class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, r.progress)) * 100)}%"></i></div><div class="small">${t('{v} more earnings to level {n}', { v: formatMoney(Math.max(0, r.next - g.jobs.earned)), n: r.level + 1 })}</div></div></div>
+      <button class="medal-link" id="d-medals">${ICON.star}<span>${t('Medals')} <b>${M.ach.length} / ${M.achievementList().length}</b></span><i>›</i></button>
+      <div class="rent-info">${ICON.house}<span>${rph > 0 ? t('Your houses pay <b>{v}/h</b> in rent, even while you are away (up to 10 hours).', { v: formatMoney(rph) }) : t('Every house you hand over pays rent from then on — even while you are away.')}</span></div>
+      <div class="mbtns"><button class="mbtn" id="d-close">${total > 0 ? t('Later') : t('Back to work')}</button></div>`);
     const collect = (times) => {
       M.claimDaily(times);
-      if (welcome) M.collectRent(times, 'Rent while you were away');
+      if (welcome) M.collectRent(times, t('Rent while you were away'));
       g.audio?.play('cashBig', { volume: 0.7 });
       this.close();
       g.hud?.refreshMeta();
@@ -241,10 +254,10 @@ export class Menus {
     this.bind('#d-double', async () => {
       const btn = this.box.querySelector('#d-double');
       btn.disabled = true;
-      btn.textContent = 'Loading ad…';
+      btn.textContent = t('Loading ad…');
       const ok = await g.showRewardedAd();
       if (ok) collect(2);
-      else btn.textContent = 'No ad available right now';
+      else btn.textContent = t('No ad available right now');
     });
   }
 
@@ -252,8 +265,8 @@ export class Menus {
     const g = this.game, M = g.meta;
     const list = M.achievementList();
     const tiles = list.map((a) => `<div class="md ${a.got ? 'got' : ''}"><div class="md-ic">${ICON[a.icon] || ICON.star}</div><div class="md-tx"><b>${a.title}</b><span>${a.desc}</span>${a.got ? '' : `<div class="bar"><i style="width:${Math.round(a.progress * 100)}%"></i></div>`}</div><div class="md-r">${a.got ? ICON.check : '+' + formatMoney(a.reward)}</div></div>`).join('');
-    this.show('medals', `<h2>Medals</h2><p>${M.ach.length} of ${list.length} unlocked. Each one pays once.</p><div class="md-list">${tiles}</div>
-      <div class="mbtns"><button class="mbtn" id="m-back">Back</button></div>`);
+    this.show('medals', `<h2>${t('Medals')}</h2><p>${t('{a} of {b} unlocked. Each one pays once.', { a: M.ach.length, b: list.length })}</p><div class="md-list">${tiles}</div>
+      <div class="mbtns"><button class="mbtn" id="m-back">${t('Back')}</button></div>`);
     this.bind('#m-back', () => this.openDaily());
   }
 
@@ -263,17 +276,17 @@ export class Menus {
     const perfect = plot.elements.filter((e) => e.perfect).length;
     const stars = 1 + (perfect >= els * 0.5 ? 1 : 0) + (perfect >= els * 0.85 ? 1 : 0);
     const canAd = g.sdk.active && !this.adUsedFor?.has(plot.id);
-    this.show('result', `<h2>${plot.def.name} is finished!</h2>
+    this.show('result', `<h2>${t('{name} is finished!', { name: t(plot.def.name) })}</h2>
       <div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
       <div class="result-big">+${formatMoney(pay)}</div>
-      <p style="text-align:center">${perfect} of ${els} elements set perfectly. The new owners are moving in!</p>
+      <p style="text-align:center">${t('{a} of {b} elements set perfectly. The new owners are moving in!', { a: perfect, b: els })}</p>
       <div class="mbtns">
-        ${canAd ? `<button class="mbtn ad" id="m-double">Double the payout (watch an ad)</button>` : ''}
-        <button class="mbtn primary" id="m-next">${g.jobs.plot ? 'Next plot: ' + g.jobs.plot.def.name : 'Keep exploring'}</button>
-        ${g.jobs.plot ? '' : '<button class="mbtn" id="m-valley">Start a new valley (+25% pay)</button>'}
+        ${canAd ? `<button class="mbtn ad" id="m-double">${t('Double the payout (watch an ad)')}</button>` : ''}
+        <button class="mbtn primary" id="m-next">${g.jobs.plot ? t('Next plot: {name}', { name: t(g.jobs.plot.def.name) }) : t('Keep exploring')}</button>
+        ${g.jobs.plot ? '' : `<button class="mbtn" id="m-valley">${t('Start a new valley (+25% pay)')}</button>`}
       </div>
       ${this.resultMeta()}
-      <p class="small" style="text-align:center">Total earned: ${formatMoney(g.jobs.earned)} · Houses built: ${g.jobs.stats.built}</p>`);
+      <p class="small" style="text-align:center">${t('Total earned: {v} · Houses built: {n}', { v: formatMoney(g.jobs.earned), n: g.jobs.stats.built })}</p>`);
     this.bind('#m-next', async () => {
       this.close();
       if (!this.watchedReward) await g.showMidgameAd();
@@ -292,17 +305,17 @@ export class Menus {
     this.bind('#m-double', async () => {
       const btn = this.box.querySelector('#m-double');
       btn.disabled = true;
-      btn.textContent = 'Loading ad…';
+      btn.textContent = t('Loading ad…');
       const ok = await g.showRewardedAd();
       this.adUsedFor = this.adUsedFor || new Set();
       if (ok) {
         this.adUsedFor.add(plot.id);
         this.watchedReward = true;
-        g.jobs.pay(pay, 'Bonus from the happy owners');
+        g.jobs.pay(pay, t('Bonus from the happy owners'));
         g.audio?.play('cashBig');
-        btn.textContent = 'Payout doubled!';
+        btn.textContent = t('Payout doubled!');
       } else {
-        btn.textContent = 'No ad available right now';
+        btn.textContent = t('No ad available right now');
       }
     });
   }

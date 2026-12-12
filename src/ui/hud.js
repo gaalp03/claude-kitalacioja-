@@ -5,6 +5,7 @@ import { MAT } from '../world/terrain.js';
 import * as L from '../world/layout.js';
 import { ICON, keycap } from './glyphs.js';
 import { ControlsPanel } from './controls.js';
+import { t, tk } from '../core/i18n.js';
 
 const ARC = 'M16.7 85 A50 50 0 1 1 103.3 85';
 const ARC2 = 'M24.5 80.5 A41 41 0 1 1 95.5 80.5';
@@ -16,7 +17,7 @@ const ICONS = {
   crane: '<svg viewBox="0 0 64 40"><path d="M4 26h52v6H4z M20 20h14v6H20z M24 22L58 4l2 3-34 18z M56 6v22" stroke="currentColor" stroke-width="2" fill="currentColor"/><circle cx="12" cy="34" r="4" fill="currentColor"/><circle cx="46" cy="34" r="4" fill="currentColor"/></svg>',
 };
 
-const NAMES = { excavator: 'Excavator', truck: 'Dump Truck', mixer: 'Mixer', crane: 'Crane' };
+const NAMES = { excavator: tk('Excavator'), truck: tk('Dump Truck'), mixer: tk('Mixer'), crane: tk('Crane') };
 
 export class Hud {
   constructor(game) {
@@ -25,7 +26,7 @@ export class Hud {
     this.root = root;
     root.innerHTML = `
       <div class="hud-tl">
-        <div class="tl-row"><div class="money"><span class="coin">$</span><span id="money">0</span></div><button class="rank" id="rank" title="Your builder rank and daily rewards"><svg viewBox="0 0 40 40"><circle class="rk-bg" cx="20" cy="20" r="16"/><circle class="rk-fg" cx="20" cy="20" r="16" pathLength="100"/></svg><b id="rank-n">1</b><span id="rank-t">Apprentice</span></button></div>
+        <div class="tl-row"><div class="money"><span class="coin">$</span><span id="money">0</span></div><button class="rank" id="rank" title="${t('Your builder rank and daily rewards')}"><svg viewBox="0 0 40 40"><circle class="rk-bg" cx="20" cy="20" r="16"/><circle class="rk-fg" cx="20" cy="20" r="16" pathLength="100"/></svg><b id="rank-n">1</b><span id="rank-t">${t('Apprentice')}</span></button></div>
         <div class="rent-line" id="rent-line"></div>
         <div class="contract" id="contract">
           <div class="c-title" id="c-title"></div>
@@ -37,11 +38,11 @@ export class Hud {
       <div class="hud-tr">
         <canvas id="minimap" width="180" height="180"></canvas>
         <div class="tr-buttons">
-          <button class="ibtn" id="btn-daily" title="Daily rewards and jobs">${ICON.calendar}<i class="badge-dot"></i></button>
-          <button class="ibtn" id="btn-mute" title="Sound on / off">${ICON.sound}</button>
-          <button class="ibtn" id="btn-shop" title="Upgrades (O)">${ICON.wrench}</button>
-          <button class="ibtn" id="btn-help" title="Controls (F1)">${ICON.help}</button>
-          <button class="ibtn" id="btn-pause" title="Pause (P)">${ICON.pause}</button>
+          <button class="ibtn" id="btn-daily" title="${t('Daily rewards and jobs')}">${ICON.calendar}<i class="badge-dot"></i></button>
+          <button class="ibtn" id="btn-mute" title="${t('Sound on / off')}">${ICON.sound}</button>
+          <button class="ibtn" id="btn-shop" title="${t('Upgrades (O)')}">${ICON.wrench}</button>
+          <button class="ibtn" id="btn-help" title="${t('Controls (F1)')}">${ICON.help}</button>
+          <button class="ibtn" id="btn-pause" title="${t('Pause (P)')}">${ICON.pause}</button>
         </div>
       </div>
       <div class="hud-bl ctl" id="keys"></div>
@@ -114,7 +115,7 @@ export class Hud {
     g.vehicles.forEach((v, i) => {
       const b = document.createElement('button');
       b.className = 'fleet-btn';
-      b.innerHTML = `<span class="fk">${i + 1}</span>${ICONS[v.type] || ''}<span class="fn">${NAMES[v.type] || v.name}</span>`;
+      b.innerHTML = `<span class="fk">${i + 1}</span>${ICONS[v.type] || ''}<span class="fn">${t(NAMES[v.type] || v.name)}</span>`;
       b.onclick = () => g.callMachine(v);
       b.addEventListener('pointerdown', (e) => e.stopPropagation());
       this.fleetEl.appendChild(b);
@@ -133,11 +134,11 @@ export class Hud {
       void this.rankEl.box.offsetWidth;
       this.rankEl.box.classList.add('up');
     }
-    if (this.rankEl.t.textContent !== r.name) this.rankEl.t.textContent = r.name;
+    if (this.rankEl.t.textContent !== t(r.name)) this.rankEl.t.textContent = t(r.name);
     const pct = Math.round(Math.max(0, Math.min(1, r.progress)) * 100);
     if (this._rankPct !== pct) { this._rankPct = pct; this.rankEl.fg.style.strokeDasharray = pct + ' 100'; }
     const rph = M.rentPerHour();
-    const rent = rph > 0 ? `${ICON.house}<span>Rent <b>+${formatMoney(rph)}</b>/h · ${M.houses} house${M.houses === 1 ? '' : 's'}</span>` : '';
+    const rent = rph > 0 ? `${ICON.house}<span>${M.houses === 1 ? t('Rent <b>+{v}</b>/h · 1 house', { v: formatMoney(rph) }) : t('Rent <b>+{v}</b>/h · {n} houses', { v: formatMoney(rph), n: M.houses })}</span>` : '';
     if (rent !== this._rent) { this._rent = rent; this.rentEl.innerHTML = rent; }
     const claim = M.canClaimDaily();
     this.dailyBtn.classList.toggle('has', claim);
@@ -202,7 +203,7 @@ export class Hud {
   medal(a, amount) {
     const el = document.createElement('div');
     el.className = 'medal-pop';
-    el.innerHTML = `<div class="mp-ic">${ICON[a.icon] || ICON.star}</div><div class="mp-tx"><span>Medal unlocked</span><b>${a.title}</b><em>${a.desc}</em></div><div class="mp-r">+${formatMoney(amount)}</div>`;
+    el.innerHTML = `<div class="mp-ic">${ICON[a.icon] || ICON.star}</div><div class="mp-tx"><span>${t('Medal unlocked')}</span><b>${a.title}</b><em>${a.desc}</em></div><div class="mp-r">+${formatMoney(amount)}</div>`;
     this.root.appendChild(el);
     requestAnimationFrame(() => el.classList.add('in'));
     setTimeout(() => el.classList.remove('in'), 3600);
@@ -266,7 +267,7 @@ export class Hud {
       const p = g.jobs.plot;
       if (p && p.design) {
         const price = Math.round(p.design.pay * g.jobs.payMultiplier());
-        this.payEl.innerHTML = `${ICON.house}<span>Handover <b>${formatMoney(price)}</b> · then <b>+${formatMoney(Math.round(price * 0.02))}/h</b> rent</span>`;
+        this.payEl.innerHTML = `${ICON.house}<span>${t('Handover <b>{a}</b> · then <b>+{b}/h</b> rent', { a: formatMoney(price), b: formatMoney(Math.round(price * 0.02)) })}</span>`;
       } else this.payEl.innerHTML = '';
     }
     // timers
@@ -294,7 +295,7 @@ export class Hud {
     let txt = '';
     const k = (c) => keycap(g.input, c);
     if (g.active && g.stuck) {
-      txt = `<button class="rescue" id="rescue">${g.touch ? '' : k('KeyR')}<span>Stuck? <b>Free the machine</b></span></button>`;
+      txt = `<button class="rescue" id="rescue">${g.touch ? '' : k('KeyR')}<span>${t('Stuck? <b>Free the machine</b>')}</span></button>`;
       if (txt !== this._prompt) {
         this._prompt = txt;
         this.promptEl.innerHTML = txt;
@@ -305,23 +306,23 @@ export class Hud {
     this.promptEl.classList.remove('has-btn');
     if (!g.active) {
       const v = g.nearestVehicle();
-      if (v) txt = (g.touch ? '' : k('KeyF') + ' ') + 'Get in the ' + (NAMES[v.type] || v.name);
+      if (v) txt = (g.touch ? '' : k('KeyF') + ' ') + t('Get in the {name}', { name: t(NAMES[v.type] || v.name) });
     } else {
       const a = g.active;
       if (a.type === 'mixer') {
         const h = a.hud();
-        if (h.loading) txt = 'Loading concrete… ' + Math.round((h.load / a.capacity) * 100) + '%';
-        else if (h.inBay && h.load >= a.capacity - 0.01) txt = 'Drum full - drive to the formwork';
+        if (h.loading) txt = t('Loading concrete…') + ' ' + Math.round((h.load / a.capacity) * 100) + '%';
+        else if (h.inBay && h.load >= a.capacity - 0.01) txt = t('Drum full - drive to the formwork');
       }
-      if (a.type === 'crane' && a.mode === 'work' && a.outrig < 0.98) txt = 'Setting up outriggers…';
+      if (a.type === 'crane' && a.mode === 'work' && a.outrig < 0.98) txt = t('Setting up outriggers…');
       if (a.type === 'crane' && a.mode === 'work' && a.outrig >= 0.98 && !a.load) {
         const c = g.jobs.pickupCandidate(a.hook);
-        if (c) txt = (g.touch ? 'Tap HOOK' : k('Space')) + ' Hook on';
+        if (c) txt = g.touch ? t('Tap HOOK to hook on') : k('Space') + ' ' + t('Hook on');
       }
       if (a.type === 'crane' && a.load) {
         const h = a.hud();
-        if (h.slot && h.slot.ok && h.resting) txt = (g.touch ? 'Tap HOOK' : k('Space')) + ' Release - it fits!';
-        else if (h.resting) txt = (g.touch ? 'Tap HOOK' : k('Space')) + ' Release here';
+        if (h.slot && h.slot.ok && h.resting) txt = g.touch ? t('Tap HOOK to release - it fits!') : k('Space') + ' ' + t('Release - it fits!');
+        else if (h.resting) txt = g.touch ? t('Tap HOOK to release here') : k('Space') + ' ' + t('Release here');
       }
     }
     if (txt !== this._prompt) {
@@ -348,20 +349,20 @@ export class Hud {
     if (key !== this.mKey) {
       this.mKey = key;
       this.mVals = {};
-      const modeLbl = h.mode ? `<span class="ch-m ${h.mode}">${h.mode === 'dig' ? 'Dig' : h.mode === 'work' ? 'Crane' : 'Drive'}</span>` : '';
-      const stat = (id, label, cls = '') => `<div class="st ${cls}" id="st-${id}"><div class="st-r"><span>${label}</span><b></b></div><div class="bar"><i></i></div></div>`;
+      const modeLbl = h.mode ? `<span class="ch-m ${h.mode}">${h.mode === 'dig' ? t('Dig') : h.mode === 'work' ? t('Crane') : t('Drive')}</span>` : '';
+      const stat = (id, label, cls = '') => `<div class="st ${cls}" id="st-${id}"><div class="st-r"><span>${t(label)}</span><b></b></div><div class="bar"><i></i></div></div>`;
       let stats = '';
-      if (a.type === 'excavator') stats = stat('a', 'Bucket');
-      if (a.type === 'truck') stats = stat('a', 'Load') + stat('b', 'Body', 'thin');
-      if (a.type === 'mixer') stats = stat('a', 'Concrete', 'grey');
-      if (a.type === 'crane' && !crane) stats = '<div class="st-note">Outriggers stowed</div>';
-      if (crane) stats = '<div class="cgrid"><div><span>Radius</span><b id="cr-r"></b></div><div><span>Boom</span><b id="cr-b"></b></div><div><span>Hook</span><b id="cr-h"></b></div><div><span>Load</span><b id="cr-l"></b></div></div>';
+      if (a.type === 'excavator') stats = stat('a', tk('Bucket'));
+      if (a.type === 'truck') stats = stat('a', tk('Load')) + stat('b', tk('Body'), 'thin');
+      if (a.type === 'mixer') stats = stat('a', tk('Concrete'), 'grey');
+      if (a.type === 'crane' && !crane) stats = `<div class="st-note">${t('Outriggers stowed')}</div>`;
+      if (crane) stats = `<div class="cgrid"><div><span>${t('Radius')}</span><b id="cr-r"></b></div><div><span>${t('Boom')}</span><b id="cr-b"></b></div><div><span>${t('Hook')}</span><b id="cr-h"></b></div><div><span>${t('Load')}</span><b id="cr-l"></b></div></div>`;
       el.innerHTML = `
-        <div class="mh"><span class="mh-ic">${ICONS[a.type] || ''}</span><span class="mh-n">${NAMES[a.type] || a.name}</span>${modeLbl}</div>
+        <div class="mh"><span class="mh-ic">${ICONS[a.type] || ''}</span><span class="mh-n">${t(NAMES[a.type] || a.name)}</span>${modeLbl}</div>
         <div class="mb">
           <div class="dial${crane ? ' lmi' : ''}">
             <svg viewBox="0 0 120 100"><path class="d-bg" d="${ARC}"/>${crane ? '' : `<path class="d-bg2" d="${ARC2}"/><path class="d-rpm" d="${ARC2}" pathLength="100"/>`}<path class="d-val" d="${ARC}" pathLength="100"/></svg>
-            <div class="d-num"><b>0</b><span>${crane ? 'load moment' : 'km/h'}</span></div>
+            <div class="d-num"><b>0</b><span>${crane ? t('load moment') : 'km/h'}</span></div>
             ${crane ? '' : '<div class="d-gear">N</div>'}
           </div>
           <div class="mstats">${stats}</div>
@@ -400,7 +401,7 @@ export class Hud {
       set('b', E.cr.b, h.boom.toFixed(1) + ' m');
       set('h', E.cr.h, h.hookH.toFixed(1) + ' m');
       set('l', E.cr.l, h.load.toFixed(1) + ' / ' + h.capacity.toFixed(1) + ' t');
-      if (h.overload) note = '<span class="warn">Overload — raise the boom or pull it in</span>';
+      if (h.overload) note = `<span class="warn">${t('Overload — raise the boom or pull it in')}</span>`;
     } else {
       const max = (a.drive?.maxSpeed || 10) * 3.6;
       set('num', E.num, String(Math.round(h.speed)));
@@ -420,8 +421,8 @@ export class Hud {
     }
     if (a.type === 'mixer') {
       statSet('a', E.a, h.load, h.capacity, ' m³');
-      if (h.loading) note = '<span class="info">Loading concrete…</span>';
-      else if (h.pour > 0.05) note = '<span class="info">Pouring…</span>';
+      if (h.loading) note = `<span class="info">${t('Loading concrete…')}</span>`;
+      else if (h.pour > 0.05) note = `<span class="info">${t('Pouring…')}</span>`;
     }
     if (note !== V.note) { V.note = note; E.note.innerHTML = note; }
   }
@@ -429,16 +430,16 @@ export class Hud {
   // the same stop the 3D guide arrow points at (the training step's target while it runs)
   currentWaypoint() {
     const g = this.game;
-    const t = g.guide ? g.guide.target() : null;
-    if (!t) return g.jobs.waypoint();
-    if (t.label) return t;
-    let label = 'Go here';
-    for (const v of g.vehicles) if (Math.hypot(v.pos.x - t.x, v.pos.z - t.z) < 4.5) label = NAMES[v.type] || label;
+    const tg = g.guide ? g.guide.target() : null;
+    if (!tg) return g.jobs.waypoint();
+    if (tg.label) return tg;
+    let label = tk('Go here');
+    for (const v of g.vehicles) if (Math.hypot(v.pos.x - tg.x, v.pos.z - tg.z) < 4.5) label = NAMES[v.type] || label;
     const p = g.jobs.plot;
-    if (label === 'Go here' && p && Math.hypot(p.def.x - t.x, p.def.z - t.z) < 8) label = 'Pit';
-    if (label === 'Go here' && g.jobs.inSpoilYard(t.x, t.z, 4)) label = 'Spoil Yard';
-    if (label === 'Go here' && Math.hypot(t.x - 50, t.z - 44) < 14) label = 'Concrete Plant';
-    return { ...t, y: undefined, label };
+    if (label === 'Go here' && p && Math.hypot(p.def.x - tg.x, p.def.z - tg.z) < 8) label = tk('Pit');
+    if (label === 'Go here' && g.jobs.inSpoilYard(tg.x, tg.z, 4)) label = tk('Spoil Yard');
+    if (label === 'Go here' && Math.hypot(tg.x - 50, tg.z - 44) < 14) label = tk('Concrete Plant');
+    return { ...tg, y: undefined, label };
   }
 
   updateWaypoint() {
@@ -479,7 +480,7 @@ export class Hud {
       const ang = Math.atan2(yy - H / 2, x - W / 2);
       this.wpEl.querySelector('.wp-arrow').style.transform = `rotate(${ang + Math.PI / 2}rad)`;
     } else this.wpEl.querySelector('.wp-arrow').style.transform = '';
-    const label = w.label + (dist > 8 ? ' · ' + Math.round(dist) + ' m' : '');
+    const label = t(w.label) + (dist > 8 ? ' · ' + Math.round(dist) + ' m' : '');
     if (label !== this._wpLabel) {
       this._wpLabel = label;
       this.wpEl.querySelector('.wp-label').textContent = label;

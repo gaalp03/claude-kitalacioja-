@@ -31,8 +31,9 @@ import { Hud } from '../ui/hud.js';
 import { Menus, UPGRADES, PAINTS } from '../ui/menus.js';
 import { TouchControls } from '../ui/touch.js';
 import * as L from '../world/layout.js';
+import { t, tk, setLang, pickLang } from '../core/i18n.js';
 
-const DEFAULT_SETTINGS = { master: 0.85, sfx: 1, music: 0.45, quality: 'high', scheme: 'simple', hints: true, follow: true };
+const DEFAULT_SETTINGS = { master: 0.85, sfx: 1, music: 0.45, quality: 'high', scheme: 'simple', hints: true, follow: true, lang: 'auto' };
 
 function bootProgress(p, msg) {
   const f = document.getElementById('boot-fill');
@@ -51,7 +52,7 @@ function noWebGL() {
     m.style.maxWidth = '420px';
     m.style.textAlign = 'center';
     m.style.lineHeight = '1.5';
-    m.textContent = 'Hardhat Valley needs 3D graphics (WebGL), which this browser has switched off. Turn on hardware acceleration in your browser settings, or try another browser.';
+    m.textContent = t('Hardhat Valley needs 3D graphics (WebGL), which this browser has switched off. Turn on hardware acceleration in your browser settings, or try another browser.');
   }
   window.__noWebGL = true;
 }
@@ -77,18 +78,22 @@ export class Game {
 
   async boot() {
     this.sdk = new Sdk();
-    bootProgress(0.05, 'Connecting…');
+    setLang(pickLang(navigator.language));
+    bootProgress(0.05, t('Connecting…'));
     await this.sdk.init(2500);
     this.sdk.loadingStart();
     this.save = new SaveSystem(this);
     const savedSettings = this.save.loadSettings();
     if (savedSettings) Object.assign(this.settings, savedSettings);
+    // language: the player's choice, else the platform's locale, else the browser's
+    const urlLang = (location.search.match(/[?&]lang=([a-z]{2})/) || [])[1];
+    setLang(pickLang(urlLang, this.settings.lang, this.sdk.locale(), navigator.language));
     // device: trust the platform's device detection, fall back to media queries
     const dt = this.sdk.deviceType();
     this.touch = dt ? dt !== 'desktop' : window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(hover: hover)').matches;
     if (/[?&]touch=1/.test(location.search)) this.touch = true;
 
-    bootProgress(0.12, 'Pouring the foundations…');
+    bootProgress(0.12, t('Pouring the foundations…'));
     await nextFrame();
     let renderer;
     try {
@@ -126,11 +131,11 @@ export class Game {
     this.sky = new Sky(this.scene, renderer);
     this.post = new Post(renderer);
     this.post.settings.fogColor.copy(this.sky.colors.horizon).multiplyScalar(1.05);
-    bootProgress(0.25, 'Shaping the valley…');
+    bootProgress(0.25, t('Shaping the valley…'));
     await nextFrame();
     this.world = new World(this.scene);
     this.world.build(renderer);
-    bootProgress(0.6, 'Parking the machines…');
+    bootProgress(0.6, t('Parking the machines…'));
     await nextFrame();
     this.dirt = new DirtSystem(this);
     this.rig = new CameraRig(this.camera, this.world.terrain);
@@ -149,7 +154,7 @@ export class Game {
     this.crane.place(S.crane.x, S.crane.z, S.crane.yaw);
     this.player.setPosition(S.player.x, S.player.z, S.player.yaw);
     this.rig.setOrbitBehind(S.player.yaw, 7.5);
-    bootProgress(0.8, 'Reading the plans…');
+    bootProgress(0.8, t('Reading the plans…'));
     await nextFrame();
     this.jobs = new Jobs(this);
     this.tutorial = new Tutorial(this);
@@ -179,7 +184,7 @@ export class Game {
     this.crane.controlScheme = this.settings.scheme === 'pro' ? 'pro' : 'simple';
     this.bindGlobalEvents();
     this.onResize();
-    bootProgress(1, 'Ready!');
+    bootProgress(1, t('Ready!'));
     // compile the shaders in parallel where the browser can (keeps the loading screen alive),
     // then one render to warm up the rest before showing
     try {
@@ -197,9 +202,9 @@ export class Game {
     if (boot) boot.classList.add('hide');
     this.sdk.loadingStop();
     this.sdk.gameplayStart();
-    if (!data) this.hud.banner('Hardhat Valley', 'Your first job: the ' + this.jobs.plot.def.name + '. Hop in the excavator!', 5);
-    else if (this.jobs.cycle && this.jobs.plots.every((p) => p.state !== 'done') && this.jobs.current === 0) this.hud.banner('A new valley', 'Contracts pay ' + Math.round(this.jobs.payMultiplier() * 100) + '% now. Your machines and upgrades came along.', 5);
-    else this.hud.banner('Welcome back' + (this.sdk.username() ? ', ' + this.sdk.username() : ''), this.jobs.objectives().title, 3.5);
+    if (!data) this.hud.banner('Hardhat Valley', t('Your first job: the {name}. Hop in the excavator!', { name: t(this.jobs.plot.def.name) }), 5);
+    else if (this.jobs.cycle && this.jobs.plots.every((p) => p.state !== 'done') && this.jobs.current === 0) this.hud.banner(t('A new valley'), t('Contracts pay {p}% now. Your machines and upgrades came along.', { p: Math.round(this.jobs.payMultiplier() * 100) }), 5);
+    else this.hud.banner(this.sdk.username() ? t('Welcome back, {name}', { name: this.sdk.username() }) : t('Welcome back'), this.jobs.objectives().title, 3.5);
     // returning players: streak bonus and the rent that came in while they were away
     if (this.meta.wantsWelcome()) setTimeout(() => { if (!this.menus.open) this.menus.openDaily(true); }, 1200);
   }
@@ -281,7 +286,7 @@ export class Game {
     this.upgrades[id] = lv + 1;
     this.applyUpgrades();
     this.audio.play('cashBig');
-    this.hud.toast(u.title, 'Upgrade installed');
+    this.hud.toast(t(u.title), t('Upgrade installed'));
     this.save.mark(true);
     return true;
   }
@@ -357,7 +362,7 @@ export class Game {
     const v = this.active;
     if (!v) return;
     if (!force && Math.abs(v.speed) > 3) {
-      this.hint('Slow down to get out.');
+      this.hint(t('Slow down to get out.'));
       return;
     }
     v.exit();
@@ -433,7 +438,7 @@ export class Game {
     this.audio.play('fanfare');
     setTimeout(() => this.audio.play('confetti'), 250);
     this.confetti(plot);
-    this.hud.banner('Handed over!', plot.def.name + ' is finished.', 3);
+    this.hud.banner(t('Handed over!'), t('{name} is finished.', { name: t(plot.def.name) }), 3);
     setTimeout(() => {
       if (this.active && Math.abs(this.active.speed) > 1) this.active.speed = 0;
       this.menus.openResult(plot, pay);
@@ -451,10 +456,10 @@ export class Game {
   focusNextPlot() {
     const p = this.jobs.plot;
     if (!p) {
-      this.hud.banner('Valley complete!', 'Every plot is built. Keep exploring - more contracts are coming soon.', 6);
+      this.hud.banner(t('Valley complete!'), t('Every plot is built. Keep exploring - more contracts are coming soon.'), 6);
       return;
     }
-    this.hud.banner('New contract', p.def.name + ' - plot ' + p.id + '. Dig the pit!', 5);
+    this.hud.banner(t('New contract'), t('{name} - plot {id}. Dig the pit!', { name: t(p.def.name), id: p.id }), 5);
   }
 
   // ---------- ads ----------
@@ -614,7 +619,7 @@ export class Game {
         this.autoDropped = (this.autoDropped || 0) + 1;
         this.lowFpsTime = 0;
         this.setSetting('quality', this.settings.quality === 'high' ? 'medium' : 'low');
-        this.hud?.toast('Graphics set to ' + this.settings.quality, 'to keep things smooth · change it in Settings');
+        this.hud?.toast((this.settings.quality === 'low' ? t('Graphics set to low') : t('Graphics set to medium')), t('to keep things smooth · change it in Settings'));
       }
     }
   }
@@ -638,8 +643,8 @@ export class Game {
       const i = modes.indexOf(this.rig.mode);
       this.rig.mode = modes[(i + 1) % modes.length];
       this.rig.snap();
-      const names = { orbit: 'Chase camera', cab: 'Cab view', hook: 'Hook camera' };
-      this.hud.toast(names[this.rig.mode], this.touch ? 'tap CAMERA to switch' : 'press C to switch');
+      const names = { orbit: tk('Chase camera'), cab: tk('Cab view'), hook: tk('Hook camera') };
+      this.hud.toast(t(names[this.rig.mode]), this.touch ? t('tap CAMERA to switch') : t('press C to switch'));
     }
     if (inp.pressed('horn') && this.active) this.audio.play('horn', { pos: this.active.pos, volume: 0.9, vary: false });
     if (inp.pressed('reset') && this.active) this.recoverVehicle(this.active);
@@ -721,12 +726,12 @@ export class Game {
   recoverVehicle(v = this.active) {
     if (!v || this.switching) return false;
     if (v.type === 'crane' && (v.mode !== 'drive' || v.load)) {
-      this.hint('Stow the crane first (Tab), then you can free it.');
+      this.hint(t('Stow the crane first (Tab), then you can free it.'));
       return false;
     }
     const spot = this.findSafeSpot(v);
     if (!spot) {
-      this.hint('No free spot nearby — try reversing out.');
+      this.hint(t('No free spot nearby — try reversing out.'));
       return false;
     }
     this.switching = true;

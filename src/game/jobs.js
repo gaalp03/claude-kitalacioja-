@@ -3,6 +3,17 @@ import * as THREE from 'three';
 import { Plot } from './plot.js';
 import { PLOTS, ZONES } from '../world/layout.js';
 import { clamp, formatMoney } from '../core/util.js';
+import { t, tk } from '../core/i18n.js';
+
+// what the supplier's flatbed brings, per crane phase (whole sentences, so they translate well)
+const DELIVERY_TEXT = {
+  'Set the wall panels': [tk('The supplier is bringing the wall panels.'), tk('The wall panels have arrived. Set them with the crane.')],
+  'Set the roof': [tk('The supplier is bringing the roof.'), tk('The roof has arrived. Set it with the crane.')],
+  'Set the roof slabs': [tk('The supplier is bringing the roof slabs.'), tk('The roof slabs have arrived. Set them with the crane.')],
+  'Set the ground-floor walls': [tk('The supplier is bringing the ground-floor walls.'), tk('The ground-floor walls have arrived. Set them with the crane.')],
+  'Set the floor slabs': [tk('The supplier is bringing the floor slabs.'), tk('The floor slabs have arrived. Set them with the crane.')],
+  'Set the upper walls': [tk('The supplier is bringing the upper walls.'), tk('The upper walls have arrived. Set them with the crane.')],
+};
 
 export const PRICES = {
   spoilPerM3: 45,
@@ -72,7 +83,7 @@ export class Jobs {
   onConcreteWasted(vol) {
     if (!this.notifiedWaste && vol > 0) {
       this.notifiedWaste = true;
-      this.game.hint('Concrete is landing outside the formwork - aim the chute with Q / E.');
+      this.game.hint(t('Concrete is landing outside the formwork - aim the chute with Q / E.'));
     }
   }
 
@@ -113,7 +124,7 @@ export class Jobs {
       this.stats.lifted++;
       let amount = PRICES.element;
       if (chk.perfect) { amount += PRICES.perfect; this.stats.perfect++; }
-      this.pay(amount, chk.perfect ? 'Perfect fit!' : 'Element set', el.pos);
+      this.pay(amount, chk.perfect ? t('Perfect fit!') : t('Element set'), el.pos);
       this.game.audio?.play(chk.perfect ? 'perfect' : 'placed', { volume: 0.8 });
       this.game.audio?.play('panelDown', { pos: el.pos, volume: 0.9 });
       this.game.rig.shake = 0.3;
@@ -121,7 +132,7 @@ export class Jobs {
       el.state = 'free';
       p.addCollider(el);
       if (el.ghost) el.ghost.visible = false;
-      if (chk.dist < 2.5) this.game.hint(chk.dyaw > 0.22 ? 'Not quite - turn the load with Q / E to match the blue outline.' : 'Not quite - line it up with the blue outline.');
+      if (chk.dist < 2.5) this.game.hint(chk.dyaw > 0.22 ? t('Not quite - turn the load with Q / E to match the blue outline.') : t('Not quite - line it up with the blue outline.'));
     }
   }
 
@@ -146,7 +157,7 @@ export class Jobs {
     if (this._spoilT > 0) {
       this._spoilT -= dt;
       if (this._spoilT <= 0 && this._spoilPay > 0) {
-        this.pay(this._spoilPay, (this._spoilVol || 0).toFixed(1) + ' m³ of spoil delivered', this._spoilPos);
+        this.pay(this._spoilPay, t('{v} m³ of spoil delivered', { v: (this._spoilVol || 0).toFixed(1) }), this._spoilPos);
         this._spoilPay = 0;
         this._spoilVol = 0;
       }
@@ -161,9 +172,9 @@ export class Jobs {
         }
         if (p.dug >= p.digTarget && p.spoil >= p.spoilTarget - 0.05) {
           this.stats.pits = (this.stats.pits || 0) + 1;
-          this.pay(PRICES.pitDone, 'Foundation pit finished');
+          this.pay(PRICES.pitDone, t('Foundation pit finished'));
           p.startPour();
-          this.game.hud?.banner('Pit done!', 'The crew levelled the floor, cleared the heaps and set up the formwork. Bring concrete from the plant.');
+          this.game.hud?.banner(t('Pit done!'), t('The crew levelled the floor, cleared the heaps and set up the formwork. Bring concrete from the plant.'));
           this.game.audio?.play('stageDone', { volume: 0.8 });
           this.game.save?.mark(true);
         }
@@ -181,7 +192,7 @@ export class Jobs {
         p.updatePour(dt);
         if (p.cureTimer > 2.5) {
           p.finishSlab();
-          this.pay(PRICES.slabDone, 'Slab poured');
+          this.pay(PRICES.slabDone, t('Slab poured'));
           this.requestDelivery(p, 0);
           this.game.save?.mark(true);
         }
@@ -213,11 +224,11 @@ export class Jobs {
   requestDelivery(p, idx) {
     p.state = 'delivery';
     p.pendingPhase = idx;
-    const what = p.phases[idx].title.toLowerCase().replace('set the ', '');
-    this.game.hud?.banner('Delivery on its way', 'The supplier is bringing the ' + what + '.', 3.5);
+    const msg = DELIVERY_TEXT[p.phases[idx].title] || DELIVERY_TEXT['Set the wall panels'];
+    this.game.hud?.banner(t('Delivery on its way'), t(msg[0]), 3.5);
     const arrive = () => {
       p.startElements(idx);
-      this.game.hud?.banner('Delivery!', 'The ' + what + ' have arrived. Set them with the crane.');
+      this.game.hud?.banner(t('Delivery!'), t(msg[1]));
       this.game.save?.mark(true);
     };
     if (this.game.delivery) this.game.delivery.dispatch(p, arrive);
@@ -228,7 +239,7 @@ export class Jobs {
     p.state = 'done';
     this.stats.built++;
     const pay = p.design.pay;
-    this.pay(pay, p.def.name + ' handed over');
+    this.pay(pay, t('{name} handed over', { name: t(p.def.name) }));
     this.game.meta?.onHouseBuilt(Math.round(pay * this.payMultiplier()));
     this.game.onPlotComplete?.(p, pay);
     // next plot
@@ -244,38 +255,38 @@ export class Jobs {
   // Objective list for the HUD.
   objectives() {
     const p = this.plot;
-    if (!p) return { title: 'Valley complete!', sub: 'Every plot is built. Thanks for the hard work!', items: [] };
+    if (!p) return { title: t('Valley complete!'), sub: t('Every plot is built. Thanks for the hard work!'), items: [] };
     const items = [];
-    let title = 'Plot ' + p.id + ' · ' + p.def.name, sub = '';
+    let title = t('Plot {id} · {name}', { id: p.id, name: t(p.def.name) }), sub = '';
     switch (p.state) {
       case 'dig':
-        sub = 'Dig the foundation pit and haul the spoil away';
-        items.push({ text: 'Dig the pit (orange area)', progress: clamp(p.dug / p.digTarget, 0, 1), label: Math.round(clamp(p.dug / p.digTarget, 0, 1) * 100) + '%' });
-        items.push({ text: 'Haul spoil to the Spoil Yard', progress: clamp(p.spoil / p.spoilTarget, 0, 1), label: p.spoil.toFixed(1) + ' / ' + p.spoilTarget + ' m³' });
+        sub = t('Dig the foundation pit and haul the spoil away');
+        items.push({ text: t('Dig the pit (orange area)'), progress: clamp(p.dug / p.digTarget, 0, 1), label: Math.round(clamp(p.dug / p.digTarget, 0, 1) * 100) + '%' });
+        items.push({ text: t('Haul spoil to the Spoil Yard'), progress: clamp(p.spoil / p.spoilTarget, 0, 1), label: p.spoil.toFixed(1) + ' / ' + p.spoilTarget + ' m³' });
         break;
       case 'pour':
-        sub = 'Load concrete at the plant and pour the slab';
-        items.push({ text: 'Pour the slab', progress: clamp(p.poured / p.pourTarget, 0, 1), label: p.poured.toFixed(1) + ' / ' + p.pourTarget + ' m³' });
+        sub = t('Load concrete at the plant and pour the slab');
+        items.push({ text: t('Pour the slab'), progress: clamp(p.poured / p.pourTarget, 0, 1), label: p.poured.toFixed(1) + ' / ' + p.pourTarget + ' m³' });
         break;
       case 'delivery':
-        sub = 'The prefab elements are on their way…';
-        items.push({ text: 'Delivery truck', progress: this.game.delivery ? this.game.delivery.progress() : 1, label: '' });
+        sub = t('The prefab elements are on their way…');
+        items.push({ text: t('Delivery truck'), progress: this.game.delivery ? this.game.delivery.progress() : 1, label: '' });
         break;
       case 'cure':
-        sub = 'The slab is curing…';
-        items.push({ text: 'Curing', progress: clamp(p.cureTimer / 2.5, 0, 1), label: '' });
+        sub = t('The slab is curing…');
+        items.push({ text: t('Curing'), progress: clamp(p.cureTimer / 2.5, 0, 1), label: '' });
         break;
       case 'finish':
-        sub = 'The finishing crew is at work…';
-        items.push({ text: 'Finishing', progress: clamp(p.finishTimer / 2.2, 0, 1), label: '' });
+        sub = t('The finishing crew is at work…');
+        items.push({ text: t('Finishing'), progress: clamp(p.finishTimer / 2.2, 0, 1), label: '' });
         break;
       default: {
         const ph = p.phases[p.phaseIndex];
         if (ph) {
-          sub = ph.title + ' with the crane';
+          sub = t('Lift them into place with the crane');
           const act = p.activeElements();
           const done = act.filter((e) => e.state === 'placed').length;
-          items.push({ text: ph.title, progress: done / act.length, label: done + ' / ' + act.length });
+          items.push({ text: t(ph.title), progress: done / act.length, label: done + ' / ' + act.length });
         }
       }
     }
@@ -289,23 +300,23 @@ export class Jobs {
     if (!p) return null;
     const a = g.active;
     if (p.state === 'dig') {
-      if (a && a.type === 'truck' && a.heap.volume() > Math.max(1, Math.min(4, p.spoilTarget - p.spoil - 0.3))) return { x: ZONES.spoil.x, z: ZONES.spoil.z, label: 'Spoil Yard' };
-      return { x: p.def.x, z: p.def.z, label: 'Pit' };
+      if (a && a.type === 'truck' && a.heap.volume() > Math.max(1, Math.min(4, p.spoilTarget - p.spoil - 0.3))) return { x: ZONES.spoil.x, z: ZONES.spoil.z, label: tk('Spoil Yard') };
+      return { x: p.def.x, z: p.def.z, label: tk('Pit') };
     }
     if (p.state === 'pour') {
-      if (a && a.type === 'mixer' && a.load < 0.5) return { x: 50, z: 44, label: 'Concrete Plant' };
-      return { x: p.def.x, z: p.def.z, label: 'Formwork' };
+      if (a && a.type === 'mixer' && a.load < 0.5) return { x: 50, z: 44, label: tk('Concrete Plant') };
+      return { x: p.def.x, z: p.def.z, label: tk('Formwork') };
     }
     if (p.state === 'cure' || p.state === 'finish') return null;
     if (p.state === 'delivery') {
       const d = this.game.delivery;
-      return d && d.root.visible ? { x: d.pos.x, z: d.pos.z, label: 'Delivery' } : null;
+      return d && d.root.visible ? { x: d.pos.x, z: d.pos.z, label: tk('Delivery') } : null;
     }
     // element phases: crane at the plot
     if (!a || a.type !== 'crane') return { x: p.def.x, z: p.def.z, label: p.def.name };
-    if (a.load) return { x: a.load.slot.x, z: a.load.slot.z, y: a.load.slot.y, label: 'Target' };
+    if (a.load) return { x: a.load.slot.x, z: a.load.slot.z, y: a.load.slot.y, label: tk('Target') };
     const next = p.activeElements().find((e) => e.state !== 'placed');
-    if (next) return { x: next.pos.x, z: next.pos.z, y: next.pos.y + next.built.lift.y, label: 'Next element' };
+    if (next) return { x: next.pos.x, z: next.pos.z, y: next.pos.y + next.built.lift.y, label: tk('Next element') };
     return null;
   }
 

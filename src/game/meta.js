@@ -3,6 +3,7 @@
 // builder rank that grows with everything you earn. All of it is saved with the game.
 import { makeRng, formatMoney } from '../core/util.js';
 import { ACHIEVEMENTS } from './achievements.js';
+import { t, tk } from '../core/i18n.js';
 
 export const STREAK = [500, 1000, 1500, 2500, 3500, 5000, 8000]; // day 1..7 (7 repeats)
 export const STREAK_PAINT = 'gold'; // the day-7 prize
@@ -11,7 +12,7 @@ const RENT_CAP_H = 10; // the rent box holds this many hours
 const RENT_PAYOUT_S = 240; // while playing, rent is paid out this often
 
 const RANK_NAMES = [
-  [1, 'Apprentice'], [2, 'Labourer'], [4, 'Operator'], [6, 'Foreman'], [9, 'Site Manager'], [12, 'Contractor'], [16, 'Developer'], [21, 'Tycoon'],
+  [1, tk('Apprentice')], [2, tk('Labourer')], [4, tk('Operator')], [6, tk('Foreman')], [9, tk('Site Manager')], [12, tk('Contractor')], [16, tk('Developer')], [21, tk('Tycoon')],
 ];
 
 export function dayKey(d = new Date()) {
@@ -30,17 +31,17 @@ function hash(s) {
 // three groups so a day always mixes earthworks, building and money
 const JOBS = [
   [
-    { id: 'haul', stat: 'hauled', unit: 'm³', targets: [6, 10, 14], reward: 2000, text: (n) => `Haul ${n} m³ of spoil` },
-    { id: 'dig', stat: 'dug', unit: 'm³', targets: [10, 15, 20], reward: 2000, text: (n) => `Dig ${n} m³ of ground` },
+    { id: 'haul', stat: 'hauled', unit: 'm³', targets: [6, 10, 14], reward: 2000, text: (n) => t('Haul {n} m³ of spoil', { n }) },
+    { id: 'dig', stat: 'dug', unit: 'm³', targets: [10, 15, 20], reward: 2000, text: (n) => t('Dig {n} m³ of ground', { n }) },
   ],
   [
-    { id: 'pour', stat: 'poured', unit: 'm³', targets: [6, 10, 14], reward: 2500, text: (n) => `Pour ${n} m³ of concrete` },
-    { id: 'lift', stat: 'lifted', unit: '', targets: [6, 10, 14], reward: 2500, text: (n) => `Set ${n} elements with the crane` },
-    { id: 'perfect', stat: 'perfect', unit: '', targets: [3, 5, 8], reward: 3000, text: (n) => `Get ${n} perfect fits` },
+    { id: 'pour', stat: 'poured', unit: 'm³', targets: [6, 10, 14], reward: 2500, text: (n) => t('Pour {n} m³ of concrete', { n }) },
+    { id: 'lift', stat: 'lifted', unit: '', targets: [6, 10, 14], reward: 2500, text: (n) => t('Set {n} elements with the crane', { n }) },
+    { id: 'perfect', stat: 'perfect', unit: '', targets: [3, 5, 8], reward: 3000, text: (n) => t('Get {n} perfect fits', { n }) },
   ],
   [
-    { id: 'earn', stat: 'earned', unit: '$', targets: [8000, 15000, 25000], reward: 2500, text: (n) => `Earn ${formatMoney(n)}` },
-    { id: 'build', stat: 'built', unit: '', targets: [1], reward: 4000, text: () => 'Hand over a house' },
+    { id: 'earn', stat: 'earned', unit: '$', targets: [8000, 15000, 25000], reward: 2500, text: (n) => t('Earn {v}', { v: formatMoney(n) }) },
+    { id: 'build', stat: 'built', unit: '', targets: [1], reward: 4000, text: () => t('Hand over a house') },
   ],
 ];
 const ALL_JOBS = JOBS.flat();
@@ -106,7 +107,7 @@ export class Meta {
     if (this.daily.claimed) return 0;
     const amount = this.streakReward() * times;
     this.daily.claimed = true;
-    this.give(amount, `Day ${this.daily.streak} streak bonus`);
+    this.give(amount, t('Day {d} streak bonus', { d: this.daily.streak }));
     if (this.daily.streak >= 7) this.unlockStreakPaint();
     this.game.save?.mark(true);
     return amount;
@@ -117,7 +118,7 @@ export class Meta {
     g.ownedPaints = g.ownedPaints || ['yellow'];
     if (!g.ownedPaints.includes(STREAK_PAINT)) {
       g.ownedPaints.push(STREAK_PAINT);
-      g.hud?.toast('Gold paint unlocked!', 'Your 7-day streak prize — find it in Upgrades', 'money');
+      g.hud?.toast(t('Gold paint unlocked!'), t('Your 7-day streak prize — find it in Upgrades'), 'money');
     }
   }
 
@@ -166,12 +167,12 @@ export class Meta {
       // a nudge halfway, so the daily jobs get noticed during play
       if (info && !j.half && info.progress >= 0.5 && info.progress < 1 && info.target > 1) {
         j.half = true;
-        this.game.hud?.toast('Daily job halfway!', info.text + ' · +' + formatMoney(info.reward), '');
+        this.game.hud?.toast(t('Daily job halfway!'), info.text + ' · +' + formatMoney(info.reward), '');
       }
       if (info && info.progress >= 1) {
         j.done = true;
         changed = true;
-        this.give(info.reward, 'Daily job done: ' + info.text);
+        this.give(info.reward, t('Daily job done: {job}', { job: info.text }));
         this.game.audio?.play('stageDone', { volume: 0.7 });
       }
     }
@@ -179,7 +180,7 @@ export class Meta {
       this.jobs.all = true;
       changed = true;
       setTimeout(() => {
-        this.give(this.allBonus(), 'All three daily jobs done!');
+        this.give(this.allBonus(), t('All three daily jobs done!'));
         this.game.audio?.play('cashBig', { volume: 0.8 });
       }, 900);
     }
@@ -208,7 +209,7 @@ export class Meta {
     this.rent.last = now;
     this.rent.bank = Math.min(this.rentCap(), this.rent.bank + this.rentPerHour() * h);
   }
-  collectRent(times = 1, reason = 'Rent from your houses') {
+  collectRent(times = 1, reason = t('Rent from your houses')) {
     this.accrueRent();
     const amount = Math.floor(this.rent.bank) * times;
     this.rent.bank -= Math.floor(this.rent.bank);
@@ -250,9 +251,9 @@ export class Meta {
       let bonus = 0;
       for (let L = from + 1; L <= r.level; L++) bonus += L * 500;
       bonus = Math.round(bonus * this.mult);
-      this.game.hud?.banner('Level ' + r.level + '!', 'You are now a ' + r.name + '. Bonus: ' + formatMoney(bonus), 3.5);
+      this.game.hud?.banner(t('Level {n}!', { n: r.level }), t('You are now a {rank}. Bonus: {v}', { rank: t(r.name), v: formatMoney(bonus) }), 3.5);
       this.game.audio?.play('fanfare', { volume: 0.6 });
-      setTimeout(() => this.give(bonus, 'Level ' + r.level + ' bonus'), 600);
+      setTimeout(() => this.give(bonus, t('Level {n} bonus', { n: r.level })), 600);
       this.game.hud?.refreshMeta?.();
       this.game.save?.mark(true);
     }
@@ -264,7 +265,7 @@ export class Meta {
       let have = 0, need = 1;
       try { [have, need] = a.check(this.game); } catch (_) { /* not ready */ }
       const got = this.ach.includes(a.id);
-      return { ...a, got, progress: got ? 1 : Math.max(0, Math.min(1, have / need)), reward: Math.round(a.reward * this.mult) };
+      return { ...a, title: t(a.title), desc: t(a.desc), got, progress: got ? 1 : Math.max(0, Math.min(1, have / need)), reward: Math.round(a.reward * this.mult) };
     });
   }
   checkAchievementsAll() {
@@ -280,9 +281,9 @@ export class Meta {
       this.ach.push(a.id);
       if (silent) continue;
       const amount = Math.round(a.reward * this.mult);
-      this.game.hud?.medal?.(a, amount);
+      this.game.hud?.medal?.({ ...a, title: t(a.title), desc: t(a.desc) }, amount);
       this.game.audio?.play('perfect', { volume: 0.7 });
-      setTimeout(() => this.give(amount, 'Medal: ' + a.title), 500);
+      setTimeout(() => this.give(amount, t('Medal: {name}', { name: t(a.title) })), 500);
       this.game.save?.mark(true);
       break; // one at a time
     }
@@ -317,7 +318,7 @@ export class Meta {
     if (this.tick > 0) return;
     this.tick = 1;
     this.accrueRent();
-    if (this.checkDay()) this.game.hud?.toast('A new day!', 'Fresh daily jobs and your streak bonus are waiting', 'money');
+    if (this.checkDay()) this.game.hud?.toast(t('A new day!'), t('Fresh daily jobs and your streak bonus are waiting'), 'money');
     this.checkJobs();
     this.checkRank();
     this.checkAchievements();
@@ -325,7 +326,7 @@ export class Meta {
     this.payoutT -= 1;
     if (this.payoutT <= 0) {
       this.payoutT = RENT_PAYOUT_S;
-      if (this.rent.bank >= 1 && !this.game.menus?.open) this.collectRent(1, `Rent from ${this.houses} house${this.houses === 1 ? '' : 's'}`);
+      if (this.rent.bank >= 1 && !this.game.menus?.open) this.collectRent(1, this.houses === 1 ? t('Rent from your house') : t('Rent from {n} houses', { n: this.houses }));
     }
   }
 

@@ -10,6 +10,7 @@
     "serve": "node tools/serve.mjs",
     "release": "node tools/build.mjs && node tools/release.mjs",
     "test": "node tools/test-unit.mjs",
+    "i18n": "node tools/i18n-check.mjs",
     "smoke": "node tools/smoke.mjs"
   },
   "license": "UNLICENSED",

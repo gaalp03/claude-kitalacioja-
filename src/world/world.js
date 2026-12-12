@@ -8,6 +8,7 @@ import { mats } from './materials.js';
 import * as P from './props.js';
 import { Forest } from './foliage.js';
 import { box, mesh, bake } from './geo.js';
+import { t } from '../core/i18n.js';
 
 function rectDist(x, z, cx, cz, w, d) {
   const dx = Math.max(Math.abs(x - cx) - w / 2, 0), dz = Math.max(Math.abs(z - cz) - d / 2, 0);
@@ -317,7 +318,7 @@ export class World {
     const M = mats();
     const z = L.ZONES.depot;
     // office: two stacked containers
-    const o1 = P.containerOffice(M.paintWhite, true, 'SITE OFFICE');
+    const o1 = P.containerOffice(M.paintWhite, true, t('SITE OFFICE'));
     this.place(o1, z.x - 14, z.z + 4, -Math.PI / 2 + Math.PI);
     const o2 = P.containerOffice(M.paintBlue, false, null);
     o2.position.set(z.x - 14, this.terrain.heightAt(z.x - 14, z.z + 4) + 2.75, z.z + 4);
@@ -325,7 +326,7 @@ export class World {
     this.props.add(o2);
     this.addBoxCollider(z.x - 14, z.z + 4, 3.2, 1.4, 0, 5.4);
     this.officePos = { x: z.x - 14, z: z.z + 1.3 };
-    const o3 = P.containerOffice(M.paintGrey, true, 'STORE');
+    const o3 = P.containerOffice(M.paintGrey, true, t('STORE'));
     this.place(o3, z.x + 15, z.z + 10, Math.PI / 2 + Math.PI);
     this.addBoxCollider(z.x + 15, z.z + 10, 3.2, 1.4, 0);
     // workshop canopy
@@ -372,7 +373,7 @@ export class World {
       m.position.set(x, this.terrain.heightAt(x, z.z - 4) + 0.04, z.z - 4);
       this.props.add(m);
     }
-    const sign = P.signBoard(['DEPOT', 'Hardhat Valley Works'], { width: 3.4, height: 1.6 });
+    const sign = P.signBoard([t('DEPOT'), 'Hardhat Valley Works'], { width: 3.4, height: 1.6 });
     this.place(sign, -64, 7.5, 0);
     this.colliders.push({ x: -64, z: 7.5, r: 0.3 });
   }
@@ -397,7 +398,7 @@ export class World {
     this.props.add(group);
     for (const c of colliders) this.colliders.push({ ...c, x: c.x + bx, z: c.z + bz });
     this.plantChute = group.children.find((c) => c.userData.chute);
-    const sign = P.signBoard(['CONCRETE', 'Load under the chute'], { width: 3.4, height: 1.6, bg: '#e8e8e8' });
+    const sign = P.signBoard([t('CONCRETE'), t('Load under the chute')], { width: 3.4, height: 1.6, bg: '#e8e8e8' });
     this.place(sign, 64, 7.5, 0);
     this.colliders.push({ x: 64, z: 7.5, r: 0.3 });
     // bay markings
@@ -409,7 +410,7 @@ export class World {
 
   buildSpoilYard() {
     const z = L.ZONES.spoil;
-    const sign = P.signBoard(['SPOIL YARD', 'Tip loads into the pit'], { width: 3.4, height: 1.6 });
+    const sign = P.signBoard([t('SPOIL YARD'), t('Tip loads into the pit')], { width: 3.4, height: 1.6 });
     this.place(sign, 71, -6.5, 0);
     this.colliders.push({ x: 71, z: -6.5, r: 0.3 });
     const rng = makeRng(8);
@@ -430,7 +431,7 @@ export class World {
   buildQuarry() {
     const z = L.ZONES.quarry;
     const M = mats();
-    const sign = P.signBoard(['GRAVEL PIT', 'Gravel & sand'], { width: 3.4, height: 1.6 });
+    const sign = P.signBoard([t('GRAVEL PIT'), t('Gravel & sand')], { width: 3.4, height: 1.6 });
     this.place(sign, -80, -6.5, 0);
     this.colliders.push({ x: -80, z: -6.5, r: 0.3 });
     // a screening plant prop
@@ -459,7 +460,7 @@ export class World {
       // plot sign at the driveway
       const d = this.plotDrive(p);
       const sx = d.x1 + (Math.abs(d.x1 - d.x0) > 0.1 ? 0 : -5), sz = d.z1 + (Math.abs(d.x1 - d.x0) > 0.1 ? -5 : 0);
-      const sign = P.signBoard(['PLOT ' + p.id, p.name], { width: 2.6, height: 1.3, bg: '#ffffff' });
+      const sign = P.signBoard([t('PLOT {id}', { id: p.id }), t(p.name)], { width: 2.6, height: 1.3, bg: '#ffffff' });
       sign.position.set(sx, T.heightAt(sx, sz), sz);
       sign.rotation.y = Math.atan2(p.access.x - p.x, p.access.z - p.z);
       g.add(sign);

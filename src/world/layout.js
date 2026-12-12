@@ -1,4 +1,5 @@
 // Where everything is on the map. Units are metres, north is -Z.
+import { tk } from '../core/i18n.js';
 // The playable area is the 200 x 200 m square around the origin; hills rise beyond it.
 
 export const BOUND = 97;
@@ -25,12 +26,12 @@ export const ZONES = {
 // Building plots in the order the town is built. yaw turns the building so its front faces the road.
 // access = point on the road edge where the plot's gravel driveway starts.
 export const PLOTS = [
-  { id: 'A', name: 'Maple Bungalow', x: -32, z: -24, lotW: 20, lotD: 18, yaw: 0, design: 'bungalow', access: { x: -32, z: -4 } },
-  { id: 'B', name: 'Corner Garage', x: -4, z: -26, lotW: 22, lotD: 20, yaw: 0, design: 'garage', access: { x: -4, z: -4 } },
-  { id: 'C', name: 'Birch House', x: 26, z: -26, lotW: 22, lotD: 20, yaw: 0, design: 'house2', access: { x: 26, z: -4 } },
-  { id: 'D', name: 'Sunny Cottage', x: -12, z: 28, lotW: 20, lotD: 18, yaw: Math.PI, design: 'cottage', access: { x: -12, z: 4 } },
-  { id: 'E', name: 'Valley Workshop', x: 20, z: 30, lotW: 24, lotD: 20, yaw: Math.PI, design: 'workshop', access: { x: 20, z: 4 } },
-  { id: 'F', name: 'Hilltop Villa', x: -26, z: -62, lotW: 24, lotD: 22, yaw: -Math.PI / 2, design: 'villa', access: { x: -47, z: -62 } },
+  { id: 'A', name: tk('Maple Bungalow'), x: -32, z: -24, lotW: 20, lotD: 18, yaw: 0, design: 'bungalow', access: { x: -32, z: -4 } },
+  { id: 'B', name: tk('Corner Garage'), x: -4, z: -26, lotW: 22, lotD: 20, yaw: 0, design: 'garage', access: { x: -4, z: -4 } },
+  { id: 'C', name: tk('Birch House'), x: 26, z: -26, lotW: 22, lotD: 20, yaw: 0, design: 'house2', access: { x: 26, z: -4 } },
+  { id: 'D', name: tk('Sunny Cottage'), x: -12, z: 28, lotW: 20, lotD: 18, yaw: Math.PI, design: 'cottage', access: { x: -12, z: 4 } },
+  { id: 'E', name: tk('Valley Workshop'), x: 20, z: 30, lotW: 24, lotD: 20, yaw: Math.PI, design: 'workshop', access: { x: 20, z: 4 } },
+  { id: 'F', name: tk('Hilltop Villa'), x: -26, z: -62, lotW: 24, lotD: 22, yaw: -Math.PI / 2, design: 'villa', access: { x: -47, z: -62 } },
 ];
 
 // Spots where parked machines start (yaw: 0 faces +Z / south).

@@ -1,4 +1,5 @@
 // Building designs: footprint, pit, concrete and the prefab elements the crane sets.
+import { tk } from '../core/i18n.js';
 // All element positions are in building coordinates: origin at the slab top centre,
 // +Z = front of the building (faces the road), +X = left when looking at the front from outside... (x across).
 
@@ -79,8 +80,8 @@ export const DESIGNS = {
         side: () => [win(2.5, 1.3)],
       });
       return [
-        { id: 'walls', title: 'Set the wall panels', elements: walls },
-        { id: 'roof', title: 'Set the roof', elements: gableRoof(W, D, WALL_H, 1.7, 0.45, 'roofRed') },
+        { id: 'walls', title: tk('Set the wall panels'), elements: walls },
+        { id: 'roof', title: tk('Set the roof'), elements: gableRoof(W, D, WALL_H, 1.7, 0.45, 'roofRed') },
       ];
     },
   },
@@ -95,8 +96,8 @@ export const DESIGNS = {
         side: (s) => (s < 0 ? [door(2.0), win(5.0, 1.2, 0.8, 1.4)] : [win(3.8, 1.2, 0.8, 1.4)]),
       });
       return [
-        { id: 'walls', title: 'Set the wall panels', elements: walls },
-        { id: 'roof', title: 'Set the roof slabs', elements: flatRoof(W, D, WALL_H, 2, 'flat') },
+        { id: 'walls', title: tk('Set the wall panels'), elements: walls },
+        { id: 'roof', title: tk('Set the roof slabs'), elements: flatRoof(W, D, WALL_H, 2, 'flat') },
       ];
     },
   },
@@ -118,10 +119,10 @@ export const DESIGNS = {
         side: () => [win(3.75, 1.0)],
       });
       return [
-        { id: 'walls', title: 'Set the ground-floor walls', elements: g },
-        { id: 'floor', title: 'Set the floor slabs', elements: floorSlabs(W, D, WALL_H, 2) },
-        { id: 'walls2', title: 'Set the upper walls', elements: up },
-        { id: 'roof', title: 'Set the roof', elements: gableRoof(W, D, 2 * WALL_H + FLOOR_T, 2.3, 0.45, 'roofGrey') },
+        { id: 'walls', title: tk('Set the ground-floor walls'), elements: g },
+        { id: 'floor', title: tk('Set the floor slabs'), elements: floorSlabs(W, D, WALL_H, 2) },
+        { id: 'walls2', title: tk('Set the upper walls'), elements: up },
+        { id: 'roof', title: tk('Set the roof'), elements: gableRoof(W, D, 2 * WALL_H + FLOOR_T, 2.3, 0.45, 'roofGrey') },
       ];
     },
   },
@@ -136,8 +137,8 @@ export const DESIGNS = {
         side: () => [win(3.25, 1.2)],
       });
       return [
-        { id: 'walls', title: 'Set the wall panels', elements: walls },
-        { id: 'roof', title: 'Set the roof', elements: gableRoof(W, D, WALL_H, 2.4, 0.4, 'roofRed') },
+        { id: 'walls', title: tk('Set the wall panels'), elements: walls },
+        { id: 'roof', title: tk('Set the roof'), elements: gableRoof(W, D, WALL_H, 2.4, 0.4, 'roofRed') },
       ];
     },
   },
@@ -152,8 +153,8 @@ export const DESIGNS = {
         side: () => [win(2.5, 1.6, 0.8, 1.5), win(6.0, 1.6, 0.8, 1.5)],
       });
       return [
-        { id: 'walls', title: 'Set the wall panels', elements: walls },
-        { id: 'roof', title: 'Set the roof slabs', elements: flatRoof(W, D, WALL_H, 3, 'flat') },
+        { id: 'walls', title: tk('Set the wall panels'), elements: walls },
+        { id: 'roof', title: tk('Set the roof slabs'), elements: flatRoof(W, D, WALL_H, 3, 'flat') },
       ];
     },
   },
@@ -174,10 +175,10 @@ export const DESIGNS = {
         side: () => [win(4.25, 1.4)],
       });
       return [
-        { id: 'walls', title: 'Set the ground-floor walls', elements: g },
-        { id: 'floor', title: 'Set the floor slabs', elements: floorSlabs(W, D, WALL_H, 2) },
-        { id: 'walls2', title: 'Set the upper walls', elements: up },
-        { id: 'roof', title: 'Set the roof', elements: gableRoof(W, D, 2 * WALL_H + FLOOR_T, 2.6, 0.5, 'roofGrey') },
+        { id: 'walls', title: tk('Set the ground-floor walls'), elements: g },
+        { id: 'floor', title: tk('Set the floor slabs'), elements: floorSlabs(W, D, WALL_H, 2) },
+        { id: 'walls2', title: tk('Set the upper walls'), elements: up },
+        { id: 'roof', title: tk('Set the roof'), elements: gableRoof(W, D, 2 * WALL_H + FLOOR_T, 2.6, 0.5, 'roofGrey') },
       ];
     },
   },

@@ -6,6 +6,7 @@ import { mats } from '../world/materials.js';
 import { box, rbox, cyl, cylX, cylZ, mesh, wheel, bake, keep, Ram } from '../world/geo.js';
 import { decalTexture } from '../world/textures.js';
 import { clamp, damp, approach, angleDiff } from '../core/util.js';
+import { t } from '../core/i18n.js';
 
 const AXLES = [3.55, 1.95, -3.05];
 const TRACK = 1.08;
@@ -265,7 +266,7 @@ export class Crane extends Vehicle {
   setMode(m) {
     if (m === 'work' && Math.abs(this.speed) > 0.3) return;
     if (m === 'drive' && this.load) {
-      this.game.hint?.('Set the load down before stowing the outriggers.');
+      this.game.hint?.(t('Set the load down before stowing the outriggers.'));
       return;
     }
     this.mode = m;
@@ -599,7 +600,7 @@ export class Crane extends Vehicle {
     const jobs = this.game.jobs;
     if (this.load) {
       if (!this.resting) {
-        this.game.hint?.('Lower the load until it rests, then release it.');
+        this.game.hint?.(t('Lower the load until it rests, then release it.'));
         this.game.audio?.play('uiError', { volume: 0.5 });
         return;
       }
@@ -612,7 +613,7 @@ export class Crane extends Vehicle {
     }
     const el = jobs?.pickupCandidate(this.hook);
     if (!el) {
-      this.game.hint?.('Bring the hook right above a lifting point (the steel lugs) to hook on.');
+      this.game.hint?.(t('Bring the hook right above a lifting point (the steel lugs) to hook on.'));
       this.game.audio?.play('uiError', { volume: 0.5 });
       return;
     }

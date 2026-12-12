@@ -92,6 +92,12 @@ Add `--preview --stills` for quick low-resolution test frames, or a frame range 
 `0-137` to render one part (each shot is self-contained, so ranges split at the cuts can run
 in parallel).
 
+Languages: English, Portuguese, Spanish, German, French and Italian. The English text is the key
+(`t('Dig the pit')` in code, `tk()` to mark text translated later); translations live in
+`src/lang/*.js`, and `npm run i18n` lists any text a language is missing or whose placeholders and
+markup differ. The language comes from Settings, else the CrazyGames locale, else the browser;
+`?lang=de` forces one for testing.
+
 `tools/make_audio.py <raw-dir>` rebuilds every file in `assets/audio/` from the downloaded source
 recordings and documents the exact cuts.
 
@@ -100,6 +106,7 @@ recordings and documents the exact cuts.
 ```
 src/main.js              entry
 src/game/game.js         boot, loop, machines, ads, saving, settings
+src/core/i18n.js         language pick and t(); translations in src/lang/
 src/game/jobs.js         contracts, payments, phase logic, waypoints
 src/game/plot.js         one building plot: pit, formwork, slab, prefab elements, landscaping
 src/game/designs.js      the six building designs

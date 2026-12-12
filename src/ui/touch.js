@@ -1,6 +1,7 @@
 // On-screen controls for phones and tablets: two sticks plus context buttons with icons.
 // Everything feeds the same Input axes/buttons as the keyboard.
 import { ICON } from './glyphs.js';
+import { t, tk } from '../core/i18n.js';
 
 const ring = '<div class="ring"><i class="chev u"></i><i class="chev d"></i><i class="chev l"></i><i class="chev r"></i></div>';
 
@@ -17,8 +18,8 @@ export class TouchControls {
       <button class="tbtn" data-btn="mode" style="right:28px;bottom:188px"></button>
       <button class="tbtn" data-btn="action" style="right:100px;bottom:188px"></button>
       <button class="tbtn" data-btn="camera" style="left:192px;bottom:16px"></button>
-      <button class="tbtn" data-aux="-1" style="left:190px;bottom:92px"><i>${ICON.rotL}</i><span>Turn</span></button>
-      <button class="tbtn" data-aux="1" style="left:258px;bottom:92px"><i>${ICON.rotR}</i><span>Turn</span></button>
+      <button class="tbtn" data-aux="-1" style="left:190px;bottom:92px"><i>${ICON.rotL}</i><span>${t('Turn')}</span></button>
+      <button class="tbtn" data-aux="1" style="left:258px;bottom:92px"><i>${ICON.rotR}</i><span>${t('Turn')}</span></button>
     `;
     document.body.appendChild(root);
     this.root = root;
@@ -123,30 +124,30 @@ export class TouchControls {
     const set = (b, icon, label, vis = true, hot = false) => {
       if (!b) return;
       const key = icon + label;
-      if (b._t !== key) { b.innerHTML = `<i>${ICON[icon]}</i><span>${label}</span>`; b._t = key; }
+      if (b._t !== key) { b.innerHTML = `<i>${ICON[icon]}</i><span>${t(label)}</span>`; b._t = key; }
       b.style.display = vis ? 'flex' : 'none';
       b.classList.toggle('hot', hot);
     };
     const near = !a && g.nearestVehicle();
-    set(this.btn.interact, a ? 'exit' : 'enter', a ? 'Get out' : 'Get in', !!a || !!near, !!near);
-    if (a && a.type === 'excavator') set(this.btn.mode, a.mode === 'dig' ? 'drive' : 'dig', a.mode === 'dig' ? 'Drive' : 'Dig', true, a.mode !== 'dig' && g.tutorial?.wants?.('mode'));
-    else if (a && a.type === 'crane') set(this.btn.mode, a.mode === 'work' ? 'stow' : 'setup', a.mode === 'work' ? 'Stow' : 'Set up', true, a.mode !== 'work' && g.tutorial?.wants?.('mode'));
-    else set(this.btn.mode, 'dig', 'Mode', false);
-    if (a && a.type === 'crane' && a.mode === 'work') set(this.btn.action, 'hook', a.load ? 'Release' : 'Hook', true, g.tutorial?.wants?.('action'));
-    else if (a) set(this.btn.action, 'brake', 'Brake');
-    else set(this.btn.action, 'jump', 'Jump');
-    set(this.btn.camera, 'camera', 'Camera', !!a);
+    set(this.btn.interact, a ? 'exit' : 'enter', a ? tk('Get out') : tk('Get in'), !!a || !!near, !!near);
+    if (a && a.type === 'excavator') set(this.btn.mode, a.mode === 'dig' ? 'drive' : 'dig', a.mode === 'dig' ? tk('Drive') : tk('Dig'), true, a.mode !== 'dig' && g.tutorial?.wants?.('mode'));
+    else if (a && a.type === 'crane') set(this.btn.mode, a.mode === 'work' ? 'stow' : 'setup', a.mode === 'work' ? tk('Stow') : tk('Set up'), true, a.mode !== 'work' && g.tutorial?.wants?.('mode'));
+    else set(this.btn.mode, 'dig', tk('Mode'), false);
+    if (a && a.type === 'crane' && a.mode === 'work') set(this.btn.action, 'hook', a.load ? tk('Release') : tk('Hook'), true, g.tutorial?.wants?.('action'));
+    else if (a) set(this.btn.action, 'brake', tk('Brake'));
+    else set(this.btn.action, 'jump', tk('Jump'));
+    set(this.btn.camera, 'camera', tk('Camera'), !!a);
     const showAux = !!a && a.type === 'crane' && a.mode === 'work';
     for (const b of this.aux) b.style.display = showAux ? 'flex' : 'none';
     const L = this.root.querySelector('#t-lbl-l'), R = this.root.querySelector('#t-lbl-r');
-    let l = 'Walk', r = '';
-    if (a && a.type === 'excavator') { l = a.mode === 'dig' ? 'Arm · Swing' : 'Drive'; r = a.mode === 'dig' ? 'Reach · Bucket' : 'Boom · Bucket'; }
-    else if (a && a.type === 'crane' && a.mode === 'work' && a.controlScheme === 'simple') { l = 'Move hook'; r = 'Hoist'; }
-    else if (a && a.type === 'truck') { l = 'Drive'; r = 'Tip body'; }
-    else if (a && a.type === 'mixer') { l = 'Drive'; r = 'Pour'; }
-    else if (a && a.type === 'crane') { l = a.mode === 'work' ? 'Slew · Boom' : 'Drive'; r = a.mode === 'work' ? 'Tele · Hoist' : ''; }
-    if (L.textContent !== l) L.textContent = l;
-    if (R.textContent !== r) R.textContent = r;
+    let l = tk('Walk'), r = '';
+    if (a && a.type === 'excavator') { l = a.mode === 'dig' ? tk('Arm · Swing') : tk('Drive'); r = a.mode === 'dig' ? tk('Reach · Bucket') : tk('Boom · Bucket'); }
+    else if (a && a.type === 'crane' && a.mode === 'work' && a.controlScheme === 'simple') { l = tk('Move hook'); r = tk('Hoist'); }
+    else if (a && a.type === 'truck') { l = tk('Drive'); r = tk('Tip body'); }
+    else if (a && a.type === 'mixer') { l = tk('Drive'); r = tk('Pour'); }
+    else if (a && a.type === 'crane') { l = a.mode === 'work' ? tk('Slew · Boom') : tk('Drive'); r = a.mode === 'work' ? tk('Tele · Hoist') : ''; }
+    if (L.textContent !== t(l)) L.textContent = t(l);
+    if (R.textContent !== t(r)) R.textContent = t(r);
     const rs = this.root.querySelector('.stick.right');
     rs.style.display = r ? 'block' : 'none';
   }
