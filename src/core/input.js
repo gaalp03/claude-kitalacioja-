@@ -153,7 +153,7 @@ export class Input {
     ax.tool.x = clamp1(ax.tool.x + rx);
     ax.tool.y = clamp1(ax.tool.y - ry);
     const btn = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
-    const map = { 0: 'action', 3: 'interact', 2: 'mode', 1: 'camera', 9: 'pause', 8: 'map', 10: 'run', 11: 'horn' };
+    const map = { 0: 'action', 3: 'interact', 2: 'mode', 1: 'camera', 9: 'pause', 8: 'reset', 10: 'run', 11: 'horn' };
     for (const i in map) {
       const p = btn(+i);
       if (p) {

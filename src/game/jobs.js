@@ -158,7 +158,7 @@ export class Jobs {
         if (p.dug >= 0.9 && p.spoil >= p.spoilTarget - 0.05) {
           this.pay(PRICES.pitDone, 'Foundation pit finished');
           p.startPour();
-          this.game.hud?.banner('Pit done!', 'The crew levelled the floor and set up the formwork. Bring concrete from the plant.');
+          this.game.hud?.banner('Pit done!', 'The crew levelled the floor, cleared the heaps and set up the formwork. Bring concrete from the plant.');
           this.game.audio?.play('stageDone', { volume: 0.8 });
           this.game.save?.mark(true);
         }

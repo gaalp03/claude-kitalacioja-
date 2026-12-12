@@ -32,7 +32,7 @@ export class Excavator extends Vehicle {
         for (const x of [1.15, -1.15]) for (const z of [-1.7, -0.85, 0, 0.85, 1.7]) c.push({ x, z });
         return c;
       })(),
-      drive: { climb: 0.8 },
+      drive: { climb: 0.9 },
       door: new THREE.Vector3(2.2, 0, 0.6),
       camHeight: 3.0,
       camDist: 13,

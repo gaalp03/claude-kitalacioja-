@@ -48,7 +48,6 @@ export class Menus {
     this.open = name;
     this.box.innerHTML = html;
     this.wrap.classList.add('show');
-    for (const b of this.box.querySelectorAll('button')) b.addEventListener('pointerenter', () => g.audio?.play('uiTick', { volume: 0.4 }));
   }
 
   close() {
@@ -72,9 +71,11 @@ export class Menus {
         <button class="mbtn" id="m-shop">Upgrades</button>
         <div class="row2"><button class="mbtn" id="m-help">Controls</button><button class="mbtn" id="m-train">Replay training</button></div>
         <button class="mbtn" id="m-settings">Settings</button>
+        ${this.game.active ? '<button class="mbtn" id="m-free">Machine stuck? Free it</button>' : ''}
         ${this.game.jobs.plot ? '' : '<button class="mbtn" id="m-valley">Start a new valley (+25% pay)</button>'}
       </div>`);
     this.bind('#m-valley', () => this.game.newValley());
+    this.bind('#m-free', () => { this.close(); this.game.recoverVehicle(); });
     this.bind('#m-resume', () => this.close());
     this.bind('#m-shop', () => this.openShop());
     this.bind('#m-help', () => this.openHelp());

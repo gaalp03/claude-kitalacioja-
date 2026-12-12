@@ -145,6 +145,15 @@ export class Plot {
       T.h[k] = floorY;
       T.mat[k] = MAT.GRAVEL;
     });
+    // ...and clears the spoil heaps left around the pit, so the mixer and the crane can get in
+    const lx = this.lot.hx + 2, lz = this.lot.hz + 2;
+    T.levelRect(this.def.x - lx, this.def.z - lz, this.def.x + lx, this.def.z + lz, (k, wx, wz) => {
+      if (this.inPit(wx, wz, 0.3)) return;
+      if (T.h[k] > T.h0[k] + 0.04) {
+        T.h[k] = T.h0[k];
+        T.mat[k] = T.mat0[k];
+      }
+    });
     this.floorY = floorY;
     // formwork + rebar
     const M = mats();

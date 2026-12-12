@@ -220,12 +220,7 @@ def build():
         oneshot(f'step_concrete_{i}', f'kimpact:footstep_concrete_00{i}', 0, None, rms=-22, kbps=64)
         oneshot(f'step_dirt_{i}', f'oculus:FEETHmn_ShoeDirtWalk_OS_0{i + 1}', 0, None, rms=-22, kbps=64)
     # ---------- interface ----------
-    oneshot('ui_click', 'kui:click_002', 0, None, rms=-22, kbps=64)
-    oneshot('ui_open', 'kui:open_002', 0, None, rms=-22, kbps=64)
-    oneshot('ui_close', 'kui:close_002', 0, None, rms=-22, kbps=64)
-    oneshot('ui_error', 'kui:error_004', 0, None, rms=-22, kbps=64)
-    oneshot('ui_tick', 'kui:tick_002', 0, None, rms=-24, kbps=64)
-    oneshot('ui_confirm', 'kui:confirmation_002', 0, None, rms=-21, kbps=64)
+    # (clicks, open/close, confirm and error are synthesised in src/core/audio.js)
     oneshot('cash', 'wyz:money-coin-stack', 0, None, rms=-20)
     oneshot('cash_big', 'wyz:money-register', 0, None, rms=-19)
     oneshot('placed', 'wyz:notification-success-pluck', 0, None, rms=-20)

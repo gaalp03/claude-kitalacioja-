@@ -37,7 +37,7 @@ export class Vehicle {
     this.occupied = false;
     this.colliders = opts.colliders || [{ x: 0, z: 0, r: 1.5 }];
     this.contacts = opts.contacts || [{ x: 1, z: 2 }, { x: -1, z: 2 }, { x: 1, z: -2 }, { x: -1, z: -2 }];
-    this.drive = Object.assign({ maxSpeed: 12, reverseSpeed: 4, accel: 2.6, brake: 7, wheelbase: 4, maxSteer: 0.6, steerRate: 1.8, climb: 0.62, mass: 14 }, opts.drive || {});
+    this.drive = Object.assign({ maxSpeed: 12, reverseSpeed: 4, accel: 2.6, brake: 7, wheelbase: 4, maxSteer: 0.6, steerRate: 1.8, climb: 0.7, mass: 14 }, opts.drive || {});
     this.seat = opts.seat || new THREE.Vector3(0.4, 2.4, 1.5); // local, for the cab camera
     this.door = opts.door || new THREE.Vector3(1.4, 0, 1.4); // local, where the player gets in/out
     this.camHeight = opts.camHeight || 2.4;
@@ -166,9 +166,14 @@ export class Vehicle {
       if (this.speed > 0.3) a = -d.brake * -throttle;
       else a = -d.accel * 0.8 * -throttle * clamp(1.1 + this.speed / d.reverseSpeed, 0, 1);
     }
+    // crawler gear: plenty of pull at walking pace, so heaps, ramps and pit edges can be climbed
+    if (Math.abs(throttle) > 0.02 && Math.abs(this.speed) < 3) {
+      const uphill = Math.max(0, (this.groundSlope || 0) * Math.sign(throttle));
+      a += throttle * Math.min(3.4, 1.0 + uphill * 5) * (1 - Math.abs(this.speed) / 3);
+    }
     if (brakeIn) a = -Math.sign(this.speed) * d.brake * 1.3;
     // slope: gravity along the heading
-    const slopeA = -G * Math.sin(Math.atan(this.groundSlope || 0)) * 0.85;
+    const slopeA = -G * Math.sin(Math.atan(this.groundSlope || 0)) * 0.55;
     if (Math.abs(throttle) > 0.02 || moving) a += slopeA;
     this.speed += a * dt;
     // rolling resistance and drag

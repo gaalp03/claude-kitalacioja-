@@ -41,8 +41,9 @@ control lever (`lever`), cab door (`door`), dirt footsteps (`step_dirt_*`) and t
 water run that became pouring concrete (`concrete_pour`).
 
 ### Kenney — CC0 1.0 — https://kenney.nl
-Packs: **Impact Sounds** (machine bumps, bucket clunks, panels landing, grass and concrete footsteps)
-and **Interface Sounds** (menu clicks, open/close, error, tick, confirm).
+Pack: **Impact Sounds** (machine bumps, bucket clunks, panels landing, grass and concrete footsteps).
+
+The interface sounds (clicks, open/close, confirm, error) are synthesised in the game.
 
 ### Wyzowl SFX Kit — CC0 1.0 — https://github.com/wyzowl/sfx-kit
 Used for: payments (`cash`, `cash_big`), placement and success jingles (`placed`, `perfect`,

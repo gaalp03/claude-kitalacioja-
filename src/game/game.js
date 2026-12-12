@@ -340,9 +340,10 @@ export class Game {
     this.active = v;
     v.enter();
     this.player.setVisible(false);
+    // every machine starts in the normal chase camera (the hook view looked straight down at the dirt)
+    this.rig.mode = 'orbit';
     this.rig.setOrbitBehind(v.heading, v.camDist);
     this.rig.snap();
-    if (this.rig.mode === 'hook' && v.type !== 'crane') this.rig.mode = 'orbit';
     this.audio.play('door', { pos: v.pos, volume: 0.6 });
     this.tutorial?.onEnter(v);
   }
@@ -520,6 +521,7 @@ export class Game {
       this.jobs.update(dt);
       this.tutorial.update(dt);
       this.meta.update(dt);
+      this.watchStuck(dt);
       this.save.update(dt);
     }
     const mouse = this.input.takeMouse();
@@ -606,12 +608,98 @@ export class Game {
     }
     for (let i = 0; i < this.vehicles.length; i++) if (inp.pressed('v' + (i + 1))) this.callMachine(this.vehicles[i]);
     if (inp.pressed('camera') && this.active) {
-      const modes = this.active.type === 'crane' ? ['orbit', 'cab', 'hook'] : ['orbit', 'cab'];
+      const a = this.active;
+      const modes = a.type === 'crane' && a.mode === 'work' ? ['orbit', 'cab', 'hook'] : ['orbit', 'cab'];
       const i = modes.indexOf(this.rig.mode);
       this.rig.mode = modes[(i + 1) % modes.length];
       this.rig.snap();
+      const names = { orbit: 'Chase camera', cab: 'Cab view', hook: 'Hook camera' };
+      this.hud.toast(names[this.rig.mode], this.touch ? 'tap CAMERA to switch' : 'press C to switch');
     }
     if (inp.pressed('horn') && this.active) this.audio.play('horn', { pos: this.active.pos, volume: 0.9, vary: false });
+    if (inp.pressed('reset') && this.active) this.recoverVehicle(this.active);
+  }
+
+  // ---------- getting unstuck ----------
+  // Watch the machine in use: throttle held, going nowhere -> offer the rescue.
+  watchStuck(dt) {
+    const v = this.active;
+    if (!v || this.paused) { this.stuckT = 0; this.stuck = false; return; }
+    const mv = this.input.axis('move');
+    const canDrive = !(v.type === 'crane' && v.mode !== 'drive') && !(v.type === 'excavator' && v.mode === 'dig');
+    const p = this._stuckPos || (this._stuckPos = { x: v.pos.x, z: v.pos.z });
+    const moved = Math.hypot(v.pos.x - p.x, v.pos.z - p.z);
+    if (canDrive && Math.abs(mv.y) > 0.5 && Math.abs(v.speed) < 0.4 && moved < 0.6) this.stuckT = (this.stuckT || 0) + dt;
+    else {
+      this.stuckT = Math.max(0, (this.stuckT || 0) - dt * 2);
+      if (moved > 2) { p.x = v.pos.x; p.z = v.pos.z; }
+    }
+    if (Math.abs(v.speed) > 1.2) { p.x = v.pos.x; p.z = v.pos.z; }
+    this.stuck = this.stuckT > 2.2;
+  }
+
+  // a flat, free spot near the machine, facing the same way
+  findSafeSpot(v) {
+    const T = this.world.terrain;
+    const lim = L.BOUND - 6;
+    const c = Math.cos(v.heading), sn = Math.sin(v.heading);
+    const pos = { x: 0, z: 0 };
+    const pits = this.jobs.plots.filter((p) => p.state === 'dig' || p.state === 'pour');
+    for (let r = 2; r <= 30; r += 2) {
+      const n = Math.ceil(r * 1.4);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + r;
+        const x = v.pos.x + Math.cos(a) * r, z = v.pos.z + Math.sin(a) * r;
+        if (Math.abs(x) > lim || Math.abs(z) > lim) continue;
+        if (pits.some((p) => p.inPit(x, z, 2.5))) continue;
+        // flat enough under every wheel
+        let lo = Infinity, hi = -Infinity;
+        for (const ct of v.contacts) {
+          const h = T.heightAt(x + ct.x * c + ct.z * sn, z - ct.x * sn + ct.z * c);
+          lo = Math.min(lo, h);
+          hi = Math.max(hi, h);
+        }
+        if (hi - lo > 0.45) continue;
+        // clear of buildings, props and the other machines
+        let blocked = false;
+        for (const col of v.colliders) {
+          pos.x = x + col.x * c + col.z * sn;
+          pos.z = z - col.x * sn + col.z * c;
+          const q = { x: pos.x, z: pos.z };
+          if (this.world.collide(q, (col.r || 1.2) + 0.3, {}) || this.collideWithVehicles({ x: pos.x, z: pos.z }, (col.r || 1.2) + 0.5, v)) { blocked = true; break; }
+        }
+        if (!blocked) return { x, z, heading: v.heading };
+      }
+    }
+    return null;
+  }
+
+  recoverVehicle(v = this.active) {
+    if (!v || this.switching) return false;
+    if (v.type === 'crane' && (v.mode !== 'drive' || v.load)) {
+      this.hint('Stow the crane first (Tab), then you can free it.');
+      return false;
+    }
+    const spot = this.findSafeSpot(v);
+    if (!spot) {
+      this.hint('No free spot nearby — try reversing out.');
+      return false;
+    }
+    this.switching = true;
+    this.hud.fade(true);
+    setTimeout(() => {
+      v.place(spot.x, spot.z, spot.heading);
+      v.speed = 0;
+      v.vy = v.vPitch = v.vRoll = 0;
+      this.stuckT = 0;
+      this.stuck = false;
+      this._stuckPos = { x: v.pos.x, z: v.pos.z };
+      this.rig.snap();
+      this.hud.fade(false);
+      this.switching = false;
+      this.audio.play('clunk', { pos: v.pos, volume: 0.5 });
+    }, 260);
+    return true;
   }
 
   step(dt) {

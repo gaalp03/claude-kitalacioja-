@@ -270,8 +270,11 @@ export class Crane extends Vehicle {
     }
     this.mode = m;
     this.tgt = null;
+    this.simpleReady = false;
     this.outrigTarget = m === 'work' ? 1 : 0;
     this.game.audio?.play('outrigger', { pos: this.pos, volume: 0.8 });
+    // the hook view only makes sense with the boom up
+    if (m === 'drive' && this.game.active === this && this.game.rig.mode === 'hook') this.game.rig.mode = 'orbit';
   }
 
   enter() {
@@ -341,7 +344,7 @@ export class Crane extends Vehicle {
     }
     const f = working ? 1 : 0;
     const maxExt = SECTIONS * SEC_MAX + this.boomBoost;
-    v.rope = approach(v.rope, ropeIn * 1.6 * this.winchBoost * f, 4 * dt);
+    v.rope = approach(v.rope, ropeIn * 2.6 * this.winchBoost * f, 5 * dt);
     if (this.controlScheme === 'simple' && this.mode === 'work') {
       if (working) this.simpleControl(dt, hookMove, maxExt);
       else this.tgt = null;
@@ -384,6 +387,14 @@ export class Crane extends Vehicle {
     // ---------- hook and load ----------
     this.ropeLen = clamp(this.ropeLen + v.rope * dt, 1.2, 40);
     this.updateHook(dt, rotIn);
+    // no slack piling up while the hook rests on the ground or on a load: otherwise lifting
+    // first has to wind in metres of loose rope and the hook seems stuck down there
+    const tipNow = this.tipWorld();
+    const slackMax = tipNow.distanceTo(this.hook) + 0.4;
+    if (this.ropeLen > slackMax) {
+      this.ropeLen = Math.max(1.2, slackMax);
+      if (v.rope > 0) v.rope = 0;
+    }
     if (this.beaconMesh) this.beaconMesh.material.emissiveIntensity = this.engineOn ? 0.5 + 0.5 * Math.max(0, Math.sin(this.game.time * 8)) : 0.1;
   }
 
@@ -421,8 +432,10 @@ export class Crane extends Vehicle {
       tgt.x = C.x + dx;
       tgt.z = C.z + dz;
     }
+    // boom geometry for this radius: tip about 10.5 m above the pivot (clears a two-storey roof
+    // with slings), so the hook never ends up 20 m in the air
     const rf = r + 1.9;
-    const L = clamp(rf / Math.cos(1.13), Lmin, Lmax);
+    const L = clamp(Math.hypot(rf, 10.5), Lmin, Lmax);
     const a = clamp(Math.acos(clamp(rf / L, 0, 1)), 0, 1.38);
     const c = Math.cos(this.heading), s = Math.sin(this.heading);
     const lx = dx * c - dz * s, lz = dx * s + dz * c;
@@ -431,8 +444,14 @@ export class Crane extends Vehicle {
     const prevS = this.slew, prevL = this.luff, prevE = this.ext;
     const sr = 0.3 * this.winchBoost * dt;
     this.slew += clamp(angleDiff(this.slew, slewT), -sr, sr);
+    const tipH0 = (BASE_LEN + this.ext) * Math.sin(this.luff);
     this.luff = approach(this.luff, a, 0.16 * dt);
     this.ext = approach(this.ext, clamp(L - Lmin, 0, maxExt), 1.6 * dt);
+    // once the boom has swung up into its working pose the hook keeps its height while the
+    // boom moves (the winch pays out or takes in); during set-up it rises with the boom
+    const tipH1 = (BASE_LEN + this.ext) * Math.sin(this.luff);
+    if (this.simpleReady) this.ropeLen = clamp(this.ropeLen + (tipH1 - tipH0), 1.2, 40);
+    else if (Math.abs(this.luff - a) < 0.03 && Math.abs(this.ext - clamp(L - Lmin, 0, maxExt)) < 0.15) this.simpleReady = true;
     v.slew = (this.slew - prevS) / dt;
     v.luff = (this.luff - prevL) / dt;
     v.ext = (this.ext - prevE) / dt;

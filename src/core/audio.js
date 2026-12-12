@@ -17,11 +17,10 @@ const VARIANTS = {
 const ALIAS = {
   engineStart: 'engine_start', engineStop: 'engine_stop', bump: 'bump', clunk: 'clunk', bucketThud: 'bucket_thud', lever: 'lever',
   outrigger: 'hydraulic_hit', placed: 'placed', perfect: 'perfect', stageDone: 'stage_done', cash: 'cash', cashBig: 'cash_big',
-  fanfare: 'fanfare', confetti: 'confetti', uiClick: 'ui_click', uiOpen: 'ui_open', uiClose: 'ui_close', uiError: 'ui_error',
-  uiTick: 'ui_tick', uiConfirm: 'ui_confirm', horn: 'horn', airBrake: 'air_brake', door: 'door',
+  fanfare: 'fanfare', confetti: 'confetti', horn: 'horn', airBrake: 'air_brake', door: 'door',
 };
 const LOOPS = ['engine_idle', 'engine_load', 'tracks', 'machine_work', 'hydraulic', 'tip_hydraulic', 'dirt_pour', 'mixer_drum', 'concrete_pour', 'winch'];
-const FIRST = [...LOOPS, 'engine_start', 'engine_stop', 'bump', 'clunk', 'bucket_thud', 'lever', 'ui_click', 'ui_open', 'ui_close', 'ui_error', 'ui_tick', 'ui_confirm', 'cash', 'door', ...VARIANTS.dig, ...VARIANTS.dirtThud, ...VARIANTS.step_grass, ...VARIANTS.step_dirt, ...VARIANTS.step_concrete];
+const FIRST = [...LOOPS, 'engine_start', 'engine_stop', 'bump', 'clunk', 'bucket_thud', 'lever', 'cash', 'door', ...VARIANTS.dig, ...VARIANTS.dirtThud, ...VARIANTS.step_grass, ...VARIANTS.step_dirt, ...VARIANTS.step_concrete];
 const LATER = ['air_brake', 'horn', 'hydraulic_hit', 'placed', 'perfect', 'stage_done', 'cash_big', 'fanfare', 'confetti', ...VARIANTS.rockslide, ...VARIANTS.chain, ...VARIANTS.panelDown, 'amb_birds', 'amb_site'];
 const MUSIC = ['music_construction', 'music_funshine', 'music_keep_moving'];
 
@@ -100,8 +99,11 @@ export class AudioSystem {
       .then((ab) => new Promise((res, rej) => this.ctx.decodeAudioData(ab, res, rej)))
       .then((buf) => {
         this.buffers[name] = buf;
-        // mp3 loops: skip encoder padding at both ends
-        if (ext === '.mp3') buf._trim = trimBounds(buf);
+        // mp3 loops: skip encoder padding at both ends; one-shots start at the first sound
+        if (ext === '.mp3') {
+          buf._trim = trimBounds(buf);
+          buf._lead = leadIn(buf);
+        }
         return buf;
       })
       .catch(() => null);
@@ -130,6 +132,7 @@ export class AudioSystem {
 
   play(key, opts = {}) {
     if (!this.ctx) return null;
+    if (UI_SYNTH[key]) return this.synth(key, opts.volume ?? 1);
     const name = this.resolve(key);
     const buf = this.buffers[name];
     if (!buf) {
@@ -139,18 +142,65 @@ export class AudioSystem {
     const c = this.ctx;
     const src = c.createBufferSource();
     src.buffer = buf;
-    src.playbackRate.value = (opts.rate || 1) * (opts.vary === false ? 1 : 0.94 + Math.random() * 0.12);
+    const rate = (opts.rate || 1) * (opts.vary === false ? 1 : 0.94 + Math.random() * 0.12);
+    src.playbackRate.value = rate;
     const g = c.createGain();
-    g.gain.value = opts.volume ?? 1;
+    const vol = opts.volume ?? 1;
+    // a few milliseconds of fade at both ends: recordings that start or stop on a non-zero
+    // sample (or sit on a DC offset) otherwise click
+    const t0 = c.currentTime;
+    const off = buf._lead || 0;
+    const dur = Math.max(0.02, (buf.duration - off) / rate);
+    const att = Math.min(0.006, dur * 0.2), rel = Math.min(0.04, dur * 0.3);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + att);
+    g.gain.setValueAtTime(vol, t0 + Math.max(att, dur - rel));
+    g.gain.linearRampToValueAtTime(0, t0 + dur);
     src.connect(g);
-    const isUi = key.startsWith('ui') || key === 'cash' || key === 'cashBig' || key === 'placed' || key === 'perfect' || key === 'stageDone' || key === 'fanfare' || key === 'confetti';
+    const isUi = key === 'cash' || key === 'cashBig' || key === 'placed' || key === 'perfect' || key === 'stageDone' || key === 'fanfare' || key === 'confetti';
     if (opts.pos && !isUi) {
       const p = this.panner(opts.pos);
       g.connect(p);
       p.connect(this.sfx);
     } else g.connect(isUi ? this.ui : this.sfx);
-    src.start();
+    src.start(t0, off);
+    src.stop(t0 + dur + 0.01);
     return src;
+  }
+
+  // Interface sounds made on the spot: soft, short and clean (no file, no clicks).
+  synth(key, volume = 1) {
+    const c = this.ctx;
+    const def = UI_SYNTH[key];
+    const t0 = c.currentTime + 0.005;
+    const out = c.createGain();
+    out.gain.value = volume * def.vol;
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = def.lp || 5000;
+    lp.Q.value = 0.4;
+    out.connect(lp);
+    lp.connect(this.ui);
+    let end = t0;
+    for (const n of def.notes) {
+      const o = c.createOscillator();
+      o.type = n.type || 'sine';
+      const s = t0 + (n.at || 0);
+      o.frequency.setValueAtTime(n.f, s);
+      if (n.f2) o.frequency.exponentialRampToValueAtTime(n.f2, s + (n.glide || n.d * 0.6));
+      const g = c.createGain();
+      const peak = n.g ?? 1;
+      g.gain.setValueAtTime(0.0001, s);
+      g.gain.linearRampToValueAtTime(peak, s + (n.a || 0.004));
+      g.gain.exponentialRampToValueAtTime(0.0001, s + n.d);
+      o.connect(g);
+      g.connect(out);
+      o.start(s);
+      o.stop(s + n.d + 0.02);
+      end = Math.max(end, s + n.d + 0.03);
+    }
+    setTimeout(() => { try { out.disconnect(); lp.disconnect(); } catch (_) { /* gone */ } }, (end - c.currentTime) * 1000 + 50);
+    return null;
   }
 
   footstep(surface, vol, pos) {
@@ -158,7 +208,7 @@ export class AudioSystem {
     if (now - this.lastStep < 120) return;
     this.lastStep = now;
     const key = surface === 'grass' ? 'step_grass' : surface === 'concrete' ? 'step_concrete' : 'step_dirt';
-    this.play(key, { pos, volume: 0.55 * vol });
+    this.play(key, { pos, volume: (surface === 'grass' ? 0.3 : 0.4) * vol });
   }
 
   // A continuously playing loop whose volume/rate the game drives every frame.
@@ -408,6 +458,24 @@ function setPannerPos(p, pos) {
     p.positionZ.setTargetAtTime(pos.z, t, 0.03);
   } else p.setPosition(pos.x, pos.y + 1, pos.z);
 }
+
+// first audible sample (minus 2 ms), so short sounds react instantly
+function leadIn(buf) {
+  const d = buf.getChannelData(0);
+  const n = Math.min(d.length, Math.floor(buf.sampleRate * 0.15));
+  for (let i = 0; i < n; i++) if (Math.abs(d[i]) > 0.004) return Math.max(0, i / buf.sampleRate - 0.002);
+  return 0;
+}
+
+// interface sounds: notes { f: Hz, f2: glide target, d: decay s, at: start s, type, g: level }
+const UI_SYNTH = {
+  uiClick: { vol: 0.22, lp: 3200, notes: [{ f: 620, f2: 420, glide: 0.05, d: 0.09, g: 1 }, { f: 1240, f2: 840, glide: 0.04, d: 0.05, g: 0.25 }] },
+  uiTick: { vol: 0.1, lp: 4000, notes: [{ f: 1050, d: 0.06, g: 1 }] },
+  uiOpen: { vol: 0.16, lp: 2600, notes: [{ f: 330, f2: 520, glide: 0.09, d: 0.2, type: 'triangle' }, { f: 660, f2: 1040, glide: 0.09, d: 0.14, g: 0.2 }] },
+  uiClose: { vol: 0.13, lp: 2400, notes: [{ f: 520, f2: 330, glide: 0.09, d: 0.18, type: 'triangle' }] },
+  uiConfirm: { vol: 0.17, lp: 4500, notes: [{ f: 659.3, d: 0.35, type: 'triangle' }, { f: 987.8, d: 0.5, at: 0.075, type: 'triangle' }, { f: 1975.5, d: 0.3, at: 0.075, g: 0.12 }] },
+  uiError: { vol: 0.12, lp: 900, notes: [{ f: 196, d: 0.11, type: 'square', g: 0.7 }, { f: 185, d: 0.13, at: 0.12, type: 'square', g: 0.7 }] },
+};
 
 function trimBounds(buf) {
   const d = buf.getChannelData(0);

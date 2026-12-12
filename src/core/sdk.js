@@ -60,15 +60,24 @@ export class Sdk {
   loadingStart() { this._call(() => this.sdk.game.loadingStart()); }
   loadingStop() { this._call(() => this.sdk.game.loadingStop()); }
 
-  gameplayStart() {
-    if (this.gameplay) return;
-    this.gameplay = true;
-    this._call(() => this.sdk.game.gameplayStart());
-  }
-  gameplayStop() {
-    if (!this.gameplay) return;
-    this.gameplay = false;
-    this._call(() => this.sdk.game.gameplayStop());
+  // Opening and closing a menu quickly would fire start/stop pairs faster than the platform
+  // accepts (it throttles and logs errors), so the wanted state settles for a moment first.
+  gameplayStart() { this._wantGameplay(true); }
+  gameplayStop() { this._wantGameplay(false); }
+  _wantGameplay(on) {
+    this.gameplayWanted = on;
+    clearTimeout(this._gpT);
+    const apply = () => {
+      if (this.gameplayWanted === !!this.gameplay) return;
+      this.gameplay = this.gameplayWanted;
+      this._lastGp = performance.now();
+      this._call(() => (this.gameplay ? this.sdk.game.gameplayStart() : this.sdk.game.gameplayStop()));
+    };
+    // the very first start goes out at once; later changes wait until they have settled
+    // and at least 1.1 s after the previous call
+    if (this._lastGp === undefined && on) return apply();
+    const wait = Math.max(350, 1100 - (performance.now() - (this._lastGp || 0)));
+    this._gpT = setTimeout(apply, wait);
   }
   happytime() { this._call(() => this.sdk.game.happytime()); }
 

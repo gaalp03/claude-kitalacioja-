@@ -423,3 +423,7 @@ body.is-touch .c-pay { font-size: 12px; }
 .mini-claim { pointer-events: auto; flex: none; cursor: pointer; padding: 6px 12px; border: 0; border-radius: 10px; background: var(--acc); color: #1d1d1d; font: 800 15px 'Barlow Condensed', Arial, sans-serif; letter-spacing: .4px; text-transform: uppercase; box-shadow: 0 0 14px rgba(255,194,26,.45); animation: ctaGlow 1.6s infinite; }
 .float-money { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 30; font-size: 30px; font-weight: 800; color: #7dff9a; letter-spacing: .5px; text-shadow: 0 3px 0 #0d3b1c, 0 0 16px rgba(80,255,130,.55), 0 6px 18px rgba(0,0,0,.55); white-space: nowrap; will-change: transform, opacity; }
 .float-money.big { font-size: 40px; color: #ffe066; text-shadow: 0 3px 0 #5a4300, 0 0 18px rgba(255,214,80,.6), 0 6px 18px rgba(0,0,0,.55); }
+.prompt.has-btn { padding: 0; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.rescue { pointer-events: auto; display: inline-flex; align-items: center; gap: 10px; padding: 9px 18px 9px 10px; border-radius: 12px; cursor: pointer; border: 1px solid rgba(255,194,26,.75); background: linear-gradient(180deg, rgba(60,46,10,.92), rgba(24,20,10,.92)); color: #fff; font: 600 20px 'Barlow Condensed', Arial, sans-serif; box-shadow: 0 0 22px rgba(255,194,26,.35); animation: ctaGlow 1.4s infinite; }
+.rescue b { color: var(--acc); }
+body.is-touch .rescue { font-size: 16px; padding: 8px 14px; }

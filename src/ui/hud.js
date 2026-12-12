@@ -61,6 +61,13 @@ export class Hud {
     this.subEl = this.el('c-sub');
     this.itemsEl = this.el('c-items');
     this.payEl = this.el('c-pay');
+    // the rescue button lives in the prompt
+    this.el('prompt').addEventListener('pointerdown', (e) => {
+      if (e.target.closest && e.target.closest('#rescue')) {
+        e.stopPropagation();
+        game.recoverVehicle();
+      }
+    });
     this.keysEl = this.el('keys');
     this.machineEl = this.el('machine');
     this.promptEl = this.el('prompt');
@@ -275,6 +282,16 @@ export class Hud {
     const g = this.game;
     let txt = '';
     const k = (c) => keycap(g.input, c);
+    if (g.active && g.stuck) {
+      txt = `<button class="rescue" id="rescue">${g.touch ? '' : k('KeyR')}<span>Stuck? <b>Free the machine</b></span></button>`;
+      if (txt !== this._prompt) {
+        this._prompt = txt;
+        this.promptEl.innerHTML = txt;
+        this.promptEl.classList.add('show', 'has-btn');
+      }
+      return;
+    }
+    this.promptEl.classList.remove('has-btn');
     if (!g.active) {
       const v = g.nearestVehicle();
       if (v) txt = (g.touch ? '' : k('KeyF') + ' ') + 'Get in the ' + (NAMES[v.type] || v.name);
