@@ -70,6 +70,7 @@ export class Menus {
         <button class="mbtn primary" id="m-resume">Resume</button>
         <button class="mbtn" id="m-shop">Upgrades</button>
         <div class="row2"><button class="mbtn" id="m-help">Controls</button><button class="mbtn" id="m-train">Replay training</button></div>
+        <div class="row2"><button class="mbtn" id="m-daily">Daily</button><button class="mbtn" id="m-medals">Medals</button></div>
         <button class="mbtn" id="m-settings">Settings</button>
         ${this.game.active ? '<button class="mbtn" id="m-free">Machine stuck? Free it</button>' : ''}
         ${this.game.jobs.plot ? '' : '<button class="mbtn" id="m-valley">Start a new valley (+25% pay)</button>'}
@@ -80,6 +81,8 @@ export class Menus {
     this.bind('#m-shop', () => this.openShop());
     this.bind('#m-help', () => this.openHelp());
     this.bind('#m-train', () => { this.game.tutorial.restart(); this.close(); });
+    this.bind('#m-daily', () => this.openDaily());
+    this.bind('#m-medals', () => this.openMedals());
     this.bind('#m-settings', () => this.openSettings());
   }
 
@@ -222,6 +225,7 @@ export class Menus {
       <div class="dj">${jobs}</div>
       <div class="dj-all ${M.jobs && M.jobs.all ? 'done' : ''}">All three done: <b>+${formatMoney(M.allBonus())}</b></div>
       <div class="rk-line"><div class="rk-big"><b>${r.level}</b></div><div class="rk-info"><div class="rk-name"><b>${r.name}</b><span>level ${r.level}</span></div><div class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, r.progress)) * 100)}%"></i></div><div class="small">${formatMoney(Math.max(0, r.next - g.jobs.earned))} more earnings to level ${r.level + 1}</div></div></div>
+      <button class="medal-link" id="d-medals">${ICON.star}<span>Medals <b>${M.ach.length} / ${M.achievementList().length}</b></span><i>›</i></button>
       <div class="rent-info">${ICON.house}<span>${rph > 0 ? `Your houses pay <b>${formatMoney(rph)}/h</b> in rent, even while you are away (up to 10 hours).` : 'Every house you hand over pays rent from then on — even while you are away.'}</span></div>
       <div class="mbtns"><button class="mbtn" id="d-close">${total > 0 ? 'Later' : 'Back to work'}</button></div>`);
     const collect = (times) => {
@@ -232,6 +236,7 @@ export class Menus {
       g.hud?.refreshMeta();
     };
     this.bind('#d-claim', () => collect(1));
+    this.bind('#d-medals', () => this.openMedals());
     this.bind('#d-close', () => this.close());
     this.bind('#d-double', async () => {
       const btn = this.box.querySelector('#d-double');
@@ -241,6 +246,15 @@ export class Menus {
       if (ok) collect(2);
       else btn.textContent = 'No ad available right now';
     });
+  }
+
+  openMedals() {
+    const g = this.game, M = g.meta;
+    const list = M.achievementList();
+    const tiles = list.map((a) => `<div class="md ${a.got ? 'got' : ''}"><div class="md-ic">${ICON[a.icon] || ICON.star}</div><div class="md-tx"><b>${a.title}</b><span>${a.desc}</span>${a.got ? '' : `<div class="bar"><i style="width:${Math.round(a.progress * 100)}%"></i></div>`}</div><div class="md-r">${a.got ? ICON.check : '+' + formatMoney(a.reward)}</div></div>`).join('');
+    this.show('medals', `<h2>Medals</h2><p>${M.ach.length} of ${list.length} unlocked. Each one pays once.</p><div class="md-list">${tiles}</div>
+      <div class="mbtns"><button class="mbtn" id="m-back">Back</button></div>`);
+    this.bind('#m-back', () => this.openDaily());
   }
 
   openResult(plot, pay) {

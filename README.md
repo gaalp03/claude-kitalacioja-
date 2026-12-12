@@ -33,8 +33,9 @@ plot, until the whole valley is built.
   then on, also while you are away (up to 10 hours, collected on the welcome-back card). A 7-day
   login streak pays a growing bonus and unlocks a gold paint job on day 7. Three daily jobs (haul,
   pour, set panels, earn, hand over...) pay extra and reset at midnight. A builder rank (Apprentice
-  to Tycoon) grows with everything you earn and pays a bonus at every level. Rewards can be doubled
-  with a rewarded ad where the platform offers one.
+  to Tycoon) grows with everything you earn and pays a bonus at every level. 20 medals (first scoop,
+  full load, perfect fits, streaks, a whole valley...) each pay once. Rewards can be doubled with a
+  rewarded ad where the platform offers one.
 - **Smooth from the first second**: the first run picks Low / Medium / High from the graphics card
   (phones and Chromebooks start lighter), and the game steps down by itself if the frame rate drops.
   The first house is a short one: one truck of spoil and one drum of concrete.
@@ -99,6 +100,7 @@ src/game/dirt.js         falling soil / concrete with real volume, dust, truck-b
 src/game/delivery.js     the supplier's flatbed
 src/game/tutorial.js     the training course (steps, checks, world arrow)
 src/game/meta.js         daily streak, rent, daily jobs, builder rank
+src/game/achievements.js the 20 medals
 src/vehicles/*.js        vehicle base (driving, suspension, collisions) and the four machines
 src/vehicles/grime.js    clear-coat paint, mud and dust on the machines
 src/world/terrain.js     deformable height field, digging, repose, terrain shader

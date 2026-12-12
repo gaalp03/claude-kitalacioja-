@@ -198,6 +198,17 @@ export class Hud {
     }
   }
 
+  // medal unlocked: a card slides in under the minimap
+  medal(a, amount) {
+    const el = document.createElement('div');
+    el.className = 'medal-pop';
+    el.innerHTML = `<div class="mp-ic">${ICON[a.icon] || ICON.star}</div><div class="mp-tx"><span>Medal unlocked</span><b>${a.title}</b><em>${a.desc}</em></div><div class="mp-r">+${formatMoney(amount)}</div>`;
+    this.root.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('in'));
+    setTimeout(() => el.classList.remove('in'), 3600);
+    setTimeout(() => el.remove(), 4200);
+  }
+
   bumpMoney() {
     const m = this.moneyEl.parentElement;
     m.classList.remove('bump');

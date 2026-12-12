@@ -2,6 +2,7 @@
 // built (it keeps coming in while you are away, up to a cap), three fresh daily jobs, and a
 // builder rank that grows with everything you earn. All of it is saved with the game.
 import { makeRng, formatMoney } from '../core/util.js';
+import { ACHIEVEMENTS } from './achievements.js';
 
 export const STREAK = [500, 1000, 1500, 2500, 3500, 5000, 8000]; // day 1..7 (7 repeats)
 export const STREAK_PAINT = 'gold'; // the day-7 prize
@@ -65,6 +66,7 @@ export class Meta {
     this.jobs = null; // { day, list: [{ id, target, base, done }], all }
     this.rankShown = 1;
     this.sessions = 0;
+    this.ach = []; // unlocked medal ids
     this.today = null;
     this.away = { rent: 0, hours: 0 }; // what came in while the player was gone
     this.payoutT = RENT_PAYOUT_S;
@@ -256,6 +258,36 @@ export class Meta {
     }
   }
 
+  // ---------- medals ----------
+  achievementList() {
+    return ACHIEVEMENTS.map((a) => {
+      let have = 0, need = 1;
+      try { [have, need] = a.check(this.game); } catch (_) { /* not ready */ }
+      const got = this.ach.includes(a.id);
+      return { ...a, got, progress: got ? 1 : Math.max(0, Math.min(1, have / need)), reward: Math.round(a.reward * this.mult) };
+    });
+  }
+  checkAchievementsAll() {
+    for (let i = 0; i < ACHIEVEMENTS.length; i++) this.checkAchievements(true);
+  }
+  checkAchievements(silent = false) {
+    if (!this.game.jobs) return;
+    for (const a of ACHIEVEMENTS) {
+      if (this.ach.includes(a.id)) continue;
+      let ok = false;
+      try { const [have, need] = a.check(this.game); ok = have >= need; } catch (_) { ok = false; }
+      if (!ok) continue;
+      this.ach.push(a.id);
+      if (silent) continue;
+      const amount = Math.round(a.reward * this.mult);
+      this.game.hud?.medal?.(a, amount);
+      this.game.audio?.play('perfect', { volume: 0.7 });
+      setTimeout(() => this.give(amount, 'Medal: ' + a.title), 500);
+      this.game.save?.mark(true);
+      break; // one at a time
+    }
+  }
+
   // ---------- lifecycle ----------
   // called once the game (and the save) is loaded
   start(isNewPlayer) {
@@ -267,6 +299,7 @@ export class Meta {
     this.away = { rent: Math.floor(this.rent.bank), hours: awayH };
     this.checkDay();
     this.rankShown = Math.max(this.rankShown, this.rank().level);
+    if (!isNewPlayer && this.ach.length === 0 && this.game.jobs && this.game.jobs.stats.built > 0) this.checkAchievementsAll();
     // older saves: count the houses already standing
     if (!this.portfolio && this.game.jobs) {
       for (const p of this.game.jobs.plots) if (p.state === 'done') { this.portfolio += p.design.pay; this.houses++; }
@@ -287,6 +320,7 @@ export class Meta {
     if (this.checkDay()) this.game.hud?.toast('A new day!', 'Fresh daily jobs and your streak bonus are waiting', 'money');
     this.checkJobs();
     this.checkRank();
+    this.checkAchievements();
     // while playing, rent trickles in every few minutes
     this.payoutT -= 1;
     if (this.payoutT <= 0) {
@@ -296,7 +330,7 @@ export class Meta {
   }
 
   serialize() {
-    return { d: this.daily, r: { b: Math.floor(this.rent.bank), l: this.rent.last, p: this.rent.paid }, pf: this.portfolio, h: this.houses, j: this.jobs, rk: this.rankShown, s: this.sessions };
+    return { d: this.daily, r: { b: Math.floor(this.rent.bank), l: this.rent.last, p: this.rent.paid }, pf: this.portfolio, h: this.houses, j: this.jobs, rk: this.rankShown, s: this.sessions, a: this.ach };
   }
   restore(s) {
     if (!s) return;
@@ -307,5 +341,6 @@ export class Meta {
     this.jobs = s.j || null;
     this.rankShown = s.rk || 1;
     this.sessions = s.s || 0;
+    this.ach = Array.isArray(s.a) ? s.a : [];
   }
 }
