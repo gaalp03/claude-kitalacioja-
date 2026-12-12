@@ -1,58 +1,11 @@
 // The site worker you walk around with between machines.
 import * as THREE from 'three';
 import { mats } from '../world/materials.js';
-import { box, cyl, mesh, rbox } from '../world/geo.js';
+import { buildPerson, walkPose } from './person.js';
 import { clamp, damp, dampAngle } from '../core/util.js';
 
-// A person in work clothes. Returns the moving parts.
-export function buildPerson(g, opts = {}) {
-  const M = mats();
-  const body = new THREE.Group();
-  g.add(body);
-  const legG = new THREE.CapsuleGeometry(0.085, 0.62, 4, 8);
-  legG.translate(0, -0.36, 0);
-  const legL = new THREE.Group();
-  const legR = new THREE.Group();
-  legL.position.set(0.11, 0.92, 0);
-  legR.position.set(-0.11, 0.92, 0);
-  const trousers = opts.trousers || M.jeans;
-  mesh(legG, trousers, legL);
-  mesh(legG, trousers, legR);
-  box(0.15, 0.1, 0.28, M.boot, legL, 0, -0.84, 0.05);
-  box(0.15, 0.1, 0.28, M.boot, legR, 0, -0.84, 0.05);
-  body.add(legL, legR);
-  // torso with hi-vis vest
-  rbox(0.42, 0.56, 0.24, 0.08, opts.vest || M.hivis, body, 0, 1.22, 0);
-  box(0.43, 0.05, 0.25, M.reflect, body, 0, 1.12, 0).castShadow = false;
-  box(0.43, 0.05, 0.25, M.reflect, body, 0, 1.3, 0).castShadow = false;
-  rbox(0.4, 0.14, 0.22, 0.05, trousers, body, 0, 0.94, 0);
-  const armG = new THREE.CapsuleGeometry(0.065, 0.5, 4, 8);
-  armG.translate(0, -0.27, 0);
-  const armL = new THREE.Group();
-  const armR = new THREE.Group();
-  armL.position.set(0.27, 1.45, 0);
-  armR.position.set(-0.27, 1.45, 0);
-  const shirt = opts.shirt || (buildPerson._shirt || (buildPerson._shirt = new THREE.MeshStandardMaterial({ color: 0x3a4a5a, roughness: 0.8 })));
-  mesh(armG, shirt, armL);
-  mesh(armG, shirt, armR);
-  const handG = new THREE.SphereGeometry(0.065, 8, 6);
-  mesh(handG, M.skin, armL, 0, -0.6, 0);
-  mesh(handG, M.skin, armR, 0, -0.6, 0);
-  body.add(armL, armR);
-  const head = new THREE.Group();
-  head.position.set(0, 1.66, 0);
-  body.add(head);
-  mesh(new THREE.SphereGeometry(0.13, 14, 10), M.skin, head, 0, 0, 0);
-  const hatMat = opts.hat || M.helmet;
-  const hat = new THREE.SphereGeometry(0.155, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-  mesh(hat, hatMat, head, 0, 0.05, 0);
-  cyl(0.19, 0.19, 0.02, 16, hatMat, head, 0, 0.05, 0.02);
-  box(0.08, 0.035, 0.12, hatMat, head, 0, 0.06, 0.17);
-  g.traverse((o) => {
-    if (o.isMesh) o.castShadow = true;
-  });
-  return { body, legL, legR, armL, armR, head };
-}
+// A person in work clothes (see person.js). Re-exported for the crew.
+export { buildPerson } from './person.js';
 
 export class Player {
   constructor(game) {
@@ -138,12 +91,13 @@ export class Player {
     // walking animation
     const sp = this.speed;
     this.walkPhase += dt * (sp > 0.2 ? 2.2 + sp * 1.35 : 0);
-    const sw = Math.sin(this.walkPhase * 1.0) * clamp(sp / 3.3, 0, 1.3) * 0.55;
-    this.legL.rotation.x = sw;
-    this.legR.rotation.x = -sw;
-    this.armL.rotation.x = -sw * 0.8;
-    this.armR.rotation.x = sw * 0.8;
-    this.body.position.y = Math.abs(Math.cos(this.walkPhase)) * 0.04 * clamp(sp / 3, 0, 1.2);
+    const amt = clamp(sp / 3.3, 0, 1.3);
+    walkPose(this, this.walkPhase, amt);
+    // a little bob, lean into a run, and breathing when standing still
+    this.idleT = (this.idleT || 0) + dt;
+    this.body.position.y = Math.abs(Math.cos(this.walkPhase)) * 0.04 * clamp(sp / 3, 0, 1.2) + (sp < 0.2 ? Math.sin(this.idleT * 2.1) * 0.006 : 0);
+    this.body.rotation.x = clamp((sp - 3.3) / 3, 0, 1) * 0.12;
+    if (!this.onGround) { this.kneeL.rotation.x = this.kneeR.rotation.x = 0.7; this.legL.rotation.x = this.legR.rotation.x = -0.35; }
     // footsteps
     if (sp > 0.6 && this.onGround) {
       this.stepTimer -= dt * (sp / (run ? 2.6 : 1.6));

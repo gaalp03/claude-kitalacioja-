@@ -1,7 +1,7 @@
 // The ground crew: a few people at the active plot. They lean on shovels, step out of the way of
 // machines and act as banksman when the crane is setting a load.
 import * as THREE from 'three';
-import { buildPerson } from './player.js';
+import { buildPerson, walkPose } from './person.js';
 import { mats } from '../world/materials.js';
 import { box, cyl, mesh, bake } from '../world/geo.js';
 import { clamp, damp, dampAngle, angleDiff } from '../core/util.js';
@@ -90,9 +90,9 @@ class Worker {
     // animation
     this.phase += dt;
     this.walk += dt * this.speed * 3.2;
-    const sw = Math.sin(this.walk) * clamp(this.speed / 1.6, 0, 1) * 0.6;
-    this.legL.rotation.x = sw;
-    this.legR.rotation.x = -sw;
+    const amt = clamp(this.speed / 1.6, 0, 1);
+    const sw = Math.sin(this.walk) * amt * 0.6;
+    walkPose(this, this.walk, amt, { keepArms: true });
     if (this.state === 'signal' && this.speed < 0.3) {
       // banksman: one arm up, the other beckoning
       this.armL.rotation.set(0, 0, -2.6 + Math.sin(this.phase * 2) * 0.15);
@@ -104,8 +104,10 @@ class Worker {
       this.armL.rotation.set(-0.7 + w * 0.3, 0, -0.2);
       this.body.rotation.x = 0.15 + w * 0.08;
     } else {
-      this.armL.rotation.set(-sw * 0.8, 0, 0);
-      this.armR.rotation.set(sw * 0.8, 0, 0);
+      this.armL.rotation.set(-sw * 0.8, 0, 0.11);
+      this.armR.rotation.set(sw * 0.8, 0, -0.11);
+      this.elbowL.rotation.x = -0.25;
+      this.elbowR.rotation.x = -0.25;
       this.body.rotation.x = 0;
     }
     this.head.rotation.y = Math.sin(this.phase * 0.4) * 0.4;
