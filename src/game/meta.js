@@ -30,11 +30,11 @@ function hash(s) {
 // three groups so a day always mixes earthworks, building and money
 const JOBS = [
   [
-    { id: 'haul', stat: 'hauled', unit: 'm³', targets: [10, 14, 20], reward: 2000, text: (n) => `Haul ${n} m³ of spoil` },
-    { id: 'dig', stat: 'dug', unit: 'm³', targets: [12, 18, 24], reward: 2000, text: (n) => `Dig ${n} m³ of ground` },
+    { id: 'haul', stat: 'hauled', unit: 'm³', targets: [6, 10, 14], reward: 2000, text: (n) => `Haul ${n} m³ of spoil` },
+    { id: 'dig', stat: 'dug', unit: 'm³', targets: [10, 15, 20], reward: 2000, text: (n) => `Dig ${n} m³ of ground` },
   ],
   [
-    { id: 'pour', stat: 'poured', unit: 'm³', targets: [8, 12, 16], reward: 2500, text: (n) => `Pour ${n} m³ of concrete` },
+    { id: 'pour', stat: 'poured', unit: 'm³', targets: [6, 10, 14], reward: 2500, text: (n) => `Pour ${n} m³ of concrete` },
     { id: 'lift', stat: 'lifted', unit: '', targets: [6, 10, 14], reward: 2500, text: (n) => `Set ${n} elements with the crane` },
     { id: 'perfect', stat: 'perfect', unit: '', targets: [3, 5, 8], reward: 3000, text: (n) => `Get ${n} perfect fits` },
   ],

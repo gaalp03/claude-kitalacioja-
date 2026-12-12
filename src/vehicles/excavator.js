@@ -167,7 +167,7 @@ export class Excavator extends Vehicle {
     this.beaconMesh = cyl(0.09, 0.11, 0.16, 12, M.beacon, cab, -0.3, 1.82, -0.5);
     keep(this.beaconMesh);
     this.seatObject = new THREE.Object3D();
-    this.seatObject.position.set(0.72, 1.88, 0.58);
+    this.seatObject.position.set(0.72, 1.56, 0.58);
     house.add(this.seatObject);
     // boom foot bracket
     box(0.7, 0.5, 0.6, M.steelDark, shell, PIVOT.x, PIVOT.y - 0.15, PIVOT.z - 0.1);

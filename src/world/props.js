@@ -37,7 +37,7 @@ export function signBoard(lines, opts = {}) {
   const w = opts.width || 3, h = opts.height || 1.5, post = opts.post || 1.4;
   const tex = signTexture(lines, opts);
   const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
-  const b = box(w, h, 0.08, [M.steelDark, M.steelDark, M.steelDark, M.steelDark, face, M.steelDark], g, 0, post + h / 2, 0);
+  const b = box(w, h, 0.08, [M.steelDark, M.steelDark, M.steelDark, M.steelDark, face, M.steel], g, 0, post + h / 2, 0);
   b.castShadow = true;
   for (const sx of [-w / 2 + 0.15, w / 2 - 0.15]) box(0.1, post + h * 0.9, 0.1, M.steelDark, g, sx, (post + h * 0.9) / 2, -0.08);
   return g;

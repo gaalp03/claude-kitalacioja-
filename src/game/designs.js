@@ -86,7 +86,7 @@ export const DESIGNS = {
   },
   garage: {
     title: 'Garage',
-    W: 10, D: 8, pitDepth: 0.5, concrete: 14, wallMat: 'plasterGrey', roofMat: 'roofFlat', pay: 10500,
+    W: 10, D: 8, pitDepth: 0.25, digTarget: 0.85, concrete: 8, spoilFactor: 0.4, wallMat: 'plasterGrey', roofMat: 'roofFlat', pay: 10500,
     phases() {
       const W = this.W, D = this.D;
       const walls = wallsRect(W, D, {
@@ -102,7 +102,7 @@ export const DESIGNS = {
   },
   house2: {
     title: 'Two-storey house',
-    W: 9, D: 8, pitDepth: 0.5, concrete: 14, wallMat: 'plasterWarm', roofMat: 'roofGrey', pay: 15000,
+    W: 9, D: 8, pitDepth: 0.35, digTarget: 0.85, concrete: 11, spoilFactor: 0.45, wallMat: 'plasterWarm', roofMat: 'roofGrey', pay: 15000,
     phases() {
       const W = this.W, D = this.D;
       const g = wallsRect(W, D, {
@@ -127,7 +127,7 @@ export const DESIGNS = {
   },
   cottage: {
     title: 'Cottage',
-    W: 8, D: 7, pitDepth: 0.5, concrete: 11, wallMat: 'plasterWarm', roofMat: 'roofRed', pay: 9500,
+    W: 8, D: 7, pitDepth: 0.4, digTarget: 0.85, concrete: 10, wallMat: 'plasterWarm', roofMat: 'roofRed', pay: 9500,
     phases() {
       const W = this.W, D = this.D;
       const walls = wallsRect(W, D, {
@@ -143,7 +143,7 @@ export const DESIGNS = {
   },
   workshop: {
     title: 'Workshop',
-    W: 13, D: 9, pitDepth: 0.5, concrete: 18, wallMat: 'plasterGrey', roofMat: 'roofFlat', pay: 16000,
+    W: 13, D: 9, pitDepth: 0.4, concrete: 16, spoilFactor: 0.45, wallMat: 'plasterGrey', roofMat: 'roofFlat', pay: 16000,
     phases() {
       const W = this.W, D = this.D;
       const walls = wallsRect(W, D, {
@@ -159,7 +159,7 @@ export const DESIGNS = {
   },
   villa: {
     title: 'Villa',
-    W: 11, D: 9, pitDepth: 0.5, concrete: 18, wallMat: 'plaster', roofMat: 'roofGrey', pay: 22000,
+    W: 11, D: 9, pitDepth: 0.4, concrete: 18, wallMat: 'plaster', roofMat: 'roofGrey', pay: 22000,
     phases() {
       const W = this.W, D = this.D;
       const g = wallsRect(W, D, {

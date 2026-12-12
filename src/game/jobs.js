@@ -39,14 +39,15 @@ export class Jobs {
     return null;
   }
 
-  inSpoilYard(x, z) {
+  inSpoilYard(x, z, margin = 0) {
     const s = ZONES.spoil;
-    return Math.abs(x - s.x) < s.w / 2 && Math.abs(z - s.z) < s.d / 2;
+    return Math.abs(x - s.x) < s.w / 2 + margin && Math.abs(z - s.z) < s.d / 2 + margin;
   }
 
   // ---------- events ----------
   onDeposit(x, z, vol) {
-    if (this.inSpoilYard(x, z)) {
+    // a load tipped right at the yard's edge still counts
+    if (this.inSpoilYard(x, z, 4)) {
       const p = this.plot;
       if (p && p.state === 'dig') p.spoil += vol;
       this.stats.hauled += vol;

@@ -63,11 +63,12 @@ export class Cockpit {
       return m;
     };
     const opts = { depthTest: false, depthWrite: false, transparent: true };
-    const plastic = new THREE.MeshStandardMaterial({ color: 0x403e3b, emissive: 0x171513, roughness: 0.7, metalness: 0.05, ...opts });
+    const plastic = new THREE.MeshStandardMaterial({ color: 0x48423a, emissive: 0x1a1612, roughness: 0.72, metalness: 0.05, ...opts });
+    const leather = new THREE.MeshStandardMaterial({ color: 0x232325, emissive: 0x0b0b0c, roughness: 0.42, metalness: 0.05, ...opts });
     const plasticHi = new THREE.MeshStandardMaterial({ color: 0x4c4a46, emissive: 0x1a1816, roughness: 0.5, metalness: 0.1, ...opts });
     const trim = new THREE.MeshStandardMaterial({ color: 0x24282d, emissive: 0x0c0e10, roughness: 0.8, ...opts });
     const glassTint = new THREE.MeshBasicMaterial({ color: 0x0a1420, transparent: true, opacity: 0.32, depthTest: false, depthWrite: false });
-    this.mats = [plastic, plasticHi, trim];
+    this.mats = [plastic, plasticHi, trim, leather];
     // dashboard: a wide rounded slab across the bottom, its top just visible
     this.dash = mk(new RoundedBoxGeometry(3.2, 0.5, 0.6, 3, 0.08), plastic, 60);
     this.root.add(this.dash);
@@ -91,13 +92,13 @@ export class Cockpit {
     this.hood.add(this.speedNeedle, this.rpmNeedle);
     // steering wheel (wheeled machines)
     this.wheel = new THREE.Group();
-    const rim = mk(new THREE.TorusGeometry(0.2, 0.022, 10, 40), trim, 64);
-    const hub = mk(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 16), plasticHi, 64);
+    const rim = mk(new THREE.TorusGeometry(0.175, 0.019, 12, 48), leather, 64);
+    const hub = mk(new THREE.CylinderGeometry(0.045, 0.05, 0.035, 20), plasticHi, 64);
     hub.rotation.x = Math.PI / 2;
     this.wheel.add(rim, hub);
     for (const a of [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3]) {
-      const spoke = mk(new THREE.BoxGeometry(0.02, 0.18, 0.012), trim, 64);
-      spoke.position.set(Math.sin(a) * 0.1, -Math.cos(a) * 0.1, 0);
+      const spoke = mk(new THREE.BoxGeometry(0.026, 0.15, 0.01), trim, 64);
+      spoke.position.set(Math.sin(a) * 0.088, -Math.cos(a) * 0.088, 0);
       spoke.rotation.z = a;
       this.wheel.add(spoke);
     }
@@ -138,10 +139,11 @@ export class Cockpit {
     // dashboard top a fifth of the way up the screen, slab tilted so its top shows
     this.dash.position.set(0, -h - 0.25 + h * 0.42, -D);
     this.dash.rotation.x = 0.32;
-    this.hood.position.set(-w * 0.18, -h + h * 0.47, -D + 0.12);
+    this.hood.position.set(-w * 0.18, -h + h * 0.5, -D + 0.12);
     this.hood.rotation.x = -0.25;
-    this.wheel.position.set(-w * 0.18, -h * 0.5, -D + 0.36);
-    this.wheel.rotation.x = -0.5;
+    // wheel low, so the dials show above its rim and the road stays clear
+    this.wheel.position.set(-w * 0.18, -h * 0.79, -D + 0.34);
+    this.wheel.rotation.x = -0.62;
     // diggers: floor-to-ceiling glass, just the two joysticks low in the corners
     this.sticks.position.set(0, -h * 0.86, -D + 0.3);
     this.sticks.children.forEach((c) => { if (c.position.x) c.position.x = Math.sign(c.position.x) * w * 0.62; });
