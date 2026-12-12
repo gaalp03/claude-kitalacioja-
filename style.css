@@ -427,3 +427,29 @@ body.is-touch .c-pay { font-size: 12px; }
 .rescue { pointer-events: auto; display: inline-flex; align-items: center; gap: 10px; padding: 9px 18px 9px 10px; border-radius: 12px; cursor: pointer; border: 1px solid rgba(255,194,26,.75); background: linear-gradient(180deg, rgba(60,46,10,.92), rgba(24,20,10,.92)); color: #fff; font: 600 20px 'Barlow Condensed', Arial, sans-serif; box-shadow: 0 0 22px rgba(255,194,26,.35); animation: ctaGlow 1.4s infinite; }
 .rescue b { color: var(--acc); }
 body.is-touch .rescue { font-size: 16px; padding: 8px 14px; }
+
+/* compact layout: the CrazyGames page frame (about 900x510) and small laptops */
+@media (max-width: 1000px), (max-height: 600px) {
+  .tut { width: min(410px, 45vw); padding: 7px 10px 8px; border-radius: 13px; }
+  .tut-top { font-size: 11px; gap: 7px; }
+  .tut-seg { margin: 5px 0 6px; }
+  .tut-body { gap: 10px; }
+  .tut-g { min-width: 80px; min-height: 52px; padding: 4px 8px; }
+  .tut-g .kc { min-width: 28px; height: 28px; font-size: 14px; } .tut-g .kc.wide { min-width: 44px; }
+  .tut-g .kcl .kc { min-width: 24px; height: 23px; font-size: 12px; }
+  .tut-g .ms svg { width: 28px; height: 34px; } .tut-g .pst { width: 32px; height: 32px; }
+  .tg-stick::before { width: 36px; height: 36px; } .tg-stick i { top: 18px; width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+  .tg-btn > i { width: 36px; height: 36px; } .tg-ic svg { width: 36px; height: 36px; }
+  .tut-ti { font-size: 19px; } .tut-te { font-size: 14px; }
+  .tut-pr { margin-top: 7px; height: 5px; }
+  .hud-bl.ctl { transform: scale(.8); transform-origin: bottom left; }
+  .hud-br { transform-origin: bottom right; }
+  .hud-br.show { transform: scale(.8); }
+  .hud-tl { transform: scale(.82); transform-origin: top left; }
+  #minimap { width: 120px; height: 120px; }
+  .fleet { transform: translateX(-50%) scale(.82); transform-origin: bottom center; }
+}
+@media (max-width: 1000px) and (max-height: 560px) {
+  .hud-bl.ctl, .hud-br.show { transform: scale(.72); }
+}
+.modal-wrap, .modal { touch-action: pan-y; overscroll-behavior: contain; }

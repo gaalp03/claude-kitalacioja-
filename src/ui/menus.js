@@ -128,7 +128,7 @@ export class Menus {
     this.show('help', `<h2>How to build</h2>
       <p>1. Dig the pit with the <b>excavator</b> and load the <b>dump truck</b>. 2. Tip the spoil at the <b>Spoil Yard</b>. 3. Fetch concrete with the <b>mixer</b> and pour the slab. 4. Set the walls and roof with the <b>crane</b>.</p>
       <div class="help-grid">
-        <h3>On foot</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Walk')}${row(k('KeyF'), 'Get in / out')}${row('1 – 4', 'Call a machine')}${row('Drag / wheel', 'Camera')}
+        <h3>On foot</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Walk')}${row(k('KeyF'), 'Get in / out')}${row('1 – 4', 'Call a machine')}${row('Drag / wheel', 'Camera')}${row(k('KeyR'), 'Free a stuck machine')}${row(k('KeyC'), 'Chase / cab / hook camera')}
         <h3>Excavator</h3>${row(k('Tab'), 'Drive / Dig mode')}${row(k('KeyW') + k('KeyS'), 'Arm up / down')}${row(k('KeyA') + k('KeyD'), 'Swing')}${row(k('ArrowUp') + k('ArrowDown'), 'Reach out / in')}${row(k('ArrowLeft'), 'Scoop')}${row(k('ArrowRight'), 'Dump')}
         <h3>Trucks</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Drive')}${row(k('Space'), 'Brake')}${row(k('ArrowUp') + k('ArrowDown'), 'Tip body')}${row(k('ArrowUp'), 'Pour (mixer)')}${row(k('KeyQ') + k('KeyE'), 'Swing chute')}${row(k('KeyH'), 'Horn')}
         <h3>Crane</h3>${row(k('Tab'), 'Outriggers')}${row(k('KeyA') + k('KeyD'), 'Slew')}${row(k('KeyW') + k('KeyS'), 'Boom up / down')}${row(k('ArrowLeft') + k('ArrowRight'), 'Telescope')}${row(k('ArrowUp') + k('ArrowDown'), 'Hoist')}${row(k('KeyQ') + k('KeyE'), 'Turn load')}${row(k('Space'), 'Hook / release')}${row(k('KeyC'), 'Hook camera')}

@@ -41,8 +41,14 @@ export class Input {
   }
 
   _bind() {
+    // a clicked button keeps keyboard focus, and Space / Enter would click it again later
+    document.addEventListener('click', (e) => {
+      const b = e.target && e.target.closest && e.target.closest('button');
+      if (b) setTimeout(() => b.blur(), 0);
+    }, true);
     window.addEventListener('keydown', (e) => {
       if (PREVENT.has(e.code)) e.preventDefault();
+      if ((e.code === 'Space' || e.code === 'Enter') && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       this.lastDevice = 'keyboard';
       if (!this.keys.has(e.code)) {
@@ -83,6 +89,8 @@ export class Input {
     dom.addEventListener('pointerup', up);
     dom.addEventListener('pointercancel', up);
     window.addEventListener('wheel', (e) => {
+      // menus scroll normally (and the camera stays put behind them)
+      if (e.target && e.target.closest && e.target.closest('.modal, .modal-wrap')) return;
       e.preventDefault();
       this.mouse.wheel += Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 60 + 0.5);
       this.mouse.lastWheel = performance.now();

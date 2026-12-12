@@ -351,13 +351,31 @@ export class Game {
   exitVehicle(force = false) {
     const v = this.active;
     if (!v) return;
-    if (!force && Math.abs(v.speed) > 3) return;
+    if (!force && Math.abs(v.speed) > 3) {
+      this.hint('Slow down to get out.');
+      return;
+    }
     v.exit();
     this.active = null;
+    // step out by the door; if a wall or another machine is in the way, try the other sides
     const d = v.doorWorld();
-    const p = new THREE.Vector3(d.x, 0, d.z);
-    this.world.collide(p, 0.4);
-    this.collideWithVehicles(p, 0.4, null);
+    const sides = [[d.x, d.z]];
+    const dl = v.toLocal(d.x, d.z);
+    const lx = dl.x, lz = dl.z;
+    for (const [ax, az] of [[-lx, lz], [0, -(Math.abs(lz) + 3.5)], [0, Math.abs(lz) + 3.5]]) {
+      const w = v.toWorld(ax, az);
+      sides.push([w.x, w.z]);
+    }
+    const p = new THREE.Vector3(sides[0][0], 0, sides[0][1]);
+    for (const [x, z] of sides) {
+      p.set(x, 0, z);
+      for (let k = 0; k < 4; k++) {
+        this.world.collide(p, 0.4);
+        this.collideWithVehicles(p, 0.4, null);
+      }
+      const q = { x: p.x, z: p.z };
+      if (!this.world.collide(q, 0.38) && !this.collideWithVehicles({ x: p.x, z: p.z }, 0.38, null)) break;
+    }
     this.player.setPosition(p.x, p.z, v.heading + Math.PI / 2);
     this.player.setVisible(true);
     this.rig.mode = 'orbit';

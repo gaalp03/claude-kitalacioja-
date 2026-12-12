@@ -51,7 +51,7 @@ export function controlRows(g) {
       out.extra.push(R(keys(I, 'Space'), pad('A'), '<b>Hook</b>'), R(keys(I, 'Tab'), pad('X'), 'Stow'));
     }
   }
-  out.extra.push(R(keys(I, 'KeyF'), pad('Y'), 'Get out'), R(keys(I, 'KeyC'), pad('B'), 'Camera'));
+  out.extra.push(R(keys(I, 'KeyF'), pad('Y'), 'Get out'), R(keys(I, 'KeyC'), pad('B'), 'Camera'), R(keys(I, 'KeyR'), pad('Back'), 'Unstick'));
   return out;
 }
 
