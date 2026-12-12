@@ -426,9 +426,24 @@ export class Hud {
     if (note !== V.note) { V.note = note; E.note.innerHTML = note; }
   }
 
+  // the same stop the 3D guide arrow points at (the training step's target while it runs)
+  currentWaypoint() {
+    const g = this.game;
+    const t = g.guide ? g.guide.target() : null;
+    if (!t) return g.jobs.waypoint();
+    if (t.label) return t;
+    let label = 'Go here';
+    for (const v of g.vehicles) if (Math.hypot(v.pos.x - t.x, v.pos.z - t.z) < 4.5) label = NAMES[v.type] || label;
+    const p = g.jobs.plot;
+    if (label === 'Go here' && p && Math.hypot(p.def.x - t.x, p.def.z - t.z) < 8) label = 'Pit';
+    if (label === 'Go here' && g.jobs.inSpoilYard(t.x, t.z, 4)) label = 'Spoil Yard';
+    if (label === 'Go here' && Math.hypot(t.x - 50, t.z - 44) < 14) label = 'Concrete Plant';
+    return { ...t, y: undefined, label };
+  }
+
   updateWaypoint() {
     const g = this.game;
-    const w = g.jobs.waypoint();
+    const w = this.currentWaypoint();
     if (!w || g.menus?.open) {
       this.wpEl.style.display = 'none';
       return;
@@ -559,7 +574,7 @@ export class Hud {
       ctx.restore();
     }
     // waypoint
-    const w = g.jobs.waypoint();
+    const w = this.currentWaypoint();
     if (w) {
       let [x, y] = P(w.x, w.z);
       const dx = x - S / 2, dy = y - S / 2, d = Math.hypot(dx, dy);

@@ -199,7 +199,7 @@ export class Game {
     this.sdk.gameplayStart();
     if (!data) this.hud.banner('Hardhat Valley', 'Your first job: the ' + this.jobs.plot.def.name + '. Hop in the excavator!', 5);
     else if (this.jobs.cycle && this.jobs.plots.every((p) => p.state !== 'done') && this.jobs.current === 0) this.hud.banner('A new valley', 'Contracts pay ' + Math.round(this.jobs.payMultiplier() * 100) + '% now. Your machines and upgrades came along.', 5);
-    else this.hud.banner('Welcome back', this.jobs.objectives().title, 3.5);
+    else this.hud.banner('Welcome back' + (this.sdk.username() ? ', ' + this.sdk.username() : ''), this.jobs.objectives().title, 3.5);
     // returning players: streak bonus and the rent that came in while they were away
     if (this.meta.wantsWelcome()) setTimeout(() => { if (!this.menus.open) this.menus.openDaily(true); }, 1200);
   }

@@ -84,6 +84,14 @@ npm run serve      # http://localhost:8080
 `release/hardhat-valley-crazygames.zip` with `index.html` at the root (about 10 MB, 70 files;
 the first load before gameplay is about 1 MB because sounds stream in afterwards).
 
+`node tools/video.mjs release/promo all` renders the CrazyGames store media from staged,
+scripted gameplay (real machines on scripted sticks, stepped frame by frame): the 19-second
+silent preview videos (1920x1080 and 1080x1620) and the three covers, which are the videos'
+opening frame with the title. It needs a server on port 8123, Playwright's Chromium and ffmpeg.
+Add `--preview --stills` for quick low-resolution test frames, or a frame range such as
+`0-137` to render one part (each shot is self-contained, so ranges split at the cuts can run
+in parallel).
+
 `tools/make_audio.py <raw-dir>` rebuilds every file in `assets/audio/` from the downloaded source
 recordings and documents the exact cuts.
 

@@ -27,6 +27,8 @@ export class Sdk {
       if (this.env === 'crazygames' || this.env === 'local') {
         this.sdk = cg;
         try { this.systemInfo = cg.user && cg.user.systemInfo; } catch (_) { /* ignore */ }
+        // signed-in player (null for guests); never holds up the boot
+        try { cg.user.getUser().then((u) => { this.user = u || null; }).catch(() => {}); } catch (_) { /* ignore */ }
         try {
           cg.game.addSettingsChangeListener((s) => this.settingsListeners.forEach((f) => f(s)));
         } catch (_) { /* ignore */ }
@@ -51,6 +53,11 @@ export class Sdk {
 
   deviceType() {
     try { return this.systemInfo && this.systemInfo.device && this.systemInfo.device.type; } catch (_) { return null; }
+  }
+
+  username() {
+    const n = this.user && this.user.username;
+    return typeof n === 'string' && n.trim() ? n.trim().slice(0, 24) : null;
   }
 
   locale() {
