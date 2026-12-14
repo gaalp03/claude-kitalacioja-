@@ -1,0 +1,238 @@
+// Auto-assist for the excavator (the default for new players): one press of DIG runs a whole
+// cycle - aim at the part of the pit still to dig, cut, curl, lift, swing over the truck body and
+// dump. It drives the same arm targets a player would, so digging, spilling and loading all go
+// through the normal physics. Any stick input takes over at once.
+// Also owns the truck-body marker (shown while the bucket is loaded, green when over the body),
+// the forgiving auto-aim while dumping, and the "soil spilled" nudge, in every control scheme.
+import * as THREE from 'three';
+import { t, tk } from '../core/i18n.js';
+
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const PHI_CUT = -1.4, PHI_HOLD = -3.2, PHI_DUMP = 0.2, PHI_REST = -2.6;
+const TEETH_BELOW_PIVOT = 1.4; // bucket pivot to teeth with the bucket at the cutting angle
+
+export class DigAssist {
+  constructor(ex) {
+    this.ex = ex;
+    this.game = ex.game;
+    this.state = 'idle';
+    this.t = 0;
+    this._v = new THREE.Vector3();
+    this._d = new THREE.Vector3();
+    // marker over the truck body
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.6, 0.2), transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.3, 40), mat);
+    this.ring.rotation.x = -Math.PI / 2;
+    this.ring.renderOrder = 18;
+    this.ring.visible = false;
+    this.game.scene.add(this.ring);
+    this.spilled = 0;
+    this.hintT = -99;
+  }
+
+  get active() {
+    return this.state !== 'idle';
+  }
+
+  cancel() {
+    this.state = 'idle';
+  }
+
+  // ---------- geometry ----------
+  pivot() {
+    return this.ex.boom.getWorldPosition(this._v);
+  }
+  armYaw() {
+    return this.ex.heading + this.ex.swing;
+  }
+  bed() {
+    const tr = this.game.truck;
+    if (!tr) return null;
+    const w = tr.toWorld(0, -1.2);
+    return { x: w.x, z: w.z, y: tr.y + 2.6, tr };
+  }
+  overBed(x, z, slack = 0) {
+    const tr = this.game.truck;
+    if (!tr) return false;
+    const l = tr.toLocal(x, z);
+    return Math.abs(l.x) < 1.35 + slack && Math.abs(l.z + 1.2) < 2.3 + slack;
+  }
+
+  // the spot within reach with the most soil left to take out
+  pickDigSpot() {
+    const g = this.game, p = g.jobs?.plot, T = g.world.terrain;
+    const pv = this.pivot();
+    const cur = this.armYaw();
+    if (!p || p.state !== 'dig') {
+      const a = cur;
+      return { x: pv.x + Math.sin(a) * 5, z: pv.z + Math.cos(a) * 5, floor: T.heightAt(pv.x + Math.sin(a) * 5, pv.z + Math.cos(a) * 5) - 0.5 };
+    }
+    const floor = p.lotLevel - p.pitDepth;
+    let best = null, bestS = -1e9;
+    const x0 = p.def.x - p.pit.hx + 0.3, x1 = p.def.x + p.pit.hx - 0.3, z0 = p.def.z - p.pit.hz + 0.3, z1 = p.def.z + p.pit.hz - 0.3;
+    for (let x = x0; x <= x1; x += 0.6) {
+      for (let z = z0; z <= z1; z += 0.6) {
+        const d = Math.hypot(x - pv.x, z - pv.z);
+        if (d < 3.8 || d > 7.0) continue;
+        const left = T.heightAt(x, z) - floor;
+        if (left < 0.06) continue;
+        const da = Math.abs(wrap(Math.atan2(x - pv.x, z - pv.z) - cur));
+        const s = left - da * 0.12 - Math.abs(d - 5.3) * 0.04;
+        if (s > bestS) { bestS = s; best = { x, z, floor }; }
+      }
+    }
+    return best;
+  }
+
+  hint(key) {
+    const g = this.game;
+    if (g.time - this.hintT < 6) return;
+    this.hintT = g.time;
+    g.hint?.(t(key));
+  }
+
+  start() {
+    const ex = this.ex;
+    if (this.active) return;
+    if (ex.fill > ex.capacity * 0.35) {
+      this.state = 'lift';
+    } else {
+      const s = this.pickDigSpot();
+      if (!s) { this.hint(tk('Nothing left to dig within reach - drive closer to the orange area.')); return; }
+      this.spot = s;
+      this.state = 'aim';
+    }
+    this.t = 0;
+    this.game.audio?.play('lever', { volume: 0.5 });
+  }
+
+  // arm inputs that move the bucket pivot to (x, y, z) in world space with the bucket at phi
+  steer(x, y, z, phi, speed = 1) {
+    const ex = this.ex, pv = this.pivot();
+    const f = ex.fk();
+    const yaw = Math.atan2(x - pv.x, z - pv.z);
+    const eYaw = wrap(yaw - this.armYaw());
+    const r = Math.hypot(x - pv.x, z - pv.z);
+    const out = {
+      swing: clamp(eYaw * 3, -1, 1) * speed,
+      reach: clamp((r - f.r) * 1.6, -1, 1) * speed,
+      up: clamp((y - pv.y - f.y) * 1.8, -1, 1) * speed,
+      curl: clamp((phi - f.phi) * 1.8, -1, 1),
+    };
+    out.err = { yaw: Math.abs(eYaw), r: Math.abs(r - f.r), y: Math.abs(y - pv.y - f.y), phi: Math.abs(phi - f.phi) };
+    return out;
+  }
+
+  // one frame of the cycle: the arm input to apply
+  step(dt) {
+    const ex = this.ex, g = this.game, T = g.world.terrain;
+    this.t += dt;
+    const none = { up: 0, reach: 0, curl: 0, swing: 0 };
+    const next = (s) => { this.state = s; this.t = 0; };
+    switch (this.state) {
+      case 'aim': {
+        const s = this.spot, gy = T.heightAt(s.x, s.z);
+        const o = this.steer(s.x, gy + TEETH_BELOW_PIVOT + 0.5, s.z, PHI_CUT);
+        if ((o.err.yaw < 0.07 && o.err.r < 0.45 && o.err.y < 0.45 && o.err.phi < 0.35) || this.t > 4) next('cut');
+        return o;
+      }
+      case 'cut': {
+        const s = this.spot;
+        const depth = Math.max(s.floor - 0.45, T.heightAt(s.x, s.z) - 0.6);
+        const o = this.steer(s.x, depth + TEETH_BELOW_PIVOT, s.z, PHI_CUT);
+        o.swing *= 0.5;
+        if (o.err.y < 0.15 || this.t > 2.2) next('scoop');
+        return o;
+      }
+      case 'scoop': {
+        // drag the teeth toward the cab at cutting depth, curling as the bucket fills
+        const s = this.spot, pv = this.pivot();
+        const k = Math.min(1, this.t / 2.4);
+        const d = Math.hypot(s.x - pv.x, s.z - pv.z) || 1;
+        const pull = Math.max(0, d - 2.6 * k) / d;
+        const depth = Math.max(s.floor - 0.45, T.heightAt(s.x, s.z) - 0.55) + 0.25 * k;
+        const phi = PHI_CUT + (PHI_HOLD - PHI_CUT) * Math.max(0, (k - 0.35) / 0.65);
+        const o = this.steer(pv.x + (s.x - pv.x) * pull, depth + TEETH_BELOW_PIVOT, pv.z + (s.z - pv.z) * pull, phi);
+        o.swing = 0;
+        if ((k >= 1 && ex.fk().phi < PHI_HOLD + 0.3) || ex.fill >= ex.capacity * 0.97 || this.t > 4) next('lift');
+        return o;
+      }
+      case 'lift': {
+        const b = this.bed();
+        const pv = this.pivot(), f = ex.fk();
+        const top = b ? b.y + 1.9 : pv.y + 0.5;
+        const o = { swing: 0, reach: 0, up: clamp((top - pv.y - f.y) * 1.8, -1, 1), curl: clamp((PHI_HOLD - f.phi) * 1.8, -1, 1) };
+        if (Math.abs(top - pv.y - f.y) < 0.4 || this.t > 3) {
+          if (!b) { next('idle'); return none; }
+          const d = Math.hypot(b.x - pv.x, b.z - pv.z);
+          if (d > 8.4 || d < 2.6) {
+            this.hint(tk('Bring the dump truck within reach of the arm - the bucket waits for it.'));
+            if (this.t > 3) this.t = 2.5;
+            return o;
+          }
+          next('swing');
+        }
+        return o;
+      }
+      case 'swing': {
+        const b = this.bed();
+        if (!b) { next('idle'); return none; }
+        const o = this.steer(b.x, b.y + 1.9, b.z, PHI_HOLD);
+        const dp = ex.dropPoint(this._d);
+        if ((this.overBed(dp.x, dp.z, -0.3) && o.err.yaw < 0.12) || this.t > 5) next('dump');
+        return o;
+      }
+      case 'dump': {
+        const b = this.bed();
+        const o = b ? this.steer(b.x, b.y + 1.9, b.z, PHI_DUMP) : { ...none, curl: 1 };
+        o.curl = Math.max(o.curl, 0.6);
+        if ((ex.fill < 0.01 && this.t > 0.5) || this.t > 3.5) next('rest');
+        return o;
+      }
+      case 'rest': {
+        const f = ex.fk();
+        const o = { swing: 0, reach: 0, up: 0, curl: clamp((PHI_REST - f.phi) * 1.8, -1, 1) };
+        if (Math.abs(PHI_REST - f.phi) < 0.2 || this.t > 1.2) next('idle');
+        return o;
+      }
+      default:
+        return none;
+    }
+  }
+
+  // every frame, whoever is driving: the body marker, auto-aim while dumping, the spill nudge
+  update(dt, armInput) {
+    const ex = this.ex, g = this.game;
+    const show = g.active === ex && ex.mode === 'dig' && ex.fill > 0.08 && g.truck;
+    this.ring.visible = !!show;
+    let dp = null;
+    if (show || ex.spillRate > 0.01) dp = ex.dropPoint(this._d);
+    if (show) {
+      const b = this.bed();
+      const over = this.overBed(dp.x, dp.z);
+      this.ring.position.set(b.x, b.y + 0.15, b.z);
+      this.ring.rotation.z = -b.tr.heading;
+      this.ring.material.color.setRGB(over ? 0.35 : 2.2, over ? 2.2 : 1.6, over ? 0.6 : 0.2);
+      this.ring.material.opacity = 0.55 + 0.3 * Math.sin(g.time * 6);
+      // forgiving aim: opening the bucket near the body pulls the swing onto it
+      if (armInput && armInput.curl > 0.3 && !over && this.overBed(dp.x, dp.z, 1.4)) {
+        const pv = this.pivot();
+        const e = wrap(Math.atan2(b.x - pv.x, b.z - pv.z) - this.armYaw());
+        armInput.swing = clamp(armInput.swing + clamp(e * 2.5, -0.6, 0.6), -1, 1);
+      }
+    }
+    // soil leaving the bucket outside the body and outside the pit
+    if (ex.spillRate > 0.01 && dp) {
+      const p = g.jobs?.plot;
+      const inPit = p && p.inPit && p.inPit(dp.x, dp.z, 0.6);
+      if (!inPit && !this.overBed(dp.x, dp.z, 0.2)) {
+        this.spilled += ex.spillRate * dt;
+        if (this.spilled > 0.15) {
+          this.spilled = 0;
+          this.hint(tk('Soil spilled - open the bucket only over the truck body.'));
+        }
+      }
+    } else this.spilled = Math.max(0, this.spilled - dt * 0.05);
+  }
+}

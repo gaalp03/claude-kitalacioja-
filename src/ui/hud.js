@@ -532,9 +532,45 @@ export class Hud {
     const tight = !!(cc && kc && kc.height > 4 && kc.top < cc.bottom + 6);
     if (tight || (this._tight && kc && kc.top < cc.bottom + 90)) { if (!this._tight) { this._tight = true; document.body.classList.add('hud-tight'); } }
     else if (this._tight) { this._tight = false; document.body.classList.remove('hud-tight'); }
+    this.trackControlsUse();
+    // phones held upright get their own layout (see body.portrait in style.css)
+    const portrait = !!this.game.touch && window.innerHeight > window.innerWidth * 1.15 && window.innerWidth < 760;
+    if (portrait !== this._portrait) { this._portrait = portrait; document.body.classList.toggle('portrait', portrait); }
+    // small screens: at most two panels at once (training > contract > machine > controls)
+    const small = window.innerWidth < 1000;
+    const want = [
+      ['tut', !!tut],
+      ['contract', true],
+      ['machine', !!this.game.active],
+      ['keys', !!(this.keysEl && this.keysEl.classList.contains('show'))],
+    ].filter((w) => w[1]).map((w) => w[0]);
+    const keep = portrait ? (tut ? ['tut'] : want.slice(0, 2)) : small ? want.slice(0, 2) : want;
+    for (const n of ['contract', 'machine', 'keys']) document.body.classList.toggle('np-' + n, small && want.includes(n) && !keep.includes(n));
     // medal cards slide in under the top-right buttons, wherever those ended up
     const btns = box(this.root.querySelector('.tr-buttons'));
     this.medalTop = btns ? Math.round(btns.bottom + 10) : null;
+  }
+
+  // first successful use of each machine (and of walking) retires its controls card
+  trackControlsUse() {
+    const g = this.game, J = g.jobs;
+    if (!J) return;
+    const seen = g.settings.ctlSeen || {};
+    if (!g.active && g.player) {
+      const p = g.player.pos, l = this._lastFoot;
+      if (l) this._walked = (this._walked || 0) + Math.min(3, Math.hypot(p.x - l.x, p.z - l.z));
+      this._lastFoot = { x: p.x, z: p.z };
+    } else this._lastFoot = null;
+    const done = {
+      foot: (this._walked || 0) > 12,
+      excavator: g.truck && g.truck.load() > 0.3,
+      truck: (J.stats.hauled || 0) > 0.5,
+      mixer: (J.stats.poured || 0) > 0.5,
+      crane: (J.stats.lifted || 0) > 0,
+    };
+    let changed = false;
+    for (const k in done) if (done[k] && !seen[k]) { seen[k] = 1; changed = true; }
+    if (changed) g.setSetting('ctlSeen', { ...seen });
   }
 
   // screen boxes of the HUD panels the waypoint chip must not cover (re-read twice a second)

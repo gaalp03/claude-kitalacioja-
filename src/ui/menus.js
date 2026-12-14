@@ -72,7 +72,7 @@ export class Menus {
         <button class="mbtn" id="m-shop">${t('Upgrades')}</button>
         <div class="row2"><button class="mbtn" id="m-help">${t('Controls')}</button><button class="mbtn" id="m-train">${t('Replay training')}</button></div>
         <div class="row2"><button class="mbtn" id="m-daily">${t('Daily')}</button><button class="mbtn" id="m-medals">${t('Medals')}</button></div>
-        <button class="mbtn" id="m-settings">${t('Settings')}</button>
+        <div class="row2"><button class="mbtn" id="m-settings">${t('Settings')}</button><button class="mbtn" id="m-credits">${t('Credits')}</button></div>
         ${this.game.active ? `<button class="mbtn" id="m-free">${t('Machine stuck? Free it')}</button>` : ''}
         ${this.game.jobs.plot ? '' : `<button class="mbtn" id="m-valley">${t('Start a new valley (+25% pay)')}</button>`}
       </div>`);
@@ -85,6 +85,7 @@ export class Menus {
     this.bind('#m-daily', () => this.openDaily());
     this.bind('#m-medals', () => this.openMedals());
     this.bind('#m-settings', () => this.openSettings());
+    this.bind('#m-credits', () => this.openCredits('pause'));
   }
 
   openSettings() {
@@ -97,10 +98,10 @@ export class Menus {
       <div class="setting"><span>${t('Effects')}</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-key="sfx"></div>
       <div class="setting"><span>${t('Music')}</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-key="music"></div>
       <div class="setting"><span>${t('Graphics')}</span>${seg('quality', [['low', tk('Low')], ['medium', tk('Medium')], ['high', tk('High')]])}</div>
-      <div class="setting"><span>${t('Excavator controls')}</span>${seg('scheme', [['simple', tk('Simple')], ['pro', tk('Pro')]])}</div>
+      <div class="setting"><span>${t('Excavator controls')}</span>${seg('scheme', [['assist', tk('Auto')], ['simple', tk('Simple')], ['pro', tk('Pro')]])}</div>
       <div class="setting"><span>${t('Key hints')}</span>${seg('hints', [['true', tk('On')], ['false', tk('Off')]])}</div>
       <div class="setting"><span>${t('Camera follows machine')}</span>${seg('follow', [['true', tk('On')], ['false', tk('Off')]])}</div>
-      <div class="mbtns"><button class="mbtn primary" id="m-back">${t('Done')}</button><button class="mbtn" id="m-reset">${t('Start over')}</button></div>`);
+      <div class="mbtns"><button class="mbtn primary" id="m-back">${t('Done')}</button><div class="row2"><button class="mbtn" id="m-credits">${t('Credits')}</button><button class="mbtn" id="m-reset">${t('Start over')}</button></div></div>`);
     for (const r of this.box.querySelectorAll('input[type=range]')) {
       r.oninput = () => g.setSetting(r.dataset.key, parseFloat(r.value));
     }
@@ -128,6 +129,26 @@ export class Menus {
     }
     this.bind('#m-back', () => this.close());
     this.bind('#m-reset', () => this.openReset());
+    this.bind('#m-credits', () => this.openCredits('settings'));
+  }
+
+  // attribution for every third-party asset (CC BY 4.0 needs it shown); kept in English like the licences
+  openCredits(back = 'settings') {
+    const row = (a, b) => `<div class="cred-row"><b>${a}</b><span>${b}</span></div>`;
+    this.show('credits', `<h2>${t('Credits')}</h2><div class="cred">
+      <p>Game design, code, 3D models, textures, shaders and interface: made for this game. Every model and texture is generated in code.</p>
+      <h3>Sound effects</h3>
+      ${row('Oculus Audio Pack 01 — CC BY 4.0', '"Oculus Audio Pack 01" by Oculus VR, LLC (developers.meta.com/vr/downloads/package/oculus-audio-pack-1), licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Changes: trimmed, faded, re-pitched, filtered and transcoded. Used for site ambience, outrigger hydraulics, lever, cab door, dirt footsteps and pouring concrete.')}
+      ${row('Freesound.org — CC0 1.0', 'kyles, qubodup, DAVESTALKER, christerljung, cognito perceptu, mpuffenbarger, MillennialGhost, dr19, AlanCat, Breviceps, rabbydaw, Roxis_Boy, nickmaysoundmusic')}
+      ${row('Kenney — CC0 1.0', 'Impact Sounds (kenney.nl)')}
+      ${row('Wyzowl SFX Kit — CC0 1.0', 'payments, jingles and confetti (github.com/wyzowl/sfx-kit)')}
+      <h3>Music — CC0 1.0, via FreePD.com</h3>
+      ${row('Construction', 'Alexander Nakarada')}${row('Funshine', 'Kevin MacLeod')}${row("Gotta Keep On Movin'", 'Bryan Teoh')}
+      <h3>Font and libraries</h3>
+      ${row('Barlow Condensed', 'Jeremy Tribby, The Barlow Project Authors — SIL Open Font License 1.1')}
+      ${row('three.js', 'MIT License (threejs.org)')}
+    </div><div class="mbtns"><button class="mbtn" id="m-back">${t('Back')}</button></div>`);
+    this.bind('#m-back', () => (back === 'pause' ? this.openPause() : this.openSettings()));
   }
 
   openReset() {

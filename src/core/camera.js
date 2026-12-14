@@ -53,7 +53,8 @@ export class CameraRig {
       }
       this.dist = damp(this.dist, this.distTarget, 6, dt);
       const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
-      let d = this.dist;
+      // narrow (portrait) screens see little sideways: stand further back
+      let d = this.dist * (this.camera && this.camera.aspect < 0.9 ? 1 + (0.9 - this.camera.aspect) * 0.9 : 1);
       const dir = this._v.set(Math.sin(this.yaw) * cp, sp, Math.cos(this.yaw) * cp);
       // pull in when the ground is in the way
       const T = this.terrain;

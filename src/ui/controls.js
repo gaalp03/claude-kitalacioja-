@@ -22,6 +22,10 @@ export function controlRows(g) {
       out.mode = 'drive';
       out.rows.push(R(wasd(I), pad('LS'), tk('Drive'), tk('W S tracks · A D turn')), R(arrows(I), pad('RS'), tk('Arm'), tk('↑ ↓ boom · ← → bucket')));
       out.extra.push(R(keys(I, 'Tab'), pad('X'), tk('<b>Dig mode</b>')));
+    } else if (a.controlScheme === 'assist') {
+      out.mode = 'dig';
+      out.rows.push(R(keys(I, 'Space'), pad('A'), tk('Scoop & load'), tk('digs, swings and dumps by itself')), R(wasd(I), pad('LS'), tk('Arm · Swing'), tk('optional: take over by hand')));
+      out.extra.push(R(keys(I, 'Tab'), pad('X'), tk('Drive mode')));
     } else {
       out.mode = 'dig';
       const pro = a.controlScheme === 'pro';
@@ -65,7 +69,9 @@ export class ControlsPanel {
   }
   update() {
     const g = this.game;
-    if (g.touch || !g.settings.hints) {
+    // once a machine has been used successfully its card steps aside (F1 still shows every key)
+    const used = (g.settings.ctlSeen || {})[g.active ? g.active.type : 'foot'];
+    if (g.touch || !g.settings.hints || used) {
       if (this.key) {
         this.el.innerHTML = '';
         this.el.classList.remove('show');

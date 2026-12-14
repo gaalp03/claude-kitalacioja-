@@ -100,6 +100,7 @@ export class Tutorial {
     const bedWorld = () => { const t = tr(); const w = t.toWorld(0, -1.2); return { x: w.x, z: w.z, y: t.y + 3.6, ring: false }; };
     const bucketPos = () => ex().dropPoint(this._v || (this._v = new THREE.Vector3()));
     const spoil = ZONES.spoil;
+    const assist = () => ex().controlScheme === 'assist';
     // "get back into X" in the words of the device in use
     const BACK = {
       excavator: [tk('Get back into the excavator — tap its button at the bottom.'), tk('Get back into the excavator.'), tk('Get back into the excavator (<b>{key}</b>).')],
@@ -143,7 +144,23 @@ export class Tutorial {
         done: () => ex().mode === 'dig',
       },
       {
-        id: 'lower', ph: 1, title: t('Lower the bucket'),
+        id: 'auto', ph: 1, title: t('Scoop and load'), wants: 'action', skipIf: () => !assist(),
+        kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
+        text: { kb: t('Press <b>Space</b>: the arm digs a bucketful, swings over the truck and dumps it.'), pad: t('Press <b>A</b>: the arm digs a bucketful, swings over the truck and dumps it.'), touch: t('Tap <b>SCOOP</b>: the arm digs a bucketful, swings over the truck and dumps it.') },
+        target: pitTarget,
+        pre: () => g.active === ex() && ex().mode === 'dig',
+        alt: (dev) => (g.active !== ex() ? back('excavator', '1')(dev) : t('Switch to dig mode with {key}.', { key: modeKey(dev, 'Tab', 'X', tk('DIG')) })),
+        done: () => tr().load() > 0.3,
+      },
+      {
+        id: 'fillauto', ph: 1, title: t('Fill the truck'), wants: 'action', skipIf: () => !assist(),
+        kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
+        text: { kb: t('Keep pressing <b>Space</b> until the bar is full. The green ring shows the bucket is over the truck.'), pad: t('Keep pressing <b>A</b> until the bar is full. The green ring shows the bucket is over the truck.'), touch: t('Keep tapping <b>SCOOP</b> until the bar is full. The green ring shows the bucket is over the truck.') },
+        progress: () => tr().load() / Math.max(1, Math.min(tr().capacity * 0.9, (plot() ? plot().spoilTarget - plot().spoil : 5))),
+        done: () => tr().load() >= Math.max(1, Math.min(tr().capacity * 0.9, (plot() ? plot().spoilTarget - plot().spoil : 5))) || g.active === tr() || st() !== 'dig',
+      },
+      {
+        id: 'lower', ph: 1, skipIf: assist, title: t('Lower the bucket'),
         kb: () => keys(I, 'KeyS') + plus + keys(I, 'ArrowUp'), pad: () => pad('LS') + plus + pad('RS'), touch: () => tStick('down', t('left')) + plus + tStick('up', t('right')),
         text: { kb: t('Hold <b>S</b> to lower the arm and <b>↑</b> to reach out, until the bucket bites into the <b>orange</b> area.'), pad: t('Left stick <b>down</b> lowers the arm, right stick <b>up</b> reaches out. Dig into the <b>orange</b> area.'), touch: t('Left stick <b>down</b> lowers the arm, right stick <b>up</b> reaches out. Dig into the <b>orange</b> area.') },
         target: pitTarget,
@@ -152,7 +169,7 @@ export class Tutorial {
         done: () => (g.active === ex() && ex().mode === 'dig' && ex()._before && ex()._before.want > 0.02) || ex().fill > 0.05 || tr().load() > 0.3,
       },
       {
-        id: 'scoop', ph: 1, title: t('Scoop it up'),
+        id: 'scoop', ph: 1, skipIf: assist, title: t('Scoop it up'),
         kb: () => keys(I, 'ArrowDown') + plus + keys(I, 'ArrowLeft'), pad: () => pad('RS'), touch: () => tStick('left', t('right stick')),
         text: { kb: t('Pull the bucket toward you with <b>↓</b> and curl it with <b>←</b> to fill it.'), pad: t('Right stick <b>down</b> pulls in, <b>left</b> curls the bucket to fill it.'), touch: t('Right stick <b>down</b> pulls in, <b>left</b> curls the bucket to fill it.') },
         target: pitTarget,
@@ -161,7 +178,7 @@ export class Tutorial {
         done: () => ex().fill >= ex().capacity * 0.55 || tr().load() > 0.3,
       },
       {
-        id: 'swing', ph: 1, title: t('Swing over the truck'),
+        id: 'swing', ph: 1, skipIf: assist, title: t('Swing over the truck'),
         kb: () => keys(I, 'KeyW') + plus + keys(I, 'ArrowUp') + plus + keys(I, 'KeyA', 'KeyD'), pad: () => pad('LS') + plus + pad('RS'), touch: () => tStick('up', t('left')) + plus + tStick('up', t('right')),
         text: { kb: t('Lift with <b>W</b>, reach out with <b>↑</b> and swing with <b>A</b> / <b>D</b> until the bucket is over the truck body.'), pad: t('Left stick <b>up</b> lifts, right stick <b>up</b> reaches out, left stick <b>sideways</b> swings. Get the bucket over the truck body.'), touch: t('Left stick <b>up</b> lifts, right stick <b>up</b> reaches out, left stick <b>sideways</b> swings. Get the bucket over the truck body.') },
         target: bedWorld,
@@ -174,7 +191,7 @@ export class Tutorial {
         },
       },
       {
-        id: 'dump', ph: 1, title: t('Dump it in the truck'),
+        id: 'dump', ph: 1, skipIf: assist, title: t('Dump it in the truck'),
         kb: () => keys(I, 'ArrowRight'), pad: () => pad('RS'), touch: () => tStick('right', t('right stick')),
         text: { kb: t('Open the bucket with <b>→</b> to drop the dirt into the body.'), pad: t('Right stick <b>right</b> opens the bucket.'), touch: t('Right stick <b>right</b> opens the bucket.') },
         target: bedWorld,
@@ -184,7 +201,7 @@ export class Tutorial {
         done: (m) => tr().load() > Math.max(0.3, (m.load || 0) + 0.25),
       },
       {
-        id: 'fill', ph: 1, title: t('Fill the truck'),
+        id: 'fill', ph: 1, skipIf: assist, title: t('Fill the truck'),
         kb: () => `<span class="tg-ic">${ICON.truck}</span>`, pad: () => `<span class="tg-ic">${ICON.truck}</span>`, touch: () => `<span class="tg-ic">${ICON.truck}</span>`,
         text: {
           kb: t('Dig, swing, dump — again, until the bar is full. One trip does the job.'),
@@ -445,6 +462,11 @@ export class Tutorial {
     let next = null;
     for (const s of this.steps) {
       if (this.done.has(s.id)) continue;
+      if (s.skipIf && s.skipIf()) {
+        this.done.add(s.id);
+        if (s === this.cur) this.cur = null;
+        continue;
+      }
       const m = s === this.cur ? this.mem : {};
       if (this.past(s)) {
         this.done.add(s.id);

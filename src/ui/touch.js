@@ -134,6 +134,7 @@ export class TouchControls {
     else if (a && a.type === 'crane') set(this.btn.mode, a.mode === 'work' ? 'stow' : 'setup', a.mode === 'work' ? tk('Stow') : tk('Set up'), true, a.mode !== 'work' && g.tutorial?.wants?.('mode'));
     else set(this.btn.mode, 'dig', tk('Mode'), false);
     if (a && a.type === 'crane' && a.mode === 'work') set(this.btn.action, 'hook', a.load ? tk('Release') : tk('Hook'), true, g.tutorial?.wants?.('action'));
+    else if (a && a.type === 'excavator' && a.mode === 'dig' && a.controlScheme === 'assist') set(this.btn.action, 'dig', tk('Scoop'), true, !a.assist?.active && (g.tutorial?.wants?.('action') || a.fill < 0.05));
     else if (a) set(this.btn.action, 'brake', tk('Brake'));
     else set(this.btn.action, 'jump', tk('Jump'));
     set(this.btn.camera, 'camera', tk('Camera'), !!a);

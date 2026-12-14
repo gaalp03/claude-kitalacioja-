@@ -7,6 +7,7 @@ import { box, rbox, cyl, cylX, cylZ, mesh, profileX, Ram, bake, keep } from '../
 import { decalTexture } from '../world/textures.js';
 import { clamp, damp, approach } from '../core/util.js';
 import { MAT } from '../world/terrain.js';
+import { DigAssist } from './dig-assist.js';
 
 const L1 = 5.2; // boom pivot -> stick pivot
 const L2 = 2.7; // stick pivot -> bucket pivot
@@ -358,6 +359,16 @@ export class Excavator extends Vehicle {
         armInput = { up: mv.y, reach: tl.y, curl: tl.x, swing: -mv.x };
       }
     }
+    // auto-assist: DIG runs a whole scoop-swing-dump cycle; touching a stick takes over
+    if (!this.assist) this.assist = new DigAssist(this);
+    if (this.mode !== 'dig' || !input) this.assist.cancel();
+    else {
+      const manual = Math.abs(armInput.up) + Math.abs(armInput.reach) + Math.abs(armInput.curl) + Math.abs(armInput.swing) > 0.25;
+      if (input.consume('action') && this.controlScheme === 'assist' && !manual) this.assist.start();
+      if (manual) this.assist.cancel();
+      else if (this.assist.active) armInput = this.assist.step(dt);
+    }
+    this.assist.update(dt, this.mode === 'dig' ? armInput : null);
     this.driveTracked(dt, fwd, turn, 1.7, 0.55);
     // track animation
     this.trackOffL += (this.trackL || 0) * dt;
@@ -370,7 +381,7 @@ export class Excavator extends Vehicle {
     vel.swing = approach(vel.swing, armInput.swing * 0.62, 1.4 * dt);
     this.swing += vel.swing * dt;
     let demand = Math.abs(vel.swing) * 1.2;
-    if (this.controlScheme === 'simple' && this.mode === 'dig') {
+    if (this.controlScheme !== 'pro' && this.mode === 'dig') {
       vel.y = approach(vel.y, armInput.up * 1.7 * slow, acc * 1.6);
       vel.r = approach(vel.r, armInput.reach * 1.9 * slow, acc * 1.6);
       vel.phi = approach(vel.phi, armInput.curl * 1.9 * slow, acc * 2.5);

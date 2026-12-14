@@ -33,7 +33,7 @@ import { TouchControls } from '../ui/touch.js';
 import * as L from '../world/layout.js';
 import { t, tk, setLang, pickLang } from '../core/i18n.js';
 
-const DEFAULT_SETTINGS = { master: 0.85, sfx: 1, music: 0.45, quality: 'high', scheme: 'simple', hints: true, follow: true, lang: 'auto' };
+const DEFAULT_SETTINGS = { master: 0.85, sfx: 1, music: 0.45, quality: 'high', scheme: 'assist', hints: true, follow: true, lang: 'auto' };
 
 function bootProgress(p, msg) {
   const f = document.getElementById('boot-fill');
@@ -180,7 +180,7 @@ export class Game {
     this.touchUi = new TouchControls(this);
     this.touchUi.show(this.touch);
     this.applyQuality(this.settings.quality);
-    this.excavator.controlScheme = this.settings.scheme === 'pro' ? 'pro' : 'simple';
+    this.excavator.controlScheme = ['pro', 'assist'].includes(this.settings.scheme) ? this.settings.scheme : 'simple';
     this.crane.controlScheme = this.settings.scheme === 'pro' ? 'pro' : 'simple';
     this.bindGlobalEvents();
     this.onResize();
@@ -202,7 +202,13 @@ export class Game {
     if (boot) boot.classList.add('hide');
     this.sdk.loadingStop();
     this.sdk.gameplayStart();
-    if (!data) this.hud.banner('Hardhat Valley', t('Your first job: the {name}. Hop in the excavator!', { name: t(this.jobs.plot.def.name) }), 5);
+    // a brand-new player starts in the excavator's seat, arm ready over the pit
+    if (!data) {
+      this.enterVehicle(this.excavator);
+      this.excavator.setMode('dig');
+      this.rig.snap && this.rig.snap();
+    }
+    if (!data) this.hud.banner('Hardhat Valley', t('Your first job: the {name}. Time to dig!', { name: t(this.jobs.plot.def.name) }), 5);
     else if (this.jobs.cycle && this.jobs.plots.every((p) => p.state !== 'done') && this.jobs.current === 0) this.hud.banner(t('A new valley'), t('Contracts pay {p}% now. Your machines and upgrades came along.', { p: Math.round(this.jobs.payMultiplier() * 100) }), 5);
     else this.hud.banner(this.sdk.username() ? t('Welcome back, {name}', { name: this.sdk.username() }) : t('Welcome back'), this.jobs.objectives().title, 3.5);
     // returning players: streak bonus and the rent that came in while they were away
@@ -256,7 +262,7 @@ export class Game {
     }
     if (key === 'quality') this.applyQuality(value);
     if (key === 'scheme') {
-      this.excavator.controlScheme = value === 'pro' ? 'pro' : 'simple';
+      this.excavator.controlScheme = ['pro', 'assist'].includes(value) ? value : 'simple';
       this.crane.controlScheme = value === 'pro' ? 'pro' : 'simple';
     }
     this.save.saveSettings(this.settings);

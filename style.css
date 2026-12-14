@@ -489,3 +489,44 @@ body.is-touch .waypoint .wp-label { font-size: 15px; }
 .lang-sel option { background: #22262c; color: #fff; }
 body.hud-tight #keys .cxs { display: none; }
 body.hud-tight #keys .ct span { display: none; }
+/* small screens: at most two panels (set by the HUD) */
+body.np-contract .hud-tl .contract, body.np-contract .hud-tl .rent-line { display: none; }
+body.np-machine #machine { display: none; }
+body.np-keys #keys { display: none; }
+/* credits */
+.cred { max-height: 52vh; overflow-y: auto; font-size: 15px; line-height: 1.35; padding-right: 6px; }
+.cred h3 { margin: 12px 0 4px; font-size: 18px; color: var(--acc, #ffc21a); }
+.cred p { margin: 4px 0 8px; color: #d3d9e0; }
+.cred-row { display: flex; flex-direction: column; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.07); }
+.cred-row b { font-size: 16px; } .cred-row span { color: #b9c2cc; font-size: 14px; }
+/* ---------- phone, portrait: separate top / bottom zones that never overlap ---------- */
+body.portrait .hud-tl { left: 8px; top: max(8px, env(safe-area-inset-top)); width: calc(100vw - 16px); transform: none; }
+body.portrait .money { font-size: 19px; padding: 2px 12px 2px 4px; }
+body.portrait .money .coin { width: 22px; height: 22px; }
+body.portrait .rent-line { display: none; }
+body.portrait .contract { margin-top: 8px; padding: 6px 10px 7px; max-width: calc(100vw - 16px); box-sizing: border-box; }
+body.portrait .contract .c-sub, body.portrait .contract .c-pay, body.portrait .contract .c-item:not(:first-child) { display: none; }
+body.portrait .contract .c-title { font-size: 15px; }
+body.portrait .hud-tr { right: 8px; top: max(8px, env(safe-area-inset-top)); }
+body.portrait #minimap { display: none; }
+body.portrait .tr-buttons { transform: none; gap: 5px; }
+body.portrait .ibtn { width: 34px; height: 34px; border-radius: 10px; }
+body.portrait .ibtn svg { width: 18px; height: 18px; }
+body.portrait .tut { top: calc(max(8px, env(safe-area-inset-top)) + 46px); width: calc(100vw - 16px); max-width: none; }
+body.portrait .tut-g { min-width: 70px; }
+body.portrait .hud-br, body.portrait.is-touch .hud-br { top: 136px; right: 8px; bottom: auto; }
+body.portrait .banner { top: 34%; }
+body.portrait .banner .b-text { max-width: 86vw; }
+body.portrait .prompt { bottom: 290px; }
+body.portrait .fleet { bottom: max(4px, env(safe-area-inset-bottom)); transform: translateX(-50%) scale(.74); }
+body.portrait .stick, body.portrait .stick.left, body.portrait .stick.right { width: 124px; height: 124px; bottom: 76px !important; }
+body.portrait .stick.left { left: 12px; } body.portrait .stick.right { right: 12px; }
+body.portrait .stick .nub { width: 54px; height: 54px; margin: -27px 0 0 -27px; }
+body.portrait .stick .lbl { top: -22px; bottom: auto; }
+body.portrait .touch .tbtn { width: 54px !important; height: 54px !important; bottom: 228px !important; left: auto !important; right: auto !important; }
+body.portrait .touch .tbtn[data-btn="camera"] { left: 14px !important; }
+body.portrait .touch .tbtn[data-btn="interact"] { left: 80px !important; }
+body.portrait .touch .tbtn[data-btn="action"] { right: 80px !important; }
+body.portrait .touch .tbtn[data-btn="mode"] { right: 14px !important; }
+body.portrait .touch .tbtn[data-aux="-1"] { left: calc(50% - 57px) !important; bottom: 108px !important; }
+body.portrait .touch .tbtn[data-aux="1"] { left: calc(50% + 3px) !important; bottom: 108px !important; }
