@@ -14,10 +14,17 @@ export class Sdk {
     this.user = null;
   }
 
+  dispose() {
+    this._stopGameplayNow();
+    this.settingsListeners.length = 0;
+    try { this.sdk?.game.removeSettingsChangeListener?.(this.settingsHandler); } catch (_) { /* unavailable */ }
+  }
+
   async init(timeoutMs = 2500) {
     const cg = window.CrazyGames && window.CrazyGames.SDK;
     if (!cg) return this;
-    const timeout = new Promise((res) => setTimeout(() => res('timeout'), timeoutMs));
+    let timer;
+    const timeout = new Promise((res) => timer = setTimeout(() => res('timeout'), timeoutMs));
     try {
       const r = await Promise.race([cg.init().then(() => 'ok'), timeout]);
       this.env = cg.environment || 'uninitialized';
@@ -32,12 +39,13 @@ export class Sdk {
         // signed-in player (null for guests); never holds up the boot
         try { cg.user.getUser().then((u) => { this.user = u || null; }).catch(() => {}); } catch (_) { /* ignore */ }
         try {
-          cg.game.addSettingsChangeListener((s) => this.settingsListeners.forEach((f) => f(s)));
+          this.settingsHandler = (s) => this.settingsListeners.forEach((f) => f(s));
+          cg.game.addSettingsChangeListener(this.settingsHandler);
         } catch (_) { /* ignore */ }
       }
     } catch (e) {
       console.warn('CrazyGames SDK init failed', e);
-    }
+    } finally { clearTimeout(timer); }
     return this;
   }
 

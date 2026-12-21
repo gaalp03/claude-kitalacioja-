@@ -1,3 +1,4 @@
+import { listen, later } from '../core/session.js';
 // Training: a guided first job, one small verified action at a time. Each step has a big live
 // illustration of the controls (keycaps / gamepad / touch), an arrow in the world pointing at
 // the target, a progress bar where it makes sense, and a check mark when it is done.
@@ -335,13 +336,13 @@ export class Tutorial {
       <div class="tut-ok">${ICON.check}</div>`;
     document.getElementById('ui').appendChild(el);
     const skip = el.querySelector('.tut-skip');
-    skip.addEventListener('pointerdown', (e) => {
+    listen(skip, 'pointerdown', (e) => {
       e.stopPropagation();
       if (!skip.classList.contains('sure')) {
         skip.classList.add('sure');
         skip.textContent = t('Skip training?');
         clearTimeout(this._skipT);
-        this._skipT = setTimeout(() => { skip.classList.remove('sure'); skip.textContent = t('Skip'); }, 3000);
+        this._skipT = later(() => { skip.classList.remove('sure'); skip.textContent = t('Skip'); }, 3000);
         return;
       }
       this.off = true;

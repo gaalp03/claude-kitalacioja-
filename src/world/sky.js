@@ -116,7 +116,12 @@ export class Sky {
     groundDisc.position.y = -6;
     envScene.add(groundDisc);
     const pmrem = new THREE.PMREMGenerator(renderer);
-    this.envMap = pmrem.fromScene(envScene, 0.04).texture;
+    this.envTarget = pmrem.fromScene(envScene, 0.04);
+    this.envMap = this.envTarget.texture;
+    for (const mesh of envScene.children) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
     pmrem.dispose();
     scene.environment = this.envMap;
     if ('environmentIntensity' in scene) scene.environmentIntensity = 0.6;

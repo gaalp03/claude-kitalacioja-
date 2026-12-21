@@ -266,6 +266,7 @@ export class Post {
       uSunColor: { value: s.sunColor }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uFogDensity: { value: s.fogDensity },
       uFogFalloff: { value: s.fogFalloff }, uFogStart: { value: s.fogStart }, uRes: { value: new THREE.Vector2() }, uDebug: { value: 0 },
     });
+    this.passes = [this.aoMat, this.blurMat, this.preMat, this.downMat, this.upMat, this.compMat];
     this.targets = null;
   }
 
@@ -275,7 +276,7 @@ export class Post {
     this.aoEnabled = q === 'high';
     // Free the targets when the sample count changes or the pass turns off (low keeps no
     // full-screen buffers around); the next setSize / render allocates them once.
-    if (msaa !== this.msaa || !this.enabled) this.dispose();
+    if (msaa !== this.msaa || !this.enabled) this.releaseTargets();
     this.msaa = msaa;
   }
 
@@ -286,11 +287,11 @@ export class Post {
     this.w = w;
     this.h = h;
     if (this.enabled) this.alloc(w, h);
-    else this.dispose();
+    else this.releaseTargets();
   }
 
   alloc(w, h) {
-    this.dispose();
+    this.releaseTargets();
     const scene = new THREE.WebGLRenderTarget(w, h, {
       type: THREE.HalfFloatType,
       samples: this.msaa,
@@ -313,11 +314,23 @@ export class Post {
   }
 
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.releaseTargets();
+    this.quad.geometry.dispose();
+    for (const mat of this.passes) mat.dispose();
+  }
+
+  releaseTargets() {
     const t = this.targets;
     if (!t) return;
     for (const k of ['scene', 'ao', 'ao2', 'pre', 'upPre']) t[k].dispose();
     for (const r of [...t.down, ...t.up]) r.dispose();
-    if (t.scene.depthTexture) t.scene.depthTexture.dispose();
+    for (const mat of this.passes) {
+      for (const uniform of Object.values(mat.uniforms)) {
+        if (uniform.value?.isTexture) uniform.value = null;
+      }
+    }
     this.targets = null;
   }
 

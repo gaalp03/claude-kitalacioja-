@@ -1,3 +1,4 @@
+import { listen, later } from '../core/session.js';
 // Modal screens: pause, settings, controls, upgrades shop and the "house handed over" results.
 import { formatMoney } from '../core/util.js';
 import { ICON } from './glyphs.js';
@@ -60,8 +61,8 @@ export class Menus {
     this.dismissButton = wrap.querySelector('.modal-close');
     this.dismissButton.onclick = () => this.dismiss();
     this.open = null;
-    wrap.addEventListener('pointerdown', (e) => e.stopPropagation());
-    wrap.addEventListener('click', (e) => {
+    listen(wrap, 'pointerdown', (e) => e.stopPropagation());
+    listen(wrap, 'click', (e) => {
       if (e.target === wrap && this.open !== 'result') this.dismiss();
     });
   }
@@ -165,7 +166,7 @@ export class Menus {
         g.setSetting('lang', ls.value);
         g.save?.write?.();
         // texts are set up once per page load: restart in the new language (progress is saved)
-        setTimeout(() => location.reload(), 120);
+        later(() => location.reload(), 120);
       };
     }
     this.bind('#m-back', () => this.close());

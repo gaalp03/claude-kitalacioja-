@@ -1,3 +1,4 @@
+import { listen, later } from './session.js';
 // Unified input: keyboard (physical key codes, so WASD stays WASD on AZERTY), mouse,
 // gamepad and on-screen touch controls all feed the same axes and buttons.
 //
@@ -63,11 +64,11 @@ export class Input {
 
   _bind() {
     // a clicked button keeps keyboard focus, and Space / Enter would click it again later
-    document.addEventListener('click', (e) => {
+    listen(document, 'click', (e) => {
       const b = e.target && e.target.closest && e.target.closest('button');
-      if (b) setTimeout(() => b.blur(), 0);
+      if (b) later(() => b.blur(), 0);
     }, true);
-    window.addEventListener('keydown', (e) => {
+    listen(window, 'keydown', (e) => {
       if (!this.enabled && KEY_BUTTONS[e.code] !== 'pause') return;
       if (PREVENT.has(e.code)) e.preventDefault();
       if (e.repeat) return;
@@ -80,11 +81,11 @@ export class Input {
       }
       this.keys.add(e.code);
     }, true);
-    window.addEventListener('keyup', (e) => {
+    listen(window, 'keyup', (e) => {
       this.keys.delete(e.code);
     });
-    window.addEventListener('blur', () => this.reset());
-    document.addEventListener('visibilitychange', () => this.reset());
+    listen(window, 'blur', () => this.reset());
+    listen(document, 'visibilitychange', () => this.reset());
     // Mouse drag on the canvas orbits the camera.
     const dom = this.dom;
     let lx = 0, ly = 0, dragId = null;
@@ -95,7 +96,7 @@ export class Input {
       if (id !== null && dom.hasPointerCapture(id)) dom.releasePointerCapture(id);
     };
     this.resetHandlers.push(stopDrag);
-    dom.addEventListener('pointerdown', (e) => {
+    listen(dom, 'pointerdown', (e) => {
       if (!this.enabled || e.pointerType === 'touch' || dragId !== null) return;
       try { dom.setPointerCapture(e.pointerId); } catch { return; }
       dragId = e.pointerId;
@@ -104,7 +105,7 @@ export class Input {
       this.mouse.dragging = true;
       this.lastDevice = 'keyboard';
     });
-    dom.addEventListener('pointermove', (e) => {
+    listen(dom, 'pointermove', (e) => {
       if (e.pointerId !== dragId) return;
       this.mouse.dx += e.clientX - lx;
       this.mouse.dy += e.clientY - ly;
@@ -115,17 +116,17 @@ export class Input {
     const up = (e) => {
       if (e.pointerId === dragId) stopDrag();
     };
-    dom.addEventListener('pointerup', up);
-    dom.addEventListener('pointercancel', up);
-    dom.addEventListener('lostpointercapture', up);
-    window.addEventListener('wheel', (e) => {
+    listen(dom, 'pointerup', up);
+    listen(dom, 'pointercancel', up);
+    listen(dom, 'lostpointercapture', up);
+    listen(window, 'wheel', (e) => {
       // menus scroll normally (and the camera stays put behind them)
       if (e.target && e.target.closest && e.target.closest('.modal, .modal-wrap')) return;
       e.preventDefault();
       this.mouse.wheel += Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 60 + 0.5);
       this.mouse.lastWheel = performance.now();
     }, { passive: false });
-    dom.addEventListener('contextmenu', (e) => e.preventDefault());
+    listen(dom, 'contextmenu', (e) => e.preventDefault());
   }
 
   // Touch UI calls these.

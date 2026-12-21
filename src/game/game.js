@@ -1,3 +1,5 @@
+import { listen, later, endSession } from '../core/session.js';
+import { disposeTree } from '../world/dispose.js';
 // The game: owns the renderer, the world, the machines, the jobs and the main loop.
 import * as THREE from 'three';
 import { Input } from '../core/input.js';
@@ -202,10 +204,11 @@ export class Game {
     try {
       if (this.renderer.compileAsync) {
         this.camera.layers.enable(1);
-        await Promise.race([this.renderer.compileAsync(this.scene, this.camera), new Promise((r) => setTimeout(r, 6000))]);
+        await Promise.race([this.renderer.compileAsync(this.scene, this.camera), new Promise((r) => later(r, 6000))]);
         this.camera.layers.disable(1);
       }
     } catch (_) { /* fall back to compiling on first use */ }
+    if (this.disposed) return;
     this.renderer.render(this.scene, this.camera);
     this.last = performance.now();
     this.renderer.setAnimationLoop((t) => this.frame(t));
@@ -224,15 +227,15 @@ export class Game {
     else if (this.jobs.cycle && this.jobs.plots.every((p) => p.state !== 'done') && this.jobs.current === 0) this.hud.banner(t('A new valley'), t('Contracts pay {p}% now. Your machines and upgrades came along.', { p: Math.round(this.jobs.payMultiplier() * 100) }), 5);
     else this.hud.banner(this.sdk.username() ? t('Welcome back, {name}', { name: this.sdk.username() }) : t('Welcome back'), this.jobs.objectives().title, 3.5);
     // returning players: streak bonus and the rent that came in while they were away
-    if (this.meta.wantsWelcome()) setTimeout(() => { if (!this.menus.open) this.menus.openDaily(true); }, 1200);
+    if (this.meta.wantsWelcome()) later(() => { if (!this.menus.open) this.menus.openDaily(true); }, 1200);
   }
 
   bindGlobalEvents() {
-    window.addEventListener('resize', () => this.onResize());
+    listen(window, 'resize', () => this.onResize());
     const unlock = () => this.audio.unlock();
-    window.addEventListener('pointerdown', unlock);
-    window.addEventListener('keydown', unlock);
-    document.addEventListener('touchend', unlock);
+    listen(window, 'pointerdown', unlock);
+    listen(window, 'keydown', unlock);
+    listen(document, 'touchend', unlock);
     const updateFocus = () => {
       const inactive = document.hidden || this.blurred;
       if (!!inactive === !!this.inactive) return;
@@ -243,14 +246,17 @@ export class Game {
       } else if (!this.adPaused) this.audio.resume();
       this.updatePause();
     };
-    window.addEventListener('blur', () => { this.blurred = true; updateFocus(); });
-    window.addEventListener('focus', () => { this.blurred = false; updateFocus(); });
-    document.addEventListener('visibilitychange', () => {
+    listen(window, 'blur', () => { this.blurred = true; updateFocus(); });
+    listen(window, 'focus', () => { this.blurred = false; updateFocus(); });
+    listen(document, 'visibilitychange', () => {
       updateFocus();
       if (document.hidden) this.save.write();
     });
     if (document.hidden) updateFocus();
-    window.addEventListener('pagehide', () => this.save.write());
+    listen(window, 'pagehide', (event) => {
+      try { this.save.write(); }
+      finally { if (!event.persisted) this.dispose(); }
+    });
   }
 
   // device pixels, capped by a pixel budget so big Retina / 4K screens stay smooth
@@ -426,7 +432,7 @@ export class Game {
     if (this.active === v || this.switching) return;
     this.switching = true;
     this.hud.fade(true);
-    setTimeout(() => {
+    later(() => {
       if (this.active) this.exitVehicle(true);
       const d = v.doorWorld();
       this.player.setPosition(d.x, d.z, v.heading);
@@ -472,10 +478,10 @@ export class Game {
   onPlotComplete(plot, pay) {
     this.sdk.happytime();
     this.audio.play('fanfare');
-    setTimeout(() => this.audio.play('confetti'), 250);
+    later(() => this.audio.play('confetti'), 250);
     this.confetti(plot);
     this.hud.banner(t('Handed over!'), t('{name} is finished.', { name: t(plot.def.name) }), 3);
-    setTimeout(() => {
+    later(() => {
       if (this.active && Math.abs(this.active.speed) > 1) this.active.speed = 0;
       this.menus.openResult(plot, pay);
     }, 2200);
@@ -542,6 +548,22 @@ export class Game {
     this.input?.setPaused(this.paused);
     if (this.paused) this.sdk.gameplayStop();
     else this.sdk.gameplayStart();
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.renderer.setAnimationLoop(null);
+    endSession();
+    this.sdk.dispose();
+    this.audio.dispose();
+    this.post.dispose();
+    // Terrain and grass inject these textures through onBeforeCompile.
+    disposeTree(this.scene, { extraTextures: [...Object.values(this.world.tex), this.grass.tex] });
+    this.scene.environment = null;
+    this.sky.envTarget.dispose();
+    this.scene.clear();
+    this.renderer.dispose();
   }
 
   // All plots built: start a fresh valley, keeping money, upgrades and paint, with better pay.

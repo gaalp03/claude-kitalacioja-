@@ -1,3 +1,4 @@
+import { disposeTree } from '../world/dispose.js';
 // One building plot: the pit to dig, the slab to pour, the prefab elements to lift, the finished house.
 import * as THREE from 'three';
 import { DESIGNS, WALL_H, FLOOR_T } from './designs.js';
@@ -116,11 +117,11 @@ export class Plot {
         g.add(b);
       }
     }
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0xff4fa0 });
+    this.lineMat = new THREE.MeshBasicMaterial({ color: 0xff4fa0 });
     const y = this.lotLevel + 0.86;
     const seg = (x0, z0, x1, z1) => {
       const len = Math.hypot(x1 - x0, z1 - z0);
-      const l = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, len), lineMat);
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, len), this.lineMat);
       l.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
       l.rotation.y = Math.atan2(x1 - x0, z1 - z0);
       g.add(l);
@@ -138,7 +139,11 @@ export class Plot {
   startPour() {
     this.state = 'pour';
     this.setOverlay(false);
-    if (this.strings) { this.group.remove(this.strings); this.strings = null; }
+    if (this.strings) {
+      disposeTree(this.strings, { geometryOnly: true });
+      this.lineMat.dispose();
+      this.lineMat = this.strings = null;
+    }
     const T = this.game.world.terrain;
     const floorY = this.lotLevel - this.pitDepth;
     // the crew grades the pit floor flat and dumps the leftover in the corner
@@ -219,7 +224,7 @@ export class Plot {
 
   finishSlab() {
     const M = mats();
-    if (this.formwork) { this.group.remove(this.formwork); this.formwork = null; }
+    if (this.formwork) { disposeTree(this.formwork, { geometryOnly: true }); this.formwork = null; }
     if (this.concrete) this.concrete.material = M.concrete;
     // the slab becomes solid ground
     const T = this.game.world.terrain;
@@ -248,7 +253,7 @@ export class Plot {
     const n = ph.elements.length;
     const rng = makeRng(this.index * 31 + phaseIndex);
     const M = mats();
-    if (this.laydown) this.group.remove(this.laydown);
+    if (this.laydown) disposeTree(this.laydown, { geometryOnly: true });
     const lay = new THREE.Group();
     this.group.add(lay);
     this.laydown = lay;
@@ -387,7 +392,7 @@ export class Plot {
     this.state = 'finish';
     this.finishTimer = 0;
     this.finishSteps = 0;
-    if (this.laydown) { this.group.remove(this.laydown); this.laydown = null; }
+    if (this.laydown) { disposeTree(this.laydown, { geometryOnly: true }); this.laydown = null; }
   }
 
   updateFinish(dt) {

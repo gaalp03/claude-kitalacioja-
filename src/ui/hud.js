@@ -1,3 +1,4 @@
+import { listen, later } from '../core/session.js';
 // On-screen interface: contract card, money, machine panel, key hints, prompts, minimap, waypoint.
 import * as THREE from 'three';
 import { formatMoney, clamp } from '../core/util.js';
@@ -63,7 +64,7 @@ export class Hud {
     this.itemsEl = this.el('c-items');
     this.payEl = this.el('c-pay');
     // the rescue button lives in the prompt
-    this.el('prompt').addEventListener('pointerdown', (e) => {
+    listen(this.el('prompt'), 'pointerdown', (e) => {
       if (e.target.closest && e.target.closest('#rescue')) {
         e.stopPropagation();
         game.recoverVehicle();
@@ -105,7 +106,7 @@ export class Hud {
       syncMute();
     };
     syncMute();
-    for (const b of root.querySelectorAll('button')) b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    for (const b of root.querySelectorAll('button')) listen(b, 'pointerdown', (e) => e.stopPropagation());
     this.drawMapBase();
   }
 
@@ -117,7 +118,7 @@ export class Hud {
       b.className = 'fleet-btn';
       b.innerHTML = `<span class="fk">${i + 1}</span>${ICONS[v.type] || ''}<span class="fn">${t(NAMES[v.type] || v.name)}</span>`;
       b.onclick = () => g.callMachine(v);
-      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+      listen(b, 'pointerdown', (e) => e.stopPropagation());
       this.fleetEl.appendChild(b);
       v._fleetBtn = b;
     });
@@ -223,8 +224,8 @@ export class Hud {
     el.innerHTML = `<div class="mp-ic">${ICON[a.icon] || ICON.star}</div><div class="mp-tx"><span>${t('Medal unlocked')}</span><b>${a.title}</b><em>${a.desc}</em></div><div class="mp-r">+${formatMoney(amount)}</div>`;
     this.root.appendChild(el);
     requestAnimationFrame(() => el.classList.add('in'));
-    setTimeout(() => el.classList.remove('in'), 3600);
-    setTimeout(() => el.remove(), 4200);
+    later(() => el.classList.remove('in'), 3600);
+    later(() => el.remove(), 4200);
   }
 
   bumpMoney() {
@@ -240,8 +241,8 @@ export class Hud {
     d.className = 'toast ' + type;
     d.innerHTML = `<b>${text}</b>${sub ? `<span>${sub}</span>` : ''}`;
     this.toastsEl.appendChild(d);
-    setTimeout(() => d.classList.add('out'), 2300);
-    setTimeout(() => d.remove(), 2900);
+    later(() => d.classList.add('out'), 2300);
+    later(() => d.remove(), 2900);
     while (this.toastsEl.children.length > 4) this.toastsEl.firstChild.remove();
   }
 

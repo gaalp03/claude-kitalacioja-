@@ -1,3 +1,4 @@
+import { later } from '../core/session.js';
 // Reasons to come back tomorrow: a daily login streak, rent from every house your company has
 // built (it keeps coming in while you are away, up to a cap), three fresh daily jobs, and a
 // builder rank that grows with everything you earn. All of it is saved with the game.
@@ -179,7 +180,7 @@ export class Meta {
     if (!this.jobs.all && this.jobs.list.every((j) => j.done)) {
       this.jobs.all = true;
       changed = true;
-      setTimeout(() => {
+      later(() => {
         this.give(this.allBonus(), t('All three daily jobs done!'));
         this.game.audio?.play('cashBig', { volume: 0.8 });
       }, 900);
@@ -254,7 +255,7 @@ export class Meta {
       this.game.hud?.banner(t('Level {n}!', { n: r.level }), t('You are now a {rank}. Bonus: {v}', { rank: t(r.name), v: formatMoney(bonus) }), 3.5);
       this.game.audio?.play('fanfare', { volume: 0.6 });
       this.game.sdk?.happytime();
-      setTimeout(() => this.give(bonus, t('Level {n} bonus', { n: r.level })), 600);
+      later(() => this.give(bonus, t('Level {n} bonus', { n: r.level })), 600);
       this.game.hud?.refreshMeta?.();
       this.game.save?.mark(true);
     }
@@ -284,7 +285,7 @@ export class Meta {
       const amount = Math.round(a.reward * this.mult);
       this.game.hud?.medal?.({ ...a, title: t(a.title), desc: t(a.desc) }, amount);
       this.game.audio?.play('perfect', { volume: 0.7 });
-      setTimeout(() => this.give(amount, t('Medal: {name}', { name: t(a.title) })), 500);
+      later(() => this.give(amount, t('Medal: {name}', { name: t(a.title) })), 500);
       this.game.save?.mark(true);
       break; // one at a time
     }

@@ -1,3 +1,4 @@
+import { listen } from '../core/session.js';
 // On-screen controls for phones and tablets: two sticks plus context buttons with icons.
 // Everything feeds the same Input axes/buttons as the keyboard.
 import { ICON } from './glyphs.js';
@@ -40,7 +41,7 @@ export class TouchControls {
       const reset = () => ids.forEach(id => release(id, true));
       releases.set(el, reset);
       input.resetHandlers.push(reset);
-      el.addEventListener('pointerdown', (e) => {
+      listen(el, 'pointerdown', (e) => {
         if (!input.enabled || (canvas && e.pointerType !== 'touch')) return;
         e.preventDefault();
         e.stopPropagation();
@@ -51,7 +52,7 @@ export class TouchControls {
         game.audio?.unlock();
       });
       const lift = (e) => release(e.pointerId, e.type !== 'pointerup');
-      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, lift);
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(el, type, lift);
     };
     this.display = (el, value) => {
       if (el.style.display === value) return;
@@ -88,7 +89,7 @@ export class TouchControls {
         st.classList.remove('on');
         input.setTouchAxis(axis, 0, 0);
       });
-      st.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
+      listen(st, 'pointermove', (e) => { if (e.pointerId === id) move(e); });
     }
     for (const [name, b] of Object.entries(this.btn)) {
       bind(b, () => {
@@ -120,7 +121,7 @@ export class TouchControls {
       pts.delete(id);
       lastPinch = 0;
     }, true);
-    canvas.addEventListener('pointermove', (e) => {
+    listen(canvas, 'pointermove', (e) => {
       if (e.pointerType !== 'touch' || !pts.has(e.pointerId)) return;
       const p = pts.get(e.pointerId);
       if (pts.size === 1) input.touchLook((e.clientX - p.x) * 1.3, (e.clientY - p.y) * 1.3);

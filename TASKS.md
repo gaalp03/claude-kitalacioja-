@@ -24,7 +24,7 @@ After every change, verify with `npm run build && npm test && npm run i18n` and 
 ## P3 — 60 FPS Performance, Memory & Asset Footprint
 
 - [x] Profile and optimize hot per-frame loops (`src/game/game.js`, `src/world/grass.js`, `src/game/dirt.js`, `src/core/post.js`, `src/ui/hud.js`): eliminate unnecessary per-frame heap allocations (`new THREE.Vector3/Color/Matrix4`, per-frame `innerHTML` DOM rebuilds when values haven't changed, redundant shadow/terrain mesh updates), and verify the FPS watchdog smoothly steps down quality on slow GPUs without visual glitches.
-- [ ] Audit WebGL resource cleanup and memory leaks on `newValley()` / reset / resize (`src/game/game.js`, `src/core/post.js`, `src/world/`): ensure render targets, geometries, materials, textures, event listeners, and `setTimeout`/`setInterval` timers are properly disposed/cleared so long sessions and valley resets never leak GPU or JS memory.
+- [x] Audit WebGL resource cleanup and memory leaks on `newValley()` / reset / resize (`src/game/game.js`, `src/core/post.js`, `src/world/`): ensure render targets, geometries, materials, textures, event listeners, and `setTimeout`/`setInterval` timers are properly disposed/cleared so long sessions and valley resets never leak GPU or JS memory.
 - [ ] Audit `tools/build.mjs`, `tools/release.mjs`, and `.gitignore`: ensure `release/` is gitignored, check asset sizes in `assets/audio/` (the WAV loops are ~1.3 MB total — verify whether any unused assets exist in `assets/` and document/keep the zip well under CrazyGames size limits).
 
 ## P4 — Automated Quality Gate & Final Verification

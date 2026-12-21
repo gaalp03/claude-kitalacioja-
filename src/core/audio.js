@@ -1,3 +1,4 @@
+import { listen, later } from './session.js';
 // Web Audio mixer: buses, positional one-shots, per-machine sound (engine RPM layers, hydraulics,
 // tracks, dirt, concrete, reverse beeper), ambience and a streamed music playlist.
 import * as THREE from 'three';
@@ -208,7 +209,7 @@ export class AudioSystem {
       o.stop(s + n.d + 0.02);
       end = Math.max(end, s + n.d + 0.03);
     }
-    setTimeout(() => { try { out.disconnect(); lp.disconnect(); } catch (_) { /* gone */ } }, (end - c.currentTime) * 1000 + 50);
+    later(() => { try { out.disconnect(); lp.disconnect(); } catch (_) { /* gone */ } }, (end - c.currentTime) * 1000 + 50);
     return null;
   }
 
@@ -389,10 +390,10 @@ export class AudioSystem {
       const el = new Audio();
       el.preload = 'auto';
       el.crossOrigin = 'anonymous';
-      el.addEventListener('ended', () => {
+      listen(el, 'ended', () => {
         this.musicIndex = (this.musicIndex + 1) % MUSIC.length;
         // a short breather between tracks
-        setTimeout(() => this.playTrack(), 12000);
+        later(() => this.playTrack(), 12000);
       });
       this.musicEl = el;
       try {
@@ -403,6 +404,13 @@ export class AudioSystem {
       }
     }
     this.playTrack();
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.musicEl?.pause();
+    for (const url of Object.values(this.musicBlobs || {})) URL.revokeObjectURL(url);
+    this.ctx?.close().catch(() => {});
   }
 
   playTrack() {
@@ -419,6 +427,7 @@ export class AudioSystem {
     fetch(BASE + name + '.mp3')
       .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(name))))
       .then((b) => {
+        if (this.disposed || this.musicBlobs[name]) return;
         const url = URL.createObjectURL(b);
         this.musicBlobs[name] = url;
         if (!this.muted && this.settings.music > 0) start(url);

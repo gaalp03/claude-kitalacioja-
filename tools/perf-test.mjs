@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Game } from '../src/game/game.js';
+import { disposeTree } from '../src/world/dispose.js';
 import { Post } from '../src/core/post.js';
 import { GrassField } from '../src/world/grass.js';
 import { DirtSystem } from '../src/game/dirt.js';
@@ -21,7 +22,15 @@ import { Terrain, MAT } from '../src/world/terrain.js';
   assert.equal(first.scene.samples, 4);
   post.setSize(64, 32);
   assert.equal(post.targets, first, 'an unchanged size keeps the targets');
+  let released = 0;
+  for (const target of [first.scene, first.ao, first.ao2, first.pre, first.upPre, ...first.down, ...first.up]) {
+    target.addEventListener('dispose', () => released++);
+  }
+  post.compMat.uniforms.tScene.value = first.scene.texture;
   post.setQuality('medium');
+  assert.equal(released, 15);
+  assert.equal(post.compMat.uniforms.tScene.value, null);
+  assert.equal(post.uDepth.value, null);
   assert.equal(post.targets, null, 'a new sample count frees the old targets');
   post.setSize(64, 32);
   assert.equal(allocs, 2);
@@ -33,6 +42,26 @@ import { Terrain, MAT } from '../src/world/terrain.js';
   post.setSize(48, 24);
   assert.equal(post.targets, null, 'low keeps no full-screen buffers');
   assert.equal(allocs, 2);
+}
+
+// Removing plot scaffolding leaves shared materials alive until final scene teardown.
+{
+  const group = new THREE.Group();
+  const map = new THREE.Texture();
+  const mat = new THREE.MeshBasicMaterial({ map });
+  const geo = new THREE.BoxGeometry();
+  group.add(new THREE.Mesh(geo, mat), new THREE.Mesh(geo, [mat, mat]));
+  const temp = new THREE.Mesh(new THREE.BoxGeometry(), mat);
+  group.add(temp);
+  const freed = [];
+  for (const resource of [geo, mat, map, temp.geometry]) {
+    resource.addEventListener('dispose', () => freed.push(resource));
+  }
+  disposeTree(temp, { geometryOnly: true });
+  assert.deepEqual(freed, [temp.geometry]);
+  disposeTree(group, { extraTextures: [map] });
+  assert.equal(freed.length, 4);
+  assert.equal(new Set(freed).size, 4);
 }
 
 // grass: tile lists are rebuilt only when the camera moves or the ground changes
