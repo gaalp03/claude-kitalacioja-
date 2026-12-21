@@ -201,7 +201,7 @@ export class Game {
     const boot = document.getElementById('boot');
     if (boot) boot.classList.add('hide');
     this.sdk.loadingStop();
-    this.sdk.gameplayStart();
+    this.updatePause();
     // a brand-new player starts in the excavator's seat, arm ready over the pit
     if (!data) {
       this.enterVehicle(this.excavator);
@@ -221,13 +221,23 @@ export class Game {
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
     document.addEventListener('touchend', unlock);
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
+    const updateFocus = () => {
+      const inactive = document.hidden || this.blurred;
+      if (!!inactive === !!this.inactive) return;
+      this.inactive = !!inactive;
+      if (inactive) {
         this.audio.suspend();
-        this.save.write();
         if (!this.menus.open && !this.sdk.adRunning) this.menus.openPause();
-      } else if (!this.sdk.adRunning) this.audio.resume();
+      } else if (!this.adPaused) this.audio.resume();
+      this.updatePause();
+    };
+    window.addEventListener('blur', () => { this.blurred = true; updateFocus(); });
+    window.addEventListener('focus', () => { this.blurred = false; updateFocus(); });
+    document.addEventListener('visibilitychange', () => {
+      updateFocus();
+      if (document.hidden) this.save.write();
     });
+    if (document.hidden) updateFocus();
     window.addEventListener('pagehide', () => this.save.write());
   }
 
@@ -470,24 +480,44 @@ export class Game {
 
   // ---------- ads ----------
   async showMidgameAd() {
-    if (!this.sdk.active) return;
-    await this.sdk.requestAd('midgame', {
-      start: () => { this.audio.adMuted = true; this.audio.applyVolumes(); this.setPaused(true, true); },
-      end: () => { this.audio.adMuted = false; this.audio.applyVolumes(); this.setPaused(false, true); },
-    });
+    await this.showAd('midgame');
   }
 
-  async showRewardedAd() {
-    if (!this.sdk.active) return false;
-    return this.sdk.requestAd('rewarded', {
-      start: () => { this.audio.adMuted = true; this.audio.applyVolumes(); },
-      end: () => { this.audio.adMuted = false; this.audio.applyVolumes(); },
-    });
+  showRewardedAd() {
+    return this.showAd('rewarded');
+  }
+
+  async showAd(type) {
+    if (!this.sdk.active || this.adPending) return false;
+    this.adPending = true;
+    try {
+      return await this.sdk.requestAd(type, {
+        start: () => {
+          this.audio.adMuted = true;
+          this.audio.applyVolumes();
+          this.setPaused(true, true);
+        },
+        end: () => {
+          if (!this.adPaused) return; // unavailable before adStarted
+          this.audio.adMuted = false;
+          if (!this.inactive && this.audio.suspended) this.audio.resume();
+          else this.audio.applyVolumes();
+          this.setPaused(false, true);
+        },
+      });
+    } finally {
+      this.adPending = false;
+    }
   }
 
   setPaused(p, forAd = false) {
     if (forAd) this.adPaused = p;
-    this.paused = p || !!this.adPaused || !!(this.menus && this.menus.open);
+    else this.menuPaused = p;
+    this.updatePause();
+  }
+
+  updatePause() {
+    this.paused = !!(this.menuPaused || this.adPaused || this.inactive || this.menus?.open);
     if (this.paused) this.sdk.gameplayStop();
     else this.sdk.gameplayStart();
   }

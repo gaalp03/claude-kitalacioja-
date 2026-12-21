@@ -41,6 +41,7 @@ export class AudioSystem {
 
   // Must run inside a user gesture the first time.
   unlock() {
+    if (this.suspended || this.adMuted) return;
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -72,17 +73,25 @@ export class AudioSystem {
     return !!this.ctx;
   }
 
+  get muted() {
+    return this.suspended || this.sdkMuted || this.adMuted || this.settings.master <= 0;
+  }
+
   applyVolumes() {
     if (!this.ctx) return;
-    const muted = this.sdkMuted || this.adMuted;
+    const muted = this.muted;
     const t = this.ctx.currentTime;
-    this.master.gain.setTargetAtTime(muted ? 0 : this.settings.master, t, 0.05);
+    if (muted) this.master.gain.setValueAtTime(0, t);
+    else this.master.gain.setTargetAtTime(this.settings.master, t, 0.05);
     this.sfx.gain.setTargetAtTime(this.settings.sfx, t, 0.05);
     this.ui.gain.setTargetAtTime(this.settings.sfx * 0.8, t, 0.05);
     this.musicBus.gain.setTargetAtTime(this.settings.music * 0.5, t, 0.2);
     if (this.musicEl) {
       if (muted || this.settings.music <= 0) this.musicEl.pause();
-      else if (this.musicStarted) this.musicEl.play().catch(() => {});
+      else if (this.musicStarted) {
+        if (this.musicEl.src) this.musicEl.play().catch(() => {});
+        else this.playTrack();
+      }
     }
   }
 
@@ -397,7 +406,7 @@ export class AudioSystem {
   }
 
   playTrack() {
-    if (!this.musicEl || this.settings.music <= 0 || this.sdkMuted || this.adMuted) return;
+    if (!this.musicEl || this.settings.music <= 0 || this.muted) return;
     const name = MUSIC[this.musicIndex];
     const el = this.musicEl;
     // fetched as a blob: works on any host, including sandboxed frames that block media URLs
@@ -412,7 +421,7 @@ export class AudioSystem {
       .then((b) => {
         const url = URL.createObjectURL(b);
         this.musicBlobs[name] = url;
-        if (!this.sdkMuted && !this.adMuted && this.settings.music > 0) start(url);
+        if (!this.muted && this.settings.music > 0) start(url);
       })
       .catch(() => {});
   }
@@ -441,12 +450,14 @@ export class AudioSystem {
   }
 
   suspend() {
-    if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
-    if (this.musicEl) this.musicEl.pause();
+    this.suspended = true;
+    this.applyVolumes();
+    if (this.ctx) this.ctx.suspend().catch(() => {});
   }
   resume() {
-    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
-    if (this.musicEl && this.musicStarted && this.settings.music > 0 && !this.sdkMuted && !this.adMuted) this.musicEl.play().catch(() => {});
+    this.suspended = false;
+    this.applyVolumes();
+    if (this.ctx) this.ctx.resume().catch(() => {});
   }
 }
 

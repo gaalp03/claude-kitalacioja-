@@ -1,5 +1,8 @@
 // Plain Node tests for the simulation core: node tools/test-unit.mjs
 import assert from 'node:assert/strict';
+import { Game } from '../src/game/game.js';
+import { AudioSystem } from '../src/core/audio.js';
+import { Sdk } from '../src/core/sdk.js';
 import { Terrain, MAT } from '../src/world/terrain.js';
 import { Heap } from '../src/game/dirt.js';
 import { readFileSync } from 'node:fs';
@@ -110,6 +113,67 @@ test('index.html is clean for CrazyGames iframe embedding', () => {
   const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   assert.match(css, /html, body \{[^}]*overscroll-behavior: none/);
   assert.match(css, /#game canvas \{[^}]*touch-action: none[^}]*user-select: none/);
+});
+
+test('ads preserve menu, focus and mute state on success and error', () => {
+  globalThis.window = new EventTarget();
+  globalThis.document = new EventTarget();
+  try {
+    for (const menu of [null, 'daily']) {
+      const g = Object.create(Game.prototype);
+      const audio = g.audio = new AudioSystem();
+      let volume, playing, callbacks;
+      const bus = { gain: { setTargetAtTime() {} } };
+      audio.sfx = audio.ui = audio.musicBus = bus;
+      audio.master = { gain: {
+        setTargetAtTime(v) { volume = v; },
+        setValueAtTime(v) { volume = v; },
+      } };
+      audio.ctx = { currentTime: 0, async suspend() {}, async resume() {} };
+      audio.musicStarted = true;
+      audio.musicEl = { src: 'track', pause() { playing = false; }, async play() { playing = true; } };
+      g.sdk = new Sdk();
+      g.sdk.sdk = { ad: { requestAd(type, cb) { callbacks = cb; } } };
+      g.sdk._wantGameplay = on => { g.playing = on; };
+      g.menus = { open: menu, openPause() { this.open = 'pause'; g.setPaused(true); } };
+      g.bindGlobalEvents();
+      g.showRewardedAd();
+      callbacks.adStarted();
+      assert.equal(g.paused, true);
+      assert.equal(g.playing, false);
+      assert.equal(volume, 0);
+      window.dispatchEvent(new Event('blur'));
+      assert.equal(audio.suspended, true);
+      if (menu) {
+        audio.sdkMuted = true;
+        window.dispatchEvent(new Event('focus'));
+        callbacks.adError();
+      } else {
+        audio.settings.master = 0;
+        callbacks.adFinished();
+        assert.equal(g.paused, true);
+        assert.equal(audio.suspended, true);
+        window.dispatchEvent(new Event('focus'));
+      }
+      assert.equal(g.paused, !!menu);
+      assert.equal(g.playing, !menu);
+      assert.equal(audio.adMuted, false);
+      assert.equal(audio.suspended, false);
+      assert.equal(volume, 0);
+      assert.equal(playing, false);
+      audio.sdkMuted = false;
+      audio.settings.master = 1;
+      window.dispatchEvent(new Event('blur'));
+      assert.equal(g.menus.open, menu || 'pause');
+      assert.equal(audio.suspended, true);
+      window.dispatchEvent(new Event('focus'));
+      assert.equal(g.paused, true);
+      assert.equal(playing, true);
+    }
+  } finally {
+    delete globalThis.window;
+    delete globalThis.document;
+  }
 });
 
 console.log(`\n${passed} passed`);
