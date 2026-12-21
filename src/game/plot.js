@@ -281,6 +281,7 @@ export class Plot {
       const ground = T.heightAt(ld.x, ld.z);
       el.pos.set(ld.x, ground + 0.16 + (isRoof ? el.stack * 0.45 + 0.3 : 0), ld.z);
       el.yaw = this.yaw + Math.PI / 2 + (rng() - 0.5) * 0.02;
+      el.bearer = { pos: el.pos.clone(), yaw: el.yaw };
       el.obj.position.copy(el.pos);
       el.obj.rotation.y = el.yaw;
       this.group.add(el.obj);
@@ -348,7 +349,8 @@ export class Plot {
     let dyaw = Math.abs(angleDiff(el.yaw, s.yaw));
     if (el.e.kind === 'floor' || (el.e.roof === 'flat')) dyaw = Math.min(dyaw, Math.abs(Math.PI - dyaw));
     const dy = Math.abs(el.pos.y - s.y);
-    return { dist, dyaw, dy, ok: dist < 0.7 && dyaw < 0.22 && dy < 0.45, perfect: dist < 0.22 && dyaw < 0.07 };
+    const aligned = dist < 0.7 && dyaw < 0.22;
+    return { dist, dyaw, dy, aligned, ok: aligned && dy < 0.45, perfect: dist < 0.22 && dyaw < 0.07 };
   }
 
   // machines and people bump into wall panels (in the rack, set down, or standing in place)

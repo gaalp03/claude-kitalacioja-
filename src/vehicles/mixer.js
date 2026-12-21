@@ -130,6 +130,11 @@ export class Mixer extends Vehicle {
     return this.toWorld(0, -3.55, {});
   }
 
+  resetTools() {
+    this.chuteVel = this.chuteYaw = this.pour = this.bayTimer = 0;
+    this.loading = false;
+  }
+
   update(dt, input) {
     this.baseUpdate(dt);
     let thr = 0, st = 0, brake = false, pourIn = 0, swing = 0;
@@ -166,7 +171,7 @@ export class Mixer extends Vehicle {
       const dv = Math.min(this.load, this.pour * 0.95 * dt);
       this.load -= dv;
       this.pourAcc += dv;
-      if (this.pourAcc > 0.03) {
+      if (this.pourAcc > 0.03 || this.load === 0) {
         this.root.updateMatrixWorld(true);
         const p = this.chuteEnd.getWorldPosition(this._v);
         const dir = this._v2.set(0, -0.35, -1).transformDirection(this.chuteEnd.matrixWorld);
@@ -190,6 +195,7 @@ export class Mixer extends Vehicle {
       const dir = this._v2.set(0, -0.35, -1).transformDirection(this.chuteEnd.matrixWorld);
       const land = this.predictLanding(p, dir);
       this.aimRing.visible = true;
+      this.aimRing.scale.setScalar(1 + this.pour * (0.18 + 0.1 * Math.sin(this.game.time * 9)));
       this.aimRing.position.set(land.x, land.y + 0.05, land.z);
     } else this.aimRing.visible = false;
     if (this.beaconMesh) this.beaconMesh.material.emissiveIntensity = this.engineOn ? 0.5 + 0.5 * Math.max(0, Math.sin(this.game.time * 9 + 1)) : 0.1;

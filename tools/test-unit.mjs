@@ -509,5 +509,8 @@ test('credits: CC BY 4.0 attribution intact in CREDITS.md and in-game, with no c
   assert.doesNotMatch(html, /<a[\s>]|href|https?:|window\.open|target=/i);
 });
 
+test('R recovers all machines and the worker, crane signals wall and roof alignment', async () => {
+  await import('./rescue-test.mjs');
+});
 await queue;
 console.log(`\n${passed} passed`);

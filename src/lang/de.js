@@ -73,7 +73,6 @@ export default {
   "Hook camera": "Hakenkamera",
   "tap CAMERA to switch": "KAMERA tippen zum Wechseln",
   "press C to switch": "C drücken zum Wechseln",
-  "Stow the crane first (Tab), then you can free it.": "Zuerst den Kran einfahren (Tab), dann kannst du ihn befreien.",
   "No free spot nearby — try reversing out.": "Kein freier Platz in der Nähe – versuch, rückwärts rauszufahren.",
   "The supplier is bringing the wall panels.": "Der Lieferant bringt die Wandelemente.",
   "The wall panels have arrived. Set them with the crane.": "Die Wandelemente sind da. Setz sie mit dem Kran.",

@@ -706,7 +706,7 @@ export class Game {
       this.hud.toast(t(names[this.rig.mode]), this.touch ? t('tap CAMERA to switch') : t('press C to switch'));
     }
     if (inp.pressed('horn') && this.active) this.audio.play('horn', { pos: this.active.pos, volume: 0.9, vary: false });
-    if (inp.pressed('reset') && this.active) this.recoverVehicle(this.active);
+    if (inp.pressed('reset')) this.recoverVehicle();
   }
 
   // ---------- cab view ----------
@@ -752,13 +752,15 @@ export class Game {
     const lim = L.BOUND - 6;
     const c = Math.cos(v.heading), sn = Math.sin(v.heading);
     const pos = { x: 0, z: 0 };
+    const bearer = v.type === 'crane' && v.load?.bearer.pos;
     const pits = this.jobs.plots.filter((p) => p.state === 'dig' || p.state === 'pour');
-    for (let r = 2; r <= 30; r += 2) {
+    for (let r = 2; r <= 3 * L.BOUND; r += 2) {
       const n = Math.ceil(r * 1.4);
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + r;
         const x = v.pos.x + Math.cos(a) * r, z = v.pos.z + Math.sin(a) * r;
         if (Math.abs(x) > lim || Math.abs(z) > lim) continue;
+        if (bearer && Math.hypot(x - bearer.x, z - bearer.z) < 12) continue;
         if (pits.some((p) => p.inPit(x, z, 2.5))) continue;
         // flat enough under every wheel
         let lo = Infinity, hi = -Infinity;
@@ -783,30 +785,32 @@ export class Game {
   }
 
   recoverVehicle(v = this.active) {
-    if (!v || this.switching) return false;
-    if (v.type === 'crane' && (v.mode !== 'drive' || v.load)) {
-      this.hint(t('Stow the crane first (Tab), then you can free it.'));
-      return false;
-    }
-    const spot = this.findSafeSpot(v);
+    if (this.switching) return false;
+    const player = this.player;
+    const foot = { x: 0, z: 0, r: player.radius };
+    const spot = this.findSafeSpot(v || {
+      pos: player.pos, heading: player.heading, contacts: [foot], colliders: [foot],
+    });
     if (!spot) {
       this.hint(t('No free spot nearby — try reversing out.'));
       return false;
     }
-    this.switching = true;
-    this.hud.fade(true);
-    setTimeout(() => {
+    // Move and reset in the same simulation tick so held controls, switching
+    // seats or a valley reset cannot race a delayed teleport.
+    if (v) {
+      v.steer = v.yawRate = 0;
       v.place(spot.x, spot.z, spot.heading);
-      v.speed = 0;
-      v.vy = v.vPitch = v.vRoll = 0;
-      this.stuckT = 0;
-      this.stuck = false;
-      this._stuckPos = { x: v.pos.x, z: v.pos.z };
-      this.rig.snap();
-      this.hud.fade(false);
-      this.switching = false;
-      this.audio.play('clunk', { pos: v.pos, volume: 0.5 });
-    }, 260);
+      v.resetTools();
+    } else {
+      player.setPosition(spot.x, spot.z, spot.heading);
+      player.speed = 0;
+      player.onGround = true;
+    }
+    this.stuckT = 0;
+    this.stuck = false;
+    this._stuckPos = { x: spot.x, z: spot.z };
+    this.rig.snap();
+    this.audio.play('clunk', { pos: (v || player).pos, volume: 0.5 });
     return true;
   }
 

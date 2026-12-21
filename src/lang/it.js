@@ -73,7 +73,6 @@ export default {
   "Hook camera": "Telecamera del gancio",
   "tap CAMERA to switch": "tocca TELECAMERA per cambiare",
   "press C to switch": "premi C per cambiare",
-  "Stow the crane first (Tab), then you can free it.": "Prima richiudi la gru (Tab), poi potrai liberarla.",
   "No free spot nearby — try reversing out.": "Nessun posto libero qui vicino: prova a uscire in retromarcia.",
   "The supplier is bringing the wall panels.": "Il fornitore sta portando i pannelli delle pareti.",
   "The wall panels have arrived. Set them with the crane.": "I pannelli delle pareti sono arrivati. Posali con la gru.",

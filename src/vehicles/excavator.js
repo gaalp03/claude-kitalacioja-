@@ -340,6 +340,19 @@ export class Excavator extends Vehicle {
     this.game.audio?.play('lever', { volume: 0.6 });
   }
 
+  resetTools() {
+    this.assist?.cancel();
+    this.feel.reset();
+    for (const key in this.vel) this.vel[key] = 0;
+    this.swing = 0;
+    this.boomElev = 0.4;
+    this.stickAng = this.bucketAng = 2.2;
+    this.setMode('drive');
+    this.applyArm();
+    this.root.updateMatrixWorld(true);
+    this.lastTeeth.copy(this._teeth());
+  }
+
   update(dt, input) {
     this.baseUpdate(dt);
     let fwd = 0, turn = 0;
@@ -535,6 +548,11 @@ export class Excavator extends Vehicle {
         // soil leaves from the middle of the bucket, not the lip, so it lands under the bucket
         // (with the lip it flew a metre past where players aim when they open the bucket)
         const p = this.dropPoint(this._v);
+        if (this.game.time >= (this.nextSpill || 0)) {
+          this.game.dirt.puff(p.x, p.y, p.z, 3, 0.8);
+          this.game.audio?.play('dirtThud', { pos: p, volume: 0.38 });
+          this.nextSpill = this.game.time + 0.55;
+        }
         const t = this._teeth();
         const vx = (t.x - this.lastTeeth.x) / dt * 0.15, vz = (t.z - this.lastTeeth.z) / dt * 0.15;
         this.game.dirt.emit(p.x + this.mouth.x * 0.1, p.y + this.mouth.y * 0.1, p.z + this.mouth.z * 0.1, vx + this.mouth.x * 0.35, -0.3, vz + this.mouth.z * 0.35, this.spillAcc, this.fillMat, this);
@@ -555,7 +573,7 @@ export class Excavator extends Vehicle {
     if (f.dust) {
       const sand = this.fillMat === MAT.SAND, gravel = this.fillMat === MAT.GRAVEL;
       const col = sand ? [0.74, 0.65, 0.5] : gravel ? [0.6, 0.6, 0.58] : [0.55, 0.46, 0.36];
-      g.dirt?.puff?.(t.x, t.y + 0.1, t.z, f.bite ? 4 : 1, f.bite ? 1.1 : 0.8, col, f.bite ? 0.5 : 0.32, f.bite ? 0.9 : 0.5);
+      g.dirt?.puff?.(t.x, t.y + 0.1, t.z, f.bite ? 6 : 1, f.bite ? 1.1 : 0.8, col, f.bite ? 0.5 : 0.32, f.bite ? 0.9 : 0.5);
     }
     if (f.bite) {
       g.audio?.play('bucketThud', { pos: t, volume: 0.55 });

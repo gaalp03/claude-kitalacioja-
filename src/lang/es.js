@@ -73,7 +73,6 @@ export default {
   "Hook camera": "Cámara del gancho",
   "tap CAMERA to switch": "toca CÁMARA para cambiar",
   "press C to switch": "pulsa C para cambiar",
-  "Stow the crane first (Tab), then you can free it.": "Primero recoge la grúa (Tab) y luego podrás liberarla.",
   "No free spot nearby — try reversing out.": "No hay sitio libre cerca: intenta salir marcha atrás.",
   "The supplier is bringing the wall panels.": "El proveedor trae los paneles de pared.",
   "The wall panels have arrived. Set them with the crane.": "Han llegado los paneles de pared. Colócalos con la grúa.",

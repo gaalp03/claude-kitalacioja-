@@ -288,7 +288,30 @@ export class Crane extends Vehicle {
     const t = this.tipWorld();
     this.hook.set(t.x, t.y - this.ropeLen, t.z);
     this.hookVel.set(0, 0, 0);
+    this._lastTip?.copy(t);
     this.hookInit = true;
+  }
+
+  resetTools() {
+    const el = this.load;
+    if (el) {
+      el.pos.copy(el.bearer.pos);
+      el.yaw = el.bearer.yaw;
+      el.obj.position.copy(el.pos);
+      el.obj.rotation.y = el.yaw;
+      el.state = 'laydown';
+      el.hooked = el.ghost.visible = false;
+      el.plot.addCollider(el);
+      this.load = null;
+    }
+    this.setMode('drive');
+    for (const key in this.vel) this.vel[key] = 0;
+    this.outrig = this.jackLift = this.slew = this.luff = this.ext = 0;
+    this.ropeLen = 2;
+    this.slotCheck = null;
+    this.resting = this._wasResting = false;
+    this.applyBoom();
+    this.resetHook();
   }
 
   update(dt, input) {
@@ -478,9 +501,12 @@ export class Crane extends Vehicle {
     const lt = this._lastTip || (this._lastTip = T.clone());
     const tvx = (T.x - lt.x) / Math.max(dt, 1e-4), tvz = (T.z - lt.z) / Math.max(dt, 1e-4);
     lt.copy(T);
-    const sway = (this.controlScheme === 'simple' ? 2.6 : 0.5) * (this.load ? 0.85 : 1);
-    V.x -= (V.x - tvx) * Math.min(1, sway * dt);
-    V.z -= (V.z - tvz) * Math.min(1, sway * dt);
+    // Approach critical damping for the current pendulum length.
+    const critical = 2 * Math.sqrt(g / this.ropeLen);
+    const sway = critical * (this.controlScheme === 'simple' ? 1 : 0.65);
+    const blend = 1 - Math.exp(-sway * dt);
+    V.x += (tvx - V.x) * blend;
+    V.z += (tvz - V.z) * blend;
     P.addScaledVector(V, dt);
     // rope constraint
     const dx = P.x - T.x, dy = P.y - T.y, dz = P.z - T.z;
@@ -543,11 +569,19 @@ export class Crane extends Vehicle {
       el.obj.rotation.y = el.yaw;
       // ghost feedback
       const chk = plot && el.plot === plot ? plot.checkSlot(el) : null;
+      if (chk?.aligned && !this.slotCheck?.aligned && this.occupied && this.game.time >= (this.nextTick || 0)) {
+        this.game.audio?.play('uiTick', { volume: 0.55 });
+        this.nextTick = this.game.time + 0.6;
+      }
       this.slotCheck = chk;
       if (el.ghost) {
         el.ghost.visible = true;
-        const ok = chk && chk.ok;
-        el.ghost.traverse((o) => { if (o.isMesh) o.material = ok ? mats().ghostOk : mats().ghost; });
+        const M = mats();
+        const material = !chk?.aligned ? M.ghost : chk.perfect ? M.ghostGold : M.ghostOk;
+        if (el.ghostMaterial !== material) {
+          el.ghostMaterial = material;
+          el.ghost.traverse((o) => { if (o.isMesh) o.material = material; });
+        }
       }
     } else {
       const hb = support(P.x, P.z, null) + 0.75;
@@ -591,6 +625,12 @@ export class Crane extends Vehicle {
     const showMarker = this.occupied && this.mode === 'work';
     this.hookMarker.visible = showMarker;
     if (showMarker) {
+      const fit = this.slotCheck;
+      const marker = this.hookMarker;
+      marker.material.color.setHex(!this.load ? 0xffd54a : !fit?.aligned ? 0x40c4ff : fit.perfect ? 0xffc329 : 0x40ff7a);
+      marker.material.depthTest = !fit?.aligned;
+      marker.renderOrder = fit?.aligned ? 10 : 0;
+      marker.scale.setScalar(fit?.aligned ? 1.65 + 0.12 * Math.sin(this.game.time * 8) : 1);
       const gy = support(P.x, P.z, this.load);
       this.hookMarker.position.set(P.x, gy + 0.06, P.z);
     }

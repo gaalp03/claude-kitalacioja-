@@ -71,6 +71,7 @@ export function initMaterials() {
     boot: std({ color: 0x3a2a1c, roughness: 0.8 }),
     helmet: std({ color: 0xf6c21c, roughness: 0.35, metalness: 0.05 }),
     ghost: new THREE.MeshBasicMaterial({ color: 0x40c4ff, transparent: true, opacity: 0.28, depthWrite: false }),
+    ghostGold: new THREE.MeshBasicMaterial({ color: 0xffc329, transparent: true, opacity: 0.55, depthWrite: false }),
     ghostOk: new THREE.MeshBasicMaterial({ color: 0x40ff7a, transparent: true, opacity: 0.38, depthWrite: false }),
     marker: new THREE.MeshBasicMaterial({ color: 0xffc400, transparent: true, opacity: 0.85, depthWrite: false }),
     lime: new THREE.MeshBasicMaterial({ color: 0xf4f1e6, transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),

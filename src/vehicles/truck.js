@@ -223,6 +223,10 @@ export class DumpTruck extends Vehicle {
     return this.heap.volume();
   }
 
+  resetTools() {
+    this.tip = this.tipVel = this.outRate = 0;
+  }
+
   update(dt, input) {
     this.baseUpdate(dt);
     let thr = 0, st = 0, brake = false, tipIn = 0;
@@ -274,6 +278,11 @@ export class DumpTruck extends Vehicle {
           const back = this._lp2 || (this._lp2 = new THREE.Vector3());
           back.set(0, 0, -1).transformDirection(m);
           this.game.dirt.emit(p.x, p.y, p.z, vx + back.x * 1.1, -0.2, vz + back.z * 1.1, this._acc[s], this.heap.mat, this);
+          if (this.game.time >= (this.nextSpill || 0)) {
+            this.game.dirt.puff(p.x, p.y, p.z, 4, 1.15);
+            this.game.audio?.play('dirtThud', { pos: p, volume: 0.5 });
+            this.nextSpill = this.game.time + 0.55;
+          }
           this._acc[s] = 0;
         }
       }

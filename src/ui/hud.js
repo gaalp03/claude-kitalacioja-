@@ -249,6 +249,14 @@ export class Hud {
     this.bannerEl.querySelector('.b-title').textContent = title;
     this.bannerEl.querySelector('.b-text').textContent = text;
     this.bannerEl.classList.add('show');
+    this.titlePop?.cancel();
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.titlePop = this.bannerEl.querySelector('.b-title').animate([
+        { transform: 'scale(0.7)', opacity: 0 },
+        { transform: 'scale(1.06)', opacity: 1, offset: 0.58 },
+        { transform: 'scale(1)' },
+      ], { duration: 480, easing: 'ease-out' });
+    }
     this.bannerTimer = time;
   }
 
