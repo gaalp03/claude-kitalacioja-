@@ -150,6 +150,15 @@ for (const quality of ['high', 'medium', 'low']) {
   d.sync();
   assert.equal(matrix.version + alpha.version, 0);
   const packets = new Set(d.packets), dust = new Set(d.dustList);
+  // A vehicle reuses its smoke color buffer as engine load changes.
+  const smoke = new Float32Array(3).fill(0.32);
+  d.puff(0, 3, 0, 1, 0.31, smoke);
+  smoke.fill(0.2);
+  d.puff(0, 3, 0, 1, 0.73, smoke);
+  d.sync();
+  assert.equal(d.dCol[0], Math.fround(0.32));
+  assert.equal(d.dCol[3], smoke[0]);
+  for (let i = 0; i < 150; i++) d.update(0.02);
   for (let round = 1; round <= 3; round++) {
     for (let i = 0; i < 600; i++) {
       d.emit(0, 2, 0, 0, 0, 0, 0.125, MAT.DIRT);

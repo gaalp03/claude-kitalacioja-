@@ -36,7 +36,7 @@ export class DirtSystem {
     }));
     this.dustList = Array.from({ length: MAX_DUST }, () => ({
       x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, size: 0, grow: 0,
-      a: 0, life: 0, max: 0, col: EARTH, ballistic: false,
+      a: 0, life: 0, max: 0, r: 0, g: 0, b: 0, ballistic: false,
     }));
     this._tryCatch = r => {
       const p = this._falling;
@@ -137,7 +137,8 @@ export class DirtSystem {
       d.grow = ballistic ? 0 : size * (fine ? 1.45 : 0.78);
       d.a = alpha; d.life = 0; d.ballistic = ballistic;
       d.max = ballistic ? 0.19 + rng() * 0.18 : (fine ? 0.85 : 1.6) + rng() * 0.8;
-      d.col = ballistic && fine ? CHIP : color;
+      const tint = ballistic && fine ? CHIP : color;
+      d.r = tint[0]; d.g = tint[1]; d.b = tint[2];
     }
   }
 
@@ -250,9 +251,9 @@ export class DirtSystem {
         this.dSize[i] = d.size;
         const t = d.life / d.max;
         this.dAlpha[i] = d.a * (d.ballistic ? 1 : Math.min(1, d.life * 9)) * (1 - t) * (1 - t);
-        this.dCol[i * 3] = d.col[0];
-        this.dCol[i * 3 + 1] = d.col[1];
-        this.dCol[i * 3 + 2] = d.col[2];
+        this.dCol[i * 3] = d.r;
+        this.dCol[i * 3 + 1] = d.g;
+        this.dCol[i * 3 + 2] = d.b;
       } else {
         this.dAlpha[i] = 0;
         this.dSize[i] = 0;
