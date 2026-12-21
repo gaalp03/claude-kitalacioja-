@@ -1,8 +1,8 @@
 // Játéklogika: menük, meccs szabályok, edzés, dekázás, fizika futtatás, ütközés a kezekkel
 import * as THREE from 'three';
 import {
-  BALL_R, COURT_PRESETS, NET_HEIGHTS, DIFFICULTIES, POINT_TARGETS, SET_COUNTS,
-  loadSettings, saveSettings, loadBest, saveBest, cycle,
+  BALL_R, COURT_PRESETS, NET_HEIGHTS, DIFFICULTIES, POINT_TARGETS, SET_COUNTS, QUALITY, TIMES,
+  loadSettings, saveSettings, loadBest, saveBest, cycle, resolveQuality,
 } from './config.js';
 import {
   stepBall, collideNet, predictLanding, solveShot, solveOverNet, flightTimeForApex, closestOnSegment, heightAtNet,
@@ -18,6 +18,8 @@ const _d = new THREE.Vector3();
 const _vh = new THREE.Vector3();
 const _ray = new THREE.Raycaster();
 const _mat = new THREE.Matrix4();
+const _col = new THREE.Color();
+const _n = new THREE.Vector3();
 
 export class Game {
   constructor(ctx) {
@@ -42,7 +44,7 @@ export class Game {
 
     this.scene.add(this.menu.mesh, this.scoreboard.mesh, this.toast.mesh);
     this.buildTrainingProps();
-    this.buildConfetti();
+    if (this.fx) this.fx.audio = this.audio;
     this.applyCourt();
     this.audio.enabled = this.settings.sound;
 
@@ -90,10 +92,8 @@ export class Game {
     this.ai.diffKey = this.settings.difficulty;
     this.ai.setup(c, this.diff);
     // eredményjelző a túloldalon, a távolsághoz méretezve
-    const sb = this.scoreboard.mesh;
-    sb.position.set(0, c.netH + 1.3, -c.d - 0.9);
     const sc = clamp((c.d * 1.5 + 0.9) / 4.2, 0.85, 2.6);
-    sb.scale.set(sc, sc, 1);
+    this.scoreboard.place(0, c.netH + 1.3, -c.d - 0.9, sc);
     this.toast.mesh.position.set(0, c.netH + 0.62, -0.25);
     // labdagép
     this.machine.position.set(0, 0, -c.d + 0.15);
@@ -158,49 +158,9 @@ export class Game {
     this.target = tgt;
   }
 
-  buildConfetti() {
-    const N = 220;
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-    const col = new Float32Array(N * 3);
-    const palette = [[1, 0.3, 0.3], [1, 0.85, 0.2], [0.3, 0.7, 1], [0.4, 1, 0.5], [1, 0.5, 1]];
-    for (let i = 0; i < N; i++) col.set(palette[i % palette.length], i * 3);
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    this.confetti = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.05, vertexColors: true }));
-    this.confetti.frustumCulled = false;
-    this.confetti.visible = false;
-    this.confettiVel = new Float32Array(N * 3);
-    this.confettiLife = 0;
-    this.scene.add(this.confetti);
-  }
-
-  burstConfetti(at) {
-    const p = this.confetti.geometry.attributes.position.array;
-    const v = this.confettiVel;
-    for (let i = 0; i < p.length / 3; i++) {
-      p[i * 3] = at.x; p[i * 3 + 1] = at.y; p[i * 3 + 2] = at.z;
-      const a = Math.random() * Math.PI * 2, s = rand(1, 4);
-      v[i * 3] = Math.cos(a) * s; v[i * 3 + 1] = rand(3, 7); v[i * 3 + 2] = Math.sin(a) * s;
-    }
-    this.confetti.geometry.attributes.position.needsUpdate = true;
-    this.confetti.visible = true;
-    this.confettiLife = 2.5;
-  }
-
-  updateConfetti(dt) {
-    if (!this.confetti.visible) return;
-    this.confettiLife -= dt;
-    const p = this.confetti.geometry.attributes.position.array;
-    const v = this.confettiVel;
-    for (let i = 0; i < p.length / 3; i++) {
-      v[i * 3 + 1] -= 6 * dt;
-      v[i * 3] *= 0.985; v[i * 3 + 2] *= 0.985;
-      if (v[i * 3 + 1] < -1.2) v[i * 3 + 1] = -1.2;
-      p[i * 3] += v[i * 3] * dt; p[i * 3 + 1] += v[i * 3 + 1] * dt; p[i * 3 + 2] += v[i * 3 + 2] * dt;
-      if (p[i * 3 + 1] < 0.01) p[i * 3 + 1] = 0.01;
-    }
-    this.confetti.geometry.attributes.position.needsUpdate = true;
-    if (this.confettiLife <= 0) this.confetti.visible = false;
+  /** Konfetti (az effekt rendszeren át). */
+  burstConfetti(at, count = 260) {
+    if (this.fx) this.fx.confetti(at, count);
   }
 
   // ---------------------------------------------------------------- menük
@@ -270,6 +230,12 @@ export class Game {
       this.audio.setEnabled(s.sound);
       this.showSettings();
     };
+    const gfx = (fn) => (side) => {
+      fn(side);
+      saveSettings(s);
+      if (this.onGraphics) this.onGraphics(s);
+      this.showSettings();
+    };
     this.openPage({
       id: 'settings',
       title: 'Beállítások',
@@ -283,6 +249,8 @@ export class Game {
         { label: 'Becsapódás jelző', value: s.marker ? 'BE' : 'KI', action: change(() => { s.marker = !s.marker; }) },
         { label: 'Joystick mozgás', value: s.locomotion ? 'BE' : 'KI', action: change(() => { s.locomotion = !s.locomotion; }) },
         { label: 'Hang', value: s.sound ? 'BE' : 'KI', action: change(() => { s.sound = !s.sound; }) },
+        { label: 'Grafika', value: s.quality === 'auto' ? `Auto · ${QUALITY[resolveQuality('auto')].label.split(' ')[0]}` : QUALITY[s.quality].label, action: gfx((d) => { s.quality = cycle(Object.keys(QUALITY), s.quality, d); }) },
+        { label: 'Napszak', value: TIMES[s.time].label, action: gfx((d) => { s.time = cycle(Object.keys(TIMES), s.time, d); }) },
         { label: 'Vissza', primary: true, action: () => (this.phase === 'paused' ? this.showPause() : this.showMain()) },
       ],
     });
@@ -627,7 +595,10 @@ export class Game {
       if (this.xr) this.collidePlayer(i / n);
       if (ball.pos.y <= BALL_R) {
         ball.pos.y = BALL_R;
-        if (ball.vel.y < -0.8) this.audio.play('sand', ball.pos, clamp(-ball.vel.y / 8, 0.15, 0.9));
+        if (ball.vel.y < -0.8) {
+          this.audio.play('sand', ball.pos, clamp(-ball.vel.y / 8, 0.15, 0.9));
+          if (this.fx) this.fx.sand(ball.pos, Math.hypot(ball.vel.x * 0.5, ball.vel.y, ball.vel.z * 0.5));
+        }
         const landedNow = ball.vel.y < 0;
         ball.vel.y = -ball.vel.y * 0.22;
         ball.vel.x *= 0.45;
@@ -725,15 +696,26 @@ export class Game {
     if (this.touchCooldown <= 0 && dv > 0.6) {
       this.touchCooldown = 0.2;
       this.contactIgnore = 0.12;
-      this.touchFx(dv, hd);
+      this.touchFx(dv, hd, n, kind);
       this.onPlayerTouch({ kind, hand: hd });
     }
   }
 
-  touchFx(dv, hd) {
+  touchFx(dv, hd, n = null, kind = 'hand') {
     const name = dv > 10 ? 'spike' : dv > 4.5 ? 'hit' : 'bump';
     this.audio.play(name, this.ball.pos, clamp(dv / 10, 0.35, 1), rand(0.95, 1.08));
-    if (hd) this.input.pulse(hd, clamp(dv / 12, 0.25, 1), dv > 8 ? 90 : 50);
+    if (hd) {
+      this.input.pulse(hd, clamp(dv / 12, 0.25, 1), dv > 8 ? 90 : 50);
+      if (this.input.flash) this.input.flash(hd, clamp(dv / 9, 0.35, 1.2));
+    }
+    if (this.fx) {
+      if (n) _n.copy(n); else _n.copy(this.ball.vel).normalize();
+      if (kind === 'set') _col.setRGB(1.6, 1.25, 0.3);
+      else if (kind === 'platform') _col.setRGB(0.35, 1.6, 0.6);
+      else if (dv > 10) _col.setRGB(2.0, 0.7, 0.2);
+      else _col.setRGB(0.4, 0.9, 1.6);
+      this.fx.impact(this.ball.pos, _n, dv, _col);
+    }
   }
 
   // ---------------------------------------------------------------- szabályok
@@ -945,6 +927,7 @@ export class Game {
       this.audio.play('cheer', null, 0.7);
       this.cheer = true;
       this.burstConfetti(new THREE.Vector3(this.input.head.x, this.input.head.y + 1.2, this.input.head.z - 1.5));
+      if (this.fx && this.world.timeMode === 'night') this.fx.fireworks(2, 0.6);
     } else this.audio.play('groan', null, 0.5);
     this.ai.celebrate(!good);
     this.checkSet();
@@ -1010,6 +993,7 @@ export class Game {
     const rec = c > this.best.keepup;
     if (rec) { this.best.keepup = c; saveBest(this.best); }
     this.audio.play(c >= 10 ? 'cheer' : 'groan', null, 0.5);
+    if (rec && c >= 5) this.burstConfetti(new THREE.Vector3(this.input.head.x, this.input.head.y + 1.2, this.input.head.z - 1.3), 320);
     this.showResult(rec ? 'ÚJ REKORD!' : 'Leesett!', `${c} érintés · rekord: ${this.best.keepup}`);
   }
 
@@ -1071,8 +1055,8 @@ export class Game {
       if (this.phase === 'rally') this.onLand();
     }
     this.ball.updateVisual(this.phase === 'paused' ? 0 : gdt, this.time);
-    this.updateConfetti(dt);
     this.toast.update(dt);
+    this.scoreboard.update(dt);
     this.world.update(dt, this.cheer);
     this.cheer = false;
     this.updateScoreboard();
@@ -1161,6 +1145,10 @@ export class Game {
       this.ball.vel.copy(v);
       this.ball.spin.set(rand(-8, 8), rand(-2, 2), rand(-8, 8));
       this.audio.play(kind === 'spike' ? 'spike' : dv > 5 ? 'hit' : 'bump', this.ball.pos, clamp(dv / 10, 0.4, 1));
+      if (this.fx) {
+        _col.setRGB(kind === 'spike' ? 2.0 : 1.7, kind === 'spike' ? 0.55 : 0.5, kind === 'spike' ? 0.2 : 0.45);
+        this.fx.impact(this.ball.pos, _n.copy(v).normalize(), dv, _col);
+      }
       this.ai.pose = kind === 'spike' ? 'spike' : plan.kind;
       this.ai.poseTimer = 0.3;
       this.ai.plan = null;
@@ -1192,13 +1180,20 @@ export class Game {
       const w = this.matchOver;
       this.matchOver = null;
       this.phase = 'over';
-      if (w === 'player') { this.best.wins++; saveBest(this.best); this.audio.play('cheer', null, 1); this.cheer = true; }
+      if (w === 'player') {
+        this.best.wins++;
+        saveBest(this.best);
+        this.audio.play('cheer', null, 1);
+        this.cheer = true;
+        if (this.fx) { this.fx.fireworks(10, 1.2); this.burstConfetti(new THREE.Vector3(this.input.head.x, this.input.head.y + 1.5, this.input.head.z - 1.2), 420); }
+      }
       this.showResult(w === 'player' ? 'GYŐZTÉL!' : 'Vereség', `Szettek ${this.sets.player} : ${this.sets.ai} · utolsó szett ${this.score.player} : ${this.score.ai}`);
       return;
     }
     if (this.setBreak) {
       this.setBreak = false;
       this.toast.show('SZETT VÉGE', `${this.score.player} : ${this.score.ai}`, '#ffd25a', 2.2);
+      if (this.fx && this.score.player > this.score.ai) this.fx.fireworks(5, 0.9);
       this.score = { player: 0, ai: 0 };
     }
     this.setupServe();

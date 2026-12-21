@@ -2,82 +2,45 @@
 import * as THREE from 'three';
 import { BALL_R } from './config.js';
 import { simulate, solveShot, solveOverNet, flightTimeForApex } from './physics.js';
+import { Athlete } from './athlete.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerpAngle = (a, b, t) => a + (b - a) * t;
 
-function limb(len, r, mat) {
-  const pivot = new THREE.Group();
-  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len - 2 * r, 4, 8), mat);
-  m.position.y = -len / 2;
-  pivot.add(m);
-  return pivot;
-}
+const _v = new THREE.Vector3();
+const _lv = new THREE.Vector2();
+const _look = new THREE.Vector3();
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const H = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// pózok: guggolás, dőlés, kéz célpontok a medencéhez képest ([0] = jobb kéz (−x), [1] = bal kéz (+x))
+const POSES = {
+  ready: { crouch: 0.42, lean: 0.3, hands: [H(-0.22, 0.16, 0.44), H(0.22, 0.16, 0.44)], busy: false, pole: H(0.16, -0.55, -0.1) },
+  bump: { crouch: 0.58, lean: 0.42, hands: [H(-0.035, 0.03, 0.5), H(0.035, 0.03, 0.5)], busy: true, pole: H(0.3, -0.5, -0.1) },
+  set: { crouch: 0.22, lean: 0.0, hands: [H(-0.1, 0.86, 0.2), H(0.1, 0.86, 0.2)], busy: true, pole: H(0.5, -0.15, 0.12) },
+  spikeCock: { crouch: 0.05, lean: -0.12, hands: [H(-0.22, 0.95, -0.14), H(0.16, 1.08, 0.3)], busy: true, pole: H(0.45, 0.2, -0.25) },
+  spikeHit: { crouch: 0.12, lean: 0.35, hands: [H(-0.04, 0.12, 0.52), H(0.24, 0.18, 0.12)], busy: true, pole: H(0.25, -0.4, -0.2) },
+  serveToss: { crouch: 0.1, lean: 0.0, hands: [H(-0.3, 0.9, -0.2), H(0.1, 1.18, 0.3)], busy: true, pole: H(0.45, 0.1, -0.25) },
+  hold: { crouch: 0.15, lean: 0.1, hands: [H(-0.08, 0.35, 0.3), H(0.08, 0.35, 0.3)], busy: true, pole: H(0.22, -0.5, -0.12) },
+  dive: { crouch: 0.72, lean: 0.9, hands: [H(-0.1, 0.05, 0.72), H(0.1, 0.05, 0.72)], busy: true, pole: H(0.3, -0.4, -0.1) },
+  cheer: { crouch: 0.02, lean: -0.08, hands: [H(-0.42, 1.12, 0.08), H(0.42, 1.12, 0.08)], busy: true, pole: H(0.45, -0.2, -0.05) },
+  sad: { crouch: 0.12, lean: 0.25, hands: [H(-0.13, 0.8, 0.03), H(0.13, 0.8, 0.03)], busy: true, pole: H(0.5, 0.05, 0.1) },
+};
 
 export class Opponent {
   constructor(scene) {
-    this.root = new THREE.Group();
+    this.athlete = new Athlete({ jersey: '#e0463a', accent: '#ffffff', number: '7', skin: 0xb97850, shorts: 0x1c3f94, band: 0xffffff });
+    this.root = this.athlete.root;
     scene.add(this.root);
-    const skin = new THREE.MeshStandardMaterial({ color: 0xc98b62, roughness: 0.7 });
-    const jersey = new THREE.MeshStandardMaterial({ color: 0xe0463a, roughness: 0.6 });
-    const shorts = new THREE.MeshStandardMaterial({ color: 0x1d2a44, roughness: 0.7 });
-    const hairMat = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.9 });
+    this.hands = [new THREE.Vector3(), new THREE.Vector3()];
 
-    this.body = new THREE.Group();
-    this.root.add(this.body);
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.42, 4, 10), jersey);
-    torso.position.y = 1.22;
-    torso.scale.set(1.15, 1, 0.75);
-    this.body.add(torso);
-    const hips = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.1, 4, 10), shorts);
-    hips.position.y = 0.93;
-    hips.scale.set(1.1, 1, 0.8);
-    this.body.add(hips);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), skin);
-    head.position.y = 1.67;
-    this.body.add(head);
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.125, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), hairMat);
-    hair.position.y = 1.69;
-    this.body.add(hair);
-    // szemek (merre néz)
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
-    for (const s of [-1, 1]) {
-      const e = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), eyeMat);
-      e.position.set(s * 0.045, 1.69, 0.11);
-      this.body.add(e);
-    }
-    // mez szám
-    const numC = document.createElement('canvas');
-    numC.width = numC.height = 128;
-    const ng = numC.getContext('2d');
-    ng.fillStyle = '#fff';
-    ng.font = 'bold 96px Arial';
-    ng.textAlign = 'center';
-    ng.textBaseline = 'middle';
-    ng.fillText('7', 64, 70);
-    const numTex = new THREE.CanvasTexture(numC);
-    const num = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.18), new THREE.MeshBasicMaterial({ map: numTex, transparent: true }));
-    num.position.set(0, 1.27, 0.15);
-    this.body.add(num);
-
-    this.armL = limb(0.64, 0.05, skin);
-    this.armR = limb(0.64, 0.05, skin);
-    this.armL.position.set(-0.24, 1.47, 0);
-    this.armR.position.set(0.24, 1.47, 0);
-    this.body.add(this.armL, this.armR);
-    this.legL = limb(0.9, 0.07, skin);
-    this.legR = limb(0.9, 0.07, skin);
-    this.legL.position.set(-0.1, 0.92, 0);
-    this.legR.position.set(0.1, 0.92, 0);
-    this.body.add(this.legL, this.legR);
-
-    // árnyék
+    // kontakt árnyék (a valódi árnyék mellett is segít a mélységérzetben)
     const sc = document.createElement('canvas');
     sc.width = sc.height = 64;
     const sg = sc.getContext('2d');
     const gr = sg.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(30,20,10,0.6)');
+    gr.addColorStop(0, 'rgba(30,20,10,0.55)');
     gr.addColorStop(1, 'rgba(30,20,10,0)');
     sg.fillStyle = gr;
     sg.fillRect(0, 0, 64, 64);
@@ -94,7 +57,6 @@ export class Opponent {
     this.pose = 'ready';
     this.poseTimer = 0;
     this.animT = 0;
-    this.arm = { l: 0.3, r: 0.3, lz: 0, rz: 0 };
     this.plan = null;
     this.mood = 0;
     this.serveState = null;
@@ -373,32 +335,48 @@ export class Opponent {
     const ss = 1 - this.jump * 0.6;
     this.shadow.scale.set(ss, ss, 1);
 
-    // animáció
+    // animáció: póz célok + labdakövetés → IK sportoló
     this.animT += dt;
     const speed = this.vel.length();
-    const stride = Math.sin(this.animT * (6 + speed * 3)) * Math.min(0.8, speed * 0.35);
-    this.legL.rotation.x = stride;
-    this.legR.rotation.x = -stride;
-    const bob = Math.abs(stride) * 0.04;
-    this.body.position.y = -bob;
-    let tl = -0.25 - stride * 0.5, tr = -0.25 + stride * 0.5, lz = 0.12, rz = -0.12, lean = speed * 0.04;
-    switch (poseWanted) {
-      case 'bump': tl = -1.15; tr = -1.15; lz = -0.25; rz = 0.25; lean = 0.25; this.legL.rotation.x = -0.3; this.legR.rotation.x = -0.3; break;
-      case 'set': tl = -2.75; tr = -2.75; lz = 0.25; rz = -0.25; break;
-      case 'spike': tl = -2.6; tr = this.plan && this.plan.t - this.plan.elapsed > 0.05 ? -3.5 : -1.0; lz = 0.2; rz = -0.1; break;
-      case 'serveToss': tl = -2.4; tr = -2.9; break;
-      case 'dive': tl = -1.4; tr = -1.4; lean = 0.55; break;
-      case 'cheer': tl = -2.9 + Math.sin(this.animT * 12) * 0.25; tr = -2.9 - Math.sin(this.animT * 12) * 0.25; lz = 0.4; rz = -0.4; break;
-      case 'sad': tl = 0.1; tr = 0.1; lean = 0.3; break;
-      default: break;
+    let key = poseWanted;
+    if (key === 'spike') key = this.plan && this.plan.t - this.plan.elapsed > 0.05 ? 'spikeCock' : 'spikeHit';
+    if (this.serveState && (this.serveState.phase === 'walk' || this.serveState.phase === 'ready')) key = 'hold';
+    const P0 = POSES[key] || POSES.ready;
+    const hands = this.hands;
+    hands[0].copy(P0.hands[0]);
+    hands[1].copy(P0.hands[1]);
+    let crouch = P0.crouch, lean = P0.lean;
+    if (key === 'cheer') {
+      hands[0].y += Math.sin(this.animT * 12) * 0.08;
+      hands[1].y -= Math.sin(this.animT * 12) * 0.08;
+      this.jump = Math.max(this.jump, Math.max(0, Math.sin(this.animT * 9)) * 0.12);
     }
-    const k = Math.min(1, dt * 14);
-    this.arm.l = lerpAngle(this.arm.l, tl, k);
-    this.arm.r = lerpAngle(this.arm.r, tr, k);
-    this.arm.lz = lerpAngle(this.arm.lz, lz, k);
-    this.arm.rz = lerpAngle(this.arm.rz, rz, k);
-    this.armL.rotation.set(this.arm.l, 0, -this.arm.lz);
-    this.armR.rotation.set(this.arm.r, 0, -this.arm.rz);
-    this.body.rotation.x = lean;
+    if (key === 'ready' && speed < 0.3) {
+      const br = Math.sin(this.animT * 2.2) * 0.012;
+      hands[0].y += br; hands[1].y += br;
+    }
+    this.root.updateMatrixWorld();
+    const A = this.athlete;
+    if (ballPos) {
+      const bl = this.root.worldToLocal(_look.copy(ballPos));
+      const dist = bl.distanceTo(A.shoulderC);
+      const w = smooth(1.6, 0.55, dist);
+      if (w > 0 && (key === 'bump' || key === 'set' || key === 'spikeCock' || key === 'hold')) {
+        for (let i = 0; i < 2; i++) {
+          const side = i === 0 ? -1 : 1;
+          if (key === 'bump') _v.set(bl.x + side * 0.03, bl.y - 0.11, bl.z + 0.07);
+          else if (key === 'set' || key === 'hold') _v.set(bl.x + side * 0.085, bl.y - 0.06, bl.z - 0.05);
+          else if (i === 0) _v.set(bl.x, bl.y + 0.02, bl.z - 0.1);
+          else continue;
+          _v.sub(A.P);
+          hands[i].lerp(_v, w);
+        }
+      }
+    }
+    // helyi sebesség a futó animációhoz
+    const cf = Math.cos(this.facing), sf = Math.sin(this.facing);
+    _lv.set(this.vel.x * cf - this.vel.y * sf, this.vel.x * sf + this.vel.y * cf);
+    const look = ballPos ? this.root.worldToLocal(_v.copy(ballPos)) : null;
+    A.update(dt, { move: _lv, jump: this.jump, crouch, lean, hands, look, armsBusy: P0.busy, handRate: key === 'spikeHit' ? 30 : 16, armPole: P0.pole });
   }
 }

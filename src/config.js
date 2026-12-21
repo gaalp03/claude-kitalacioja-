@@ -66,6 +66,26 @@ export const DIFFICULTIES = {
   },
 };
 
+export const QUALITY = {
+  auto: { label: 'Automatikus' },
+  high: { label: 'Magas (árnyék, bloom)' },
+  normal: { label: 'Alap (gyorsabb)' },
+};
+
+export const TIMES = {
+  sunset: { label: 'Naplemente' },
+  night: { label: 'Éjszakai fények' },
+};
+
+/** Ha 'auto', a böngészőből tippeljük meg: Quest 3 / Pro / PC = magas, régebbi headsetek = alap. */
+export function resolveQuality(q) {
+  if (q !== 'auto') return q;
+  const ua = navigator.userAgent || '';
+  if (/Quest 3|Quest Pro/i.test(ua)) return 'high';
+  if (/Quest|Pico|Android|Mobile/i.test(ua)) return 'normal';
+  return 'high';
+}
+
 export const POINT_TARGETS = [11, 15, 21, 25];
 export const SET_COUNTS = [1, 3];
 
@@ -78,6 +98,8 @@ const DEFAULTS = {
   marker: true,       // becsapódás jelző
   locomotion: false,  // joystick mozgás (alapból KI – mozogj a valóságban!)
   sound: true,
+  quality: 'auto',
+  time: 'sunset',
 };
 
 const KEY = 'vr-roplabda-settings-v1';
@@ -93,6 +115,8 @@ export function loadSettings() {
     if (!NET_HEIGHTS[s.net]) s.net = DEFAULTS.net;
     if (!POINT_TARGETS.includes(s.points)) s.points = DEFAULTS.points;
     if (!SET_COUNTS.includes(s.sets)) s.sets = DEFAULTS.sets;
+    if (!QUALITY[s.quality]) s.quality = DEFAULTS.quality;
+    if (!TIMES[s.time]) s.time = DEFAULTS.time;
     return s;
   } catch {
     return { ...DEFAULTS };

@@ -1,5 +1,23 @@
 // Játékos bemenet: VR kontrollerek / kézkövetés, ütközők (tenyér + alkar), sebesség, haptika, középre állítás
 import * as THREE from 'three';
+import { segmentMatrix } from './util.js';
+
+/** Egyszerű összefűzés: csak pozíció + normál (nem indexelt geometriák). */
+function mergeSimple(geos) {
+  let n = 0;
+  for (const g of geos) n += g.attributes.position.count;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+  let o = 0;
+  for (const g of geos) {
+    pos.set(g.attributes.position.array, o * 3);
+    nor.set(g.attributes.normal.array, o * 3);
+    o += g.attributes.position.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  return out;
+}
 
 const HAND_JOINTS = [
   'wrist', 'thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip',
@@ -10,6 +28,70 @@ const HAND_JOINTS = [
 ];
 
 const FOREARM_LEN = 0.27;
+
+// ujj láncok (csont szegmensek) a kézkövetéshez
+const BONES = [];
+{
+  const chains = [
+    ['wrist', 'thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip'],
+    ['wrist', 'index-finger-metacarpal', 'index-finger-phalanx-proximal', 'index-finger-phalanx-intermediate', 'index-finger-phalanx-distal', 'index-finger-tip'],
+    ['wrist', 'middle-finger-metacarpal', 'middle-finger-phalanx-proximal', 'middle-finger-phalanx-intermediate', 'middle-finger-phalanx-distal', 'middle-finger-tip'],
+    ['wrist', 'ring-finger-metacarpal', 'ring-finger-phalanx-proximal', 'ring-finger-phalanx-intermediate', 'ring-finger-phalanx-distal', 'ring-finger-tip'],
+    ['wrist', 'pinky-finger-metacarpal', 'pinky-finger-phalanx-proximal', 'pinky-finger-phalanx-intermediate', 'pinky-finger-phalanx-distal', 'pinky-finger-tip'],
+  ];
+  for (const c of chains) for (let i = 1; i < c.length - 1; i++) BONES.push([c[i], c[i + 1]]);
+  // tenyér: kéztő csontok közti hálózás
+  BONES.push(['index-finger-phalanx-proximal', 'middle-finger-phalanx-proximal'], ['middle-finger-phalanx-proximal', 'ring-finger-phalanx-proximal'], ['ring-finger-phalanx-proximal', 'pinky-finger-phalanx-proximal'], ['wrist', 'index-finger-metacarpal'], ['wrist', 'pinky-finger-metacarpal']);
+}
+
+/** Kesztyű anyag: sötét, fényes, peremén izzó (fresnel) – ütéskor felvillan. */
+function glowMaterial(color, rim) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.15 });
+  m.userData.rim = { value: new THREE.Color(rim) };
+  m.userData.flash = { value: 0 };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uRim = m.userData.rim;
+    sh.uniforms.uFlash = m.userData.flash;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRim;\nuniform float uFlash;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float fres = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.2);
+        totalEmissiveRadiance += uRim * (fres * (0.9 + uFlash * 3.0) + uFlash * 0.8);`);
+  };
+  return m;
+}
+
+const SLEEVE_VS = /* glsl */`
+varying vec2 vUv;
+varying vec3 vN;
+varying vec3 vV;
+void main() {
+  vUv = uv;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vN = normalize(normalMatrix * normal);
+  vV = -mv.xyz;
+  gl_Position = projectionMatrix * mv;
+}`;
+const SLEEVE_FS = /* glsl */`
+uniform vec3 uColor;
+uniform float uTime;
+uniform float uFlash;
+varying vec2 vUv;
+varying vec3 vN;
+varying vec3 vV;
+void main() {
+  float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.0);
+  float scan = smoothstep(0.6, 1.0, sin((vUv.y * 26.0 - uTime * 3.0) * 3.14159)) * 0.22;
+  float wrist = smoothstep(0.06, 0.0, abs(vUv.y - 0.05)) * 0.75;
+  float fade = smoothstep(1.0, 0.5, vUv.y);
+  float a = (fres * 0.6 + scan * (0.25 + fres) + wrist + uFlash * 0.45) * fade;
+  gl_FragColor = vec4(uColor * (0.9 + uFlash * 1.2), clamp(a, 0.0, 0.8));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+const COL_NORMAL = new THREE.Color(0.25, 0.85, 1.6);
+const COL_PLATFORM = new THREE.Color(0.3, 1.6, 0.55);
+const COL_SET = new THREE.Color(1.6, 1.25, 0.3);
 const UP = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
@@ -55,9 +137,7 @@ export class PlayerInput {
     this.platform = { active: false, normal: new THREE.Vector3(0, 1, 0) };
     this.setPose = false;
     this.time = 0;
-    this.skinMat = new THREE.MeshStandardMaterial({ color: 0xe0ac8a, roughness: 0.7 });
-    this.gloveMat = new THREE.MeshStandardMaterial({ color: 0x2c6fe0, roughness: 0.6 });
-    this.sleeveMat = new THREE.MeshStandardMaterial({ color: 0xe0ac8a, roughness: 0.8, transparent: true, opacity: 0.55 });
+    this.sleeveTime = { value: 0 };
 
     for (let i = 0; i < 2; i++) this.setupXRHand(i);
   }
@@ -76,40 +156,60 @@ export class PlayerInput {
     h.grip = grip;
     h.handObj = hand;
 
-    // kesztyű (kontroller módban)
-    const glove = new THREE.Group();
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), this.gloveMat);
-    palm.scale.set(0.028, 0.06, 0.045);
-    palm.position.set(0, -0.015, 0);
-    glove.add(palm);
-    const fingers = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), this.gloveMat);
-    fingers.scale.set(0.03, 0.035, 0.045);
-    fingers.position.set(0, -0.065, 0);
-    glove.add(fingers);
-    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.035, 2, 6), this.gloveMat);
-    thumb.position.set(0, -0.01, -0.05);
-    thumb.rotation.x = Math.PI / 2;
-    glove.add(thumb);
+    // anyagok kezenként (a villanás és a szín kezenként változik)
+    h.gloveMat = glowMaterial(0x101a2e, COL_NORMAL);
+    h.sleeveMat = new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: COL_NORMAL.clone() }, uTime: this.sleeveTime, uFlash: h.gloveMat.userData.flash },
+      vertexShader: SLEEVE_VS, fragmentShader: SLEEVE_FS,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    });
+    h.flash = 0;
+
+    // kesztyű (kontroller módban): tenyér, ujjak, hüvelykujj, csukló pánt – egy mesh
+    const parts = [];
+    const add = (geo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+      geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
+      parts.push(geo.index ? geo.toNonIndexed() : geo);
+    };
+    add(new THREE.SphereGeometry(1, 18, 14), 0, -0.02, 0, 0, 0, 0, 0.03, 0.058, 0.046);
+    for (let f = 0; f < 4; f++) {
+      const z = -0.03 + f * 0.02;
+      const len = [0.038, 0.044, 0.041, 0.033][f];
+      add(new THREE.CapsuleGeometry(0.0095, len, 3, 8), 0.004, -0.083 - len * 0.35, z, 0, 0, 0.18);
+    }
+    add(new THREE.CapsuleGeometry(0.011, 0.034, 3, 8), 0.012, -0.022, -0.052, 1.2, 0, 0.3);
+    add(new THREE.CylinderGeometry(0.036, 0.036, 0.022, 16, 1), 0, 0.035, 0, 0, 0, 0, 1, 1, 1.15);
+    const gloveGeo = mergeSimple(parts);
+    const glove = new THREE.Mesh(gloveGeo, h.gloveMat);
     glove.visible = false;
     grip.add(glove);
     h.glove = glove;
 
-    // alkar (világtérben pozícionálva)
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.048, 1, 10, 1, true), this.sleeveMat);
+    // alkar hologram (világtérben pozícionálva)
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1, 16, 1, true), h.sleeveMat);
     sleeve.visible = false;
+    sleeve.renderOrder = 4;
     this.scene.add(sleeve);
     h.sleeve = sleeve;
 
-    // kézkövetés ízületek
-    const joints = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), this.skinMat, HAND_JOINTS.length);
+    // kézkövetés: ízületek + csontok, ugyanazzal az izzó anyaggal
+    const joints = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), h.gloveMat, HAND_JOINTS.length);
     joints.frustumCulled = false;
     joints.visible = false;
     this.scene.add(joints);
     h.jointMesh = joints;
+    const boneGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
+    boneGeo.translate(0, 0.5, 0);
+    const bones = new THREE.InstancedMesh(boneGeo, h.gloveMat, BONES.length);
+    bones.frustumCulled = false;
+    bones.visible = false;
+    this.scene.add(bones);
+    h.boneMesh = bones;
+    h.jp = {};
 
     // lézer (menühöz)
     const laserGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
-    const laser = new THREE.Line(laserGeo, new THREE.LineBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.8 }));
+    const laser = new THREE.Line(laserGeo, new THREE.LineBasicMaterial({ color: new THREE.Color(0.4, 1.2, 2.0), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
     laser.scale.z = 3;
     laser.visible = false;
     controller.add(laser);
@@ -129,6 +229,7 @@ export class PlayerInput {
       glove.visible = false;
       sleeve.visible = false;
       joints.visible = false;
+      bones.visible = false;
       laser.visible = false;
     });
     controller.addEventListener('selectstart', () => { h.selecting = true; this.emit('selectstart', h); });
@@ -160,7 +261,7 @@ export class PlayerInput {
       h.palmPrev.copy(h.palm);
       h.elbowPrev.copy(h.elbow);
       h.active = false;
-      if (!xrActive || !h.connected) { h.glove.visible = false; h.sleeve.visible = false; h.jointMesh.visible = false; continue; }
+      if (!xrActive || !h.connected) { h.glove.visible = false; h.sleeve.visible = false; h.jointMesh.visible = false; h.boneMesh.visible = false; continue; }
 
       let ok = false;
       if (h.isHand && h.handObj.joints && h.handObj.joints['wrist'] && h.handObj.joints['wrist'].visible) {
@@ -168,7 +269,7 @@ export class PlayerInput {
         J['wrist'].getWorldPosition(h.wrist);
         const mid = J['middle-finger-metacarpal'] || J['wrist'];
         mid.getWorldPosition(h.palm);
-        // ízület gömbök
+        // ízület gömbök + csontok
         let k = 0;
         for (const name of HAND_JOINTS) {
           const j = J[name];
@@ -177,11 +278,21 @@ export class PlayerInput {
             const r = Math.max(0.006, (j.jointRadius || 0.008));
             _m.copy(j.matrixWorld).scale(_v.set(r, r, r));
             h.jointMesh.setMatrixAt(k, _m);
+            (h.jp[name] ||= { p: new THREE.Vector3(), r: 0 }).p.setFromMatrixPosition(j.matrixWorld);
+            h.jp[name].r = r;
           }
           k++;
         }
+        for (let bi = 0; bi < BONES.length; bi++) {
+          const A = h.jp[BONES[bi][0]], B = h.jp[BONES[bi][1]];
+          if (!A || !B) continue;
+          const rr = Math.min(A.r, B.r) * 0.85;
+          h.boneMesh.setMatrixAt(bi, segmentMatrix(A.p, B.p, rr, rr, _m));
+        }
         h.jointMesh.instanceMatrix.needsUpdate = true;
+        h.boneMesh.instanceMatrix.needsUpdate = true;
         h.jointMesh.visible = true;
+        h.boneMesh.visible = true;
         h.glove.visible = false;
         ok = true;
       } else if (!h.isHand && h.grip.visible !== false) {
@@ -190,9 +301,10 @@ export class PlayerInput {
         h.wrist.copy(h.palm);
         h.glove.visible = true;
         h.jointMesh.visible = false;
+        h.boneMesh.visible = false;
         ok = true;
       }
-      if (!ok) { h.glove.visible = false; h.sleeve.visible = false; h.jointMesh.visible = false; continue; }
+      if (!ok) { h.glove.visible = false; h.sleeve.visible = false; h.jointMesh.visible = false; h.boneMesh.visible = false; continue; }
       h.active = true;
 
       // alkar / könyök becslés a váll felől
@@ -257,6 +369,17 @@ export class PlayerInput {
       }
     }
 
+    // kesztyű / hologram szín: alás = zöld, feladás = sárga, egyébként ciánkék; ütés villanás lecseng
+    this.sleeveTime.value = this.time;
+    const want = this.platform.active ? COL_PLATFORM : this.setPose ? COL_SET : COL_NORMAL;
+    const kc = 1 - Math.exp(-dt * 10);
+    for (const h of this.hands) {
+      h.flash = Math.max(0, h.flash - dt * 4);
+      h.gloveMat.userData.flash.value = h.flash * h.flash;
+      h.gloveMat.userData.rim.value.lerp(want, kc);
+      h.sleeveMat.uniforms.uColor.value.lerp(want, kc);
+    }
+
     // gombok (menü, középre állítás, joystick)
     for (const h of this.hands) {
       const gp = h.source && h.source.gamepad;
@@ -290,6 +413,11 @@ export class PlayerInput {
     this.rig.position.set(target.x - rotated.x, this.floorOffset || 0, target.z - rotated.z);
     this.rig.updateMatrixWorld(true);
     for (const h of this.hands) h.fresh = true;
+  }
+
+  /** Ütés villanás a kesztyűn/hologramon. */
+  flash(h, strength = 1) {
+    if (h) h.flash = Math.max(h.flash, strength);
   }
 
   setLaser(visible) {

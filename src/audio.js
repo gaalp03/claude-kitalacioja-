@@ -1,4 +1,4 @@
-// Szintetizált hangok (nincs külső fájl): ütés, háló, homok, síp, közönség, hullámok
+// Szintetizált hangok (nincs külső fájl): ütés, háló, homok, síp, közönség, hullámok, tűzijáték
 import * as THREE from 'three';
 
 function makeBuffer(ctx, seconds, fn) {
@@ -87,6 +87,17 @@ export class GameAudio {
         s.lp += (rnd() - s.lp) * 0.05;
         const f = 180 - t * 60;
         return (s.lp * 1.2 + Math.sin(2 * Math.PI * f * t) * 0.15 + Math.sin(2 * Math.PI * f * 1.5 * t) * 0.1) * env;
+      }),
+      boom: makeBuffer(ctx, 2.4, (t, i, s) => {
+        // távoli tűzijáték: tompa dörrenés + morajlás + sercegés
+        const thump = Math.sin(2 * Math.PI * (58 - t * 22) * t) * Math.exp(-t * 7) * Math.min(1, t * 300);
+        s.lp += (rnd() - s.lp) * 0.06;
+        s.lp2 += (s.lp - s.lp2) * 0.2;
+        const rumble = s.lp2 * 3.2 * Math.exp(-t * 2.4) * Math.min(1, t * 60);
+        if (t > 0.3 && Math.random() < 0.0018 * Math.exp(-(t - 0.3) * 1.1)) s.b0 = 50 + Math.random() * 140;
+        let cr = 0;
+        if (s.b0 > 0) { s.b0--; cr = rnd() * 0.8; }
+        return thump * 1.2 + rumble + cr;
       }),
       click: makeBuffer(ctx, 0.06, (t) => Math.sin(2 * Math.PI * 1400 * t) * Math.exp(-t * 90)),
       whoosh: makeBuffer(ctx, 0.35, (t, i, s) => {

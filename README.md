@@ -22,7 +22,20 @@ VR nélkül is kipróbálható gépen: **„Kipróbálom böngészőben”** (eg
 | **Edzés – labdagép** | 20 labda, a gép a térfeledre lő. Üsd vissza és találd el a piros célkört (30/50 pont). |
 | **Dekázás** | Tartsd a levegőben a labdát minél tovább. Rekord mentve. |
 
-A gépi ellenfél animált, fut a labda után, alás–feladás–leütés kombinációt játszik, adogat, és néha hibázik (nehézségtől függően).
+A gépi ellenfél egy csuklós, inverz kinematikával animált sportoló: fut a labda után, a kezével követi a labdát, alás–feladás–leütés kombinációt játszik, ugrik, vetődik, ünnepel, adogat – és néha hibázik (nehézségtől függően).
+
+## Látvány
+
+- **Két napszak:** aranyló naplemente felhőkkel és napkoronggal, vagy **éjszakai reflektorfény** holddal, csillagokkal, tejúttal, fényfüzérekkel és fáklyákkal.
+- Tükröződő, hullámzó **tenger** (Fresnel, napcsillogás, part menti hullámtajték), homokfodrok, dűnék, szigetek, világítótorony, vitorlás és jacht.
+- **Valós idejű árnyékok**, égbolt alapú környezeti fények (PMREM), asztali módban **bloom** utófeldolgozás.
+- Lelátó **szurkoló közönséggel** (pontnál felugrálnak), szélben hajló pálmák, strandbár neon felirattal, reflektortornyok, **LED kivetítős eredményjelző**.
+- Effektek: ütéskor lökéshullám és szikrák, homokcsapódás porral és nyommal, gyors labdánál fénycsík, konfetti pontnál, **tűzijáték** szett- és meccsgyőzelemnél.
+- Izzó kesztyűk és alkar-hologram: **zöld** ha alás tartásban vagy, **sárga** feladásnál, ütéskor felvillannak; kézkövetésnél csontváz-kéz.
+- Neon üveg menü, rugós felugró üzenetek.
+
+**Grafika** (Beállítások): *Automatikus* (Quest 3 / Pro / PC = Magas, Quest 2 / mobil = Alap), *Magas* (árnyékok, több részecske, bloom), *Alap* (gyorsabb). **Napszak:** Naplemente / Éjszakai fények.
+URL paraméterek kísérletezéshez: `?q=high|normal`, `?time=sunset|night`, `?bloom=0`.
 
 ## Irányítás (VR)
 
@@ -47,15 +60,16 @@ WASD mozgás, egér nézés, **Szóköz / jobb klikk** = alás, **F** = feladás
 
 ## Beállítások
 
-Nehézség (Könnyű / Közepes / Nehéz – lassított idő, ütés-rásegítés, AI sebesség és pontosság), pályaméret, hálómagasság (1,80 / 2,00 / 2,24 / 2,43 m), pontok, szettek, becsapódás-jelző, joystick mozgás, hang.
+Nehézség (Könnyű / Közepes / Nehéz – lassított idő, ütés-rásegítés, AI sebesség és pontosság), pályaméret, hálómagasság (1,80 / 2,00 / 2,24 / 2,43 m), pontok, szettek, becsapódás-jelző, joystick mozgás, hang, grafika, napszak.
 
 ## Technika
 
-- [three.js](https://threejs.org) r188 (helyben, `vendor/three/`), WebXR Device API – nincs build lépés, nincs külső letöltés.
+- [three.js](https://threejs.org) r188 (helyben, `vendor/three/`, a bloomhoz szükséges utófeldolgozó modulokkal), WebXR Device API – nincs build lépés, nincs külső letöltés.
 - Saját labdafizika: gravitáció, légellenállás, pörgés, háló és felső szalag ütközés, al-lépéses ütközés a kezekkel (gyors ütésnél sem megy át a labda a kézen).
 - Kéz/alkar ütközők: tenyér gömb + becsült alkar kapszula (vállpozícióból), alás-platform és feladás-„kosár” felismerés.
-- Minden textúra és hang procedurálisan generált (canvas + Web Audio).
-- Quest-barát: ~100 rajzolási hívás, instanced közönség/pálmák, fix foveáció.
+- Minden textúra, égbolt és hang procedurálisan generált (canvas, shaderek, Web Audio) – nincs letöltendő asset.
+- Égbolt shader → HDR kocka-textúra → PMREM környezeti fény; saját víz-, fénykúp-, fáklya-, LED- és részecske shaderek.
+- Quest-barát: ~50–70 rajzolási hívás (szemenként), instanced közönség/pálmák/részecskék, GPU-n animált szurkolók, összefűzött geometriák, fix foveáció.
 
 ### Helyi futtatás
 
@@ -74,10 +88,15 @@ src/main.js         renderer, WebXR munkamenet, fő ciklus
 src/game.js         játéklogika, szabályok, módok, menük, ütés-rásegítés
 src/physics.js      labdafizika, előrejelzés, lövés-megoldó
 src/player.js       VR kontroller/kézkövetés bemenet, ütközők, asztali vezérlés
-src/opponent.js     gépi ellenfél (avatar + döntéshozatal)
-src/world.js        strand, tenger, pálmák, lelátó, pálya és háló
-src/ball.js         labda megjelenés, árnyék, becsapódás-jelző
-src/ui.js           3D menü, eredményjelző, üzenetek
+src/opponent.js     gépi ellenfél (döntéshozatal + pózok)
+src/athlete.js      IK-val animált sportoló test
+src/world.js        strand, tenger, pálmák, lelátó, fények, pálya és háló
+src/sky.js          procedurális égbolt (naplemente / éjszaka), környezeti fény
+src/glow.js         instanced fény-billboardok (lámpák, lángok, részecskék)
+src/fx.js           effektek: ütés, homok, konfetti, tűzijáték
+src/ball.js         labda megjelenés, árnyék, becsapódás-jelző, fénycsík
+src/ui.js           neon 3D menü, LED eredményjelző, üzenetek
 src/audio.js        szintetizált hangok
-src/config.js       beállítások, nehézségi szintek
+src/config.js       beállítások, nehézségi szintek, grafikai szintek
+src/util.js         zaj, procedurális textúrák, geometria segédek
 ```
