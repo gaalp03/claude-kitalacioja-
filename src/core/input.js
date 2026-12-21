@@ -72,7 +72,7 @@ export class Input {
       if (PREVENT.has(e.code)) e.preventDefault();
       if (e.repeat) return;
       if ((e.code === 'Space' || e.code === 'Enter') && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+      if (e.code !== 'Escape' && e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       this.lastDevice = 'keyboard';
       if (!this.keys.has(e.code)) {
         const b = KEY_BUTTONS[e.code];

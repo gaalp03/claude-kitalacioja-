@@ -19,7 +19,7 @@ After every change, verify with `npm run build && npm test && npm run i18n` and 
 ## P2 — Responsive Desktop, CrazyGames Frame & Mobile Portrait/Landscape HUD
 
 - [x] Audit and harden responsive HUD layouts in `style.css`, `src/ui/hud.js`, and `src/ui/touch.js` across 4 viewports: desktop 16:9, CrazyGames embedded frame (~900×510), mobile landscape (~844×390), and mobile portrait (~390×844). Fix any overlapping panels/buttons (especially top-left money/contract, top-center tutorial card, top-right minimap/buttons, bottom fleet bar, and mobile touch sticks/buttons in `touch.js` which currently use hardcoded pixel `style="right:192px;bottom:16px"` offsets that can collide on narrow screens).
-- [ ] Audit all modals (Pause, Settings, Shop/Upgrades, Daily Rewards, Medals, Plot Result, Credits) in `src/ui/menus.js` and `style.css` so they fit cleanly with internal scrolling on short (~510px) and narrow (~360px) screens, have clear keyboard (`Esc`) and touch close targets, and never overflow off-screen.
+- [x] Audit all modals (Pause, Settings, Shop/Upgrades, Daily Rewards, Medals, Plot Result, Credits) in `src/ui/menus.js` and `style.css` so they fit cleanly with internal scrolling on short (~510px) and narrow (~360px) screens, have clear keyboard (`Esc`) and touch close targets, and never overflow off-screen.
 
 ## P3 — 60 FPS Performance, Memory & Asset Footprint
 

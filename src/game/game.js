@@ -600,7 +600,7 @@ export class Game {
     this.trackFps(dt);
     this.input.update();
     if (!this.paused) this.handleGlobalInput();
-    else if (this.input.pressed('pause') && this.menus.open && this.menus.open !== 'result') this.menus.close();
+    else if (this.input.pressed('pause') && this.menus.open) this.menus.dismiss();
     const steps = Math.max(1, Math.ceil(dt / (1 / 60) - 0.01));
     const h = dt / steps;
     if (!this.paused && dt > 0) {

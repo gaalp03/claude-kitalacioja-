@@ -52,14 +52,17 @@ export class Menus {
     this.game = game;
     const wrap = document.createElement('div');
     wrap.className = 'modal-wrap';
-    wrap.innerHTML = '<div class="modal" id="modal"></div>';
+    wrap.innerHTML = '<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header><button class="modal-close" aria-keyshortcuts="Escape">Esc <span aria-hidden="true">×</span></button></header><div class="modal-body"></div></div>';
     document.body.appendChild(wrap);
     this.wrap = wrap;
-    this.box = wrap.querySelector('#modal');
+    this.box = wrap.querySelector('.modal-body');
+    this.header = wrap.querySelector('header');
+    this.dismissButton = wrap.querySelector('.modal-close');
+    this.dismissButton.onclick = () => this.dismiss();
     this.open = null;
     wrap.addEventListener('pointerdown', (e) => e.stopPropagation());
     wrap.addEventListener('click', (e) => {
-      if (e.target === wrap && this.open !== 'result') this.close();
+      if (e.target === wrap && this.open !== 'result') this.dismiss();
     });
   }
 
@@ -69,9 +72,24 @@ export class Menus {
       g.setPaused(true);
       g.audio?.play('uiOpen');
     }
+    const scroll = this.open === name ? this.box.scrollTop : 0;
     this.open = name;
     this.box.innerHTML = html;
+    const title = this.box.querySelector('h2');
+    title.id = 'modal-title';
+    this.header.querySelector('h2')?.remove();
+    this.header.prepend(title);
+    this.dismissButton.setAttribute('aria-label', name === 'result'
+      ? this.box.querySelector('#m-next').textContent : t('Close'));
     this.wrap.classList.add('show');
+    this.box.scrollTop = scroll;
+  }
+
+  dismiss() {
+    if (!this.open || this.game.adPending) return;
+    // Continue through normal handover logic, including reward and ad bookkeeping.
+    if (this.open === 'result') this.box.querySelector('#m-next').click();
+    else this.close();
   }
 
   close() {
