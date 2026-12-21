@@ -1,3 +1,4 @@
+import { beacon, lights, operatorCab } from './details.js';
 // All-terrain mobile crane: outriggers, slewing house, telescopic luffing boom, a hook on a real
 // pendulum, load moment limiter, and the logic for picking up and setting prefab elements.
 import * as THREE from 'three';
@@ -82,12 +83,13 @@ export class Crane extends Vehicle {
     box(1.2, 0.4, 1.96, paint, cab, 0, 0.2, 0);
     // front bumper and lights
     box(2.6, 0.45, 0.3, dark, car, 0, 1.0, 5.25);
-    for (const s of [1, -1]) box(0.35, 0.16, 0.05, M.lightLens, car, s * 0.95, 1.15, 5.41);
+    for (const s of [1, -1]) box(0.35, 0.16, 0.05, lights(this), car, s * 0.95, 1.15, 5.41);
     box(2.0, 0.12, 0.08, M.hazard, car, 0, 1.55, 5.21).castShadow = false;
     box(2.4, 0.12, 0.08, M.hazard, car, 0, 1.2, -5.26).castShadow = false;
     for (const s of [1, -1]) box(0.3, 0.12, 0.05, M.tailLens, car, s * 1.0, 1.0, -5.27);
     // exhaust stack behind the carrier cab
     cyl(0.08, 0.08, 1.1, 10, M.steel, car, -0.95, 2.4, 3.0);
+    cyl(0.105, 0.105, 0.08, 12, M.chrome, car, -0.95, 2.93, 3);
     this.exhaust = { pos: new THREE.Vector3(-0.95, 3.0, 3.0), parent: null };
     // boom rest at the front
     box(0.25, 0.9, 0.25, dark, car, -0.25, 2.25, 3.9);
@@ -159,7 +161,10 @@ export class Crane extends Vehicle {
     rbox(0.98, 0.1, 1.76, 0.03, paint, oc, 0, 1.58, 0);
     for (const [x, z] of [[0.43, 0.82], [-0.43, 0.82], [0.43, -0.82], [-0.43, -0.82]]) box(0.06, 1.55, 0.06, paint, oc, x, 0.78, z);
     box(0.96, 0.35, 1.74, paint, oc, 0, 0.17, 0);
-    this.beaconMesh = keep(cyl(0.09, 0.11, 0.16, 12, M.beacon, oc, 0, 1.72, -0.5));
+    beacon(this, oc, 0, 1.72, -0.5);
+    operatorCab(this, oc, 1.58, 0.88);
+    box(0.5, 0.12, 0.5, M.seat, oc, 0, 0.5, -0.2);
+    box(0.5, 0.6, 0.12, M.seat, oc, 0, 0.82, -0.45);
     // boom foot
     box(0.7, 0.9, 0.8, dark, hs, BOOM_FOOT.x, BOOM_FOOT.y - 0.45, BOOM_FOOT.z);
     bake(hs);
@@ -419,7 +424,6 @@ export class Crane extends Vehicle {
       this.ropeLen = Math.max(1.2, slackMax);
       if (v.rope > 0) v.rope = 0;
     }
-    if (this.beaconMesh) this.beaconMesh.material.emissiveIntensity = this.engineOn ? 0.5 + 0.5 * Math.max(0, Math.sin(this.game.time * 8)) : 0.1;
   }
 
   // Easy mode: steer the hook itself (camera relative); slew, luff and telescope follow.

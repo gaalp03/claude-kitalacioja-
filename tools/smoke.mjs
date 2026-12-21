@@ -206,6 +206,52 @@ try {
       if (!(moved > 0.05)) fail(`${type}: ${key} did not move the machine after reload (${moved})`);
     }
   }
+  step('checking machinery under power');
+  await page.evaluate(() => {
+    const g = window.__game;
+    const input = {
+      move: { x: 0, y: 0 }, tool: { x: 0, y: 0 }, aux: { x: 0, y: 0 },
+      axis(name) { return this[name]; }, consume: () => false, down: () => false,
+    };
+    for (const v of g.vehicles) {
+      if (g.active) g.exitVehicle(true);
+      g.resumeSeat(v);
+      v.setMode?.('drive');
+      if (!v.root.getObjectByProperty("material", v.lenses)) throw Error(v.type + " disconnected lenses");
+      const spin = v.rotors[0].rotation.y, mud = v.mud.value;
+      const run = (frames, drive, tool, swing = 0) => {
+        input.move.y = drive;
+        input.tool.y = tool;
+        input.tool.x = swing;
+        for (let i = 0; i < frames; i++) v.update(1 / 60, input);
+      };
+      run(30, 1, 0);
+      if (!(v.mud.value > mud && v.lenses.emissiveIntensity > 0 && v.rotors[0].rotation.y > spin))
+        throw Error(v.type + ' drive effects');
+      v.speed = 0;
+      if (v === g.truck) {
+        run(60, 0, 1);
+        if (!(v.tip > 0.1)) throw Error('bed lift');
+      } else if (v === g.mixer) {
+        v.load = 2;
+        run(45, 0, 1, 1);
+        if (!(v.load < 2 && v.chuteYaw < -0.3)) throw Error('pour');
+      } else if (v === g.crane) {
+        v.setMode('work');
+        run(300, 0, -1);
+        const length = v.ropeLen;
+        run(90, 0, 1);
+        if (!(v.ropeLen < length)) throw Error('hoist');
+      } else {
+        v.setMode('dig');
+        run(35, 1, 0);
+      }
+      for (const ram of Object.values(v.rams || [v.ram || v.swingRam || v.luffRam])) {
+        if (!(ram.rod.position.z > 0 && ram.barrel.scale.z > 0 && Number.isFinite(ram.group.quaternion.w)))
+          throw Error(v.type + ' invalid ram');
+      }
+    }
+  });
   step('reloading on foot');
   await seatFor(null);
   await reload();

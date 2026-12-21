@@ -1,3 +1,4 @@
+import { beacon, operatorCab } from './details.js';
 // Crawler excavator: tracks, a 360° swinging house, boom / stick / bucket with hydraulics,
 // and a bucket that really digs into the height field.
 import { dustColor } from '../game/dirt.js';
@@ -167,8 +168,8 @@ export class Excavator extends Vehicle {
     const rail = cylZ(0.025, 1.5, 6, M.steel, shell, -0.4, 1.47, -0.95);
     rail.castShadow = false;
     // beacon on the cab roof
-    this.beaconMesh = cyl(0.09, 0.11, 0.16, 12, M.beacon, cab, -0.3, 1.82, -0.5);
-    keep(this.beaconMesh);
+    beacon(this, cab, -0.3, 1.83, -0.5);
+    operatorCab(this, cab, 1.68, 0.78);
     this.seatObject = new THREE.Object3D();
     this.seatObject.position.set(0.72, 1.56, 0.58);
     house.add(this.seatObject);
@@ -196,6 +197,7 @@ export class Excavator extends Vehicle {
     bucket.position.set(0, 0, L2);
     stick.add(bucket);
     this.bucket = bucket;
+    bucket.userData.mudContact = true;
     this.buildBucket(bucket, M);
     // ---------- hydraulics ----------
     this.rams = {
@@ -435,7 +437,6 @@ export class Excavator extends Vehicle {
     this._dig(dt, prev);
     this._updateRams();
     this._updateFill(dt);
-    if (this.beaconMesh) this.beaconMesh.material.emissiveIntensity = this.engineOn ? 0.5 + 0.5 * Math.max(0, Math.sin(this.game.time * 9)) : 0.1;
   }
 
   _shell() {
@@ -534,6 +535,7 @@ export class Excavator extends Vehicle {
       }
     }
     this.digRate = damp(this.digRate, removed / dt, 8, dt);
+    if (taken > 0) this.mud.value = Math.min(1, this.mud.value + taken * 0.15);
     this._feel(dt, taken);
     this.resist = damp(this.resist, clamp(removed / dt / 1.2, 0, 0.8), 6, dt);
     // spill when the mouth tips down and the bucket is out of the ground

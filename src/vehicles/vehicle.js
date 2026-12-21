@@ -13,6 +13,7 @@ const _p = { x: 0, z: 0 };
 export class Vehicle {
   constructor(game, opts) {
     this.game = game;
+    this.mud = { value: 0 };
     this.type = opts.type;
     this.name = opts.name;
     this.root = new THREE.Group();
@@ -409,6 +410,16 @@ export class Vehicle {
 
   baseUpdate(dt) {
     this.effects(dt);
+    if (this.lenses) this.lenses.emissiveIntensity = this.engineOn ? 2.4 : 0;
+    if (this.rotors) {
+      for (const rotor of this.rotors) {
+        if (this.engineOn) rotor.rotation.y += dt * 8;
+        const sweep = Math.cos(rotor.rotation.y + rotor.position.x);
+        rotor.material.emissiveIntensity = this.engineOn ? 0.65 + 3 * sweep ** 8 : 0;
+      }
+    }
+    const travel = Math.max(Math.abs(this.speed), Math.abs(this.trackL || 0), Math.abs(this.trackR || 0));
+    this.mud.value = Math.min(1, this.mud.value + travel * dt / 120);
     if (!this.occupied) {
       // parked machines idle for a bit, then shut down
       if (this.engineOn) {

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mats, wear, setFinish } from '../world/materials.js';
 
-const variants = new Map(); // shared material -> machine copy
+const variants = new Map(); // shared material -> copies by machine mud uniform
 const processed = new WeakSet();
 let noiseTex = null;
 
@@ -17,12 +17,13 @@ function strengthFor(m, M) {
 }
 
 function eligible(m) {
-  return m && m.isMeshStandardMaterial && !m.transparent && !(m.emissiveIntensity > 0 && m.emissive && m.emissive.getHex() !== 0);
+  return m && m.isMeshStandardMaterial && !m.transparent && !(m.emissive && m.emissive.getHex() !== 0);
 }
 
-function patch(mat, k) {
+function patch(mat, k, mud) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.tGrimeNoise = { value: noiseTex };
+    sh.uniforms.uMud = mud;
     sh.uniforms.uGrimeK = { value: k };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aGrime;\nvarying float vGrime;\nvarying vec3 vGPos;\nvarying vec3 vGNor;')
@@ -31,7 +32,7 @@ function patch(mat, k) {
       .replace(
         '#include <common>',
         `#include <common>
-uniform sampler2D tGrimeNoise; uniform float uGrimeK;
+uniform sampler2D tGrimeNoise; uniform float uGrimeK, uMud;
 varying float vGrime; varying vec3 vGPos; varying vec3 vGNor;
 float gMudAmt; float gDust;
 vec4 gTri(vec3 p, vec3 n) {
@@ -48,7 +49,7 @@ vec4 gTri(vec3 p, vec3 n) {
   vec4 nA = gTri(vGPos * 0.16, gn);
   vec4 nB = gTri(vGPos * 0.71 + 0.37, gn);
   float g = vGrime * 1.4 - 0.32 + (nA.g - 0.5) * 0.9 + (nB.b - 0.5) * 0.5;
-  gMudAmt = smoothstep(0.3, 0.62, g) * uGrimeK;
+  gMudAmt = smoothstep(0.3, 0.62, g + uMud * vGrime * 0.32) * uGrimeK * mix(0.22, 1.0, uMud);
   vec3 mudCol = mix(vec3(0.2, 0.15, 0.1), vec3(0.43, 0.35, 0.26), nB.r);
   diffuseColor.rgb = mix(diffuseColor.rgb, mudCol, gMudAmt * 0.9);
   // dust settles on anything facing up, and a faint film all over
@@ -67,9 +68,12 @@ vec4 gTri(vec3 p, vec3 n) {
   mat.customProgramCacheKey = () => 'grime' + (mat.isMeshPhysicalMaterial ? 'P' : 'S');
 }
 
-export function machineMaterial(src) {
+const clean = { value: 0 };
+export function machineMaterial(src, mud = clean) {
   if (!eligible(src)) return src;
-  let v = variants.get(src);
+  if (!variants.has(src)) variants.set(src, new Map());
+  const copies = variants.get(src);
+  let v = copies.get(mud);
   if (v) return v;
   const M = mats();
   const isPaint = /^paint|^rimYellow$/.test(Object.keys(M).find((k) => M[k] === src) || '');
@@ -86,18 +90,18 @@ export function machineMaterial(src) {
   } else {
     v = wear(src.clone());
   }
-  patch(v, strengthFor(src, M));
-  variants.set(src, v);
+  patch(v, strengthFor(src, M), mud);
+  copies.set(mud, v);
   return v;
 }
 
 // keep the machine copy of a shared colour in step (fleet paint); finish = metallic look or null
 export function syncMachineColor(src, finish = null) {
-  const v = variants.get(src);
-  if (!v) return;
-  v.color.copy(src.color);
-  if (!v.userData.base) v.userData.base = { metalness: v.metalness, roughness: v.userData.surface.rough };
-  setFinish(v, finish || v.userData.base);
+  for (const v of variants.get(src)?.values() || []) {
+    v.color.copy(src.color);
+    if (!v.userData.base) v.userData.base = { metalness: v.metalness, roughness: v.userData.surface.rough };
+    setFinish(v, finish || v.userData.base);
+  }
 }
 
 function smooth(a, b, x) {
@@ -105,7 +109,7 @@ function smooth(a, b, x) {
   return t * t * (3 - 2 * t);
 }
 
-export function applyGrime(root, tex, { lo = 0.25, hi = 1.9 } = {}) {
+export function applyGrime(root, tex, mud, { lo = 0.25, hi = 1.9 } = {}) {
   noiseTex = noiseTex || tex;
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
@@ -114,20 +118,24 @@ export function applyGrime(root, tex, { lo = 0.25, hi = 1.9 } = {}) {
     if (!o.isMesh) return;
     const list = Array.isArray(o.material) ? o.material : [o.material];
     if (!list.some(eligible)) return;
-    o.material = Array.isArray(o.material) ? o.material.map(machineMaterial) : machineMaterial(o.material);
+    o.material = Array.isArray(o.material) ? o.material.map(mat => machineMaterial(mat, mud)) : machineMaterial(o.material, mud);
     if (processed.has(o.geometry)) o.geometry = o.geometry.clone();
     const g = o.geometry;
     processed.add(g);
     const p = g.attributes.position;
     const arr = new Float32Array(p.count);
     m.multiplyMatrices(inv, o.matrixWorld);
+    let bucket = false;
+    for (let node = o.parent; node; node = node.parent) {
+      if (node.userData.mudContact) bucket = true;
+    }
     for (let i = 0; i < p.count; i++) {
       if (o.isInstancedMesh) {
         arr[i] = 1;
         continue;
       }
       v.fromBufferAttribute(p, i).applyMatrix4(m);
-      arr[i] = 0.1 + 0.9 * (1 - smooth(lo, hi, v.y));
+      arr[i] = bucket ? 0.55 + 0.35 * smooth(0, 1.3, p.getZ(i)) : 0.1 + 0.9 * (1 - smooth(lo, hi, v.y));
     }
     g.setAttribute('aGrime', new THREE.BufferAttribute(arr, 1));
   });
@@ -137,8 +145,7 @@ export function applyGrime(root, tex, { lo = 0.25, hi = 1.9 } = {}) {
 export function setCabGlass(on) {
   const M = mats();
   for (const src of [M.glassDark, M.glass]) {
-    const v = variants.get(src) || src;
-    for (const m of new Set([v, src])) {
+    for (const m of [src, ...variants.get(src)?.values() || []]) {
       if (!m.userData.cabBase) m.userData.cabBase = { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite };
       const b = m.userData.cabBase;
       m.transparent = on ? true : b.transparent;

@@ -1,3 +1,4 @@
+import { beacon, lights } from './details.js';
 // Three-axle truck chassis + cab shared by the dump truck, the mixer and the delivery truck,
 // and the tipper itself.
 import * as THREE from 'three';
@@ -73,13 +74,19 @@ export function buildTruckBase(v, cabMat, opts = {}) {
   for (let i = 0; i < 6; i++) box(1.4, 0.03, 0.03, M.steel, cab, 0, 1.47 + i * 0.11, 1.0).castShadow = false;
   rbox(2.5, 0.38, 0.32, 0.06, M.steelDark, cab, 0, 0.95, 0.9);
   for (const s of [1, -1]) {
-    box(0.42, 0.18, 0.06, M.lightLens, cab, s * 0.85, 1.02, 1.06);
+    box(0.42, 0.18, 0.06, lights(v), cab, s * 0.85, 1.02, 1.06);
     box(0.18, 0.1, 0.06, M.beacon, cab, s * 1.12, 1.02, 1.06);
   }
   // sun visor, roof lights, beacon
   box(2.3, 0.06, 0.32, cabMat, cab, 0, 3.32, 1.0).rotation.x = -0.15;
-  v.beaconMesh = keep(cyl(0.1, 0.12, 0.18, 12, M.beacon, cab, 0.6, 3.37, -0.3));
-  v.beaconMesh2 = keep(cyl(0.1, 0.12, 0.18, 12, M.beacon, cab, -0.6, 3.37, -0.3));
+  for (const s of [-1, 1]) {
+    beacon(v, cab, s * 0.6, 3.36, -0.3);
+    box(0.05, 0.48, 0.24, M.chrome, cab, s * 1.59, 2.75, 0.85);
+    box(0.075, 1.02, 0.075, M.black, cab, s * 1.12, 2.86, 0.96);
+    box(0.08, 0.055, 0.34, M.black, cab, s * 1.3, 1.05, 0.3);
+    box(0.25, 0.12, 0.12, lights(v), cab, s * 0.86, 3.33, 0.78);
+  }
+  cyl(0.11, 0.11, 0.08, 12, M.chrome, b, -1.05, 3.53, 2.15);
   // exhaust stack and air intake behind the cab
   cyl(0.08, 0.08, 1.7, 10, M.steel, b, -1.05, 2.7, 2.15);
   v.exhaust = { pos: new THREE.Vector3(-1.05, 3.6, 2.15), parent: null };
@@ -291,8 +298,6 @@ export class DumpTruck extends Vehicle {
     this.heap.syncMesh(0);
     const M = mats();
     this.heap.mesh.material = this.heap.mat === MAT.GRAVEL ? M.gravel : this.heap.mat === MAT.SAND ? M.sand : M.dirt;
-    const blink = this.engineOn ? 0.5 + 0.5 * Math.max(0, Math.sin(this.game.time * 9)) : 0.1;
-    if (this.beaconMesh) this.beaconMesh.material.emissiveIntensity = blink;
   }
 
   hud() {

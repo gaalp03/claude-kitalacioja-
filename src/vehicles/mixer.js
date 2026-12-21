@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
 import { buildTruckBase, truckColliders, truckContacts } from './truck.js';
 import { mats } from '../world/materials.js';
-import { box, cyl, cylZ, mesh, bake, keep } from '../world/geo.js';
+import { box, cyl, cylZ, mesh, bake, keep, Ram } from '../world/geo.js';
 import { clamp, damp, approach } from '../core/util.js';
 import { PLANT_BAY } from '../world/layout.js';
 
@@ -98,6 +98,11 @@ export class Mixer extends Vehicle {
     cp.userData.keep = true;
     b.add(cp);
     this.chutePivot = cp;
+    this.swingRam = new Ram(b, M, 0.065, 0.038, M.paintBlue);
+    this.ramBase = new THREE.Vector3(0.82, 2.05, -3.88);
+    this.ramPin = new THREE.Vector3();
+    cyl(0.06, 0.06, 0.44, 8, M.steel, cp, 0, -0.39, -0.8);
+    box(0.18, 0.19, 0.9, M.steel, b, 0.82, 2.05, -3.5);
     const chute = new THREE.Group();
     chute.rotation.x = -0.42; // tilted down toward the rear
     cp.add(chute);
@@ -151,6 +156,8 @@ export class Mixer extends Vehicle {
     this.chuteVel = approach(this.chuteVel, swing * 0.9, 3 * dt);
     this.chuteYaw = clamp(this.chuteYaw + this.chuteVel * dt, -1.45, 1.45);
     this.chutePivot.rotation.y = this.chuteYaw;
+    this.ramPin.set(0, -0.61, -0.8).applyQuaternion(this.chutePivot.quaternion).add(this.chutePivot.position);
+    this.swingRam.set(this.ramBase, this.ramPin, 0.58);
     // loading at the plant
     const hp = this.hopperWorld();
     const inBay = Math.hypot(hp.x - PLANT_BAY.x, hp.z - PLANT_BAY.z) < 3.2;
@@ -196,7 +203,6 @@ export class Mixer extends Vehicle {
       this.aimRing.scale.setScalar(1 + this.pour * (0.18 + 0.1 * Math.sin(this.game.time * 9)));
       this.aimRing.position.set(land.x, land.y + 0.05, land.z);
     } else this.aimRing.visible = false;
-    if (this.beaconMesh) this.beaconMesh.material.emissiveIntensity = this.engineOn ? 0.5 + 0.5 * Math.max(0, Math.sin(this.game.time * 9 + 1)) : 0.1;
   }
 
   predictLanding(p, dir) {

@@ -161,7 +161,7 @@ export class Game {
     this.crane = new Crane(this);
     this.vehicles.push(this.excavator, this.truck, this.mixer, this.crane);
     this.delivery = new DeliveryTruck(this);
-    for (const v of [...this.vehicles, this.delivery]) applyGrime(v.root, this.world.tex.macro, v.type === 'crane' ? { lo: 0.4, hi: 2.2 } : {});
+    for (const v of [...this.vehicles, this.delivery]) applyGrime(v.root, this.world.tex.macro, v.mud, v.type === 'crane' ? { lo: 0.4, hi: 2.2 } : {});
     const S = L.SPAWNS;
     this.excavator.place(S.excavator.x, S.excavator.z, S.excavator.yaw);
     this.truck.place(S.truck.x, S.truck.z, S.truck.yaw);

@@ -129,6 +129,17 @@ export class Ram {
     bg.translate(0, 0.5, 0);
     bg.rotateX(Math.PI / 2);
     this.barrel = mesh(bg, barrelMat || mats.paintYellow, this.group);
+    // Hydraulic return line and gland in unit barrel coordinates. Both
+    // follow barrel compression without stretching the exposed chrome rod.
+    const path = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(rBarrel * 0.9, 0, 0.12),
+      new THREE.Vector3(rBarrel * 1.65, 0, 0.23),
+      new THREE.Vector3(rBarrel * 1.4, 0, 0.76),
+      new THREE.Vector3(rBarrel * 0.9, 0, 0.86),
+    ]);
+    mesh(new THREE.TubeGeometry(path, 12, rBarrel * 0.16, 6), mats.steelDark, this.barrel);
+    cylZ(rBarrel * 1.14, 0.085, 12, mats.steelDark, this.barrel, 0, 0, 0.95);
+    bake(this.barrel);
     const rg = new THREE.CylinderGeometry(rRod, rRod, 1, 10);
     rg.translate(0, -0.5, 0);
     rg.rotateX(Math.PI / 2);
