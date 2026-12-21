@@ -109,6 +109,16 @@ test('truck body heap: loads and tipping conserve volume', () => {
   assert.ok(H.volume() < added * 0.15, 'most of it slid out');
 });
 
+test('bite feedback follows the cutting rate across refresh rates', () => {
+  for (const hz of [60, 90, 120, 144]) {
+    const f = new ScoopFeel();
+    const dt = 1 / hz;
+    assert.equal(f.update(dt, 0.05 * dt).bite, false, 'grazing at ' + hz);
+    assert.equal(f.update(dt, 0.12 * dt).bite, true, 'cutting at ' + hz);
+    assert.equal(f.update(dt, 0.12 * dt).bite, false, 'continued cut at ' + hz);
+  }
+});
+
 test('first scoop feedback: one bite, throttled dust, one summed scoop, nibbles ignored', () => {
   const f = new ScoopFeel({ gap: 0.35, minScoop: 0.04 });
   const dt = 1 / 60;

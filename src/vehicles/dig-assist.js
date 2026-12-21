@@ -244,10 +244,10 @@ export class DigAssist {
 //   (the floating "+0.8 m³")
 // Pure state machine so it can be unit tested without a renderer.
 export class ScoopFeel {
-  constructor({ gap = 0.35, minScoop = 0.04, minBite = 0.0015 } = {}) {
+  constructor({ gap = 0.35, minScoop = 0.04, minBiteRate = 0.09 } = {}) {
     this.gap = gap; // seconds without soil that end a scoop (and re-arm the bite)
     this.minScoop = minScoop; // smaller nibbles are not worth a number
-    this.minBite = minBite; // m³ in one frame that counts as the teeth really biting (not grazing)
+    this.minBiteRate = minBiteRate; // m³/s, equivalent to 0.0015 m³ per step at 60 Hz
     this.idle = gap;
     this.armed = true;
     this.vol = 0;
@@ -269,7 +269,7 @@ export class ScoopFeel {
     o.dust = false;
     o.scoop = 0;
     if (removed > 0) {
-      if (this.armed && removed >= this.minBite) {
+      if (this.armed && removed >= this.minBiteRate * dt) {
         o.bite = true;
         this.armed = false;
       }
