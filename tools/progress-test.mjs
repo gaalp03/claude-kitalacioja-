@@ -348,6 +348,51 @@ const roundTrip = (g) => {
   assert.equal(writes, 2, 'nothing to save, nothing written');
 }
 
+{
+  // the seat survives a reload: each of the four machines, and on foot; legacy saves load on foot
+  const fakeMachine = (type) => ({
+    type, heading: 0.5, pos: { x: 3, z: 4 }, camDist: 9, entered: 0,
+    serialize: () => ({ x: 3, z: 4, h: 0.5 }), restore() {}, doorWorld: () => ({ x: 2, z: 4 }), enter() { this.entered++; },
+  });
+  const machines = () => ['excavator', 'truck', 'mixer', 'crane'].map(fakeMachine);
+  const seated = (g) => {
+    g.vehicles = machines();
+    g.player.setVisible = (v) => { g.player.visible = v; };
+    g.rig = { setOrbitBehind() {}, snap() {} };
+    let doors = 0;
+    g.audio = { play: (n) => { if (n === 'door') doors++; } };
+    return () => doors;
+  };
+  for (const type of ['excavator', 'truck', 'mixer', 'crane', null]) {
+    const g = makeGame();
+    seated(g);
+    g.active = (type && g.vehicles.find((v) => v.type === type)) || null;
+    g.save.write();
+    const g2 = makeGame();
+    g2.sdk = g.sdk;
+    const doors = seated(g2);
+    const data = g2.save.load();
+    assert.equal(data.active, type);
+    assert.deepEqual(g2.restore(data), []);
+    if (type) {
+      assert.equal(g2.restoredSeat?.type, type);
+      g2.resumeSeat(g2.restoredSeat);
+      assert.equal(g2.active, g2.restoredSeat, `${type}: seated again`);
+      assert.equal(g2.active.entered, 1);
+      assert.equal(g2.rig.mode, 'orbit', 'chase camera ready');
+      assert.equal(g2.player.visible, false);
+      assert.equal(doors(), 0);
+    } else {
+      assert.equal(g2.restoredSeat, null, 'on foot stays on foot');
+      assert.deepEqual(g2.player.pos, { x: 1.23, z: -5.68 });
+    }
+  }
+  const legacy = makeGame();
+  seated(legacy);
+  legacy.restore({ v: 1, jobs: { money: 50 }, player: null, machines: {} });
+  assert.equal(legacy.restoredSeat, null, 'saves from before the seat field load on foot');
+}
+
 // ---------- upgrades and the shop ----------
 {
   const g = makeGame();

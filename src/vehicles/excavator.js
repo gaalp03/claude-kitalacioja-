@@ -638,7 +638,7 @@ export class Excavator extends Vehicle {
   }
 
   serialize() {
-    return { ...super.serialize(), sw: +this.swing.toFixed(3), b: +this.boomElev.toFixed(3), s: +this.stickAng.toFixed(3), k: +this.bucketAng.toFixed(3), f: +this.fill.toFixed(3), fm: this.fillMat };
+    return { ...super.serialize(), sw: +this.swing.toFixed(3), b: +this.boomElev.toFixed(3), s: +this.stickAng.toFixed(3), k: +this.bucketAng.toFixed(3), f: +this.fill.toFixed(3), fm: this.fillMat, m: this.mode };
   }
   restore(s) {
     super.restore(s);
@@ -649,6 +649,8 @@ export class Excavator extends Vehicle {
     this.bucketAng = s.k ?? this.bucketAng;
     this.fill = s.f || 0;
     this.fillMat = s.fm ?? MAT.DIRT;
+    // dig or drive, so a reloaded operator gets the same controls back (older saves: drive)
+    if (s.m === 'dig' || s.m === 'drive') this.mode = s.m;
     this.applyArm();
   }
 }

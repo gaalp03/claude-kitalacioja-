@@ -64,6 +64,8 @@ export class SaveSystem {
       ownedPaints: g.ownedPaints,
       machines: Object.fromEntries(g.vehicles.map((v) => [v.type, v.serialize()])),
       player: g.active ? null : { x: +g.player.pos.x.toFixed(2), z: +g.player.pos.z.toFixed(2) },
+      // the seat the operator was in (null = on foot); older saves lack it and load on foot
+      active: g.active ? g.active.type : null,
       terrain: g.world.terrain.serialize(),
       tutorial: g.tutorial ? g.tutorial.serialize() : null,
       meta: g.meta ? g.meta.serialize() : null,

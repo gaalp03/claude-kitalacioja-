@@ -147,6 +147,90 @@ try {
   await tap('Escape');
   await expectMenu('pause');
   await dismiss();
+
+  // ---------- reloads keep the seat: each machine, on foot, legacy saves, fresh games ----------
+  await page.setViewportSize({ width: 960, height: 540 });
+  const reload = async () => {
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
+    await page.waitForFunction(() => window.__game && window.__game.ready, null, { timeout: 120000 });
+    await page.waitForTimeout(1600); // past the returning player's welcome popup
+    if (await page.evaluate(() => window.__game.menus.open)) await dismiss();
+  };
+  // seat the operator without a fleet switch (pagehide saves on reload)
+  const seatFor = (type, mode) => page.evaluate(([type, mode]) => {
+    const g = window.__game;
+    if (g.active) g.exitVehicle(true);
+    const v = type && g[type];
+    if (v) {
+      g.resumeSeat(v);
+      if (mode) v.setMode(mode);
+    }
+  }, [type, mode]);
+  const seatState = () => page.evaluate(() => {
+    const g = window.__game, a = g.active;
+    return {
+      type: a ? a.type : null, mode: a ? a.mode : null, rig: g.rig.mode,
+      panel: g.hud.machineEl.classList.contains('show') ? g.hud.mKey : '',
+      fleet: a ? a._fleetBtn.classList.contains('active') : null,
+      player: g.player.group.visible,
+    };
+  });
+  // hold a key for a second of simulation and report what moved
+  const drive = async (key) => {
+    const before = await page.evaluate(() => { const g = window.__game, a = g.active || g.player; return { x: a.pos.x, z: a.pos.z, sw: a.swing ?? 0 }; });
+    await page.keyboard.down(key);
+    await page.evaluate(() => window.__game.debugStep(1));
+    await page.keyboard.up(key);
+    return page.evaluate((b) => {
+      const g = window.__game, a = g.active || g.player;
+      return Math.hypot(a.pos.x - b.x, a.pos.z - b.z) + Math.abs((a.swing ?? 0) - b.sw);
+    }, before);
+  };
+  for (const [type, mode, key] of [['excavator', 'dig', 'KeyA'], ['truck', null, 'KeyW'], ['mixer', null, 'KeyW'], ['crane', null, 'KeyW']]) {
+    step(`reloading from the ${type} seat`);
+    await seatFor(type, mode);
+    await reload();
+    const s = await seatState();
+    if (s.type !== type) fail(`${type}: reloaded as ${s.type || 'on foot'}`);
+    else {
+      if (mode && s.mode !== mode) fail(`${type}: mode ${s.mode}, wanted ${mode}`);
+      if (s.rig !== 'orbit') fail(`${type}: camera ${s.rig}`);
+      if (!s.panel.startsWith(type + '|')) fail(`${type}: machine HUD shows "${s.panel}"`);
+      if (!s.fleet) fail(`${type}: fleet button not highlighted`);
+      if (s.player) fail(`${type}: operator still visible outside`);
+      const moved = await drive(key);
+      if (!(moved > 0.05)) fail(`${type}: ${key} did not move the machine after reload (${moved})`);
+    }
+  }
+  step('reloading on foot');
+  await seatFor(null);
+  await reload();
+  let s = await seatState();
+  if (s.type !== null || s.panel) fail(`on foot: reloaded into ${s.type}, HUD "${s.panel}"`);
+
+  if (!s.player || !(await drive('KeyW') > 0.05)) fail('on foot: operator hidden or unable to walk');
+
+  step('loading a legacy save (no seat field) and a fresh game');
+  await seatFor('truck');
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.write();
+    g.save.write = () => {}; // keep the doctored save through pagehide
+    const key = 'hardhat-valley-save-v1';
+    const data = JSON.parse(localStorage.getItem(key));
+    delete data.active;
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await reload();
+  s = await seatState();
+  if (s.type !== null) fail(`legacy save: loaded into ${s.type}`);
+  await page.evaluate(() => {
+    window.__game.save.write = () => {};
+    localStorage.removeItem('hardhat-valley-save-v1');
+  });
+  await reload();
+  s = await seatState();
+  if (s.type !== 'excavator' || s.mode !== 'dig') fail(`fresh game: started as ${s.type}/${s.mode}`);
 } catch (e) {
   fail(`smoke run failed: ${e.stack}`);
 } finally {

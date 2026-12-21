@@ -222,7 +222,7 @@ export class Game {
       this.enterVehicle(this.excavator);
       this.excavator.setMode('dig');
       this.rig.snap && this.rig.snap();
-    }
+    } else this.resumeSeat(this.restoredSeat);
     if (!data) this.hud.banner('Hardhat Valley', t('Your first job: the {name}. Time to dig!', { name: t(this.jobs.plot.def.name) }), 5);
     else if (this.jobs.cycle && this.jobs.plots.every((p) => p.state !== 'done') && this.jobs.current === 0) this.hud.banner(t('A new valley'), t('Contracts pay {p}% now. Your machines and upgrades came along.', { p: Math.round(this.jobs.payMultiplier() * 100) }), 5);
     else this.hud.banner(this.sdk.username() ? t('Welcome back, {name}', { name: this.sdk.username() }) : t('Welcome back'), this.jobs.objectives().title, 3.5);
@@ -380,7 +380,7 @@ export class Game {
     return best;
   }
 
-  enterVehicle(v) {
+  enterVehicle(v, quiet = false) {
     this.active = v;
     v.enter();
     this.player.setVisible(false);
@@ -388,8 +388,17 @@ export class Game {
     this.rig.mode = 'orbit';
     this.rig.setOrbitBehind(v.heading, v.camDist);
     this.rig.snap();
-    this.audio.play('door', { pos: v.pos, volume: 0.6 });
+    if (!quiet) this.audio.play('door', { pos: v.pos, volume: 0.6 });
     this.tutorial?.onEnter(v);
+  }
+
+  // A reloaded save puts the operator straight back in the seat they left, camera and controls ready.
+  resumeSeat(v) {
+    if (!v || this.active === v) return;
+    if (this.active) this.exitVehicle(true);
+    const d = v.doorWorld();
+    this.player.setPosition(d.x, d.z, v.heading);
+    this.enterVehicle(v, true);
   }
 
   exitVehicle(force = false) {
@@ -612,6 +621,8 @@ export class Game {
     part('jobs', () => this.jobs.restore(data.jobs));
     for (const v of this.vehicles) if (data.machines && data.machines[v.type]) part(v.type, () => v.restore(data.machines[v.type]));
     if (data.player) part('player', () => this.player.setPosition(data.player.x, data.player.z, 0));
+    // the machine being driven at save time; boot seats the operator once the UI is up
+    this.restoredSeat = (data.active && this.vehicles.find((v) => v.type === data.active)) || null;
     if (data.tutorial) part('tutorial', () => this.tutorial.restore(data.tutorial));
     if (data.meta) part('meta', () => this.meta.restore(data.meta));
     return warnings;
