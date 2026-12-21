@@ -140,8 +140,13 @@ export class Jobs {
     return 1 + 0.25 * (this.cycle || 0);
   }
 
+  // Pay a base amount scaled by the valley multiplier; returns what was credited.
   pay(amount, reason, pos = null) {
-    amount = Math.round(amount * this.payMultiplier());
+    return this.credit(Math.round(amount * this.payMultiplier()), reason, pos);
+  }
+
+  // Credit an exact, already-scaled amount (e.g. the rewarded-ad payout bonus).
+  credit(amount, reason, pos = null) {
     this.money += amount;
     this.earned += amount;
     this.game.hud?.toast('+' + formatMoney(amount), reason, 'money');
@@ -149,6 +154,7 @@ export class Jobs {
     if (amount >= 250) this.game.hud?.coinBurst(amount);
     this.game.audio?.play('cash', { volume: 0.6 });
     this.game.save?.mark();
+    return amount;
   }
 
   // ---------- per-frame ----------
@@ -238,10 +244,10 @@ export class Jobs {
   completePlot(p) {
     p.state = 'done';
     this.stats.built++;
-    const pay = p.design.pay;
-    this.pay(pay, t('{name} handed over', { name: t(p.def.name) }));
-    this.game.meta?.onHouseBuilt(Math.round(pay * this.payMultiplier()));
-    this.game.onPlotComplete?.(p, pay);
+    // the result screen shows (and its ad doubles) exactly what was credited here
+    const paid = this.pay(p.design.pay, t('{name} handed over', { name: t(p.def.name) }));
+    this.game.meta?.onHouseBuilt(paid);
+    this.game.onPlotComplete?.(p, paid);
     // next plot
     this.current++;
     if (this.current >= this.plots.length) {

@@ -10,7 +10,8 @@ import { SaveSystem } from '../src/core/save.js';
 import { Sdk } from '../src/core/sdk.js';
 import { Terrain, MAT } from '../src/world/terrain.js';
 import { ZONES } from '../src/world/layout.js';
-import { UPGRADES, PAINTS } from '../src/ui/menus.js';
+import { UPGRADES, PAINTS, Menus } from '../src/ui/menus.js';
+import { formatMoney } from '../src/core/util.js';
 
 // Procedural textures and canvases build without a renderer.
 const ctx = new Proxy({}, { get: (_, key) => key === 'getImageData'
@@ -174,6 +175,38 @@ function finishPlot(J, p, how) {
     + els * Math.round((PRICES.element + PRICES.perfect) * m) + Math.round(p.design.pay * m);
   assert.equal(J.money, expected);
   assert.equal(g.meta.portfolio, Math.round(p.design.pay * m));
+}
+
+// the result screen after a later valley shows what was actually paid, and the ad doubles exactly that
+{
+  const g = makeGame();
+  const J = g.jobs;
+  J.cycle = 2;
+  const p = J.plot;
+  digPlot(J, p);
+  pourPlot(J, p);
+  while (p.state !== 'finish') { setElements(J, p); J.update(0); }
+  const before = J.money;
+  J.update(2.5);
+  const credited = J.money - before;
+  assert.equal(credited, Math.round(p.design.pay * 1.5));
+  assert.deepEqual(g.completed, [[p.id, credited]], 'onPlotComplete gets the multiplied handover pay');
+
+  // drive the real result screen with a stubbed DOM
+  const handlers = {}, btn = { disabled: false, textContent: '' };
+  let html = '';
+  g.sdk.active = true;
+  g.showRewardedAd = async () => true;
+  const menus = Object.assign(Object.create(Menus.prototype), {
+    game: g, box: { querySelector: () => btn },
+    show: (_, h) => { html = h; }, bind: (sel, fn) => { handlers[sel] = fn; }, resultMeta: () => '',
+  });
+  menus.openResult(p, g.completed[0][1]);
+  assert.ok(html.includes(formatMoney(credited)), 'the big +$ figure is the credited amount');
+  const beforeAd = J.money;
+  await handlers['#m-double']();
+  assert.equal(J.money - beforeAd, credited, 'the rewarded bonus pays the shown figure once, not re-multiplied');
+  assert.equal(btn.textContent, 'Payout doubled!');
 }
 
 // the last plot completes the valley

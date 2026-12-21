@@ -360,7 +360,7 @@ export class Menus {
       if (ok) {
         this.adUsedFor.add(plot.id);
         this.watchedReward = true;
-        g.jobs.pay(pay, t('Bonus from the happy owners'));
+        g.jobs.credit(pay, t('Bonus from the happy owners')); // pay is already scaled
         g.audio?.play('cashBig');
         btn.textContent = t('Payout doubled!');
       } else {
