@@ -58,7 +58,6 @@ export class Input {
     for (const axes of [this.axes, this.touchAxes]) {
       for (const k in axes) axes[k].x = axes[k].y = 0;
     }
-    this.mouse.dragging = false;
     this.takeMouse();
   }
 
@@ -88,17 +87,25 @@ export class Input {
     document.addEventListener('visibilitychange', () => this.reset());
     // Mouse drag on the canvas orbits the camera.
     const dom = this.dom;
-    let lx = 0, ly = 0;
+    let lx = 0, ly = 0, dragId = null;
+    const stopDrag = () => {
+      const id = dragId;
+      dragId = null;
+      this.mouse.dragging = false;
+      if (id !== null && dom.hasPointerCapture(id)) dom.releasePointerCapture(id);
+    };
+    this.resetHandlers.push(stopDrag);
     dom.addEventListener('pointerdown', (e) => {
-      if (!this.enabled || e.pointerType === 'touch') return;
+      if (!this.enabled || e.pointerType === 'touch' || dragId !== null) return;
+      try { dom.setPointerCapture(e.pointerId); } catch { return; }
+      dragId = e.pointerId;
       lx = e.clientX;
       ly = e.clientY;
       this.mouse.dragging = true;
       this.lastDevice = 'keyboard';
-      try { dom.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
     });
     dom.addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'touch' || !this.mouse.dragging) return;
+      if (e.pointerId !== dragId) return;
       this.mouse.dx += e.clientX - lx;
       this.mouse.dy += e.clientY - ly;
       lx = e.clientX;
@@ -106,8 +113,7 @@ export class Input {
       this.mouse.lastMove = performance.now();
     });
     const up = (e) => {
-      if (e.pointerType === 'touch') return;
-      this.mouse.dragging = false;
+      if (e.pointerId === dragId) stopDrag();
     };
     dom.addEventListener('pointerup', up);
     dom.addEventListener('pointercancel', up);

@@ -40,7 +40,17 @@ try {
   for (const code of ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
     assert.equal(send(window, 'keydown', { code }), false);
   }
+  const mouse = { pointerType: 'mouse', pointerId: 10, clientX: 10, clientY: 10 };
+  const pen = { pointerType: 'pen', pointerId: 11, clientX: 80, clientY: 80 };
+  send(canvas, 'pointerdown', mouse);
+  send(canvas, 'pointermove', pen);
+  send(canvas, 'pointerdown', pen);
+  send(canvas, 'pointerup', pen);
+  send(canvas, 'pointermove', { ...mouse, clientX: 15 });
+  assert.deepEqual(input.takeMouse(), { dx: 5, dy: 0, wheel: 0 });
   send(window, 'blur');
+  assert.equal(canvas.captured.size, 0);
+  assert(!input.mouse.dragging);
   assert.equal(input.pressed('action'), false);
   assert.equal(send(window, 'keydown', { code: 'Space', repeat: true }), false);
   assert.equal(input.keys.size, 0);

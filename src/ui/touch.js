@@ -78,7 +78,6 @@ export class TouchControls {
         const r = st.getBoundingClientRect();
         cx = r.left + r.width / 2;
         cy = r.top + r.height / 2;
-        st.setPointerCapture(id);
         move(e);
       }, () => {
         id = null;
