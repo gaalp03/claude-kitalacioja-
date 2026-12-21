@@ -3,8 +3,69 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
+// Lay a surface texture (see SURFACES in materials.js) over a part at its real size, face by face
+// along the axis each one faces. x, y, z is where the part sits in its group: the pattern runs on
+// from one part to the next and similar parts get different patches of it.
+//   lay 'up'    v is height, so rain streaks and form boards stay upright and level
+//       'grain' u follows the part's longest side: brushed steel, sawn timber
+//       'fit'   whole tiles across big faces, a piece without joints on small ones
+export function surfaceUV(geo, { tile, lay }, x = 0, y = 0, z = 0) {
+  // smooth shapes share vertices between faces that point different ways: give each face its own
+  const g = geo.index && geo.type !== 'BoxGeometry' && geo.type !== 'PlaneGeometry' ? geo.toNonIndexed() : geo;
+  const p = g.attributes.position.array, nor = g.attributes.normal.array, count = p.length / 3;
+  const uv = new Float32Array(count * 2), at = [x, y, z];
+  g.computeBoundingBox();
+  const lo = g.boundingBox.min.toArray(), size = g.boundingBox.max.toArray().map((v, i) => v - lo[i]);
+  const long = size[1] >= size[0] && size[1] >= size[2] ? 1 : size[0] >= size[2] ? 0 : 2;
+  const put = (axis, v) => {
+    if (lay !== 'fit') return (v + at[axis]) / tile;
+    const s = size[axis];
+    if (s >= tile * 0.9) return ((v - lo[axis]) / s) * Math.round(s / tile);
+    const spot = at[axis] * 0.37 + at[(axis + 1) % 3] * 0.23;
+    return 0.5 + (v - lo[axis] - s / 2) / tile + (spot - Math.floor(spot) - 0.5) * (1 - s / tile) * 0.85;
+  };
+  for (let i = 0; i < count; i += g.index ? 1 : 3) {
+    let nx, ny, nz;
+    const a = i * 3;
+    if (g.index) [nx, ny, nz] = [nor[a], nor[a + 1], nor[a + 2]];
+    else {
+      const ux = p[a + 3] - p[a], uy = p[a + 4] - p[a + 1], uz = p[a + 5] - p[a + 2];
+      const vx = p[a + 6] - p[a], vy = p[a + 7] - p[a + 1], vz = p[a + 8] - p[a + 2];
+      nx = uy * vz - uz * vy;
+      ny = uz * vx - ux * vz;
+      nz = ux * vy - uy * vx;
+    }
+    nx = Math.abs(nx);
+    ny = Math.abs(ny);
+    nz = Math.abs(nz);
+    // the two axes this face spans, [u, v]
+    let u = nx > ny && nx > nz ? 2 : 0, v = ny >= nx && ny >= nz ? 2 : 1;
+    if (lay === 'grain' && v === long) [u, v] = [v, u];
+    for (let k = i, end = g.index ? i + 1 : i + 3; k < end; k++) {
+      uv[k * 2] = put(u, p[k * 3 + u]);
+      uv[k * 2 + 1] = put(v, p[k * 3 + v]);
+    }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+
+// Roof covering on a flat slab: whole courses counted up from the eave. `axis` (0 = x, 2 = z) is the
+// slab's own axis that runs down the slope, `dir` the sign that points downhill.
+export function roofUV(m, axis, dir = 1) {
+  const { tile } = m.material.userData.surface, p = m.geometry.attributes.position, uv = m.geometry.attributes.uv;
+  m.geometry.computeBoundingBox();
+  const { min, max } = m.geometry.boundingBox, eave = dir > 0 ? max.getComponent(axis) : -min.getComponent(axis);
+  for (let i = 0; i < p.count; i++) {
+    // the thin edges just carry on over the side by their thickness
+    uv.setXY(i, p.getComponent(i, 2 - axis) / tile, (p.getComponent(i, axis) * dir - eave + p.getY(i) * 0.5) / tile);
+  }
+  return m;
+}
+
 export function mesh(geo, mat, parent, x = 0, y = 0, z = 0, shadow = true) {
-  const m = new THREE.Mesh(geo, mat);
+  const surface = mat.userData?.surface; // (sign boards bring a list of materials)
+  const m = new THREE.Mesh(surface ? surfaceUV(geo, surface, x, y, z) : geo, mat);
   m.position.set(x, y, z);
   m.castShadow = shadow;
   m.receiveShadow = true;

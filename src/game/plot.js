@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { DESIGNS, WALL_H, FLOOR_T } from './designs.js';
 import { buildElement } from './elements.js';
 import { mats } from '../world/materials.js';
-import { box, mesh, bake } from '../world/geo.js';
+import { box, mesh, bake, surfaceUV } from '../world/geo.js';
 import { MAT } from '../world/terrain.js';
 import { clamp, makeRng, angleDiff } from '../core/util.js';
 import * as P from '../world/props.js';
@@ -225,7 +225,10 @@ export class Plot {
   finishSlab() {
     const M = mats();
     if (this.formwork) { disposeTree(this.formwork, { geometryOnly: true }); this.formwork = null; }
-    if (this.concrete) this.concrete.material = M.concrete;
+    if (this.concrete) {
+      this.concrete.material = M.concrete;
+      surfaceUV(this.concrete.geometry, M.concrete.userData.surface);
+    }
     // the slab becomes solid ground
     const T = this.game.world.terrain;
     const x0 = this.def.x - this.pit.hx, x1 = this.def.x + this.pit.hx, z0 = this.def.z - this.pit.hz, z1 = this.def.z + this.pit.hz;

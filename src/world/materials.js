@@ -2,29 +2,95 @@
 import * as THREE from 'three';
 import * as TX from './textures.js';
 
-let M = null;
+// The procedural surfaces: metres covered by one repeat of the texture, and how it lies on a part
+// (see surfaceUV in geo.js).
+export const SURFACES = {
+  paint: { tile: 3, lay: 'up' },
+  steel: { tile: 1.6, lay: 'grain' },
+  worn: { tile: 1.6, lay: 'grain' },
+  asphalt: { tile: 2.4, lay: 'up' },
+  slab: { tile: 3, lay: 'fit' },
+  formwork: { tile: 1.6, lay: 'up' },
+  wood: { tile: 1.1, lay: 'grain' },
+  stucco: { tile: 1.8, lay: 'up' },
+  roof: { tile: 2.4, lay: 'up' },
+  dirt: { tile: 3, lay: 'up' },
+  gravel: { tile: 2.3, lay: 'up' },
+};
 
-export function initMaterials() {
+let M = null;
+let detail = true; // false on the low preset: colour maps only
+const worn = new Set(); // every material that wears a surface, the machines' copies included
+
+function dress(m) {
+  const { kind, bump, rough } = m.userData.surface;
+  const s = TX.surfaceMaps(kind, detail);
+  m.map = s.map;
+  m.normalMap = s.normalMap || null;
+  m.roughnessMap = s.roughnessMap || null;
+  m.normalScale.set(bump, bump);
+  m.roughness = rough / (detail ? TX.ROUGH_MEAN : 1);
+}
+
+// Put a surface on a material and keep it in step with the graphics preset. Copies made with
+// clone() know their surface but have to be registered here too.
+export function wear(m, surface = m.userData.surface) {
+  if (!surface) return m;
+  m.userData.surface = surface;
+  worn.add(m);
+  dress(m);
+  return m;
+}
+
+// Overall roughness and metalness of a material, whether or not a map varies them.
+export function setFinish(m, { roughness, metalness }) {
+  const s = m.userData.surface;
+  if (s) s.rough = roughness;
+  m.roughness = s && detail ? roughness / TX.ROUGH_MEAN : roughness;
+  m.metalness = metalness;
+}
+
+// Preset change: the low preset bypasses the normal and roughness maps altogether.
+export function setSurfaceDetail(on) {
+  if (on === detail) return;
+  detail = on;
+  for (const m of worn) {
+    dress(m);
+    m.needsUpdate = true;
+  }
+  if (!on) TX.freeDetailMaps();
+  while (TX.paintNextSurface());
+}
+
+// The surfaces' textures are still blank after this: the boot paints them, see Game.bootGame.
+export function initMaterials(withDetail = true) {
   if (M) return M;
+  detail = withDetail;
   const std = (o) => new THREE.MeshStandardMaterial(o);
+  // colour and roughness are the averages; the surface's maps vary around them
+  const surf = (kind, { bump = 1, ...o }) => wear(std(o), { kind, bump, rough: o.roughness, ...SURFACES[kind] });
+  const paint = (color, roughness, metalness) => surf('paint', { color, roughness, metalness });
   const tread = TX.treadTexture();
   const hazard = TX.hazardTexture();
   M = {
-    paintYellow: std({ color: 0xf0b21a, roughness: 0.42, metalness: 0.15 }),
-    paintOrange: std({ color: 0xe8761c, roughness: 0.45, metalness: 0.15 }),
-    paintWhite: std({ color: 0xeef0f0, roughness: 0.4, metalness: 0.12 }),
-    paintRed: std({ color: 0xc7302a, roughness: 0.42, metalness: 0.15 }),
-    paintBlue: std({ color: 0x2f5fa8, roughness: 0.42, metalness: 0.15 }),
-    paintGrey: std({ color: 0x6d7378, roughness: 0.5, metalness: 0.25 }),
-    paintGreen: std({ color: 0x3d7a43, roughness: 0.45, metalness: 0.12 }),
-    steelDark: std({ color: 0x2b2d30, roughness: 0.62, metalness: 0.55 }),
-    steel: std({ color: 0x8a9096, roughness: 0.45, metalness: 0.7 }),
-    steelWorn: std({ color: 0x5c564e, roughness: 0.75, metalness: 0.5 }),
+    paintYellow: paint(0xf0b21a, 0.42, 0.15),
+    paintOrange: paint(0xe8761c, 0.45, 0.15),
+    paintWhite: paint(0xeef0f0, 0.4, 0.12),
+    paintRed: paint(0xc7302a, 0.42, 0.15),
+    paintBlue: paint(0x2f5fa8, 0.42, 0.15),
+    paintGrey: paint(0x6d7378, 0.5, 0.25),
+    paintGreen: paint(0x3d7a43, 0.45, 0.12),
+    steelDark: surf('steel', { color: 0x34363a, roughness: 0.6, metalness: 0.55 }),
+    steel: surf('steel', { color: 0xa2a8ae, roughness: 0.45, metalness: 0.7 }),
+    steelWorn: surf('worn', { color: 0x746c62, roughness: 0.68, metalness: 0.5, bump: 1.5 }),
+    // thin sheet metal, seen from both sides
+    sheetDark: surf('steel', { color: 0x34363a, roughness: 0.6, metalness: 0.55, side: THREE.DoubleSide }),
+    sheetWorn: surf('worn', { color: 0x746c62, roughness: 0.68, metalness: 0.5, bump: 1.5, side: THREE.DoubleSide }),
     chrome: std({ color: 0xdfe3e6, roughness: 0.15, metalness: 1.0 }),
     rubber: std({ color: 0x1b1b1b, roughness: 0.92, metalness: 0 }),
     tire: std({ color: 0x232323, roughness: 0.9, metalness: 0, map: tread }),
-    rim: std({ color: 0xb8bcbf, roughness: 0.35, metalness: 0.85 }),
-    rimYellow: std({ color: 0xe2a51a, roughness: 0.4, metalness: 0.4 }),
+    rim: surf('steel', { color: 0xcdd1d4, roughness: 0.38, metalness: 0.85, bump: 0.6 }),
+    rimYellow: paint(0xe2a51a, 0.4, 0.4),
     glass: std({ color: 0x33475a, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.55, envMapIntensity: 2.4 }),
     glassDark: std({ color: 0x1c2833, roughness: 0.05, metalness: 0.1, envMapIntensity: 2.8 }),
     seat: std({ color: 0x242424, roughness: 0.8 }),
@@ -33,47 +99,41 @@ export function initMaterials() {
     tailLens: std({ color: 0xaa1010, emissive: 0x660000, emissiveIntensity: 0.6, roughness: 0.25 }),
     beacon: std({ color: 0xff9a00, emissive: 0xff7700, emissiveIntensity: 0.4, roughness: 0.3, transparent: true, opacity: 0.9 }),
     hazard: std({ map: hazard, roughness: 0.5, metalness: 0.1 }),
-    dirt: std({ color: 0x6b4a2f, roughness: 1 }),
-    dirtLight: std({ color: 0x8a6544, roughness: 1 }),
-    gravel: std({ color: 0x8c8a84, roughness: 1 }),
-    sand: std({ color: 0xc9ac76, roughness: 1 }),
-    concreteWet: std({ color: 0x8e8f8c, roughness: 0.35, metalness: 0 }),
-    concrete: std({ color: 0xb9b6ae, roughness: 0.88, map: TX.concreteTexture(256, 176) }),
-    concreteDark: std({ color: 0x9a978f, roughness: 0.9, map: TX.concreteTexture(256, 150) }),
-    asphalt: std({ color: 0xffffff, roughness: 0.93, map: TX.asphaltTexture(256) }),
-    wood: std({ color: 0xffffff, roughness: 0.85, map: TX.woodTexture(256) }),
-    woodDark: std({ color: 0x8f6b45, roughness: 0.9 }),
-    plywood: std({ color: 0xd2b98a, roughness: 0.85 }),
-    plaster: std({ color: 0xffffff, roughness: 0.92, map: TX.plasterTexture(256, [236, 228, 212]) }),
-    plasterWarm: std({ color: 0xffffff, roughness: 0.92, map: TX.plasterTexture(256, [228, 196, 160]) }),
-    plasterGrey: std({ color: 0xffffff, roughness: 0.92, map: TX.plasterTexture(256, [196, 200, 204]) }),
-    roofRed: std({ color: 0xffffff, roughness: 0.8, map: TX.roofTileTexture(256, [156, 64, 44]) }),
-    roofGrey: std({ color: 0xffffff, roughness: 0.75, map: TX.roofTileTexture(256, [84, 88, 96]) }),
-    roofFlat: std({ color: 0x5b5e63, roughness: 0.9 }),
+    // loose material in buckets, truck bodies and bins: the ground's own textures
+    dirt: surf('dirt', { color: 0xd8d0c8, roughness: 0.94 }),
+    gravel: surf('gravel', { color: 0xffffff, roughness: 0.92 }),
+    sand: surf('stucco', { color: 0xd4b780, roughness: 0.96 }),
+    concreteWet: surf('stucco', { color: 0x969792, roughness: 0.32, bump: 0.5 }),
+    concrete: surf('slab', { color: 0xc2bfb6, roughness: 0.86 }),
+    concreteDark: surf('formwork', { color: 0xaeaba2, roughness: 0.88 }),
+    asphalt: surf('asphalt', { color: 0xffffff, roughness: 0.9, vertexColors: true }), // shaded along the road, see World.buildRoads
+    wood: surf('wood', { color: 0xf9ede1, roughness: 0.82 }),
+    woodDark: surf('wood', { color: 0xaf9683, roughness: 0.88 }),
+    plywood: surf('wood', { color: 0xffffff, roughness: 0.84, bump: 0.6 }),
+    plaster: surf('stucco', { color: 0xf6eee0, roughness: 0.92 }),
+    plasterWarm: surf('stucco', { color: 0xeecfaa, roughness: 0.92 }),
+    plasterGrey: surf('stucco', { color: 0xd0d4d8, roughness: 0.92 }),
+    roofRed: surf('roof', { color: 0xc25a40, roughness: 0.78 }),
+    roofGrey: surf('roof', { color: 0x6e737d, roughness: 0.72 }),
+    roofFlat: surf('stucco', { color: 0x64676c, roughness: 0.9, bump: 1.4 }),
+    brick: surf('stucco', { color: 0xb05a38, roughness: 0.86, bump: 1.4 }),
+    rock: surf('stucco', { color: 0x98928a, roughness: 0.94, bump: 1.8 }),
     windowGlass: std({ color: 0xffffff, roughness: 0.08, metalness: 0.3, map: TX.windowTexture(), envMapIntensity: 1.5 }),
     frameWhite: std({ color: 0xf4f4f2, roughness: 0.5 }),
-    frameDark: std({ color: 0x2f3236, roughness: 0.55, metalness: 0.3 }),
-    door: std({ color: 0x6b3f22, roughness: 0.6 }),
+    door: surf('wood', { color: 0x835b46, roughness: 0.58, bump: 0.7 }),
     leaf: std({ color: 0x3f6b2c, roughness: 0.9 }),
     leafLight: std({ color: 0x5d8a35, roughness: 0.9 }),
     leafDark: std({ color: 0x2c4d24, roughness: 0.9 }),
     bark: std({ color: 0x5a4330, roughness: 0.95 }),
-    fence: std({ color: 0xa6adb3, roughness: 0.5, metalness: 0.7, transparent: true, opacity: 0.75 }),
     fenceFoot: std({ color: 0x4a4d50, roughness: 0.8 }),
     cone: std({ color: 0xf05a14, roughness: 0.5 }),
     white: std({ color: 0xf2f2f2, roughness: 0.6 }),
     rebar: std({ color: 0x6a4a35, roughness: 0.7, metalness: 0.5 }),
     hivis: std({ color: 0xff7a18, roughness: 0.65 }),
-    hivisYellow: std({ color: 0xd8f028, roughness: 0.6 }),
-    reflect: std({ color: 0xdadada, roughness: 0.3, metalness: 0.6 }),
-    jeans: std({ color: 0x2c3f5c, roughness: 0.85 }),
-    skin: std({ color: 0xc89878, roughness: 0.7 }),
-    boot: std({ color: 0x3a2a1c, roughness: 0.8 }),
     helmet: std({ color: 0xf6c21c, roughness: 0.35, metalness: 0.05 }),
     ghost: new THREE.MeshBasicMaterial({ color: 0x40c4ff, transparent: true, opacity: 0.28, depthWrite: false }),
     ghostGold: new THREE.MeshBasicMaterial({ color: 0xffc329, transparent: true, opacity: 0.55, depthWrite: false }),
     ghostOk: new THREE.MeshBasicMaterial({ color: 0x40ff7a, transparent: true, opacity: 0.38, depthWrite: false }),
-    marker: new THREE.MeshBasicMaterial({ color: 0xffc400, transparent: true, opacity: 0.85, depthWrite: false }),
     lime: new THREE.MeshBasicMaterial({ color: 0xf4f1e6, transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
   };
   M.textures = { tread, hazard };

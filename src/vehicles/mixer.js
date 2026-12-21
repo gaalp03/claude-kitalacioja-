@@ -86,9 +86,7 @@ export class Mixer extends Vehicle {
     cylZ(0.45, 0.9, 16, M.paintBlue, b, 0, 2.2, 2.0);
     // hopper above the drum mouth
     const hg = new THREE.CylinderGeometry(0.6, 0.22, 0.75, 14, 1, true);
-    const hmat = M.steelDark.clone();
-    hmat.side = THREE.DoubleSide;
-    mesh(hg, hmat, b, 0, 3.55, -3.55);
+    mesh(hg, M.sheetDark, b, 0, 3.55, -3.55);
     // ladder
     for (let i = 0; i < 7; i++) box(0.5, 0.04, 0.04, M.steel, b, -0.95, 1.1 + i * 0.32, -3.9);
     box(0.04, 2.2, 0.04, M.steel, b, -0.7, 2.1, -3.9);
@@ -106,9 +104,7 @@ export class Mixer extends Vehicle {
     const cg = new THREE.CylinderGeometry(0.26, 0.26, 2.6, 12, 1, true, -Math.PI / 2, Math.PI);
     cg.rotateX(Math.PI / 2);
     cg.translate(0, 0, -1.3);
-    const cmat = M.steelWorn.clone();
-    cmat.side = THREE.DoubleSide;
-    mesh(cg, cmat, chute, 0, 0, 0);
+    mesh(cg, M.sheetWorn, chute, 0, 0, 0);
     box(0.06, 0.06, 2.6, M.paintBlue, chute, 0.27, 0.0, -1.3);
     box(0.06, 0.06, 2.6, M.paintBlue, chute, -0.27, 0.0, -1.3);
     this.chuteEnd = new THREE.Object3D();

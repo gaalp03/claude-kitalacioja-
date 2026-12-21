@@ -230,6 +230,8 @@ export class Heap {
     this.dirty = true;
     const g = new THREE.PlaneGeometry(nx * cell, nz * cell, nx + 1, nz + 1);
     g.rotateX(-Math.PI / 2);
+    const uv = g.attributes.uv; // metres, not 0..1: the ground textures repeat every 2 to 3 m
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * nx * cell) / 2.6, (uv.getY(i) * nz * cell) / 2.6);
     this.geo = g;
     this.mesh = new THREE.Mesh(g, mat);
     this.mesh.castShadow = true;

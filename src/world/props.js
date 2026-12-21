@@ -1,7 +1,7 @@
 // Static props for the town and the work sites.
 import * as THREE from 'three';
 import { mats } from './materials.js';
-import { box, cyl, cylX, cylZ, mesh, rbox, bake } from './geo.js';
+import { box, cyl, cylX, cylZ, mesh, rbox, bake, roofUV } from './geo.js';
 import { makeRng } from '../core/util.js';
 
 // ---------- signs ----------
@@ -336,8 +336,7 @@ export function pallet(withLoad = null) {
   for (const z of [-0.45, 0, 0.45]) box(1.2, 0.1, 0.1, M.wood, g, 0, 0.05, z);
   for (const x of [-0.5, -0.25, 0, 0.25, 0.5]) box(0.12, 0.03, 1.0, M.wood, g, x, 0.115, 0);
   if (withLoad === 'bricks') {
-    const brick = new THREE.MeshStandardMaterial({ color: 0xa4502f, roughness: 0.85 });
-    box(1.1, 0.75, 0.95, brick, g, 0, 0.51, 0);
+    box(1.1, 0.75, 0.95, M.brick, g, 0, 0.51, 0);
     for (let y = 0.2; y < 0.9; y += 0.15) box(1.12, 0.012, 0.97, M.concrete, g, 0, y, 0).castShadow = false;
   } else if (withLoad === 'bags') {
     const bag = new THREE.MeshStandardMaterial({ color: 0xd8d0b8, roughness: 0.9 });
@@ -432,7 +431,7 @@ export function batchingPlant() {
     box(4.2, 2.2, 0.3, binMat, g, bx, 1.1, bz - 2.15);
     box(0.3, 2.2, 4.4, binMat, g, bx - 2.1, 1.1, bz);
     const heap = new THREE.ConeGeometry(2.1, 1.8, 12);
-    mesh(heap, i === 1 ? new THREE.MeshStandardMaterial({ color: 0xcfb07a, roughness: 1 }) : M.gravel, g, bx - 0.2, 0.9, bz);
+    mesh(heap, i === 1 ? M.sand : M.gravel, g, bx - 0.2, 0.9, bz);
   }
   box(0.3, 2.2, 4.4, binMat, g, -7.9, 1.1, -1.4);
   // inclined belt conveyor from bins to tower top
@@ -468,7 +467,7 @@ export function simpleHouse(rng, style = 0) {
   const roofMat = rng() < 0.5 ? M.roofRed : M.roofGrey;
   const half = Math.hypot(w / 2 + ov, rh);
   for (const s of [-1, 1]) {
-    const r = box(half, 0.18, d + ov * 2, roofMat, g, (s * (w / 2 + ov)) / 2, 0.35 + h + rh / 2, 0);
+    const r = roofUV(box(half, 0.18, d + ov * 2, roofMat, g, (s * (w / 2 + ov)) / 2, 0.35 + h + rh / 2, 0), 0, s);
     r.rotation.z = -s * Math.atan2(rh, w / 2 + ov);
   }
   const tri = new THREE.Shape();

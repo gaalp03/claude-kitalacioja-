@@ -4,7 +4,7 @@ import { Terrain, MAT, makeTerrainMaterial } from './terrain.js';
 import { Noise2D, smoothstep, clamp, makeRng, lerp } from '../core/util.js';
 import * as L from './layout.js';
 import * as TX from './textures.js';
-import { mats } from './materials.js';
+import { mats, SURFACES } from './materials.js';
 import * as P from './props.js';
 import { Forest } from './foliage.js';
 import { box, mesh, bake } from './geo.js';
@@ -150,12 +150,10 @@ export class World {
     const M = mats();
     this.terrain = new Terrain(224, 0.5);
     this.terrain.generate((x, z, out) => this.groundAt(x, z, out));
-    const dirt = TX.dirtTextures(512);
     const tex = {
       grass: TX.grassTexture(512),
-      dirt: dirt.map,
-      gravel: TX.gravelTexture(256),
-      detailN: TX.normalFromHeight(dirt.height, dirt.size, 3.0),
+      dirt: TX.surfaceMaps('dirt', false).map,
+      gravel: TX.surfaceMaps('gravel', false).map,
       macro: TX.macroTexture(256),
     };
     this.tex = tex;
@@ -163,7 +161,7 @@ export class World {
     for (const k in tex) tex[k].anisotropy = Math.min(8, maxAniso);
     this.terrainMaterial = makeTerrainMaterial(tex);
     this.terrain.buildMeshes(this.terrainMaterial, this.group);
-    this.buildOuter(tex);
+    this.buildOuter();
     this.buildRoads();
     this.buildDepot();
     this.buildPlant();
@@ -176,7 +174,19 @@ export class World {
     bake(this.props);
   }
 
-  buildOuter(tex) {
+  // The low preset draws the ground from its colour maps alone.
+  setQuality(q) {
+    const m = this.terrainMaterial, detail = q !== 'low';
+    if (detail === 'GROUND_DETAIL' in m.defines) return;
+    if (detail) {
+      m.defines.GROUND_DETAIL = '';
+      m.userData.tDirtN.value = this.tex.dirtN = TX.surfaceMaps('dirt').normalMap;
+      m.userData.tGravelN.value = this.tex.gravelN = TX.surfaceMaps('gravel').normalMap;
+    } else delete m.defines.GROUND_DETAIL;
+    m.needsUpdate = true;
+  }
+
+  buildOuter() {
     // big low-res ring of hills; vertices inside the playable square sink below the real terrain
     const size = 960, step = 8;
     const n = size / step;
@@ -232,15 +242,19 @@ export class World {
       const segs = Math.ceil(len / 2);
       const ux = (r.x1 - r.x0) / len, uz = (r.z1 - r.z0) / len;
       const px = -uz, pz = ux;
-      const across = 4;
-      const pos = [], uv = [], idx = [];
+      const across = 16;
+      const pos = [], uv = [], shade = [], idx = [];
       for (let i = 0; i <= segs; i++) {
         const t = (i / segs) * len;
         for (let k = 0; k <= across; k++) {
           const s = (k / across - 0.5) * r.w;
           const x = r.x0 + ux * t + px * s, z = r.z0 + uz * t + pz * s;
           pos.push(x, T.heightAt(x, z) + 0.035, z);
-          uv.push(s / 4, t / 4);
+          uv.push(s / SURFACES.asphalt.tile, t / SURFACES.asphalt.tile);
+          // older and newer stretches, wheel tracks and dusty edges: too large to repeat with the texture
+          const lane = Math.abs(Math.abs(s) - r.w / 4) - r.w * 0.11, dust = smoothstep(r.w / 2 - 1, r.w / 2, Math.abs(s)) * 0.3;
+          const v = 1.02 + this.noise.fbm(x * 0.1, z * 0.1, 2) * 0.5 - Math.exp(-lane * lane * 9) * 0.2;
+          shade.push(v + dust * 1.2, v + dust, v + dust * 0.75);
         }
       }
       for (let i = 0; i < segs; i++) {
@@ -252,6 +266,7 @@ export class World {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
       g.setIndex(idx);
       g.computeVertexNormals();
       const m = new THREE.Mesh(g, M.asphalt);
@@ -383,15 +398,9 @@ export class World {
     const T = this.terrain;
     const M = mats();
     // concrete pad
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(z.w - 0.5, z.d - 0.5, 1, 1), M.concrete);
-    pad.geometry.rotateX(-Math.PI / 2);
-    pad.material = M.concrete.clone();
-    pad.material.map = M.concrete.map.clone();
-    pad.material.map.repeat.set(z.w / 4, z.d / 4);
-    pad.material.map.needsUpdate = true;
-    pad.position.set(z.x, T.heightAt(z.x, z.z) + 0.03, z.z);
-    pad.receiveShadow = true;
-    this.group.add(pad);
+    const pad = new THREE.PlaneGeometry(z.w - 0.5, z.d - 0.5);
+    pad.rotateX(-Math.PI / 2);
+    mesh(pad, M.concrete, this.group, z.x, T.heightAt(z.x, z.z) + 0.03, z.z, false);
     const { group, colliders } = P.batchingPlant();
     const bx = L.PLANT_BAY.x, bz = L.PLANT_BAY.z;
     group.position.set(bx, T.heightAt(bx, bz), bz);
@@ -415,13 +424,12 @@ export class World {
     this.colliders.push({ x: 71, z: -6.5, r: 0.3 });
     const rng = makeRng(8);
     const M = mats();
-    const rock = new THREE.MeshStandardMaterial({ color: 0x8a847a, roughness: 0.95 });
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2;
       const x = z.x + Math.cos(a) * (z.w / 2 - 2), zz = z.z + Math.sin(a) * (z.d / 2 - 2);
       if (Math.abs(x - 66) < 6 && zz > z.z) continue;
       const s = 0.8 + rng() * 0.7;
-      const m = mesh(P.boulder(rng, s), rock, null);
+      const m = mesh(P.boulder(rng, s), M.rock, null);
       this.place(m, x, zz, rng() * 6);
       this.colliders.push({ x, z: zz, r: s * 0.9 });
     }

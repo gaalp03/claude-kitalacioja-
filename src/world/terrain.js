@@ -453,68 +453,111 @@ export class Terrain {
   }
 }
 
-// Terrain material: MeshStandardMaterial with a splat blend of three tiling ground textures,
-// slope-based dirt, darker freshly-moved soil and a shared detail normal map.
+// Terrain material: MeshStandardMaterial with a splat blend of grass, soil and gravel, bare soil on
+// steep banks and darker, freshly moved soil. A texture is only read where its layer shows, and from
+// the side on banks, so pit walls and heaps do not smear. With GROUND_DETAIL (every preset but low,
+// see World.setQuality) soil and gravel are normal mapped, their relief decides which layer wins
+// along a border and fresh soil has a damp sheen.
 export function makeTerrainMaterial(tex) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0 });
-  mat.userData.uPit = { value: new THREE.Vector4() };
-  mat.userData.uPitY = { value: 0 };
-  mat.userData.uPitOn = { value: 0 };
-  mat.userData.uLot = { value: new THREE.Vector4() };
-  mat.userData.uLotOn = { value: 0 };
+  const U = Object.assign(mat.userData, {
+    tGrass: { value: tex.grass }, tDirt: { value: tex.dirt }, tGravel: { value: tex.gravel }, tMacro: { value: tex.macro },
+    tDirtN: { value: null }, tGravelN: { value: null },
+    uPit: { value: new THREE.Vector4() }, uPitY: { value: 0 }, uPitOn: { value: 0 },
+    uLot: { value: new THREE.Vector4() }, uLotOn: { value: 0 },
+  });
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.tGrass = { value: tex.grass };
-    shader.uniforms.tDirt = { value: tex.dirt };
-    shader.uniforms.tGravel = { value: tex.gravel };
-    shader.uniforms.tDetailN = { value: tex.detailN };
-    shader.uniforms.tMacro = { value: tex.macro };
-    shader.uniforms.uPit = mat.userData.uPit;
-    shader.uniforms.uPitY = mat.userData.uPitY;
-    shader.uniforms.uPitOn = mat.userData.uPitOn;
-    shader.uniforms.uLot = mat.userData.uLot;
-    shader.uniforms.uLotOn = mat.userData.uLotOn;
+    Object.assign(shader.uniforms, U);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 splat;\nvarying vec4 vSplat;\nvarying vec3 vTPos;\nvarying vec3 vTNor;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSplat = splat;\nvTPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTNor = normal;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform sampler2D tGrass; uniform sampler2D tDirt; uniform sampler2D tGravel; uniform sampler2D tDetailN; uniform sampler2D tMacro;
+uniform sampler2D tGrass; uniform sampler2D tDirt; uniform sampler2D tGravel; uniform sampler2D tMacro;
 uniform vec4 uPit; uniform float uPitY; uniform float uPitOn; uniform vec4 uLot; uniform float uLotOn;
 varying vec4 vSplat; varying vec3 vTPos; varying vec3 vTNor;
-float tSlope; vec3 tW;`)
+#ifdef GROUND_DETAIL
+uniform sampler2D tDirtN; uniform sampler2D tGravelN;
+vec3 tBump; float tRough;
+#define SOIL tDirt, tDirtN
+#define STONES tGravel, tGravelN
+#else
+#define SOIL tDirt
+#define STONES tGravel
+#endif
+// Two copies of a ground texture trade places in patches (m), so no repeat shows: one lies flat, the
+// other is turned and larger or, on a bank, projected from the side. The position steps (dx, dy) come
+// from outside, so this can run in a branch. s = bump in world space, relief.
+const mat2 TURN = mat2(-0.4, -0.75, 0.75, -0.4);
+vec3 ground(sampler2D tc,
+#ifdef GROUND_DETAIL
+  sampler2D tn,
+#endif
+  float k, vec3 dx, vec3 dy, vec3 n, float m, inout vec4 s) {
+  float tilt = 1.0 - n.y;
+  bool bank = tilt > 0.13, east = abs(n.x) > abs(n.z);
+  vec2 p = vTPos.xz * k, px = dx.xz * k, py = dy.xz * k, q, qx, qy;
+  if (bank) {
+    q = (east ? vTPos.zy : vTPos.xy) * k; qx = (east ? dx.zy : dx.xy) * k; qy = (east ? dy.zy : dy.xy) * k;
+    m = smoothstep(0.13, 0.3, tilt);
+  } else {
+    q = TURN * p; qx = TURN * px; qy = TURN * py;
+    m = smoothstep(0.35, 0.65, m) * smoothstep(0.13, 0.05, tilt);
+  }
+#ifdef GROUND_DETAIL
+  vec4 a = textureGrad(tn, p, px, py), b = textureGrad(tn, q, qx, qy);
+  vec2 g = b.xy * 2.0 - 1.0;
+  if (!bank) g = g * TURN;
+  m = smoothstep(0.3, 0.7, m + (b.a - a.a) * 0.3);
+  s = mix(vec4(a.x * 2.0 - 1.0, 0.0, a.y * 2.0 - 1.0, a.a), vec4(!bank ? vec3(g.x, 0.0, g.y) : east ? vec3(0.0, g.y, g.x) : vec3(g, 0.0), b.a), m);
+#endif
+  return mix(textureGrad(tc, p, px, py).rgb, textureGrad(tc, q, qx, qy).rgb, m);
+}`)
       .replace('#include <map_fragment>', `
-vec2 tuv = vTPos.xz * 0.34;
-vec2 tuv2 = vec2(vTPos.x * 0.061 - vTPos.z * 0.035, vTPos.z * 0.061 + vTPos.x * 0.035);
-vec3 cg = mix(texture2D(tGrass, tuv).rgb, texture2D(tGrass, tuv2).rgb, 0.4);
-vec3 cd = mix(texture2D(tDirt, tuv * 0.8).rgb, texture2D(tDirt, tuv2 * 1.3).rgb, 0.35);
+vec3 tdx = dFdx(vTPos), tdy = dFdy(vTPos), tN = normalize(vTNor);
+vec2 tp = vTPos.xz, tpx = tdx.xz, tpy = tdy.xz;
 // large-scale variation: lush and dry meadow patches, darker clumps, so the tiling disappears
-vec3 mac = texture2D(tMacro, vTPos.xz * 0.0105).rgb;
-vec3 mac2 = texture2D(tMacro, vTPos.xz * 0.047 + 0.31).rgb;
-float dryA = smoothstep(0.32, 0.7, mac.r * 0.7 + mac2.g * 0.3);
-cg *= mix(vec3(0.76, 0.88, 0.66), vec3(1.22, 1.08, 0.74), dryA);
-cg *= 0.8 + 0.34 * mac2.b + 0.12 * mac.g;
-cd *= 0.88 + 0.24 * mac2.g;
-vec3 cv = texture2D(tGravel, tuv * 1.3).rgb;
-tSlope = 1.0 - normalize(vTNor).y;
-tW = vec3(vSplat.r, vSplat.g, max(0.0, 1.0 - vSplat.r - vSplat.g));
+vec3 mac = texture2D(tMacro, tp * 0.0105).rgb;
+vec3 mac2 = texture2D(tMacro, tp * 0.047 + 0.31).rgb;
+vec3 tW = vec3(vSplat.r, vSplat.g, max(0.0, 1.0 - vSplat.r - vSplat.g));
 float tMoved = clamp((vSplat.b + vSplat.a) * 1.6, 0.0, 0.75);
-float steep = smoothstep(0.18, 0.42, tSlope);
+float steep = smoothstep(0.18, 0.42, 1.0 - tN.y);
 tW.r *= 1.0 - steep;
 tW.g += steep * 0.9 * (1.0 - tW.b);
-// sharpen transitions using texture brightness as a height cue
-vec3 hgt = vec3(dot(cg, vec3(0.33)), dot(cd, vec3(0.33)), dot(cv, vec3(0.33)));
+vec3 cg = vec3(0.0), cd = vec3(0.0), cv = vec3(0.0), hgt = vec3(0.0);
+vec4 sd = vec4(0.0, 0.0, 0.0, 0.5), sv = sd;
+if (tW.r > 0.08) {
+  const mat2 WIDE = mat2(0.061, 0.035, -0.035, 0.061);
+  cg = mix(textureGrad(tGrass, tp * 0.34, tpx * 0.34, tpy * 0.34).rgb, textureGrad(tGrass, WIDE * tp, WIDE * tpx, WIDE * tpy).rgb, 0.4);
+  cg *= mix(vec3(0.76, 0.88, 0.66), vec3(1.22, 1.08, 0.74), smoothstep(0.32, 0.7, mac.r * 0.7 + mac2.g * 0.3));
+  cg *= 0.8 + 0.34 * mac2.b + 0.12 * mac.g;
+  hgt.r = dot(cg, vec3(0.33));
+}
+if (tW.g > 0.08) {
+  cd = ground(SOIL, 1.0 / 3.0, tdx, tdy, tN, mac2.r, sd) * (0.88 + 0.24 * mac2.g);
+  hgt.g = 0.2 + (sd.w - 0.5) * 0.7;
+}
+if (tW.b > 0.08) {
+  cv = ground(STONES, 1.0 / 2.3, tdx, tdy, tN, mac2.g, sv) * (0.86 + 0.28 * mac2.r);
+  hgt.b = 0.25 + (sv.w - 0.5) * 0.7;
+}
+// sharpen the transitions, whatever stands proud wins
 tW = pow(max(tW, 0.0001) * (0.6 + hgt), vec3(3.0));
 tW /= (tW.r + tW.g + tW.b);
 vec3 groundCol = cg * tW.r + cd * tW.g + cv * tW.b;
 groundCol *= 1.0 - tMoved * 0.42;
+#ifdef GROUND_DETAIL
+if (tW.r > 0.92) sd.xz = textureGrad(tDirtN, tp / 3.0, tpx / 3.0, tpy / 3.0).xy * 2.0 - 1.0; // lumpy turf
+tBump = sd.xyz * (tW.g + tW.r * 0.3) + sv.xyz * tW.b;
+tRough = 0.97 - tW.g * tMoved * (0.46 - sd.w * 0.3) - tW.b * sv.w * 0.1;
+#endif
 // job overlays: pit to dig (orange hatch above target, green when deep enough) and spoil to clear
 if (uPitOn > 0.5 && vTPos.x > uPit.x && vTPos.x < uPit.z && vTPos.z > uPit.y && vTPos.z < uPit.w) {
   float hatch = step(0.5, fract((vTPos.x + vTPos.z) * 1.1));
   float edge = min(min(vTPos.x - uPit.x, uPit.z - vTPos.x), min(vTPos.z - uPit.y, uPit.w - vTPos.z));
   float above = vTPos.y - uPitY;
-  vec3 tint = above > 0.06 ? mix(vec3(1.0, 0.55, 0.1), vec3(1.0, 0.75, 0.2), hatch) : vec3(0.45, 0.85, 0.35);
-  float amt = above > 0.06 ? 0.16 + 0.14 * hatch * smoothstep(0.06, 0.4, above) : 0.12;
-  groundCol = mix(groundCol, tint, amt);
+  if (above > 0.06) groundCol = mix(groundCol, mix(vec3(1.0, 0.55, 0.1), vec3(1.0, 0.75, 0.2), hatch), 0.16 + 0.14 * hatch * smoothstep(0.06, 0.4, above));
+  else groundCol = groundCol * vec3(0.92, 1.42, 0.8) + vec3(0.004, 0.011, 0.002); // shifts the soil's own colour: a finished pit still looks dug
   groundCol = mix(groundCol, vec3(0.97, 0.96, 0.9), (1.0 - smoothstep(0.08, 0.16, edge)) * 0.9);
 }
 if (uLotOn > 0.5 && vTPos.x > uLot.x && vTPos.x < uLot.z && vTPos.z > uLot.y && vTPos.z < uLot.w) {
@@ -524,15 +567,14 @@ if (uLotOn > 0.5 && vTPos.x > uLot.x && vTPos.x < uLot.z && vTPos.z > uLot.y && 
 }
 diffuseColor.rgb *= groundCol;
 `)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{
-  vec3 dn = texture2D(tDetailN, tuv * 0.8).xyz * 2.0 - 1.0;
-  float ds = 0.55 * (tW.g + tW.b) + 0.25 * tW.r;
-  vec3 wn = normalize(normalize(vTNor) + vec3(dn.x, 0.0, -dn.y) * ds);
-  normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);
-}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = mix(0.97, 0.84, tMoved * tW.g);`);
+      .replace('#include <roughnessmap_fragment>', `#ifdef GROUND_DETAIL
+float roughnessFactor = tRough;
+#else
+float roughnessFactor = roughness;
+#endif`)
+      .replace('#include <normal_fragment_maps>', `#ifdef GROUND_DETAIL
+normal = normalize((viewMatrix * vec4(tN + tBump, 0.0)).xyz);
+#endif`);
   };
   return mat;
 }

@@ -3,7 +3,7 @@
 // the height of each vertex when the machine is built) broken up by noise, and a film of dust
 // on the upward faces.
 import * as THREE from 'three';
-import { mats } from '../world/materials.js';
+import { mats, wear, setFinish } from '../world/materials.js';
 
 const variants = new Map(); // shared material -> machine copy
 const processed = new WeakSet();
@@ -58,6 +58,10 @@ vec4 gTri(vec3 p, vec3 n) {
       )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.97, max(gMudAmt, gDust * 1.5));')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - gMudAmt;')
+      // caked mud buries the brushing and scratches under it
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef USE_NORMALMAP\nnormal = normalize(mix(normal, nonPerturbedNormal, gMudAmt * 0.9));\n#endif')
+      // the lacquer follows the sheet metal under it, only smoother
+      .replace('#include <clearcoat_normal_fragment_begin>', '#include <clearcoat_normal_fragment_begin>\n#if defined(USE_CLEARCOAT) && defined(USE_NORMALMAP)\nclearcoatNormal = normalize(mix(clearcoatNormal, normal, 0.6));\n#endif')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= 1.0 - max(gMudAmt, gDust * 2.5);\n#endif');
   };
   mat.customProgramCacheKey = () => 'grime' + (mat.isMeshPhysicalMaterial ? 'P' : 'S');
@@ -72,14 +76,15 @@ export function machineMaterial(src) {
   if (isPaint) {
     v = new THREE.MeshPhysicalMaterial({
       color: src.color.clone(),
-      roughness: Math.min(src.roughness, 0.5),
+      roughness: src.roughness,
       metalness: src.metalness,
-      map: src.map,
       clearcoat: 0.55,
       clearcoatRoughness: 0.18,
     });
+    // its own copy of the surface settings: a fleet colour can bring another finish
+    wear(v, { ...src.userData.surface });
   } else {
-    v = src.clone();
+    v = wear(src.clone());
   }
   patch(v, strengthFor(src, M));
   variants.set(src, v);
@@ -91,10 +96,8 @@ export function syncMachineColor(src, finish = null) {
   const v = variants.get(src);
   if (!v) return;
   v.color.copy(src.color);
-  if (!v.userData.base) v.userData.base = { metalness: v.metalness, roughness: v.roughness };
-  const f = finish || v.userData.base;
-  v.metalness = f.metalness;
-  v.roughness = f.roughness;
+  if (!v.userData.base) v.userData.base = { metalness: v.metalness, roughness: v.userData.surface.rough };
+  setFinish(v, finish || v.userData.base);
 }
 
 function smooth(a, b, x) {

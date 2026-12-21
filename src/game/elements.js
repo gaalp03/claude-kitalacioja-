@@ -1,7 +1,7 @@
 // Meshes for prefab building elements: wall panels with openings, roof halves, slabs.
 import * as THREE from 'three';
 import { mats } from '../world/materials.js';
-import { box, mesh, bake } from '../world/geo.js';
+import { box, mesh, bake, roofUV } from '../world/geo.js';
 import { WALL_H, WALL_T } from './designs.js';
 
 function wallMaterial(name) {
@@ -74,7 +74,7 @@ export function roofGableHalf(e, wallMatName) {
   const slope = Math.atan2(rise, run);
   const len = Math.hypot(run + ov, (ov * rise) / run + rise);
   // slab: from ridge (local z = -D/4, y = rise) out to the eave
-  const slab = box(W + 0.7, 0.18, len, roofMat, g, 0, 0, 0);
+  const slab = roofUV(box(W + 0.7, 0.18, len, roofMat, g, 0, 0, 0), 2);
   const zr = -D / 4, yr = rise + 0.1;
   const ze = D / 4 + ov, ye = -(ov * rise) / run + 0.1;
   slab.position.set(0, (yr + ye) / 2, (zr + ze) / 2);
@@ -101,11 +101,9 @@ export function roofGableHalf(e, wallMatName) {
     cap.rotation.x = Math.PI / 4;
   }
   // gutter
-  const gutter = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, W + 0.7, 8, 1, true, 0, Math.PI), M.paintGrey);
+  const gutter = mesh(new THREE.CylinderGeometry(0.07, 0.07, W + 0.7, 8, 1, true, 0, Math.PI), M.paintGrey, g, 0, ye - 0.05, ze + 0.06, false);
   gutter.rotation.z = Math.PI / 2;
   gutter.rotation.x = Math.PI;
-  gutter.position.set(0, ye - 0.05, ze + 0.06);
-  g.add(gutter);
   // lifting lugs on top
   for (const s of [-0.3, 0.3]) box(0.08, 0.12, 0.08, M.steelDark, g, s * W, (yr + ye) / 2 + 0.16, (zr + ze) / 2);
   bake(g);

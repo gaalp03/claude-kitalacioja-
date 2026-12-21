@@ -340,6 +340,23 @@ export class Post {
     this.renderer.render(this.quad, this.cam);
   }
 
+  // Compile the scene's shaders ahead of the first frame, in the variants render() asks for: the
+  // off-screen target has another output colour space and tone mapping than the canvas.
+  compileAsync(scene, camera) {
+    const r = this.renderer, tone = r.toneMapping;
+    if (this.enabled) {
+      if (!this.targets) this.alloc(this.w, this.h);
+      r.toneMapping = THREE.NoToneMapping;
+      r.setRenderTarget(this.targets.scene);
+    }
+    try {
+      return r.compileAsync(scene, camera); // the variants are settled here, the promise only waits
+    } finally {
+      r.setRenderTarget(null);
+      r.toneMapping = tone;
+    }
+  }
+
   render(scene, camera, dt, sunDir) {
     const r = this.renderer;
     if (!this.enabled) {

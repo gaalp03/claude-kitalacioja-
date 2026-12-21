@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
 import { mats } from '../world/materials.js';
-import { box, rbox, cyl, cylX, cylZ, mesh, profileX, Ram, bake, keep } from '../world/geo.js';
+import { box, rbox, cyl, cylX, cylZ, mesh, profileX, Ram, bake, keep, surfaceUV } from '../world/geo.js';
 import { decalTexture } from '../world/textures.js';
 import { clamp, damp, approach } from '../core/util.js';
 import { MAT } from '../world/terrain.js';
@@ -103,7 +103,7 @@ export class Excavator extends Vehicle {
     const shoeG = new THREE.BoxGeometry(0.6, 0.06, 0.19);
     const grouser = new THREE.BoxGeometry(0.6, 0.05, 0.035);
     grouser.translate(0, -0.05, 0);
-    const shoe = mergeTwo(shoeG, grouser);
+    const shoe = surfaceUV(mergeTwo(shoeG, grouser), M.steelWorn.userData.surface);
     this.trackLen = 2 * 3.44 + 2 * Math.PI * 0.395;
     this.shoeCount = Math.round(this.trackLen / 0.205);
     this.shoes = [];
@@ -221,21 +221,19 @@ export class Excavator extends Vehicle {
     const curve = [[0, 0], [-0.06, 0.3], [0.12, 0.6], [0.52, 0.78], [0.94, 0.64], [1.2, 0.34], [1.3, 0.08], [LB + 0.02, -0.02]];
     const w = 1.16;
     const pos = [], idx = [];
-    for (let i = 0; i < curve.length; i++) {
-      const [z, y] = curve[i];
-      pos.push(-w / 2, y, z, w / 2, y, z);
-    }
-    for (let i = 0; i < curve.length - 1; i++) {
-      const a = i * 2;
-      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    // an outer and an inner skin, so the plate wears the fleet paint like the rest of the machine
+    for (const skin of [0, 1]) {
+      for (const [z, y] of curve) pos.push(-w / 2, y, z, w / 2, y, z);
+      for (let i = 0; i < curve.length - 1; i++) {
+        const a = (skin * curve.length + i) * 2, b = a + 1 + skin, c = a + 2 - skin;
+        idx.push(a, b, c, b, a + 3, c);
+      }
     }
     const bg = new THREE.BufferGeometry();
     bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     bg.setIndex(idx);
     bg.computeVertexNormals();
-    const plateMat = M.paintYellow.clone();
-    plateMat.side = THREE.DoubleSide;
-    mesh(bg, plateMat, g);
+    mesh(bg, M.paintYellow, g);
     for (const s of [-1, 1]) profileX(curve, 0.04, M.paintYellow, g, s * (w / 2 + 0.02), 0, 0);
     // wear strips and the cutting edge
     box(w + 0.06, 0.05, 0.16, M.steelWorn, g, 0, 0.02, LB - 0.06);

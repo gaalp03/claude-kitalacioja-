@@ -15,7 +15,8 @@ import { applyGrime, syncMachineColor, setCabGlass } from '../vehicles/grime.js'
 import { Cockpit } from '../core/cockpit.js';
 import { World } from '../world/world.js';
 import { Sky } from '../world/sky.js';
-import { initMaterials, mats } from '../world/materials.js';
+import { initMaterials, mats, setSurfaceDetail } from '../world/materials.js';
+import { paintNextSurface } from '../world/textures.js';
 import { Player } from './player.js';
 import { DirtSystem } from './dirt.js';
 import { Jobs } from './jobs.js';
@@ -141,7 +142,7 @@ export class Game {
       this.audio.sdkMuted = !!(s && s.muteAudio);
       this.audio.applyVolumes();
     });
-    initMaterials();
+    initMaterials(this.settings.quality !== 'low');
     this.sky = new Sky(this.scene, renderer);
     this.post = new Post(renderer);
     this.post.settings.fogColor.copy(this.sky.colors.horizon).multiplyScalar(1.05);
@@ -199,17 +200,18 @@ export class Game {
     this.bindGlobalEvents();
     this.onResize();
     bootProgress(1, t('Ready!'));
-    // compile the shaders in parallel where the browser can (keeps the loading screen alive),
-    // then one render to warm up the rest before showing
+    // compile the shaders in parallel where the browser can (keeps the loading screen alive), paint
+    // the surface textures meanwhile, then one render to warm up the rest before showing
+    let compiled = null;
     try {
-      if (this.renderer.compileAsync) {
-        this.camera.layers.enable(1);
-        await Promise.race([this.renderer.compileAsync(this.scene, this.camera), new Promise((r) => later(r, 6000))]);
-        this.camera.layers.disable(1);
-      }
+      this.camera.layers.enable(1);
+      compiled = this.post.compileAsync(this.scene, this.camera).catch(() => {});
     } catch (_) { /* fall back to compiling on first use */ }
+    this.camera.layers.disable(1);
+    while (paintNextSurface()) await new Promise((r) => later(r, 0));
+    await Promise.race([compiled, new Promise((r) => later(r, 6000))]);
     if (this.disposed) return;
-    this.renderer.render(this.scene, this.camera);
+    this.post.render(this.scene, this.camera, 0, this.sky.sunDir);
     this.last = performance.now();
     this.renderer.setAnimationLoop((t) => this.frame(t));
     this.ready = true;
@@ -302,7 +304,8 @@ export class Game {
     this.post.setQuality(q);
     // the post pass draws the haze itself; the simple path keeps three's fog
     this.scene.fog = this.post.enabled ? null : this.sky.fog;
-    this.world?.setQuality?.(q);
+    setSurfaceDetail(q !== 'low');
+    this.world?.setQuality(q);
     this.grass?.setQuality(q);
     this.camera.far = q === 'low' ? 700 : 1800;
     this.camera.updateProjectionMatrix();
