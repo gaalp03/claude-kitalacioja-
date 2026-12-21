@@ -44,7 +44,10 @@ export class World {
   hillHeight(x, z) {
     const edge = Math.max(Math.abs(x), Math.abs(z));
     const ramp = smoothstep(95, 170, edge);
-    return ramp * (8 + this.noise.fbm(x * 0.006 + 20, z * 0.006 - 8, 4) * 16 + Math.max(0, edge - 150) * 0.08);
+    // A second ridgeline beyond the wooded slopes, baked into the existing hill mesh.
+    const ridge = edge > 190 ? smoothstep(190, 350, edge) *
+      (24 + 32 * this.noise.fbm(x * 0.012, z * 0.012, 3)) : 0;
+    return ridge + ramp * (8 + this.noise.fbm(x * 0.006 + 20, z * 0.006 - 8, 4) * 16 + Math.max(0, edge - 150) * 0.08);
   }
 
   plotDrive(p) {

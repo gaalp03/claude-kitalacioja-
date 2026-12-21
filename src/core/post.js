@@ -28,7 +28,6 @@ uniform vec2 uTexel;     // full-res depth texel
 uniform float uRadius;
 uniform float uPower;
 uniform float uIntensity;
-uniform float uFrame;
 varying vec2 vUv;
 // Scalable ambient obscurance: samples real scene points around the pixel, so flat ground
 // never shadows itself and only true creases and contacts darken.
@@ -48,7 +47,7 @@ void main() {
   float radius = uRadius * (1.0 + dist * 0.01);
   vec2 rUv = vec2(uProj[0][0], uProj[1][1]) * 0.5 * radius / dist;
   rUv = min(rUv, vec2(0.12));
-  float rot = ign(gl_FragCoord.xy + uFrame * 5.0) * 6.2831853;
+  float rot = ign(gl_FragCoord.xy) * 6.2831853;
   float r2 = radius * radius;
   float occ = 0.0;
   for (int i = 0; i < SAMPLES; i++) {
@@ -170,9 +169,6 @@ vec3 acesFilmic(vec3 c) {
   c = RRTAndODTFit(c);
   return clamp(outM * c, 0.0, 1.0);
 }
-vec3 toSRGB(vec3 c) {
-  return mix(pow(c, vec3(0.41666)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
-}
 uniform float uDebug;
 void main() {
   if (uDebug > 0.5) { float a = texture2D(tAO, vUv).r; gl_FragColor = vec4(a, a, a, 1.0); return; }
@@ -189,10 +185,10 @@ void main() {
     vec3 camW = (uViewInv * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
     vec3 dir = normalize(wp - camW);
     float dist = max(0.0, length(wp - camW) - uFogStart);
-    float hf = exp(-max(0.0, min(wp.y, camW.y + 40.0)) * uFogFalloff);
-    float fog = 1.0 - exp(-dist * uFogDensity * hf);
+    float hf = exp(-max(0.0, wp.y) * uFogFalloff);
+    float fog = 1.0 - exp(-dist * uFogDensity * (0.55 + 0.65 * hf + smoothstep(100.0, 410.0, dist)));
     float sunAmt = pow(max(dot(dir, uSunDir), 0.0), 6.0);
-    vec3 fc = mix(uFogColor, uSunColor, sunAmt * 0.55);
+    vec3 fc = mix(uFogColor, uSunColor, sunAmt * 0.78);
     col = mix(col, fc, clamp(fog, 0.0, 1.0));
   }
   col += texture2D(tBloom, vUv).rgb * uBloom;
@@ -204,9 +200,9 @@ void main() {
   col = clamp((col - 0.5) * uContrast + 0.5 + (uContrast - 1.0) * 0.02, 0.0, 1.0);
   vec2 q = vUv - 0.5;
   col *= 1.0 - dot(q, q) * uVignette;
-  col = toSRGB(clamp(col, 0.0, 1.0));
-  col += (ign(vUv * uRes + fract(uTime) * 91.0) - 0.5) * uGrain;
   gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+  gl_FragColor.rgb += (ign(vUv * uRes + fract(uTime) * 91.0) - 0.5) * uGrain;
 }`;
 
 function fsTriangle() {
@@ -225,25 +221,24 @@ export class Post {
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quad = new THREE.Mesh(fsTriangle(), null);
     this.quad.frustumCulled = false;
-    this.frame = 0;
     this.time = 0;
     this.w = 1;
     this.h = 1;
     this.settings = {
-      ao: 0.85,
-      bloom: 0.16,
-      threshold: 1.4,
+      ao: 0.66,
+      bloom: 0.085,
+      threshold: 1.55,
       exposure: 1.0,
       saturation: 1.05,
-      contrast: 1.06,
-      vignette: 0.42,
-      grain: 0.018,
+      contrast: 1.035,
+      vignette: 0.32,
+      grain: 0.008,
       shadowTint: new THREE.Color(0.94, 0.99, 1.06),
-      highTint: new THREE.Color(1.05, 1.0, 0.93),
+      highTint: new THREE.Color(1.02, 1.0, 0.98),
       fogColor: new THREE.Color(0.62, 0.72, 0.84),
       sunColor: new THREE.Color(1.0, 0.86, 0.66),
-      fogDensity: 0.0016,
-      fogFalloff: 0.01,
+      fogDensity: 0.00225,
+      fogFalloff: 0.035,
       fogStart: 45,
     };
     this.uDepth = { value: null };
@@ -251,7 +246,7 @@ export class Post {
     const mk = (fs, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false });
     this.aoMat = mk(AO_FS, {
       tDepth: this.uDepth, uInvProj: this.uInvProj, uProj: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2() },
-      uRadius: { value: 1.35 }, uPower: { value: 1.2 }, uIntensity: { value: 16 }, uFrame: { value: 0 },
+      uRadius: { value: 1.35 }, uPower: { value: 1.2 }, uIntensity: { value: 16 },
     }, { SAMPLES: 12 });
     this.blurMat = mk(BLUR_FS, { tDepth: this.uDepth, uInvProj: this.uInvProj, tAO: { value: null }, uDir: { value: new THREE.Vector2() } });
     this.preMat = mk(PREFILTER_FS, { tSrc: { value: null }, uThreshold: { value: 1 }, uTexel: { value: new THREE.Vector2() } });
@@ -302,7 +297,7 @@ export class Post {
     const t = { scene, ao: new THREE.WebGLRenderTarget(hw, hh, { depthBuffer: false }), ao2: new THREE.WebGLRenderTarget(hw, hh, { depthBuffer: false }), down: [], up: [] };
     t.pre = new THREE.WebGLRenderTarget(hw, hh, lin);
     let lw = hw, lh = hh;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < (this.aoEnabled ? 5 : 3); i++) {
       lw = Math.max(1, lw >> 1);
       lh = Math.max(1, lh >> 1);
       t.down.push(new THREE.WebGLRenderTarget(lw, lh, lin));
@@ -370,7 +365,6 @@ export class Post {
     }
     if (!this.targets) this.alloc(this.w, this.h);
     const t = this.targets;
-    this.frame++;
     this.time += dt;
     const prevTM = r.toneMapping;
     r.toneMapping = THREE.NoToneMapping;
@@ -382,7 +376,6 @@ export class Post {
       const u = this.aoMat.uniforms;
       u.uProj.value.copy(camera.projectionMatrix);
       u.uTexel.value.set(1 / this.w, 1 / this.h);
-      u.uFrame.value = this.frame % 4;
       this.pass(this.aoMat, t.ao);
       const b = this.blurMat.uniforms;
       b.tAO.value = t.ao.texture;
@@ -437,7 +430,8 @@ export class Post {
     c.tAO.value = t.ao.texture;
     c.tBloom.value = t.upPre.texture;
     c.uAOAmount.value = this.aoEnabled ? s.ao : 0;
-    c.uBloom.value = s.bloom;
+    // The additive pyramid contributes once per level.
+    c.uBloom.value = s.bloom * 6 / (1 + t.down.length);
     c.uExposure.value = s.exposure;
     c.uSaturation.value = s.saturation;
     c.uContrast.value = s.contrast;

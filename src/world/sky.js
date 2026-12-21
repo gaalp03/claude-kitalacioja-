@@ -32,9 +32,10 @@ void main() {
   // sky gradient with a bright, slightly warm haze band at the horizon
   vec3 col = mix(uHorizon, uTop, pow(clamp(h, 0.0, 1.0), 0.45));
   col = mix(col, uHorizon * 1.08 + vec3(0.03, 0.025, 0.01), exp(-max(h, 0.0) * 14.0) * 0.6);
-  col = mix(col, uGround, smoothstep(0.0, -0.1, h));
+  col = mix(col, uGround, 1.0 - smoothstep(-0.1, 0.0, h));
   // sun disc, glare and a wide forward-scattering glow
-  col += uSun * (pow(sd, 2200.0) * 40.0 + pow(sd, 90.0) * 0.5 + pow(sd, 8.0) * 0.16 + pow(sd, 2.0) * 0.05);
+  col += uSun * (smoothstep(0.99972, 0.9999, sd) * 18.0 + pow(sd, 520.0) * 2.4
+               + pow(sd, 42.0) * 0.72 + pow(sd, 5.0) * 0.24);
   if (h > 0.0) {
     vec2 uv = d.xz / (h + 0.12) * 1.25 + vec2(uTime * 0.005, uTime * 0.002);
     float c = fbm(uv);
@@ -57,12 +58,12 @@ void main() {
 export class Sky {
   constructor(scene, renderer) {
     this.scene = scene;
-    this.sunDir = new THREE.Vector3(-0.7, 0.52, -0.16).normalize();
+    this.sunDir = new THREE.Vector3(-0.7, 0.39, -0.16).normalize();
     this.colors = {
       top: new THREE.Color(0x2a64b4),
-      horizon: new THREE.Color(0xc3d6e6),
+      horizon: new THREE.Color(0xdad9d1),
       ground: new THREE.Color(0x7d8170),
-      sun: new THREE.Color(0xffe8cc),
+      sun: new THREE.Color(0xffce91),
     };
     this.uniforms = {
       uSunDir: { value: this.sunDir },
@@ -86,24 +87,21 @@ export class Sky {
     this.dome.frustumCulled = false;
     scene.add(this.dome);
 
-    this.hemi = new THREE.HemisphereLight(0xb4cff0, 0x6b5f45, 0.72);
+    this.hemi = new THREE.HemisphereLight(0xabceff, 0xa57951, 0.94);
     this.hemi.layers.enable(1);
     this.hemi.layers.enable(2);
     scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xffe6c8, 3.1);
+    this.sun = new THREE.DirectionalLight(0xffdbac, 3.85);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
-    const sc = this.sun.shadow.camera;
-    sc.left = -42; sc.right = 42; sc.top = 42; sc.bottom = -42;
-    sc.near = 1; sc.far = 260;
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.035;
-    this.sun.shadow.radius = 2.2;
+    this.shadowRight = new THREE.Vector3().crossVectors(this.sun.up, this.sunDir).normalize();
+    this.shadowUp = new THREE.Vector3().crossVectors(this.sunDir, this.shadowRight);
+    this.setQuality('medium');
+    this.sun.position.copy(this.sunDir).multiplyScalar(96);
     this.sun.layers.enable(1);
     this.sun.layers.enable(2);
     scene.add(this.sun);
     scene.add(this.sun.target);
-    this.fog = new THREE.Fog(this.colors.horizon.clone(), 140, 640);
+    this.fog = new THREE.Fog(this.colors.horizon.clone(), 52, 460);
     scene.fog = this.fog;
 
     // Environment map from a sky-only scene, for glossy paint and glass.
@@ -136,21 +134,28 @@ export class Sky {
         this.sun.shadow.map = null;
       }
     }
-    const r = q === 'low' ? 34 : q === 'medium' ? 42 : 52;
+    const r = q === 'low' ? 25 : q === 'medium' ? 32 : 40;
     const sc = this.sun.shadow.camera;
     sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r;
+    sc.near = 12;
+    sc.far = 180;
     sc.updateProjectionMatrix();
+    const texel = 2 * r / size;
+    this.sun.shadow.bias = -0.35 * texel / (sc.far - sc.near);
+    this.sun.shadow.normalBias = 0.85 * texel;
+    this.sun.shadow.radius = q === 'high' ? 2 : 1.35;
   }
 
   update(dt, focus, camera) {
     this.uniforms.uTime.value += dt;
     this.dome.position.copy(camera.position);
     // Keep the shadow camera around the action, snapped to texels to avoid shimmering.
-    const d = 120;
     const sc = this.sun.shadow.camera;
     const texel = (sc.right - sc.left) / this.sun.shadow.mapSize.x;
-    const fx = Math.round(focus.x / texel) * texel, fz = Math.round(focus.z / texel) * texel;
-    this.sun.target.position.set(fx, focus.y, fz);
-    this.sun.position.set(fx + this.sunDir.x * d, focus.y + this.sunDir.y * d, fz + this.sunDir.z * d);
+    const target = this.sun.target.position.copy(focus);
+    const x = target.dot(this.shadowRight), y = target.dot(this.shadowUp);
+    target.addScaledVector(this.shadowRight, Math.round(x / texel) * texel - x);
+    target.addScaledVector(this.shadowUp, Math.round(y / texel) * texel - y);
+    this.sun.position.copy(target).addScaledVector(this.sunDir, 96);
   }
 }
