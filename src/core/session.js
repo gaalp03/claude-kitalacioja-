@@ -8,12 +8,19 @@ export function listen(target, type, callback, options) {
 }
 
 export function later(callback, ms) {
-  if (controller.signal.aborted) return;
+  if (controller.signal.aborted) return undefined;
   const id = setTimeout(() => {
     timers.delete(id);
     callback();
   }, ms);
   timers.add(id);
+  return id;
+}
+
+export function cancel(id) {
+  if (id === undefined) return;
+  clearTimeout(id);
+  timers.delete(id);
 }
 
 export function endSession() {

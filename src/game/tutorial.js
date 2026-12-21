@@ -1,4 +1,4 @@
-import { listen, later } from '../core/session.js';
+import { listen, later, cancel } from '../core/session.js';
 // Training: a guided first job, one small verified action at a time. Each step has a big live
 // illustration of the controls (keycaps / gamepad / touch), an arrow in the world pointing at
 // the target, a progress bar where it makes sense, and a check mark when it is done.
@@ -341,7 +341,7 @@ export class Tutorial {
       if (!skip.classList.contains('sure')) {
         skip.classList.add('sure');
         skip.textContent = t('Skip training?');
-        clearTimeout(this._skipT);
+        cancel(this._skipT);
         this._skipT = later(() => { skip.classList.remove('sure'); skip.textContent = t('Skip'); }, 3000);
         return;
       }

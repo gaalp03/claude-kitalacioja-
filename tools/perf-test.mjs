@@ -182,3 +182,14 @@ import { Terrain, MAT } from '../src/world/terrain.js';
   run(30, 20);
   assert.equal(toasts.length, 2, 'one notice per step, nothing past low');
 }
+
+// session timers can be cancelled (tutorial skip confirmation relies on it)
+{
+  const { later, cancel } = await import('../src/core/session.js');
+  let fired = false;
+  const id = later(() => { fired = true; }, 5);
+  assert.notEqual(id, undefined, 'later returns a cancellable handle');
+  cancel(id);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(fired, false, 'a cancelled session timer never fires');
+}
