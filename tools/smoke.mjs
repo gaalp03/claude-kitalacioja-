@@ -235,6 +235,30 @@ try {
   await reload();
   s = await seatState();
   if (s.type !== 'excavator' || s.mode !== 'dig') fail(`fresh game: started as ${s.type}/${s.mode}`);
+  step('clearing excavation equipment before formwork on every plot');
+  await page.evaluate(() => {
+    const g = window.__game, jobs = g.jobs;
+    for (const p of jobs.plots) {
+      jobs.current = p.index;
+      if (p.state !== 'dig') p.startDig();
+      const machines = [g.excavator, g.truck];
+      for (const v of machines) v.place(p.def.x, p.def.z, p.yaw);
+      p.dugVol = p.pitVolume;
+      p.spoil = p.spoilTarget;
+      jobs._measureT = 0;
+      jobs.update(0.1);
+      if (p.state !== 'pour' || g.active !== g.excavator) throw Error('transition ' + p.id);
+      for (const v of machines) {
+        const local = p.toLocal(v.pos.x, v.pos.z);
+        if (Math.abs(local.x) < p.def.lotW / 2 + 5.99 && Math.abs(local.z) < p.def.lotD / 2 + 5.99)
+          throw Error(v.type + ' still in work zone ' + p.id);
+      }
+      if (g.excavator.pos.distanceTo(g.truck.pos) < 12) throw Error('parking overlap ' + p.id);
+      p.poured = p.pourTarget;
+      jobs.update(0.1);
+      if (p.state !== 'cure') throw Error('cure ' + p.id);
+    }
+  });
 } catch (e) {
   fail(`smoke run failed: ${e.stack}`);
 } finally {

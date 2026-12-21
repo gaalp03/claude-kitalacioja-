@@ -10,7 +10,7 @@ import { SaveSystem } from '../core/save.js';
 import { Post } from '../core/post.js';
 import { FOLIAGE_TIME } from '../world/foliage.js';
 import { GrassField } from '../world/grass.js';
-import { lotHalf } from '../world/world.js';
+import { lotHalf, segDist } from '../world/world.js';
 import { applyGrime, syncMachineColor, setCabGlass } from '../vehicles/grime.js';
 import { Cockpit } from '../core/cockpit.js';
 import { World } from '../world/world.js';
@@ -795,8 +795,30 @@ export class Game {
     this.stuck = this.stuckT > 2.2;
   }
 
+  clearExcavation(plot) {
+    for (const v of this.vehicles) {
+      if (v.type !== 'excavator' && v.type !== 'truck') continue;
+      // Include a fully extended boom, but leave a truck out hauling spoil alone.
+      const reach = v.type === 'excavator' ? 10 : v.boundR;
+      if (Math.abs(v.pos.x - plot.def.x) > plot.lot.hx + reach ||
+          Math.abs(v.pos.z - plot.def.z) > plot.lot.hz + reach) continue;
+      // Stage behind the lot, away from the driveway and prefab delivery route.
+      const origin = plot.toWorld(v.type === 'truck' ? 7 : -7, -plot.def.lotD / 2 - 9);
+      const spot = this.findSafeSpot(v, origin, 6);
+      if (!spot) continue;
+      v.accel = v.steer = v.yawRate = 0;
+      v.place(spot.x, spot.z, spot.heading);
+      v.resetTools();
+      if (this.active === v) {
+        this.stuckT = 0;
+        this.stuck = false;
+        this.rig.snap();
+      }
+    }
+  }
+
   // a flat, free spot near the machine, facing the same way
-  findSafeSpot(v) {
+  findSafeSpot(v, origin = v.pos, clearance = 0) {
     const T = this.world.terrain;
     const lim = L.BOUND - 6;
     const c = Math.cos(v.heading), sn = Math.sin(v.heading);
@@ -807,7 +829,18 @@ export class Game {
       const n = Math.ceil(r * 1.4);
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + r;
-        const x = v.pos.x + Math.cos(a) * r, z = v.pos.z + Math.sin(a) * r;
+        const x = origin.x + Math.cos(a) * r, z = origin.z + Math.sin(a) * r;
+        if (clearance) {
+          if (L.ROADS.some(r => segDist(x, z, r).d < clearance + r.w / 2) ||
+              L.DRIVES.some(r => segDist(x, z, r).d < clearance + r.w / 2)) continue;
+          // Reserve the entire lot (including laydown), and room for the folded arm.
+          if (this.jobs.plots.some(p => Math.abs(x - p.def.x) < p.lot.hx + clearance &&
+              Math.abs(z - p.def.z) < p.lot.hz + clearance)) continue;
+          if (!this.active && Math.hypot(x - this.player.pos.x, z - this.player.pos.z) < clearance + 1) continue;
+          if (this.vehicles.some(other => other !== v &&
+              Math.hypot(x - other.pos.x, z - other.pos.z) < clearance + Math.max(6, other.boundR))) continue;
+          if (this.world.collide({ x, z }, clearance, {})) continue;
+        }
         if (Math.abs(x) > lim || Math.abs(z) > lim) continue;
         if (bearer && Math.hypot(x - bearer.x, z - bearer.z) < 12) continue;
         if (pits.some((p) => p.inPit(x, z, 2.5))) continue;

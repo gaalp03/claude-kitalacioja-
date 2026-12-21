@@ -14,7 +14,7 @@ function rectDist(x, z, cx, cz, w, d) {
   const dx = Math.max(Math.abs(x - cx) - w / 2, 0), dz = Math.max(Math.abs(z - cz) - d / 2, 0);
   return Math.hypot(dx, dz);
 }
-function segDist(x, z, s) {
+export function segDist(x, z, s) {
   const vx = s.x1 - s.x0, vz = s.z1 - s.z0;
   const l2 = vx * vx + vz * vz;
   let t = ((x - s.x0) * vx + (z - s.z0) * vz) / l2;
