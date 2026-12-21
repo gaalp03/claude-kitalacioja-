@@ -277,7 +277,8 @@ export class Hud {
     const m = g.jobs.money;
     this.shownMoney += (m - this.shownMoney) * Math.min(1, dt * 6);
     if (Math.abs(m - this.shownMoney) < 1) this.shownMoney = m;
-    this.moneyEl.textContent = formatMoney(this.shownMoney).slice(1);
+    const money = formatMoney(this.shownMoney).slice(1);
+    if (money !== this._money) { this._money = money; this.moneyEl.textContent = money; }
     // contract card
     const o = g.jobs.objectives();
     const key = JSON.stringify(o);
@@ -326,6 +327,7 @@ export class Hud {
     this._stackT = (this._stackT || 0) - dt;
     if (this._stackT <= 0) { this._stackT = 0.2; this.stackLayout(); }
     this.updateFloaters(dt);
+    this._wp = this.currentWaypoint(); // shared by the chip and the minimap this frame
     this.updatePrompt();
     this.updateKeys();
     this.updateMachine();
@@ -491,9 +493,9 @@ export class Hud {
 
   updateWaypoint() {
     const g = this.game;
-    const w = this.currentWaypoint();
+    const w = this._wp;
     if (!w || g.menus?.open) {
-      this.wpEl.style.display = 'none';
+      this.wpShow(false);
       return;
     }
     const T = g.world.terrain;
@@ -512,7 +514,7 @@ export class Hud {
     const bottom = H * 0.7;
     const off = behind || x < m || x > W - m || yy < m + 60 || yy > bottom;
     if (dist < 7 && !off && w.label !== 'Target' && w.label !== 'Next element') {
-      this.wpEl.style.display = 'none';
+      this.wpShow(false);
       return;
     }
     // label first, so the chip is kept on screen by its real width
@@ -523,7 +525,7 @@ export class Hud {
       lab.textContent = label;
       this._wpHalf = 0;
     }
-    if (!this._wpHalf) { this.wpEl.style.display = 'block'; this._wpHalf = Math.max(24, lab.offsetWidth / 2); }
+    if (!this._wpHalf) { this.wpShow(true); this._wpHalf = Math.max(24, lab.offsetWidth / 2); }
     const hw = this._wpHalf + 8;
     x = clamp(x, hw, W - hw);
     yy = clamp(yy, m + 60, bottom);
@@ -537,13 +539,20 @@ export class Hud {
       yy = up > m + 60 && (yy < (hit.top + hit.bottom) / 2 || down > bottom) ? up : down;
       if (yy > H - 40) { yy = up; break; }
     }
-    this.wpEl.style.display = 'block';
-    this.wpEl.style.transform = `translate(${x}px, ${yy}px)`;
+    this.wpShow(true);
+    // whole pixels: no style write (and no restyle) while the chip stands still
+    const tf = `translate(${Math.round(x)}px, ${Math.round(yy)}px)`;
+    if (tf !== this._wpTf) { this._wpTf = tf; this.wpEl.style.transform = tf; }
     this.wpEl.classList.toggle('edge', off);
-    if (off) {
-      const ang = Math.atan2(yy - H / 2, x - W / 2);
-      this.wpEl.querySelector('.wp-arrow').style.transform = `rotate(${ang + Math.PI / 2}rad)`;
-    } else this.wpEl.querySelector('.wp-arrow').style.transform = '';
+    const arrow = this._wpArrow || (this._wpArrow = this.wpEl.querySelector('.wp-arrow'));
+    const at = off ? `rotate(${(Math.atan2(yy - H / 2, x - W / 2) + Math.PI / 2).toFixed(2)}rad)` : '';
+    if (at !== this._wpAt) { this._wpAt = at; arrow.style.transform = at; }
+  }
+
+  wpShow(on) {
+    if (on === this._wpOn) return;
+    this._wpOn = on;
+    this.wpEl.style.display = on ? 'block' : 'none';
   }
 
   // the centre column holds the training card, the toasts, the banner and the hint: stack them
@@ -685,6 +694,8 @@ export class Hud {
     const range = 70; // metres shown from centre to edge
     const f = g.active ? g.active.pos : g.player.pos;
     const k = S / 2 / range;
+    const w = this._wp !== undefined ? this._wp : this.currentWaypoint();
+    if (!this.mapChanged(f, w)) return;
     ctx.save();
     ctx.clearRect(0, 0, S, S);
     ctx.beginPath();
@@ -695,10 +706,9 @@ export class Hud {
     const bx = (f.x + 112) * bs, bz = (f.z + 112) * bs;
     const span = (range * 2) * bs;
     ctx.drawImage(this.mapBase, bx - span / 2, bz - span / 2, span, span, 0, 0, S, S);
-    const P = (x, z) => [S / 2 + (x - f.x) * k, S / 2 + (z - f.z) * k];
     // plots
     for (const p of g.jobs.plots) {
-      const [x, y] = P(p.def.x, p.def.z);
+      const x = S / 2 + (p.def.x - f.x) * k, y = S / 2 + (p.def.z - f.z) * k;
       const cur = p === g.jobs.plot;
       ctx.fillStyle = p.state === 'done' ? '#c9b9a0' : cur ? 'rgba(242,183,5,0.55)' : 'rgba(255,255,255,0.18)';
       ctx.fillRect(x - p.lot.hx * k, y - p.lot.hz * k, p.lot.hx * 2 * k, p.lot.hz * 2 * k);
@@ -709,7 +719,7 @@ export class Hud {
     }
     // machines
     for (const v of g.vehicles) {
-      const [x, y] = P(v.pos.x, v.pos.z);
+      const x = S / 2 + (v.pos.x - f.x) * k, y = S / 2 + (v.pos.z - f.z) * k;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(-v.heading);
@@ -721,9 +731,8 @@ export class Hud {
       ctx.restore();
     }
     // waypoint
-    const w = this.currentWaypoint();
     if (w) {
-      let [x, y] = P(w.x, w.z);
+      let x = S / 2 + (w.x - f.x) * k, y = S / 2 + (w.z - f.z) * k;
       const dx = x - S / 2, dy = y - S / 2, d = Math.hypot(dx, dy);
       if (d > S / 2 - 10) { x = S / 2 + (dx / d) * (S / 2 - 10); y = S / 2 + (dy / d) * (S / 2 - 10); }
       ctx.fillStyle = '#4fc3ff';
@@ -745,5 +754,22 @@ export class Hud {
     ctx.font = 'bold 12px Arial';
     ctx.textAlign = 'center';
     ctx.fillText('N', S / 2, 14);
+  }
+
+  // The minimap only redraws when something on it moved by about half a pixel or more (or turned).
+  mapChanged(f, w) {
+    const g = this.game;
+    const st = this._mapState || (this._mapState = []);
+    let i = 0, dirty = false;
+    const put = (v) => { if (st[i] !== v) { st[i] = v; dirty = true; } i++; };
+    const q = (v) => Math.round(v * 2) / 2; // 0.5 m ≈ 0.6 px at this scale
+    put(q(f.x)); put(q(f.z)); put(Math.round(g.rig.yaw * 60));
+    put(g.active ? g.vehicles.indexOf(g.active) : -1);
+    for (const v of g.vehicles) { put(q(v.pos.x)); put(q(v.pos.z)); put(Math.round(v.heading * 30)); }
+    put(g.jobs.plot ? g.jobs.plot.id : -1);
+    for (const p of g.jobs.plots) put(p.state);
+    put(w ? q(w.x) : 'none'); put(w ? q(w.z) : 'none');
+    if (st.length !== i) { st.length = i; dirty = true; }
+    return dirty;
   }
 }

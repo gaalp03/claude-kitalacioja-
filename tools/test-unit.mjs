@@ -515,5 +515,8 @@ test('R recovers all machines and the worker, crane signals wall and roof alignm
 test('input: keyboard defaults, interruptions, pointer ownership and gamepad pause', async () => {
   await import('./input-test.mjs');
 });
+test('per-frame work: pooled scratch, skipped uploads, one realloc per quality step, FPS watchdog', async () => {
+  await import('./perf-test.mjs');
+});
 await queue;
 console.log(`\n${passed} passed`);

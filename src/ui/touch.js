@@ -170,7 +170,10 @@ export class TouchControls {
         b.querySelector('span').textContent = t('Turn');
       }
     }
-    const L = this.root.querySelector('#t-lbl-l'), R = this.root.querySelector('#t-lbl-r');
+    const lbl = this._lbl || (this._lbl = {
+      L: this.root.querySelector('#t-lbl-l'), R: this.root.querySelector('#t-lbl-r'), rs: this.root.querySelector('.stick.right'),
+    });
+    const L = lbl.L, R = lbl.R;
     let l = tk('Walk'), r = '';
     if (a && a.type === 'excavator') { l = a.mode === 'dig' ? tk('Arm · Swing') : tk('Drive'); r = a.mode === 'dig' ? tk('Reach · Bucket') : tk('Boom · Bucket'); }
     else if (a && a.type === 'crane' && a.mode === 'work' && a.controlScheme === 'simple') { l = tk('Move hook'); r = tk('Hoist'); }
@@ -183,7 +186,6 @@ export class TouchControls {
     }
     if (L.textContent !== t(l)) L.textContent = t(l);
     if (R.textContent !== t(r)) R.textContent = t(r);
-    const rs = this.root.querySelector('.stick.right');
-    this.display(rs, r ? 'block' : 'none');
+    this.display(lbl.rs, r ? 'block' : 'none');
   }
 }

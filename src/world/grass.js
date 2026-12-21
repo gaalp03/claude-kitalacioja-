@@ -111,6 +111,9 @@ export class GrassField {
     });
     this.frustum = new THREE.Frustum();
     this.projView = new THREE.Matrix4();
+    // the tile lists only change when the camera moves or the ground is edited
+    this.lastProjView = new THREE.Matrix4();
+    this.tilesVersion = -1;
     this.sphere = new THREE.Sphere();
     this.enabled = true;
     this.radius = 34;
@@ -125,6 +128,7 @@ export class GrassField {
     this.density = q === 'high' ? 1 : 0.6;
     this.uniforms.uFade.value.set(this.radius - 8, this.radius);
     for (const m of this.meshes) m.visible = this.enabled;
+    this.tilesVersion = -1;
   }
 
   // height + grass density for a block of terrain vertices
@@ -269,6 +273,9 @@ transformed.y = gG.x + gH * gT * (1.0 - 0.22 * gT * dot(gLean, gLean)) - 0.02;`,
     const cam = camera.position;
     this.uniforms.uCam.value.copy(cam);
     this.projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (this.tilesVersion === T.version && this.projView.equals(this.lastProjView)) return;
+    this.tilesVersion = T.version;
+    this.lastProjView.copy(this.projView);
     this.frustum.setFromProjectionMatrix(this.projView);
     const R = this.radius, lim = T.half - 0.5;
     const i0 = Math.floor((cam.x - R) / TILE), i1 = Math.floor((cam.x + R) / TILE);

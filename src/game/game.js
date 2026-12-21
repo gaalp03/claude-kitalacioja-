@@ -33,6 +33,9 @@ import { TouchControls } from '../ui/touch.js';
 import * as L from '../world/layout.js';
 import { t, tk, setLang, pickLang } from '../core/i18n.js';
 
+// machines long enough to flatten grass at both ends: [half length, radius]
+const FLATTEN_LONG = { truck: [2.3, 1.8], mixer: [2.3, 1.8], crane: [2.9, 1.9], delivery: [2.6, 1.8] };
+const byD2 = (a, b) => a.d2 - b.d2;
 const DEFAULT_SETTINGS = { master: 0.85, sfx: 1, music: 0.45, quality: 'high', scheme: 'assist', hints: true, follow: true, lang: 'auto' };
 
 function bootProgress(p, msg) {
@@ -639,28 +642,37 @@ export class Game {
     }
     this.hud.update(dt);
     if (this.touch) this.touchUi.update();
+    this.dirt.sync();
     this.post.render(this.scene, this.camera, dt, this.sky.sunDir);
     this.input.endFrame();
   }
 
-  // things that press the grass down, nearest to the camera first
+  // things that press the grass down, nearest to the camera first (pooled: runs every frame)
   grassFlatteners() {
     const out = this._flat || (this._flat = []);
-    out.length = 0;
-    const add = (x, z, r) => out.push({ x, z, r });
-    const long = { truck: [2.3, 1.8], mixer: [2.3, 1.8], crane: [2.9, 1.9], delivery: [2.6, 1.8] };
-    for (const v of [...this.vehicles, this.delivery]) {
+    const pool = this._flatPool || (this._flatPool = []);
+    const c = this.camera.position;
+    let n = 0;
+    const add = (x, z, r) => {
+      const f = pool[n] || (pool[n] = { x: 0, z: 0, r: 0, d2: 0 });
+      f.x = x; f.z = z; f.r = r; f.d2 = (x - c.x) ** 2 + (z - c.z) ** 2;
+      out[n++] = f;
+    };
+    const vs = this.vehicles;
+    for (let i = 0; i <= vs.length; i++) {
+      const v = i < vs.length ? vs[i] : this.delivery;
       if (!v || !v.pos) continue;
-      const L2 = long[v.type];
+      const L2 = FLATTEN_LONG[v.type];
       if (!L2) { add(v.pos.x, v.pos.z, 2.5); continue; }
-      const f = v.forward();
-      add(v.pos.x + f.x * L2[0], v.pos.z + f.z * L2[0], L2[1]);
-      add(v.pos.x - f.x * L2[0], v.pos.z - f.z * L2[0], L2[1]);
+      const fx = Math.sin(v.heading) * L2[0], fz = Math.cos(v.heading) * L2[0];
+      add(v.pos.x + fx, v.pos.z + fz, L2[1]);
+      add(v.pos.x - fx, v.pos.z - fz, L2[1]);
     }
     if (!this.active) add(this.player.pos.x, this.player.pos.z, 0.6);
-    for (const w of this.crew?.workers || []) if (w.group.visible) add(w.pos.x, w.pos.z, 0.5);
-    const c = this.camera.position;
-    out.sort((a, b) => (a.x - c.x) ** 2 + (a.z - c.z) ** 2 - ((b.x - c.x) ** 2 + (b.z - c.z) ** 2));
+    const ws = this.crew?.workers;
+    if (ws) for (const w of ws) if (w.group.visible) add(w.pos.x, w.pos.z, 0.5);
+    out.length = n;
+    out.sort(byD2);
     return out;
   }
 

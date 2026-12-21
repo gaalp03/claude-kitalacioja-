@@ -270,16 +270,23 @@ export class Post {
   }
 
   setQuality(q) {
+    const msaa = q === 'high' ? 4 : q === 'medium' ? 2 : 0;
     this.enabled = q !== 'low';
     this.aoEnabled = q === 'high';
-    this.msaa = q === 'high' ? 4 : q === 'medium' ? 2 : 0;
-    if (this.targets) this.alloc(this.w, this.h);
+    // Free the targets when the sample count changes or the pass turns off (low keeps no
+    // full-screen buffers around); the next setSize / render allocates them once.
+    if (msaa !== this.msaa || !this.enabled) this.dispose();
+    this.msaa = msaa;
   }
 
   setSize(w, h) {
-    this.w = Math.max(2, Math.floor(w));
-    this.h = Math.max(2, Math.floor(h));
-    if (this.enabled) this.alloc(this.w, this.h);
+    w = Math.max(2, Math.floor(w));
+    h = Math.max(2, Math.floor(h));
+    if (w === this.w && h === this.h && this.targets) return;
+    this.w = w;
+    this.h = h;
+    if (this.enabled) this.alloc(w, h);
+    else this.dispose();
   }
 
   alloc(w, h) {

@@ -135,7 +135,33 @@ export class DirtSystem {
         list.pop();
       }
     }
-    // chunks
+    // dust
+    const dl = this.dustList;
+    for (let i = dl.length - 1; i >= 0; i--) {
+      const d = dl[i];
+      d.life += dt;
+      if (d.life > d.max) { dl.splice(i, 1); continue; }
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.z += d.vz * dt;
+      d.vy *= 1 - dt * 0.8;
+      d.vx *= 1 - dt * 0.6;
+      d.vz *= 1 - dt * 0.6;
+      d.size += d.grow * dt;
+    }
+  }
+
+  // Write the instance and dust buffers once per rendered frame (update() runs once per
+  // simulation substep). Nothing in the air and nothing drawn last frame: skip the upload.
+  sync() {
+    const list = this.packets;
+    if (list.length || this.chunks.count) this._syncChunks();
+    const dl = this.dustList;
+    if (dl.length || this._dustDrawn) this._syncDust();
+  }
+
+  _syncChunks() {
+    const list = this.packets;
     let n = 0;
     const m = this._m, q = this._q, s = this._s, pos = this._p, e = this._e, col = this._c;
     for (const p of list) {
@@ -157,21 +183,14 @@ export class DirtSystem {
     this.chunks.count = n;
     this.chunks.instanceMatrix.needsUpdate = true;
     if (this.chunks.instanceColor) this.chunks.instanceColor.needsUpdate = true;
-    // dust
+  }
+
+  _syncDust() {
     const dl = this.dustList;
-    for (let i = dl.length - 1; i >= 0; i--) {
-      const d = dl[i];
-      d.life += dt;
-      if (d.life > d.max) { dl.splice(i, 1); continue; }
-      d.x += d.vx * dt;
-      d.y += d.vy * dt;
-      d.z += d.vz * dt;
-      d.vy *= 1 - dt * 0.8;
-      d.vx *= 1 - dt * 0.6;
-      d.vz *= 1 - dt * 0.6;
-      d.size += d.grow * dt;
-    }
-    for (let i = 0; i < MAX_DUST; i++) {
+    // only the slots used now or last frame can hold anything to write or clear
+    const n = Math.min(MAX_DUST, Math.max(dl.length, this._dustDrawn || 0));
+    this._dustDrawn = dl.length;
+    for (let i = 0; i < n; i++) {
       const d = dl[i];
       if (d) {
         this.dPos[i * 3] = d.x;
