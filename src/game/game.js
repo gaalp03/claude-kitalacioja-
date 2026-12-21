@@ -536,6 +536,7 @@ export class Game {
 
   updatePause() {
     this.paused = !!(this.menuPaused || this.adPaused || this.inactive || this.menus?.open);
+    this.input?.setPaused(this.paused);
     if (this.paused) this.sdk.gameplayStop();
     else this.sdk.gameplayStart();
   }

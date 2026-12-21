@@ -26,11 +26,13 @@ export class Input {
     this.axes = { move: { x: 0, y: 0 }, tool: { x: 0, y: 0 }, aux: { x: 0, y: 0 } };
     this.touchAxes = { move: { x: 0, y: 0 }, tool: { x: 0, y: 0 }, aux: { x: 0, y: 0 } };
     this.touchButtons = new Set();
+    this.touchPressed = new Set();
     this.held = new Set();
     this.pressedSet = new Set();
     this.mouse = { dx: 0, dy: 0, wheel: 0, dragging: false, lastMove: 0 };
     this.lastDevice = 'keyboard';
     this.enabled = true;
+    this.resetHandlers = [];
     this.layoutMap = null;
     this.gamepadPrev = {};
     this.pad = { connected: false, buttons: [], axes: [0, 0, 0, 0] }; // raw state, for on-screen glyphs
@@ -40,6 +42,26 @@ export class Input {
     }
   }
 
+  setPaused(paused) {
+    if (this.enabled === !paused) return;
+    this.enabled = !paused;
+    this.reset();
+  }
+
+  reset() {
+    for (const reset of this.resetHandlers) reset();
+    this.keys.clear();
+    this.touchButtons.clear();
+    this.held.clear();
+    this.pressedSet.clear();
+    this.touchPressed.clear();
+    for (const axes of [this.axes, this.touchAxes]) {
+      for (const k in axes) axes[k].x = axes[k].y = 0;
+    }
+    this.mouse.dragging = false;
+    this.takeMouse();
+  }
+
   _bind() {
     // a clicked button keeps keyboard focus, and Space / Enter would click it again later
     document.addEventListener('click', (e) => {
@@ -47,7 +69,9 @@ export class Input {
       if (b) setTimeout(() => b.blur(), 0);
     }, true);
     window.addEventListener('keydown', (e) => {
+      if (!this.enabled && KEY_BUTTONS[e.code] !== 'pause') return;
       if (PREVENT.has(e.code)) e.preventDefault();
+      if (e.repeat) return;
       if ((e.code === 'Space' || e.code === 'Enter') && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       this.lastDevice = 'keyboard';
@@ -56,17 +80,17 @@ export class Input {
         if (b) this.pressedSet.add(b);
       }
       this.keys.add(e.code);
-    });
+    }, true);
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
     });
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('blur', () => this.reset());
+    document.addEventListener('visibilitychange', () => this.reset());
     // Mouse drag on the canvas orbits the camera.
     const dom = this.dom;
-    let down = false, lx = 0, ly = 0;
+    let lx = 0, ly = 0;
     dom.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'touch') return;
-      down = true;
+      if (!this.enabled || e.pointerType === 'touch') return;
       lx = e.clientX;
       ly = e.clientY;
       this.mouse.dragging = true;
@@ -74,7 +98,7 @@ export class Input {
       try { dom.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
     });
     dom.addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'touch' || !down) return;
+      if (e.pointerType === 'touch' || !this.mouse.dragging) return;
       this.mouse.dx += e.clientX - lx;
       this.mouse.dy += e.clientY - ly;
       lx = e.clientX;
@@ -83,11 +107,11 @@ export class Input {
     });
     const up = (e) => {
       if (e.pointerType === 'touch') return;
-      down = false;
       this.mouse.dragging = false;
     };
     dom.addEventListener('pointerup', up);
     dom.addEventListener('pointercancel', up);
+    dom.addEventListener('lostpointercapture', up);
     window.addEventListener('wheel', (e) => {
       // menus scroll normally (and the camera stays put behind them)
       if (e.target && e.target.closest && e.target.closest('.modal, .modal-wrap')) return;
@@ -105,11 +129,12 @@ export class Input {
     this.lastDevice = 'touch';
   }
   touchPress(name) {
-    this.pressedSet.add(name);
+    this.touchPressed.add(name);
     this.touchButtons.add(name);
     this.lastDevice = 'touch';
   }
-  touchRelease(name) {
+  touchRelease(name, cancelled) {
+    if (cancelled) this.touchPressed.delete(name);
     this.touchButtons.delete(name);
   }
   // Camera drag from touch (one finger on empty screen area).
@@ -127,7 +152,7 @@ export class Input {
     for (const k in ax) { ax[k].x = 0; ax[k].y = 0; }
     this.held.clear();
     if (!this.enabled) {
-      this.pressedSet.clear();
+      this._pollGamepad();
       return;
     }
     for (const code of this.keys) {
@@ -145,17 +170,33 @@ export class Input {
   }
 
   _pollGamepad() {
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let pads;
+    try { pads = this.padBlocked ? [] : navigator.getGamepads?.() || []; }
+    catch { this.padBlocked = true; pads = []; } // Embedding policy may block gamepad access.
     let gp = null;
     for (const p of pads) if (p && p.connected) { gp = p; break; }
     this.pad.connected = !!gp;
-    if (!gp) return;
+    if (!gp) {
+      if (this.pad.buttons.length) {
+        this.pad.buttons.length = 0;
+        this.pad.axes.fill(0);
+        this.gamepadPrev = {};
+      }
+      if (this.lastDevice === 'gamepad') this.lastDevice = 'keyboard';
+      return;
+    }
     for (let i = 0; i < 16; i++) this.pad.buttons[i] = !!(gp.buttons[i] && gp.buttons[i].pressed);
     for (let i = 0; i < 4; i++) this.pad.axes[i] = Math.abs(gp.axes[i] || 0) < 0.15 ? 0 : gp.axes[i];
+    // Keep edge history current in menus so holding Start cannot immediately reopen them.
+    if (!this.enabled) {
+      if (this.pad.buttons[9] && !this.gamepadPrev[9]) this.pressedSet.add('pause');
+      for (let i = 0; i < 16; i++) this.gamepadPrev[i] = this.pad.buttons[i];
+      return;
+    }
     const dz = (v) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
     const lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
     const ax = this.axes;
-    if (lx || ly || rx || ry) this.lastDevice = 'gamepad';
+    if (lx || ly || rx || ry || this.pad.buttons.includes(true)) this.lastDevice = 'gamepad';
     ax.move.x = clamp1(ax.move.x + lx);
     ax.move.y = clamp1(ax.move.y - ly);
     ax.tool.x = clamp1(ax.tool.x + rx);
@@ -173,9 +214,13 @@ export class Input {
     // Bumpers = aux axis, triggers scale throttle on the move axis when sticks are idle.
     if (btn(4)) ax.aux.x -= 1;
     if (btn(5)) ax.aux.x += 1;
+    ax.aux.x = clamp1(ax.aux.x);
     const rt = gp.buttons[7] ? gp.buttons[7].value : 0;
     const lt = gp.buttons[6] ? gp.buttons[6].value : 0;
-    if (rt > 0.05 || lt > 0.05) ax.move.y = clamp1(ax.move.y + rt - lt);
+    if (rt > 0.05 || lt > 0.05) {
+      this.lastDevice = 'gamepad';
+      ax.move.y = clamp1(ax.move.y + rt - lt);
+    }
     // D-pad mirrors the tool axis.
     if (btn(12)) ax.tool.y = 1;
     if (btn(13)) ax.tool.y = -1;
@@ -190,10 +235,11 @@ export class Input {
     return this.held.has(name);
   }
   pressed(name) {
-    return this.pressedSet.has(name);
+    return this.pressedSet.has(name) || this.touchPressed.has(name);
   }
   consume(name) {
-    const had = this.pressedSet.has(name);
+    const had = this.pressed(name);
+    this.touchPressed.delete(name);
     this.pressedSet.delete(name);
     return had;
   }
@@ -206,6 +252,7 @@ export class Input {
   }
   endFrame() {
     this.pressedSet.clear();
+    this.touchPressed.clear();
   }
 
   // Human readable label for a physical key code, respecting the keyboard layout when known.

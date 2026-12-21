@@ -512,5 +512,8 @@ test('credits: CC BY 4.0 attribution intact in CREDITS.md and in-game, with no c
 test('R recovers all machines and the worker, crane signals wall and roof alignment', async () => {
   await import('./rescue-test.mjs');
 });
+test('input: keyboard defaults, interruptions, pointer ownership and gamepad pause', async () => {
+  await import('./input-test.mjs');
+});
 await queue;
 console.log(`\n${passed} passed`);

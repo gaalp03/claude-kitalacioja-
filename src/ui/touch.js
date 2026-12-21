@@ -26,6 +26,36 @@ export class TouchControls {
     this.btn = {};
     for (const b of root.querySelectorAll('[data-btn]')) this.btn[b.dataset.btn] = b;
     this.aux = [...root.querySelectorAll('[data-aux]')];
+    // Each control owns its captured pointers until release, cancellation or reset.
+    const releases = new Map();
+    const bind = (el, start, end, canvas = false) => {
+      const ids = new Set();
+      const release = (id, cancelled) => {
+        if (!ids.delete(id)) return;
+        if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
+        if (canvas || !ids.size) end(id, cancelled);
+      };
+      const reset = () => ids.forEach(id => release(id, true));
+      releases.set(el, reset);
+      input.resetHandlers.push(reset);
+      el.addEventListener('pointerdown', (e) => {
+        if (!input.enabled || (canvas && e.pointerType !== 'touch')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (el.dataset.axis && ids.size) return;
+        try { el.setPointerCapture(e.pointerId); } catch { return; }
+        ids.add(e.pointerId);
+        if (canvas || ids.size === 1) start(e);
+        game.audio?.unlock();
+      });
+      const lift = (e) => release(e.pointerId, e.type !== 'pointerup');
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, lift);
+    };
+    this.display = (el, value) => {
+      if (el.style.display === value) return;
+      if (value === 'none') releases.get(el)();
+      el.style.display = value;
+    };
     // sticks
     for (const st of root.querySelectorAll('.stick')) {
       const nub = st.querySelector('.nub');
@@ -41,60 +71,53 @@ export class TouchControls {
         const nx = dx / R, ny = -dy / R;
         input.setTouchAxis(axis, Math.abs(nx) < 0.12 ? 0 : nx, Math.abs(ny) < 0.12 ? 0 : ny);
       };
-      st.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
+      st.setAttribute('role', 'group');
+      st.setAttribute('aria-labelledby', st.querySelector('.lbl').id);
+      bind(st, (e) => {
         id = e.pointerId;
         const r = st.getBoundingClientRect();
         cx = r.left + r.width / 2;
         cy = r.top + r.height / 2;
         st.setPointerCapture(id);
         move(e);
-        game.audio?.unlock();
-      });
-      st.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
-      const end = (e) => {
-        if (e.pointerId !== id) return;
+      }, () => {
         id = null;
         nub.style.transform = '';
         st.classList.remove('on');
         input.setTouchAxis(axis, 0, 0);
-      };
-      st.addEventListener('pointerup', end);
-      st.addEventListener('pointercancel', end);
+      });
+      st.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
     }
-    // buttons
-    for (const b of root.querySelectorAll('[data-btn]')) {
-      const name = b.dataset.btn;
-      b.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
+    for (const [name, b] of Object.entries(this.btn)) {
+      bind(b, () => {
         input.touchPress(name);
         b.classList.add('on');
-        game.audio?.unlock();
+      }, (_, cancelled) => {
+        input.touchRelease(name, cancelled);
+        b.classList.remove('on');
       });
-      const up = () => { input.touchRelease(name); b.classList.remove('on'); };
-      b.addEventListener('pointerup', up);
-      b.addEventListener('pointercancel', up);
-      b.addEventListener('pointerleave', up);
     }
+    let turn = 0;
     for (const b of this.aux) {
       const v = +b.dataset.aux;
-      b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); input.setTouchAxis('aux', v, 0); b.classList.add('on'); });
-      const up = () => { input.setTouchAxis('aux', 0, 0); b.classList.remove('on'); };
-      b.addEventListener('pointerup', up);
-      b.addEventListener('pointercancel', up);
-      b.addEventListener('pointerleave', up);
+      const change = (on) => {
+        turn += on ? v : -v;
+        input.setTouchAxis('aux', turn, 0);
+        b.classList.toggle('on', on);
+      };
+      bind(b, () => change(true), () => change(false));
     }
     // one finger on the open screen turns the camera, two fingers pinch-zoom
     const pts = new Map();
     let lastPinch = 0;
     const canvas = game.renderer.domElement;
-    canvas.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'touch') return;
+    bind(canvas, (e) => {
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      game.audio?.unlock();
-    });
+      lastPinch = 0;
+    }, (id) => {
+      pts.delete(id);
+      lastPinch = 0;
+    }, true);
     canvas.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'touch' || !pts.has(e.pointerId)) return;
       const p = pts.get(e.pointerId);
@@ -108,9 +131,6 @@ export class TouchControls {
         lastPinch = d;
       }
     });
-    const lift = (e) => { pts.delete(e.pointerId); if (pts.size < 2) lastPinch = 0; };
-    canvas.addEventListener('pointerup', lift);
-    canvas.addEventListener('pointercancel', lift);
   }
 
   show(on) {
@@ -123,9 +143,9 @@ export class TouchControls {
     const g = this.game, a = g.active;
     const set = (b, icon, label, vis = true, hot = false) => {
       if (!b) return;
-      const key = icon + label;
+      const key = icon + t(label);
       if (b._t !== key) { b.innerHTML = `<i>${ICON[icon]}</i><span>${t(label)}</span>`; b._t = key; }
-      b.style.display = vis ? 'flex' : 'none';
+      this.display(b, vis ? 'flex' : 'none');
       b.classList.toggle('hot', hot);
     };
     const near = !a && g.nearestVehicle();
@@ -135,21 +155,33 @@ export class TouchControls {
     else set(this.btn.mode, 'dig', tk('Mode'), false);
     if (a && a.type === 'crane' && a.mode === 'work') set(this.btn.action, 'hook', a.load ? tk('Release') : tk('Hook'), true, g.tutorial?.wants?.('action'));
     else if (a && a.type === 'excavator' && a.mode === 'dig' && a.controlScheme === 'assist') set(this.btn.action, 'dig', tk('Scoop'), true, !a.assist?.active && (g.tutorial?.wants?.('action') || a.fill < 0.05));
-    else if (a) set(this.btn.action, 'brake', tk('Brake'));
+    else if (a) set(this.btn.action, 'brake', tk('Brake'), a.type !== 'excavator');
     else set(this.btn.action, 'jump', tk('Jump'));
     set(this.btn.camera, 'camera', tk('Camera'), !!a);
     const showAux = !!a && a.type === 'crane' && a.mode === 'work';
-    for (const b of this.aux) b.style.display = showAux ? 'flex' : 'none';
+    for (const b of this.aux) {
+      this.display(b, showAux ? 'flex' : 'none');
+      const label = t('Turn the load') + (b.dataset.aux === '-1' ? ' ←' : ' →');
+      if (b.title !== label) {
+        b.title = label;
+        b.setAttribute('aria-label', label);
+        b.querySelector('span').textContent = t('Turn');
+      }
+    }
     const L = this.root.querySelector('#t-lbl-l'), R = this.root.querySelector('#t-lbl-r');
     let l = tk('Walk'), r = '';
     if (a && a.type === 'excavator') { l = a.mode === 'dig' ? tk('Arm · Swing') : tk('Drive'); r = a.mode === 'dig' ? tk('Reach · Bucket') : tk('Boom · Bucket'); }
     else if (a && a.type === 'crane' && a.mode === 'work' && a.controlScheme === 'simple') { l = tk('Move hook'); r = tk('Hoist'); }
     else if (a && a.type === 'truck') { l = tk('Drive'); r = tk('Tip body'); }
-    else if (a && a.type === 'mixer') { l = tk('Drive'); r = tk('Pour'); }
+    else if (a && a.type === 'mixer') { l = tk('Drive'); r = '↑ ' + t('Pour') + ' · ↔ ' + t('Turn'); }
     else if (a && a.type === 'crane') { l = a.mode === 'work' ? tk('Slew · Boom') : tk('Drive'); r = a.mode === 'work' ? tk('Tele · Hoist') : ''; }
+    if (a?.type === 'excavator' && a.mode === 'dig' && a.controlScheme === 'pro') {
+      l = tk('Boom · Swing');
+      r = tk('Stick · Bucket');
+    }
     if (L.textContent !== t(l)) L.textContent = t(l);
     if (R.textContent !== t(r)) R.textContent = t(r);
     const rs = this.root.querySelector('.stick.right');
-    rs.style.display = r ? 'block' : 'none';
+    this.display(rs, r ? 'block' : 'none');
   }
 }

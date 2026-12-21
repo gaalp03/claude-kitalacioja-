@@ -88,7 +88,7 @@ export class ControlsPanel {
       const row = (r, small) => {
         const glyph = gp ? r.gp : r.kb;
         if (!glyph) return '';
-        return `<div class="${small ? 'cx' : 'cr'}"><div class="cg">${glyph}</div><div class="ct"><b>${t(r.t)}</b>${r.s && !small ? `<span>${t(r.s)}</span>` : ''}</div></div>`;
+        return `<div class="${small ? 'cx' : 'cr'}"><div class="cg">${glyph}</div><div class="ct"><b>${t(r.t)}</b>${r.s && !small && !gp ? `<span>${t(r.s)}</span>` : ''}</div></div>`;
       };
       this.el.innerHTML = `
         <div class="ch"><span class="ch-t">${c.icon ? `<i class="ch-ic">${c.icon}</i>` : ''}${t(c.title)}</span>${c.mode ? `<span class="ch-m ${c.mode}">${c.mode === 'dig' ? t('Dig') : c.mode === 'work' ? t('Crane') : t('Drive')}</span>` : ''}</div>
