@@ -551,31 +551,8 @@ export class Hud {
   stackLayout() {
     const box = (el) => (el && el.offsetParent !== null ? el.getBoundingClientRect() : null);
     const tut = document.querySelector('.tut.show');
-    const tr = tut ? box(tut) : null;
-    const toastTop = tr ? Math.round(tr.bottom + 8) : null;
-    const tv = toastTop === null ? '' : toastTop + 'px';
-    if (this.toastsEl.style.top !== tv) this.toastsEl.style.top = tv;
-    const minBanner = tr ? Math.round(tr.bottom + 12) : 0;
-    const bv = minBanner > window.innerHeight * 0.3 ? minBanner + 'px' : '';
-    if (this.bannerEl.style.top !== bv) this.bannerEl.style.top = bv;
-    let hintTop = 0;
-    if (tr) hintTop = tr.bottom + 10;
-    const tb = this.toastsEl.children.length ? box(this.toastsEl) : null;
-    if (tb && tb.height > 4) hintTop = Math.max(hintTop, tb.bottom + 8);
-    if (this.bannerEl.classList.contains('show')) {
-      const bb = box(this.bannerEl);
-      if (bb) hintTop = Math.max(hintTop, bb.bottom + 10);
-    }
-    const hv = hintTop ? Math.round(hintTop) + 'px' : '';
-    if (this.hintEl.style.top !== hv) this.hintEl.style.top = hv;
-    // short screens: if the controls card reaches up into the contract card, drop its small print
-    const cc = box(this.root.querySelector('.hud-tl')), kc = box(this.root.querySelector('#keys'));
-    const tight = !!(cc && kc && kc.height > 4 && kc.top < cc.bottom + 6);
-    if (tight || (this._tight && kc && kc.top < cc.bottom + 90)) { if (!this._tight) { this._tight = true; document.body.classList.add('hud-tight'); } }
-    else if (this._tight) { this._tight = false; document.body.classList.remove('hud-tight'); }
-    this.trackControlsUse();
     // phones held upright get their own layout (see body.portrait in style.css)
-    const portrait = !!this.game.touch && window.innerHeight > window.innerWidth * 1.15 && window.innerWidth < 760;
+    const portrait = !!this.game.touch && window.innerHeight > window.innerWidth && window.innerWidth < 760;
     if (portrait !== this._portrait) { this._portrait = portrait; document.body.classList.toggle('portrait', portrait); }
     // small screens: at most two panels at once (training > contract > machine > controls)
     const small = window.innerWidth < 1000;
@@ -587,6 +564,32 @@ export class Hud {
     ].filter((w) => w[1]).map((w) => w[0]);
     const keep = portrait ? (tut ? ['tut'] : want.slice(0, 2)) : small ? want.slice(0, 2) : want;
     for (const n of ['contract', 'machine', 'keys']) document.body.classList.toggle('np-' + n, small && want.includes(n) && !keep.includes(n));
+
+    // Measure after panel visibility changes, including rotation and tutorial dismissal.
+    const header = box(this.root.querySelector('.hud-tl'));
+    if (portrait && header) this.root.style.setProperty('--header-end', Math.ceil(header.bottom + 8) + 'px');
+    const machineVisible = this.game.touch && this.machineEl.classList.contains('show');
+    const center = tut || (machineVisible ? this.machineEl : null);
+    const panel = box(center) || (portrait && header);
+    const toastTop = panel ? Math.ceil(panel.bottom + 8) + 'px' : '';
+    if (this.toastsEl.style.top !== toastTop) this.toastsEl.style.top = toastTop;
+    let hintTop = panel ? panel.bottom + 10 : 0;
+    const tb = this.toastsEl.children.length ? box(this.toastsEl) : null;
+    if (tb && tb.height > 4) hintTop = Math.max(hintTop, tb.bottom + 8);
+    const bannerTop = hintTop > window.innerHeight * 0.3 ? Math.ceil(hintTop) + 'px' : '';
+    if (this.bannerEl.style.top !== bannerTop) this.bannerEl.style.top = bannerTop;
+    if (this.bannerEl.classList.contains('show')) {
+      const bb = box(this.bannerEl);
+      if (bb) hintTop = Math.max(hintTop, bb.bottom + 10);
+    }
+    const hv = hintTop ? Math.round(hintTop) + 'px' : '';
+    if (this.hintEl.style.top !== hv) this.hintEl.style.top = hv;
+    // short screens: if the controls card reaches up into the contract card, drop its small print
+    const cc = header, kc = box(this.root.querySelector('#keys'));
+    const tight = !!(cc && kc && kc.height > 4 && kc.top < cc.bottom + 6);
+    if (tight || (this._tight && kc && kc.top < cc.bottom + 90)) { if (!this._tight) { this._tight = true; document.body.classList.add('hud-tight'); } }
+    else if (this._tight) { this._tight = false; document.body.classList.remove('hud-tight'); }
+    this.trackControlsUse();
     // medal cards slide in under the top-right buttons, wherever those ended up
     const btns = box(this.root.querySelector('.tr-buttons'));
     this.medalTop = btns ? Math.round(btns.bottom + 10) : null;

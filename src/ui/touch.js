@@ -14,12 +14,14 @@ export class TouchControls {
     root.innerHTML = `
       <div class="stick left" data-axis="move">${ring}<div class="nub"></div><div class="lbl" id="t-lbl-l"></div></div>
       <div class="stick right" data-axis="tool">${ring}<div class="nub"></div><div class="lbl" id="t-lbl-r"></div></div>
-      <button class="tbtn big" data-btn="interact" style="right:192px;bottom:16px"></button>
-      <button class="tbtn" data-btn="mode" style="right:28px;bottom:188px"></button>
-      <button class="tbtn" data-btn="action" style="right:100px;bottom:188px"></button>
-      <button class="tbtn" data-btn="camera" style="left:192px;bottom:16px"></button>
-      <button class="tbtn" data-aux="-1" style="left:190px;bottom:92px"><i>${ICON.rotL}</i><span>${t('Turn')}</span></button>
-      <button class="tbtn" data-aux="1" style="left:258px;bottom:92px"><i>${ICON.rotR}</i><span>${t('Turn')}</span></button>
+      <div class="touch-actions">
+        <button class="tbtn" data-btn="camera"></button>
+        <button class="tbtn big" data-btn="interact"></button>
+        <button class="tbtn" data-aux="-1"><i>${ICON.rotL}</i><span>${t('Turn')}</span></button>
+        <button class="tbtn" data-aux="1"><i>${ICON.rotR}</i><span>${t('Turn')}</span></button>
+        <button class="tbtn" data-btn="action"></button>
+        <button class="tbtn" data-btn="mode"></button>
+      </div>
     `;
     document.body.appendChild(root);
     this.root = root;
@@ -61,7 +63,7 @@ export class TouchControls {
       const nub = st.querySelector('.nub');
       const axis = st.dataset.axis;
       let id = null, cx = 0, cy = 0;
-      const R = 60;
+      let R;
       const move = (e) => {
         let dx = e.clientX - cx, dy = e.clientY - cy;
         const d = Math.hypot(dx, dy);
@@ -76,6 +78,7 @@ export class TouchControls {
       bind(st, (e) => {
         id = e.pointerId;
         const r = st.getBoundingClientRect();
+        R = r.width * 0.4;
         cx = r.left + r.width / 2;
         cy = r.top + r.height / 2;
         move(e);
