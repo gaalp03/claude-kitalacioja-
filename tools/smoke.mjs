@@ -2,7 +2,8 @@
 // Serves the repo with tools/serve.mjs, boots index.html in headless Chromium (playwright-core),
 // plays ~10 s (excavator, scoop, Pause / Settings / Shop via Esc, embed + portrait resizes) and
 // fails on any console error, page error or unhandled rejection. Without a Chromium binary it
-// prints a skip notice and exits 0. Set CHROMIUM_PATH to use a specific browser binary.
+// prints a skip notice and exits 0. Set CHROMIUM_PATH to use a specific browser binary, and
+// SMOKE_ANGLE=gl-egl (or gl, vulkan, metal, d3d11) to render on the GPU, several times faster.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -11,7 +12,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const LAUNCH_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const ANGLE = process.env.SMOKE_ANGLE || 'swiftshader';
+const LAUNCH_ARGS = ['--use-gl=angle', `--use-angle=${ANGLE}`, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
 function skip(reason) {
   console.log(`smoke: SKIPPED - ${reason}`);
@@ -153,7 +155,9 @@ try {
   const reload = async () => {
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.__game && window.__game.ready, null, { timeout: 120000 });
-    await page.waitForTimeout(1600); // past the returning player's welcome popup
+    // Past the returning player's welcome popup. Waiting inside the page queues behind the game's own
+    // 1.2 s timer, so slow software rendering cannot open the popup after the check below.
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 1600)));
     if (await page.evaluate(() => window.__game.menus.open)) await dismiss();
   };
   // seat the operator without a fleet switch (pagehide saves on reload)
