@@ -1,7 +1,7 @@
-html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1d2228; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; background: #1d2228; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 body { -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
-#game { position: fixed; inset: 0; }
-#game canvas { display: block; width: 100%; height: 100%; }
+#game { position: fixed; inset: 0; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#game canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
 #boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #3a4654 0%, #1d2228 75%); color: #fff; z-index: 50; transition: opacity .6s; }
 #boot.hide { opacity: 0; pointer-events: none; }
 .boot-logo { font-weight: 900; font-size: 52px; letter-spacing: 3px; color: #f2b705; text-shadow: 0 4px 0 #8a6400, 0 10px 30px rgba(0,0,0,.5); line-height: 1; text-align: center; }

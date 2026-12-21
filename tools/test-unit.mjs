@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { Terrain, MAT } from '../src/world/terrain.js';
 import { Heap } from '../src/game/dirt.js';
+import { readFileSync } from 'node:fs';
 
 let passed = 0;
 const test = (name, fn) => {
@@ -97,6 +98,18 @@ test('truck body heap: loads and tipping conserve volume', () => {
   }
   assert.ok(Math.abs(H.volume() + left - added) < 1e-6, 'nothing created or lost');
   assert.ok(H.volume() < added * 0.15, 'most of it slid out');
+});
+
+test('index.html is clean for CrazyGames iframe embedding', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(!/claude:/i.test(html), 'no non-standard claude:* meta tags');
+  const urls = html.match(/https?:\/\/[^"'\s)]+/g) || [];
+  assert.deepEqual(urls, ['https://sdk.crazygames.com/crazygames-sdk-v3.js'], 'only the CrazyGames SDK is external');
+  assert.match(html, /<meta name="viewport" content="[^"]*width=device-width[^"]*user-scalable=no/);
+  assert.equal((html.match(/<title>/g) || []).length, 1);
+  const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.match(css, /html, body \{[^}]*overscroll-behavior: none/);
+  assert.match(css, /#game canvas \{[^}]*touch-action: none[^}]*user-select: none/);
 });
 
 console.log(`\n${passed} passed`);
