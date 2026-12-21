@@ -518,5 +518,8 @@ test('input: keyboard defaults, interruptions, pointer ownership and gamepad pau
 test('per-frame work: pooled scratch, skipped uploads, one realloc per quality step, FPS watchdog', async () => {
   await import('./perf-test.mjs');
 });
+test('career: plot progression and pay, save round-trip, upgrades and shop, streak/rent/rank, ad pausing', async () => {
+  await import('./progress-test.mjs');
+});
 await queue;
 console.log(`\n${passed} passed`);

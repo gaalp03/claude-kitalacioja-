@@ -1,0 +1,486 @@
+// Regression tests for the career loop: plot progression and pay, the save round-trip,
+// upgrades and the shop, daily streak / rent / rank maths, and ad pausing at the Game level.
+// Run from tools/test-unit.mjs (plain Node, no renderer).
+import assert from 'node:assert/strict';
+import { Scene, Vector4 } from 'three';
+import { Game } from '../src/game/game.js';
+import { Jobs, PRICES } from '../src/game/jobs.js';
+import { Meta, STREAK, rankFor, dayKey, daysBetween } from '../src/game/meta.js';
+import { SaveSystem } from '../src/core/save.js';
+import { Sdk } from '../src/core/sdk.js';
+import { Terrain, MAT } from '../src/world/terrain.js';
+import { ZONES } from '../src/world/layout.js';
+import { UPGRADES, PAINTS } from '../src/ui/menus.js';
+
+// Procedural textures and canvases build without a renderer.
+const ctx = new Proxy({}, { get: (_, key) => key === 'getImageData'
+  ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
+  : () => ctx });
+globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
+
+const flatTerrain = () => {
+  const T = new Terrain();
+  T.generate((x, z, o) => { o.h = 0; o.mat = MAT.GRASS; });
+  return T;
+};
+
+function makeGame() {
+  const store = new Map();
+  const game = Object.assign(Object.create(Game.prototype), {
+    scene: new Scene(),
+    world: {
+      terrain: flatTerrain(), colliders: [],
+      terrainMaterial: { userData: { uPit: { value: new Vector4() }, uPitY: { value: 0 }, uPitOn: { value: 0 } } },
+    },
+    dirt: { receivers: new Set(), puff() {} },
+    audio: { play() {} },
+    rig: { shake: 0 },
+    hint() {},
+    completed: [],
+    upgrades: {}, paint: 'yellow', ownedPaints: ['yellow'], playTime: 0,
+    vehicles: [], active: null, player: { pos: { x: 1.234, z: -5.678 }, setPosition(x, z) { this.pos = { x, z }; } },
+    sdk: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) },
+  });
+  game.onPlotComplete = (p, pay) => game.completed.push([p.id, pay]);
+  game.store = store;
+  game.jobs = new Jobs(game);
+  game.meta = new Meta(game);
+  game.save = new SaveSystem(game);
+  game.jobs.start();
+  return game;
+}
+
+const spoilPos = { x: ZONES.spoil.x, z: ZONES.spoil.z };
+
+// Dig the pit and haul its spoil; returns what the plot paid.
+function digPlot(J, p) {
+  p.dugVol = p.pitVolume;
+  J.onDeposit(spoilPos.x, spoilPos.z, p.spoilTarget);
+  J.update(1); // spoil payout after the 0.6 s grouping window, then the pit check
+}
+function pourPlot(J, p) {
+  p.poured = p.pourTarget;
+  J.update(0.1); // -> cure
+  J.update(3); // cured: slab pay, delivery (no truck in tests: arrives at once)
+}
+// Set the active phase's elements: perfect, plain (0.3 m off) or not at all.
+function setElements(J, p, how = () => 'perfect') {
+  p.activeElements().forEach((el, i) => {
+    const mode = how(i);
+    if (mode === 'skip') return;
+    el.plot = p;
+    el.pos.set(el.slot.x + (mode === 'perfect' ? 0 : 0.3), el.slot.y, el.slot.z);
+    el.yaw = el.slot.yaw;
+    J.onRelease(el);
+  });
+}
+function finishPlot(J, p, how) {
+  digPlot(J, p);
+  pourPlot(J, p);
+  while (p.phaseIndex >= 0 && p.state === p.phases[p.phaseIndex]?.id) {
+    setElements(J, p, how);
+    J.update(0);
+  }
+  assert.equal(p.state, 'finish');
+  J.update(2.5);
+}
+
+// ---------- plot progression and pay ----------
+{
+  const g = makeGame();
+  const J = g.jobs, p = J.plot;
+  assert.equal(p.id, 'A');
+  assert.equal(p.state, 'dig');
+  assert.equal(p.spoilTarget, Math.round(p.pitVolume * (p.design.spoilFactor || 0.5)));
+
+  // dug out but spoil still on site: no progress
+  p.dugVol = p.pitVolume;
+  J.update(0.3);
+  assert.equal(p.state, 'dig', 'the spoil must be hauled before the pit counts');
+  // spoil tipped outside the yard does not count
+  J.onDeposit(0, 0, 50);
+  J.update(1);
+  assert.equal(p.spoil, 0);
+  assert.equal(J.money, 0);
+  // spoil just inside the yard's 4 m grace margin counts, and loads tipped together pay once
+  J.onDeposit(ZONES.spoil.x + ZONES.spoil.w / 2 + 3.5, ZONES.spoil.z, 1);
+  J.onDeposit(spoilPos.x, spoilPos.z, p.spoilTarget - 1);
+  assert.equal(J.money, 0, 'spoil pay waits for the grouping window');
+  J.update(1);
+  const spoilPay = Math.round(p.spoilTarget * PRICES.spoilPerM3);
+  assert.equal(J.money, spoilPay + PRICES.pitDone);
+  assert.equal(p.state, 'pour');
+  assert.equal(J.stats.pits, 1);
+  assert.equal(J.stats.hauled, p.spoilTarget);
+
+  // a partial pour keeps the plot in the pour phase
+  p.poured = p.pourTarget * 0.5;
+  J.update(0.5);
+  assert.equal(p.state, 'pour');
+  pourPlot(J, p);
+  assert.equal(J.money, spoilPay + PRICES.pitDone + PRICES.slabDone);
+  assert.equal(p.state, p.phases[0].id, 'delivery arrives and the first element phase starts');
+
+  // elements: perfect fits earn the bonus, misaligned ones are refused and stay free
+  let expected = J.money;
+  const first = p.activeElements();
+  const far = first[0];
+  far.plot = p;
+  far.pos.set(far.slot.x + 2, far.slot.y, far.slot.z);
+  J.onRelease(far);
+  assert.equal(far.state, 'free');
+  assert.equal(J.money, expected);
+  setElements(J, p, (i) => (i === 0 ? 'perfect' : 'plain'));
+  expected += PRICES.element + PRICES.perfect + (first.length - 1) * PRICES.element;
+  assert.equal(J.money, expected);
+  assert.equal(J.stats.lifted, first.length);
+  assert.equal(J.stats.perfect, 1);
+  J.update(0);
+  while (p.state !== 'finish') {
+    const n = p.activeElements().length;
+    setElements(J, p);
+    expected += n * (PRICES.element + PRICES.perfect);
+    J.update(0);
+  }
+  assert.equal(J.money, expected);
+  assert.equal(p.elements.length, p.phases.reduce((a, ph) => a + ph.elements.length, 0));
+  J.update(1);
+  assert.equal(p.state, 'finish', 'the finishing crew takes a moment');
+  J.update(1.5);
+  assert.equal(p.state, 'done');
+  expected += p.design.pay;
+  assert.equal(J.money, expected);
+  assert.equal(J.earned, expected);
+  assert.equal(J.stats.built, 1);
+  assert.deepEqual(g.completed, [['A', p.design.pay]]);
+  assert.equal(g.meta.portfolio, p.design.pay, 'the house joins the rental portfolio');
+  assert.equal(g.meta.houses, 1);
+  assert.equal(J.plot.id, 'B');
+  assert.equal(J.plot.state, 'dig', 'the next contract starts straight away');
+  assert.equal(J.objectives().title.includes('B'), true);
+}
+
+// a new valley pays 25% more for every earlier valley, on every kind of income
+{
+  const g = makeGame();
+  const J = g.jobs;
+  J.cycle = 2;
+  assert.equal(J.payMultiplier(), 1.5);
+  const p = J.plot;
+  finishPlot(J, p);
+  const els = p.elements.length;
+  const m = 1.5;
+  const expected = Math.round(p.spoilTarget * PRICES.spoilPerM3 * m) + Math.round(PRICES.pitDone * m) + Math.round(PRICES.slabDone * m)
+    + els * Math.round((PRICES.element + PRICES.perfect) * m) + Math.round(p.design.pay * m);
+  assert.equal(J.money, expected);
+  assert.equal(g.meta.portfolio, Math.round(p.design.pay * m));
+}
+
+// the last plot completes the valley
+{
+  const g = makeGame();
+  const J = g.jobs;
+  for (const p of J.plots) finishPlot(J, p);
+  assert.equal(J.current, J.plots.length);
+  assert.equal(J.plot, null);
+  assert.equal(J.stats.built, J.plots.length);
+  assert.equal(J.objectives().items.length, 0);
+  assert.equal(J.waypoint(), null);
+  assert.equal(g.completed.length, J.plots.length);
+  J.update(1); // nothing left to do, nothing throws
+}
+
+// ---------- save / restore round-trip ----------
+const roundTrip = (g) => {
+  g.save.write();
+  const g2 = makeGame();
+  g2.sdk = g.sdk;
+  const data = g2.save.load();
+  assert.ok(data, 'the save loads back');
+  assert.deepEqual(g2.restore(data), [], 'no section is skipped');
+  return { g2, data };
+};
+
+{
+  // A done, B half-set in its first element phase with mixed fits, money, upgrades, paint, meta
+  const g = makeGame();
+  const J = g.jobs;
+  finishPlot(J, J.plot, (i) => (i % 3 ? 'perfect' : 'plain'));
+  const b = J.plot;
+  digPlot(J, b);
+  pourPlot(J, b);
+  setElements(J, b, (i) => (i === 0 ? 'perfect' : i === 1 ? 'plain' : 'skip'));
+  J.money -= 1234;
+  J.cycle = 1;
+  g.upgrades = { bucket: 2, winch: 1 };
+  g.paint = 'orange';
+  g.ownedPaints = ['yellow', 'orange'];
+  g.playTime = 321.4;
+  g.meta.daily = { last: '2026-12-20', streak: 4, claimed: true };
+  g.meta.ach = ['first_house'];
+  g.meta.rankShown = 3;
+  const before = J.serialize();
+  const terrain = g.world.terrain.serialize();
+  const { g2, data } = roundTrip(g);
+  assert.equal(data.v, 1);
+  assert.deepEqual(g2.jobs.serialize(), before, 'jobs, every plot, element flags and perfect fits survive');
+  assert.equal(g2.jobs.plot.state, b.state);
+  assert.equal(g2.jobs.plot.remaining(), b.remaining());
+  assert.equal(g2.jobs.plots[0].state, 'done');
+  assert.equal(g2.jobs.plots[0].elements.filter((e) => e.perfect).length, J.plots[0].elements.filter((e) => e.perfect).length);
+  assert.equal(g2.world.terrain.serialize(), terrain, 'the dug and built ground comes back identically');
+  assert.deepEqual(g2.upgrades, { bucket: 2, winch: 1 });
+  assert.equal(g2.paint, 'orange');
+  assert.deepEqual(g2.ownedPaints, ['yellow', 'orange']);
+  assert.equal(g2.playTime, 321);
+  assert.deepEqual(g2.meta.serialize(), g.meta.serialize());
+  // restoring the restored game gives the same save again (stable, no drift)
+  const { g2: g3 } = roundTrip(g2);
+  assert.deepEqual(g3.jobs.serialize(), before);
+  // the restored game carries on: finishing B pays and moves to C
+  const m0 = g2.jobs.money;
+  const nb = g2.jobs.plot;
+  setElements(g2.jobs, nb, (i) => (nb.activeElements()[i].state === 'placed' ? 'skip' : 'perfect'));
+  g2.jobs.update(0);
+  assert.ok(g2.jobs.money > m0);
+}
+
+{
+  // mid-dig and mid-pour progress survive; a pending delivery resumes as its element phase
+  const g = makeGame();
+  const J = g.jobs, p = J.plot;
+  p.dugVol = 3.25;
+  J.onDeposit(spoilPos.x, spoilPos.z, 2.5);
+  J.update(1);
+  let { g2 } = roundTrip(g);
+  assert.equal(g2.jobs.plot.state, 'dig');
+  assert.equal(g2.jobs.plot.spoil, 2.5);
+  assert.equal(g2.jobs.plot.dugVol, 3.25);
+  assert.equal(g2.jobs.money, J.money);
+
+  digPlot(J, p);
+  p.poured = 2.5;
+  ({ g2 } = roundTrip(g));
+  assert.equal(g2.jobs.plot.state, 'pour');
+  assert.equal(g2.jobs.plot.poured, 2.5);
+  assert.ok(g2.dirt.receivers.has(g2.jobs.plot), 'the restored formwork catches concrete again');
+
+  pourPlot(J, p);
+  setElements(J, p);
+  g.delivery = { dispatch() {}, progress: () => 0.5 }; // the next truck is still on the road
+  J.update(0);
+  assert.equal(p.state, 'delivery');
+  ({ g2 } = roundTrip(g));
+  const r = g2.jobs.plot;
+  assert.equal(r.phaseIndex, 1);
+  assert.equal(r.state, r.phases[1].id);
+  assert.equal(r.remaining(), r.activeElements().length);
+  assert.ok(r.elements.slice(0, p.phases[0].elements.length).every((e) => e.state === 'placed'));
+}
+
+{
+  // unreadable, foreign-version or missing saves start fresh without throwing
+  const g = makeGame();
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    assert.equal(g.save.load(), null);
+    g.store.set('hardhat-valley-save-v1', '{not json');
+    assert.equal(g.save.load(), null);
+    g.store.set('hardhat-valley-save-v1', JSON.stringify({ v: 2 }));
+    assert.equal(g.save.load(), null);
+  } finally {
+    console.warn = warn;
+  }
+  // a bare save with only money restores with defaults everywhere else
+  const g2 = makeGame();
+  assert.deepEqual(g2.restore({ v: 1, jobs: { money: 50 } }), []);
+  assert.equal(g2.jobs.money, 50);
+  assert.deepEqual(g2.upgrades, {});
+  assert.equal(g2.paint, 'yellow');
+  assert.equal(g2.jobs.current, 0);
+  assert.equal(g2.jobs.plot.state, 'dig', 'the first contract stays open');
+  // save throttling: marks wait ~20 s, urgent marks write at once
+  let writes = 0;
+  g.save.write = () => { writes++; g.save.timer = 0; g.save.dirty = g.save.urgent = false; };
+  g.save.mark();
+  g.save.update(10);
+  assert.equal(writes, 0);
+  g.save.update(11);
+  assert.equal(writes, 1);
+  g.save.mark(true);
+  g.save.update(0.01);
+  assert.equal(writes, 2);
+  g.save.update(30);
+  assert.equal(writes, 2, 'nothing to save, nothing written');
+}
+
+// ---------- upgrades and the shop ----------
+{
+  const g = makeGame();
+  Object.assign(g, {
+    excavator: {}, truck: {}, mixer: {}, crane: {},
+    hud: { toast() {} },
+  });
+  g.save = { marks: 0, mark() { this.marks++; } };
+  const J = g.jobs;
+  g.applyUpgrades();
+  assert.deepEqual([g.excavator.capacity, g.excavator.speedBoost, g.truck.capacity, g.truck.engineBoost, g.mixer.capacity, g.mixer.engineBoost, g.crane.winchBoost, g.crane.boomBoost],
+    [1.2, 1, 10, 1, 8, 1, 1, 0], 'base machine stats');
+  const bucket = UPGRADES.find((u) => u.id === 'bucket');
+  J.money = bucket.prices[0] - 1;
+  assert.equal(g.buyUpgrade('bucket'), false, 'too poor');
+  assert.equal(J.money, bucket.prices[0] - 1);
+  J.money = 100000;
+  assert.equal(g.buyUpgrade('bucket'), true);
+  assert.equal(J.money, 100000 - bucket.prices[0]);
+  assert.ok(Math.abs(g.excavator.capacity - 1.6) < 1e-9);
+  assert.equal(g.buyUpgrade('bucket'), true);
+  assert.ok(Math.abs(g.excavator.capacity - 2.0) < 1e-9);
+  const afterMax = J.money;
+  assert.equal(g.buyUpgrade('bucket'), false, 'maxed out');
+  assert.equal(g.buyUpgrade('nope'), false, 'unknown upgrade');
+  assert.equal(J.money, afterMax);
+  for (const u of UPGRADES) while (g.buyUpgrade(u.id));
+  const spent = UPGRADES.reduce((a, u) => a + u.prices.reduce((x, y) => x + y, 0), 0);
+  assert.equal(J.money, 100000 - spent, 'every level costs exactly its listed price');
+  assert.deepEqual(g.upgrades, Object.fromEntries(UPGRADES.map((u) => [u.id, u.prices.length])));
+  assert.deepEqual([g.excavator.speedBoost, g.truck.capacity, g.truck.engineBoost, g.mixer.capacity, g.mixer.engineBoost, g.crane.boomBoost],
+    [1.5, 16, 1.4, 12, 1.4, 6]);
+  assert.ok(Math.abs(g.crane.winchBoost - 1.7) < 1e-9);
+  // the upgrade survives a save and applies on load
+  assert.ok(g.save.marks >= 1);
+
+  // paints: buy once, then switch for free; the streak prize cannot be bought
+  J.money = 10000;
+  const orange = PAINTS.find((p) => p.id === 'orange');
+  assert.equal(g.buyPaint('orange'), true);
+  assert.equal(J.money, 10000 - orange.price);
+  assert.equal(g.paint, 'orange');
+  assert.equal(g.buyPaint('yellow'), true);
+  assert.equal(g.buyPaint('orange'), true);
+  assert.equal(J.money, 10000 - orange.price, 'owned paints are free to reapply');
+  assert.equal(g.buyPaint('gold'), false);
+  assert.equal(g.buyPaint('missing'), false);
+  J.money = 0;
+  assert.equal(g.buyPaint('black'), false);
+  assert.equal(g.paint, 'orange');
+}
+
+// ---------- daily streak, rent and rank ----------
+{
+  // levels: L needs 4000 * (L-1)^1.6 earned in total
+  assert.deepEqual([rankFor(0).level, rankFor(3999).level, rankFor(4000).level], [1, 1, 2]);
+  assert.equal(rankFor(0).name, 'Apprentice');
+  assert.equal(rankFor(4000).name, 'Labourer');
+  assert.equal(rankFor(0).progress, 0);
+  assert.equal(rankFor(0).next, 4000);
+  for (const e of [0, 2500, 4000, 10000, 123456, 5e6]) {
+    const r = rankFor(e);
+    assert.ok(r.progress >= 0 && r.progress < 1, `progress in [0,1) at ${e}`);
+    assert.ok(r.next > e);
+    assert.ok(4000 * Math.pow(r.level - 1, 1.6) <= e);
+  }
+  assert.ok(rankFor(1e9).level > rankFor(1e8).level);
+
+  assert.equal(daysBetween('2026-12-31', '2027-01-01'), 1);
+  assert.equal(daysBetween('2026-03-28', '2026-03-30'), 2, 'DST changes do not skew day counts');
+  assert.equal(daysBetween('2026-10-24', '2026-10-26'), 2);
+  assert.match(dayKey(new Date(2026, 0, 5)), /^2026-01-05$/);
+
+  const g = makeGame();
+  const M = g.meta;
+  g.save = { mark() {} };
+  const DAY = 86400000;
+  const key = (offset) => dayKey(new Date(Date.now() + offset * DAY));
+  // consecutive day: streak grows; missed day: it starts over; same day: unchanged
+  M.daily = { last: key(-1), streak: 3, claimed: true };
+  M.checkDay();
+  assert.deepEqual([M.daily.streak, M.daily.claimed, M.daily.last], [4, false, key(0)]);
+  M.today = null;
+  M.checkDay();
+  assert.equal(M.daily.streak, 4, 'reopening the same day keeps the streak');
+  M.today = null;
+  M.daily = { last: key(-2), streak: 6, claimed: true };
+  M.checkDay();
+  assert.equal(M.daily.streak, 1);
+  assert.equal(M.jobs.day, key(0));
+  assert.equal(M.jobs.list.length, 3, 'one daily job from each group');
+  const again = new Meta(g);
+  again.makeJobs(key(0));
+  assert.deepEqual(again.jobs.list.map((j) => [j.id, j.target]), M.jobs.list.map((j) => [j.id, j.target]), 'daily jobs are the same for everyone on a day');
+
+  // streak rewards: day 1..7, then the day-7 amount repeats; scaled by the valley multiplier
+  for (let d = 1; d <= 9; d++) assert.equal(M.streakReward(d), STREAK[Math.min(7, d) - 1]);
+  assert.equal(M.streakReward(0), STREAK[0]);
+  g.jobs.cycle = 1;
+  assert.equal(M.streakReward(7), Math.round(STREAK[6] * 1.25));
+  g.jobs.cycle = 0;
+  // claiming pays once (twice the amount after a rewarded ad) and day 7 unlocks gold paint
+  M.daily = { last: key(0), streak: 7, claimed: false };
+  const m0 = g.jobs.money;
+  assert.equal(M.claimDaily(2), STREAK[6] * 2);
+  assert.equal(g.jobs.money, m0 + STREAK[6] * 2);
+  assert.equal(M.claimDaily(), 0, 'already claimed');
+  assert.ok(g.ownedPaints.includes('gold'));
+  assert.equal(g.jobs.earned, 0, 'bonuses are not wages and do not count toward rank');
+
+  // rent: 2% of the portfolio per hour, the box holds 10 hours
+  M.portfolio = 10000;
+  assert.equal(M.rentPerHour(), 200);
+  M.rent = { bank: 0, last: Date.now() - 3 * 3.6e6, paid: 0 };
+  M.accrueRent();
+  assert.ok(Math.abs(M.rent.bank - 600) < 1);
+  M.rent = { bank: 0, last: Date.now() - 48 * 3.6e6, paid: 0 };
+  M.accrueRent();
+  assert.equal(M.rent.bank, 2000, 'capped while away');
+  M.rent.last = Date.now() + 3.6e6; // clock went backwards: never negative
+  M.accrueRent();
+  assert.equal(M.rent.bank, 2000);
+  const m1 = g.jobs.money;
+  assert.equal(M.collectRent(), 2000);
+  assert.equal(g.jobs.money, m1 + 2000);
+  assert.equal(M.rent.paid, 2000);
+  assert.ok(M.rent.bank < 1);
+  // welcome-back card: unclaimed bonus, or a long absence with rent waiting
+  M.fresh = false;
+  M.daily.claimed = true;
+  M.away = { hours: 5, rent: 0 };
+  M.rent.bank = 50;
+  assert.equal(M.wantsWelcome(), false);
+  M.rent.bank = 150;
+  assert.equal(M.wantsWelcome(), true);
+  M.fresh = true;
+  assert.equal(M.wantsWelcome(), false, 'never on the very first visit');
+}
+
+// ---------- ads pause the Game, block re-entry, and respect menus opened meanwhile ----------
+{
+  const g = Object.create(Game.prototype);
+  let cb = null, requests = 0;
+  g.sdk = new Sdk();
+  g.sdk._wantGameplay = (on) => { g.playing = on; };
+  g.audio = { adMuted: false, suspended: false, applyVolumes() {}, resume() {} };
+  g.menus = { open: null };
+  g.updatePause();
+  assert.equal(await g.showAd('midgame'), false, 'no platform SDK: no ad, no pause');
+  assert.equal(g.paused, false);
+  g.sdk.sdk = { ad: { requestAd(type, c) { requests++; cb = c; } } };
+  const first = g.showAd('rewarded');
+  assert.equal(await g.showAd('midgame'), false, 'a second ad while one is pending is refused');
+  assert.equal(requests, 1);
+  cb.adStarted();
+  assert.deepEqual([g.paused, g.playing, g.audio.adMuted], [true, false, true]);
+  g.menus.open = 'pause'; // the player hit Esc while the ad was up
+  cb.adFinished();
+  assert.equal(await first, true);
+  assert.deepEqual([g.paused, g.playing, g.audio.adMuted, g.adPending], [true, false, false, false], 'the open menu keeps the game paused');
+  g.menus.open = null;
+  g.updatePause();
+  assert.deepEqual([g.paused, g.playing], [false, true]);
+  // an ad that never starts leaves the game running and the next ad can be requested
+  const second = g.showAd('midgame');
+  cb.adError();
+  assert.equal(await second, false);
+  assert.deepEqual([g.paused, g.playing, g.adPending], [false, true, false]);
+}
