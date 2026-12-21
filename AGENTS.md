@@ -36,6 +36,10 @@ CrazyGames QA rejects games with rough edges, console errors, broken mobile/ifra
    - Desktop fullscreen, CrazyGames embedded frame (~900×510), tablet, mobile landscape, AND mobile portrait must have **zero overlapping panels/buttons** and comfortable hit targets.
    - Never break keyboard, gamepad, or touch controls.
 
+7. **AAA Browser Graphics & Visual Polish:**
+   - Aim for an immediately screenshot-worthy, CrazyGames-thumbnail-ready 3D look in the first 10 seconds: procedural PBR normal/roughness surface detail on machinery/concrete/asphalt/wood/dirt (no flat plastic), warm golden-hour directional sunlight + hemisphere bounce + crisp soft shadows + atmospheric depth haze + tuned ACESFilmic tone mapping (`src/world/sky.js`, `src/core/post.js`), juicy instanced/pooled dust/dirt/exhaust/spark particles + subtle camera micro-shake (`src/game/dirt.js`, `src/core/camera.js`), detailed animated hero vehicles (hydraulics, rotating emissive amber beacons, working headlights, progressive grime), and rich living valley worksite scenery (`src/world/props.js`, `src/world/foliage.js`).
+   - Always scale expensive effects cleanly across `Low / Medium / High` presets and the FPS watchdog (`src/core/gpu.js`) so desktop looks AAA while weaker laptops and mobile stay smooth.
+
 ## Git & Workflow Discipline
 
 - Always stay on the current branch (`crazygames-polish`). Never force-push, never rebase, never switch branches.
