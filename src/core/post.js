@@ -294,14 +294,20 @@ export class Post {
     });
     const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1);
     const lin = { type: THREE.HalfFloatType, depthBuffer: false };
-    const t = { scene, ao: new THREE.WebGLRenderTarget(hw, hh, { depthBuffer: false }), ao2: new THREE.WebGLRenderTarget(hw, hh, { depthBuffer: false }), down: [], up: [] };
+    const t = { scene, ao: null, ao2: null, down: [], up: [] };
+    if (this.aoEnabled) {
+      t.ao = new THREE.WebGLRenderTarget(hw, hh, { depthBuffer: false });
+      t.ao2 = new THREE.WebGLRenderTarget(hw, hh, { depthBuffer: false });
+    }
     t.pre = new THREE.WebGLRenderTarget(hw, hh, lin);
     let lw = hw, lh = hh;
-    for (let i = 0; i < (this.aoEnabled ? 5 : 3); i++) {
+    const levels = this.aoEnabled ? 5 : 3;
+    for (let i = 0; i < levels; i++) {
       lw = Math.max(1, lw >> 1);
       lh = Math.max(1, lh >> 1);
       t.down.push(new THREE.WebGLRenderTarget(lw, lh, lin));
-      t.up.push(new THREE.WebGLRenderTarget(lw, lh, lin));
+      // The smallest downsample feeds the first upsample directly.
+      if (i < levels - 1) t.up.push(new THREE.WebGLRenderTarget(lw, lh, lin));
     }
     t.upPre = new THREE.WebGLRenderTarget(hw, hh, lin);
     this.targets = t;
@@ -319,7 +325,7 @@ export class Post {
   releaseTargets() {
     const t = this.targets;
     if (!t) return;
-    for (const k of ['scene', 'ao', 'ao2', 'pre', 'upPre']) t[k].dispose();
+    for (const k of ['scene', 'ao', 'ao2', 'pre', 'upPre']) t[k]?.dispose();
     for (const r of [...t.down, ...t.up]) r.dispose();
     for (const mat of this.passes) {
       for (const uniform of Object.values(mat.uniforms)) {
@@ -427,7 +433,7 @@ export class Post {
     // composite to screen
     const c = this.compMat.uniforms;
     c.tScene.value = t.scene.texture;
-    c.tAO.value = t.ao.texture;
+    c.tAO.value = t.ao?.texture ?? null;
     c.tBloom.value = t.upPre.texture;
     c.uAOAmount.value = this.aoEnabled ? s.ao : 0;
     // The additive pyramid contributes once per level.
