@@ -3,9 +3,14 @@
 Game design, code, 3D models, textures, shaders and interface: made for this project. Every model and
 texture is generated procedurally in code; there are no third-party art assets.
 
-Every sound in the game is a real recording. The files in `assets/audio/` were cut, looped,
-re-pitched, filtered and level-matched from the sources below by `tools/make_audio.py`
-(the script lists the exact cut points).
+Every sound in the game is a real recording, except the interface clicks (open/close, confirm,
+error) and the reversing beeper (a 1.18 kHz tone, as on real machines), which are synthesised in
+`src/core/audio.js`. The files in `assets/audio/` were cut, looped, re-pitched, filtered and
+level-matched from the sources below by `tools/make_audio.py` (the script lists the exact cut points).
+
+The same attribution is shown in the game under **Credits** (pause menu and Settings) (`src/ui/menus.js`). Inside the
+game every URL is plain text — there are no clickable links, so nothing opens outside the
+CrazyGames frame.
 
 ## Sound effects
 
@@ -43,13 +48,9 @@ water run that became pouring concrete (`concrete_pour`).
 ### Kenney — CC0 1.0 — https://kenney.nl
 Pack: **Impact Sounds** (machine bumps, bucket clunks, panels landing, grass and concrete footsteps).
 
-The interface sounds (clicks, open/close, confirm, error) are synthesised in the game.
-
 ### Wyzowl SFX Kit — CC0 1.0 — https://github.com/wyzowl/sfx-kit
 Used for: payments (`cash`, `cash_big`), placement and success jingles (`placed`, `perfect`,
 `stage_done`, `fanfare`) and the confetti burst (`confetti`).
-
-The reversing beeper is a synthesised 1.18 kHz tone, as on real machines.
 
 ## Music — CC0 1.0 (public domain), via FreePD.com
 
@@ -64,13 +65,15 @@ loudness-normalised and re-encoded.
 
 ## Font — SIL Open Font License 1.1
 
-**Barlow Condensed** by Jeremy Tribby (The Barlow Project Authors). The licence is in
-`assets/fonts/OFL.txt`.
+**Barlow Condensed** by Jeremy Tribby — Copyright 2017 The Barlow Project Authors
+(https://github.com/jpt/barlow). The full licence is in `assets/fonts/OFL.txt`, shipped with the game.
+Only the 600 and 800 weights are included, unmodified, as WOFF2.
 
 ## Libraries
 
-- **three.js** — MIT License — https://threejs.org (bundled into `build/game.js`, nothing loads from a CDN)
-- **esbuild** — MIT License — build tool only
+- **three.js** — MIT License — Copyright © 2010-2026 three.js authors — https://threejs.org
+  (bundled into `build/game.js`, nothing loads from a CDN)
+- **esbuild** — MIT License — Copyright (c) 2020 Evan Wallace — build tool only, not shipped
 
 ## Platform
 

@@ -4,6 +4,29 @@ import { ICON } from './glyphs.js';
 import { STREAK } from '../game/meta.js';
 import { t, tk, LANGS, lang } from '../core/i18n.js';
 
+// Attribution for every third-party asset (CC BY 4.0 requires it to be shown in the game); mirrors
+// CREDITS.md and stays in English like the licences. Plain text only: URLs are written out but never
+// linked, because the game runs inside the CrazyGames iframe and must not open external pages.
+export function creditsHtml() {
+  const row = (a, b) => `<div class="cred-row"><b>${a}</b><span>${b}</span></div>`;
+  return `<div class="cred">
+      <p>Game design, code, 3D models, textures, shaders and interface: made for this game. Every model and texture is generated in code. The interface clicks and the reversing beeper are synthesised in the game; every other sound is a real recording, cut, looped, re-pitched, filtered and level-matched for this game.</p>
+      <h3>Sound effects</h3>
+      ${row('Oculus Audio Pack 01 — CC BY 4.0', '"Oculus Audio Pack 01" by Oculus VR, LLC (developers.meta.com/vr/downloads/package/oculus-audio-pack-1), licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Changes: trimmed, faded, re-pitched, filtered and transcoded to MP3 / WAV. Used for the distant site ambience, outrigger hydraulics, control lever, cab door, dirt footsteps and pouring concrete.')}
+      ${row('Freesound.org — CC0 1.0', 'Recordings by kyles, qubodup, DAVESTALKER, christerljung, cognito perceptu, mpuffenbarger, MillennialGhost, dr19, AlanCat, Breviceps, rabbydaw, Roxis_Boy and nickmaysoundmusic (engines, tracks, hydraulics, digging, rock slides, mixer, air brake, horn, chains, birds).')}
+      ${row('Kenney Impact Sounds — CC0 1.0', 'Machine bumps, bucket clunks, panels landing, grass and concrete footsteps (kenney.nl).')}
+      ${row('Wyzowl SFX Kit — CC0 1.0', 'Payments, placement and success jingles, confetti (github.com/wyzowl/sfx-kit).')}
+      <h3>Music — CC0 1.0, via FreePD.com</h3>
+      ${row('"Construction"', 'Alexander Nakarada')}${row('"Funshine"', 'Kevin MacLeod')}${row('"Gotta Keep On Movin\'"', 'Bryan Teoh')}
+      <h3>Font</h3>
+      ${row('Barlow Condensed — SIL Open Font License 1.1', 'Copyright 2017 The Barlow Project Authors (Jeremy Tribby). Licence text in assets/fonts/OFL.txt.')}
+      <h3>Libraries</h3>
+      ${row('three.js — MIT License', 'Copyright © 2010-2026 three.js authors (threejs.org). Bundled into the game.')}
+      ${row('esbuild — MIT License', 'Copyright (c) 2020 Evan Wallace. Build tool only.')}
+      <p>Full licence details are in CREDITS.md, shipped with the game.</p>
+    </div>`;
+}
+
 export const UPGRADES = [
   { id: 'bucket', title: tk('Bigger bucket'), desc: tk('+0.4 m³ per scoop'), prices: [5000, 9000] },
   { id: 'hydraulics', title: tk('Hydraulic pump'), desc: tk('Excavator arm moves 25% faster'), prices: [4000, 8000] },
@@ -132,22 +155,8 @@ export class Menus {
     this.bind('#m-credits', () => this.openCredits('settings'));
   }
 
-  // attribution for every third-party asset (CC BY 4.0 needs it shown); kept in English like the licences
   openCredits(back = 'settings') {
-    const row = (a, b) => `<div class="cred-row"><b>${a}</b><span>${b}</span></div>`;
-    this.show('credits', `<h2>${t('Credits')}</h2><div class="cred">
-      <p>Game design, code, 3D models, textures, shaders and interface: made for this game. Every model and texture is generated in code.</p>
-      <h3>Sound effects</h3>
-      ${row('Oculus Audio Pack 01 — CC BY 4.0', '"Oculus Audio Pack 01" by Oculus VR, LLC (developers.meta.com/vr/downloads/package/oculus-audio-pack-1), licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Changes: trimmed, faded, re-pitched, filtered and transcoded. Used for site ambience, outrigger hydraulics, lever, cab door, dirt footsteps and pouring concrete.')}
-      ${row('Freesound.org — CC0 1.0', 'kyles, qubodup, DAVESTALKER, christerljung, cognito perceptu, mpuffenbarger, MillennialGhost, dr19, AlanCat, Breviceps, rabbydaw, Roxis_Boy, nickmaysoundmusic')}
-      ${row('Kenney — CC0 1.0', 'Impact Sounds (kenney.nl)')}
-      ${row('Wyzowl SFX Kit — CC0 1.0', 'payments, jingles and confetti (github.com/wyzowl/sfx-kit)')}
-      <h3>Music — CC0 1.0, via FreePD.com</h3>
-      ${row('Construction', 'Alexander Nakarada')}${row('Funshine', 'Kevin MacLeod')}${row("Gotta Keep On Movin'", 'Bryan Teoh')}
-      <h3>Font and libraries</h3>
-      ${row('Barlow Condensed', 'Jeremy Tribby, The Barlow Project Authors — SIL Open Font License 1.1')}
-      ${row('three.js', 'MIT License (threejs.org)')}
-    </div><div class="mbtns"><button class="mbtn" id="m-back">${t('Back')}</button></div>`);
+    this.show('credits', `<h2>${t('Credits')}</h2>${creditsHtml()}<div class="mbtns"><button class="mbtn" id="m-back">${t('Back')}</button></div>`);
     this.bind('#m-back', () => (back === 'pause' ? this.openPause() : this.openSettings()));
   }
 

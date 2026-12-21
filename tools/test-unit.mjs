@@ -6,6 +6,7 @@ import { Sdk } from '../src/core/sdk.js';
 import { Terrain, MAT } from '../src/world/terrain.js';
 import { Heap } from '../src/game/dirt.js';
 import { readFileSync } from 'node:fs';
+import { creditsHtml } from '../src/ui/menus.js';
 
 let passed = 0;
 // async tests run one after another, after the synchronous ones have been reported
@@ -437,6 +438,28 @@ test('boot always reaches loadingStop, even when starting fails', async () => {
     Sdk.prototype.loadingStop = realStop;
     if (!hadDoc) delete globalThis.document;
   }
+});
+
+test('credits: CC BY 4.0 attribution intact in CREDITS.md and in-game, with no clickable links', () => {
+  const html = creditsHtml();
+  const md = readFileSync(new URL('../CREDITS.md', import.meta.url), 'utf8');
+  // CC BY 4.0 needs title, author, source, licence and an indication of changes
+  for (const s of ['Oculus Audio Pack 01', 'Oculus VR, LLC', 'developers.meta.com/vr/downloads/package/oculus-audio-pack-1',
+    'CC BY 4.0', 'creativecommons.org/licenses/by/4.0', 'trimmed, faded, re-pitched, filtered and transcoded']) {
+    assert.ok(html.includes(s), `in-game credits missing: ${s}`);
+    assert.ok(md.includes(s), `CREDITS.md missing: ${s}`);
+  }
+  // every other credited source, author and licence is shown in the game too
+  const authors = [...md.matchAll(/^\| `[^|]+` \| \[[^\]]+\]\([^)]+\) \| ([^|]+?) \|$/gm)].map((m) => m[1]);
+  assert.equal(authors.length, 15, 'Freesound table parsed');
+  for (const s of [...authors, 'Freesound.org', 'CC0 1.0', 'Kenney', 'Impact Sounds', 'Wyzowl SFX Kit', 'FreePD.com',
+    'Alexander Nakarada', 'Kevin MacLeod', 'Bryan Teoh', 'Barlow Condensed', 'The Barlow Project Authors',
+    'SIL Open Font License 1.1', 'three.js', 'three.js authors', 'esbuild', 'MIT License']) {
+    assert.ok(html.includes(s), `in-game credits missing: ${s}`);
+    assert.ok(md.includes(s), `CREDITS.md missing: ${s}`);
+  }
+  // inside the CrazyGames iframe nothing may be clickable to an external page
+  assert.doesNotMatch(html, /<a[\s>]|href|https?:|window\.open|target=/i);
 });
 
 await queue;
