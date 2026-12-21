@@ -23,7 +23,13 @@ for (const Type of [null, Excavator, DumpTruck, Mixer, Crane]) {
   const v = game.active = Type && new Type(game);
   const actor = v || game.player;
   actor.speed = 4;
-  if (v instanceof Excavator) v.mode = 'dig';
+  if (v) v.accel = 5;
+  if (v instanceof Excavator) {
+    v.mode = 'dig';
+    v.lastCentroid = new Vector3();
+    v.resist = v.digRate = v.spillRate = 1;
+    v.fill = 0.5;
+  }
   if (v instanceof DumpTruck) v.tip = 0.8;
   if (v instanceof Mixer) v.pour = 1;
   let panel;
@@ -42,7 +48,13 @@ for (const Type of [null, Excavator, DumpTruck, Mixer, Crane]) {
   game.handleGlobalInput();
   assert.ok(actor.pos.length() >= 31);
   assert.equal(actor.speed, 0);
-  if (v instanceof Excavator) assert.equal(v.mode, 'drive');
+  if (v) assert.equal(v.pitch, 0, 'rescue on level ground must discard acceleration pitch');
+  if (v instanceof Excavator) {
+    assert.equal(v.mode, 'drive');
+    assert.equal(v.lastCentroid, null);
+    assert.deepEqual([v.resist, v.digRate, v.spillRate], [0, 0, 0]);
+    assert.equal(v.fill, 0.5);
+  }
   if (v instanceof DumpTruck) assert.equal(v.tip, 0);
   if (v instanceof Mixer) assert.equal(v.pour, 0);
   if (panel) {

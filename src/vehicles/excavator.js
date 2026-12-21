@@ -341,6 +341,8 @@ export class Excavator extends Vehicle {
   }
 
   resetTools() {
+    this.lastCentroid = null;
+    this.resist = this.digRate = this.spillRate = 0;
     this.assist?.cancel();
     this.feel.reset();
     for (const key in this.vel) this.vel[key] = 0;

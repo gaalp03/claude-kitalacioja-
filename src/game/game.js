@@ -798,7 +798,7 @@ export class Game {
     // Move and reset in the same simulation tick so held controls, switching
     // seats or a valley reset cannot race a delayed teleport.
     if (v) {
-      v.steer = v.yawRate = 0;
+      v.accel = v.steer = v.yawRate = 0;
       v.place(spot.x, spot.z, spot.heading);
       v.resetTools();
     } else {
