@@ -81,8 +81,19 @@ npm run serve      # http://localhost:8080
 ```
 
 `npm run watch` rebuilds on change, `npm run release` builds and packs
-`release/hardhat-valley-crazygames.zip` with `index.html` at the root (about 10 MB, 70 files;
-the first load before gameplay is about 1 MB because sounds stream in afterwards).
+`release/hardhat-valley-crazygames.zip` with `index.html` at the root. The production build
+is minified and omits source maps. Git ignores `release/`.
+
+The audited ZIP contains 62 files (10.27 MB compressed, 11.17 MB unpacked).
+[CrazyGames limits](https://docs.crazygames.com/requirements/technical/) are 250 MB
+total and 1,500 files. Even the full unpacked payload is below the 20 MB mobile
+homepage initial download threshold. Actual initial transfer depends on loading order.
+
+The mixer and packager share `src/core/audioAssets.js`. Of 10.13 MB in
+`assets/audio/`, the game uses nine WAV loops (1.23 MB) and 46 MP3s (8.71 MB,
+including 7.50 MB of music). The unused `machine_work.wav` and `engine_stop.mp3`
+remain on disk and are excluded from preload and release. Both CSS font weights
+and their OFL license ship. Add any new non-audio assets to `tools/release.mjs`.
 
 `node tools/video.mjs release/promo all` renders the CrazyGames store media from staged,
 scripted gameplay (real machines on scripted sticks, stepped frame by frame): the 19-second

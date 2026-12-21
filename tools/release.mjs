@@ -1,18 +1,13 @@
 // Packs the static game into release/hardhat-valley-crazygames.zip (index.html at the zip root).
+import { FIRST, LATER, MUSIC, audioPath } from '../src/core/audioAssets.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const files = ['index.html', 'style.css', 'build/game.js', 'CREDITS.md'];
-const walk = (dir) => {
-  for (const f of fs.readdirSync(path.join(root, dir))) {
-    const rel = path.join(dir, f);
-    if (fs.statSync(path.join(root, rel)).isDirectory()) walk(rel);
-    else files.push(rel.split(path.sep).join('/'));
-  }
-};
-walk('assets');
+files.push(...[...FIRST, ...LATER, ...MUSIC].map(audioPath));
+files.push('assets/fonts/OFL.txt', 'assets/fonts/barlow-condensed-600.woff2', 'assets/fonts/barlow-condensed-800.woff2');
 
 // minimal zip writer (deflate), no dependencies
 const crcTable = new Uint32Array(256).map((_, n) => {
@@ -76,4 +71,4 @@ fs.mkdirSync(path.join(root, 'release'), { recursive: true });
 const out = path.join(root, 'release', 'hardhat-valley-crazygames.zip');
 fs.writeFileSync(out, Buffer.concat([...chunks, ...central, end]));
 const total = files.reduce((a, f) => a + fs.statSync(path.join(root, f)).size, 0);
-console.log(`${files.length} files, ${(total / 1048576).toFixed(2)} MB raw -> ${out} (${(fs.statSync(out).size / 1048576).toFixed(2)} MB)`);
+console.log(`${files.length} files, ${(total / 1e6).toFixed(2)} MB raw -> ${out} (${(fs.statSync(out).size / 1e6).toFixed(2)} MB)`);

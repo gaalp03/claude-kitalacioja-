@@ -4,26 +4,7 @@ import { listen, later } from './session.js';
 import * as THREE from 'three';
 import { clamp } from './util.js';
 
-const BASE = 'assets/audio/';
-const VARIANTS = {
-  dig: ['dig_0', 'dig_1', 'dig_2', 'dig_3'],
-  dirtThud: ['dirt_drop_0', 'dirt_drop_1'],
-  rockslide: ['rockslide_0', 'rockslide_1', 'rockslide_2'],
-  chain: ['chain_0', 'chain_1'],
-  panelDown: ['panel_down', 'panel_down_1'],
-  step_grass: ['step_grass_0', 'step_grass_1', 'step_grass_2', 'step_grass_3'],
-  step_concrete: ['step_concrete_0', 'step_concrete_1', 'step_concrete_2', 'step_concrete_3'],
-  step_dirt: ['step_dirt_0', 'step_dirt_1', 'step_dirt_2', 'step_dirt_3'],
-};
-const ALIAS = {
-  engineStart: 'engine_start', engineStop: 'engine_stop', bump: 'bump', clunk: 'clunk', bucketThud: 'bucket_thud', lever: 'lever',
-  outrigger: 'hydraulic_hit', placed: 'placed', perfect: 'perfect', stageDone: 'stage_done', cash: 'cash', cashBig: 'cash_big',
-  fanfare: 'fanfare', confetti: 'confetti', horn: 'horn', airBrake: 'air_brake', door: 'door',
-};
-const LOOPS = ['engine_idle', 'engine_load', 'tracks', 'machine_work', 'hydraulic', 'tip_hydraulic', 'dirt_pour', 'mixer_drum', 'concrete_pour', 'winch'];
-const FIRST = [...LOOPS, 'engine_start', 'engine_stop', 'bump', 'clunk', 'bucket_thud', 'lever', 'cash', 'door', ...VARIANTS.dig, ...VARIANTS.dirtThud, ...VARIANTS.step_grass, ...VARIANTS.step_dirt, ...VARIANTS.step_concrete];
-const LATER = ['air_brake', 'horn', 'hydraulic_hit', 'placed', 'perfect', 'stage_done', 'cash_big', 'fanfare', 'confetti', ...VARIANTS.rockslide, ...VARIANTS.chain, ...VARIANTS.panelDown, 'amb_birds', 'amb_site'];
-const MUSIC = ['music_construction', 'music_funshine', 'music_keep_moving'];
+import { ALIAS, VARIANTS, FIRST, LATER, MUSIC, audioPath } from './audioAssets.js';
 
 export class AudioSystem {
   constructor() {
@@ -103,14 +84,14 @@ export class AudioSystem {
   loadBuffer(name) {
     if (this.buffers[name]) return Promise.resolve(this.buffers[name]);
     if (this.pending[name]) return this.pending[name];
-    const ext = LOOPS.includes(name) ? '.wav' : '.mp3';
-    const p = fetch(BASE + name + ext)
+    const url = audioPath(name);
+    const p = fetch(url)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(name))))
       .then((ab) => new Promise((res, rej) => this.ctx.decodeAudioData(ab, res, rej)))
       .then((buf) => {
         this.buffers[name] = buf;
         // mp3 loops: skip encoder padding at both ends; one-shots start at the first sound
-        if (ext === '.mp3') {
+        if (url.endsWith('.mp3')) {
           buf._trim = trimBounds(buf);
           buf._lead = leadIn(buf);
         }
@@ -424,7 +405,7 @@ export class AudioSystem {
       el.play().catch(() => {});
     };
     if (this.musicBlobs[name]) return start(this.musicBlobs[name]);
-    fetch(BASE + name + '.mp3')
+    fetch(audioPath(name))
       .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(name))))
       .then((b) => {
         if (this.disposed || this.musicBlobs[name]) return;
