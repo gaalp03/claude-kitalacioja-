@@ -286,6 +286,29 @@ test('sdk: rapid menu toggles settle and never send duplicate or out-of-order ev
   assert.equal(sdk.gameplay, true);
 }));
 
+test('sdk: repeated pause updates do not postpone a pending stop', () => withFakeSdk(({ sdk, calls, advance }) => {
+  sdk.gameplayStart();
+  for (let i = 0; i < 12; i++) {
+    sdk.gameplayStop();
+    advance(100);
+  }
+  assert.deepEqual(calls, ['gameplayStart', 'gameplayStop']);
+}));
+
+test('sdk: rejected platform promises are handled and ad cleanup runs once', async () => {
+  const sdk = new Sdk();
+  let ends = 0;
+  sdk.sdk = {
+    game: { loadingStart: async () => { throw new Error('disabled'); } },
+    ad: { requestAd: async () => { throw new Error('unavailable'); } },
+  };
+  sdk.loadingStart();
+  const result = sdk.requestAd('rewarded', { end: () => ends++ });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(ends, 1);
+  assert.equal(await result, false);
+});
+
 test('sdk: ads stop gameplay at once and hold back starts until the ad ends', () => withFakeSdk(({ sdk, calls, advance, ad }) => {
   sdk.loadingStart();
   sdk.loadingStop();
@@ -297,6 +320,7 @@ test('sdk: ads stop gameplay at once and hold back starts until the ad ends', ()
   assert.equal(sdk.adRunning, true);
   assert.equal(calls.at(-1), 'gameplayStop', 'stopped immediately, no settle delay');
   sdk.gameplayStart(); // e.g. focus came back during the ad
+  ad().adStarted(); // duplicate must not erase the pending start
   advance(5000);
   assert.equal(calls.at(-1), 'gameplayStop', 'no start while the ad is on screen');
   ad().adFinished();

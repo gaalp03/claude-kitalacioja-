@@ -90,6 +90,7 @@ export class Sdk {
   gameplayStart() { this._wantGameplay(true); }
   gameplayStop() { this._wantGameplay(false); }
   _wantGameplay(on) {
+    if (this.gameplayWanted === !!on && this._gpT != null) return;
     this.gameplayWanted = !!on;
     clearTimeout(this._gpT);
     this._gpT = null;
@@ -141,9 +142,9 @@ export class Sdk {
         resolve(ok);
       };
       try {
-        this.sdk.ad.requestAd(type, {
+        const request = this.sdk.ad.requestAd(type, {
           adStarted: () => {
-            if (done) return;
+            if (done || this.adRunning) return;
             this.adRunning = true;
             this._stopGameplayNow();
             try { hooks.start && hooks.start(); } catch (e) { console.warn('ad start hook failed', e); }
@@ -151,6 +152,7 @@ export class Sdk {
           adFinished: () => finish(true),
           adError: () => finish(false),
         });
+        request?.catch?.(() => finish(false));
       } catch (e) {
         finish(false);
       }
@@ -184,6 +186,6 @@ export class Sdk {
 
   _call(fn) {
     if (!this.sdk) return;
-    try { fn(); } catch (e) { /* the SDK throws when disabled; ignore */ }
+    try { fn()?.catch?.(() => {}); } catch (e) { /* the SDK throws when disabled; ignore */ }
   }
 }
