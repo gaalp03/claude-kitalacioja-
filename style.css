@@ -582,3 +582,19 @@ body.portrait .prompt { max-width: 92vw; }
   body.is-touch .tut-top { letter-spacing: .4px; }
   body.is-touch .tut-skip { min-height: 32px; }
 }
+
+/* Narrow landscape phones need a separate row for training. */
+@media (max-width: 759px) {
+  body.is-touch:not(.portrait).tut-on #minimap,
+  body.is-touch:not(.portrait).tut-on .contract,
+  body.is-touch:not(.portrait).tut-on .rent-line { display: none; }
+  body.is-touch:not(.portrait) .tut {
+    top: calc(max(12px, env(safe-area-inset-top)) + 46px);
+    width: min(440px, 94vw);
+    max-width: none;
+  }
+  body.is-touch:not(.portrait) {
+    --stick: clamp(72px, calc(50vw - 164px), 94px);
+    --button: clamp(44px, min(7vw, 14vh), 52px);
+  }
+}
