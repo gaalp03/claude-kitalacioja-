@@ -82,6 +82,15 @@ export class Game {
     bootProgress(0.05, t('Connecting…'));
     await this.sdk.init(2500);
     this.sdk.loadingStart();
+    // loadingStop() must reach the platform whatever happens below (it is sent only once)
+    try {
+      await this.bootGame();
+    } finally {
+      this.sdk.loadingStop();
+    }
+  }
+
+  async bootGame() {
     this.save = new SaveSystem(this);
     const savedSettings = this.save.loadSettings();
     if (savedSettings) Object.assign(this.settings, savedSettings);
@@ -472,6 +481,7 @@ export class Game {
   focusNextPlot() {
     const p = this.jobs.plot;
     if (!p) {
+      this.sdk.happytime();
       this.hud.banner(t('Valley complete!'), t('Every plot is built. Keep exploring - more contracts are coming soon.'), 6);
       return;
     }
@@ -551,21 +561,26 @@ export class Game {
   }
 
   // ---------- save / restore ----------
+  // Each part is restored on its own: a damaged section is skipped with a warning and the rest
+  // of the save still loads (and boot, including the SDK's loadingStop(), carries on).
   restore(data) {
-    try {
+    const warnings = [];
+    const part = (name, fn) => {
+      try { fn(); } catch (e) { warnings.push(name); console.warn(`restore: skipped ${name}`, e); }
+    };
+    part('settings', () => {
       this.upgrades = data.upgrades || {};
       this.paint = data.paint || 'yellow';
       this.ownedPaints = data.ownedPaints || ['yellow', this.paint];
       this.playTime = data.playTime || 0;
-      this.world.terrain.deserialize(data.terrain);
-      this.jobs.restore(data.jobs);
-      for (const v of this.vehicles) if (data.machines && data.machines[v.type]) v.restore(data.machines[v.type]);
-      if (data.player) this.player.setPosition(data.player.x, data.player.z, 0);
-      if (data.tutorial) this.tutorial.restore(data.tutorial);
-      if (data.meta) this.meta.restore(data.meta);
-    } catch (e) {
-      console.warn('restore failed', e);
-    }
+    });
+    part('terrain', () => this.world.terrain.deserialize(data.terrain));
+    part('jobs', () => this.jobs.restore(data.jobs));
+    for (const v of this.vehicles) if (data.machines && data.machines[v.type]) part(v.type, () => v.restore(data.machines[v.type]));
+    if (data.player) part('player', () => this.player.setPosition(data.player.x, data.player.z, 0));
+    if (data.tutorial) part('tutorial', () => this.tutorial.restore(data.tutorial));
+    if (data.meta) part('meta', () => this.meta.restore(data.meta));
+    return warnings;
   }
 
   // ---------- loop ----------

@@ -8,14 +8,18 @@ import { Heap } from '../src/game/dirt.js';
 import { readFileSync } from 'node:fs';
 
 let passed = 0;
+// async tests run one after another, after the synchronous ones have been reported
+let queue = Promise.resolve();
 const test = (name, fn) => {
+  const ok = () => { passed++; console.log('ok   ', name); };
+  const fail = (e) => { console.error('FAIL ', name, '\n', e); process.exitCode = 1; };
+  if (fn.constructor.name === 'AsyncFunction') { queue = queue.then(fn).then(ok, fail); return; }
   try {
-    fn();
-    passed++;
-    console.log('ok   ', name);
+    const r = fn();
+    if (r && typeof r.then === 'function') { queue = queue.then(() => r).then(ok, fail); return; }
+    ok();
   } catch (e) {
-    console.error('FAIL ', name, '\n', e);
-    process.exitCode = 1;
+    fail(e);
   }
 };
 
@@ -176,4 +180,240 @@ test('ads preserve menu, focus and mute state on success and error', () => {
   }
 });
 
+// ---------- Sdk state machine (fake platform SDK, manual clock and timers) ----------
+const withFakeSdk = (fn) => {
+  const realST = globalThis.setTimeout, realCT = globalThis.clearTimeout, realNow = performance.now;
+  let now = 1000, seq = 0;
+  const timers = new Map();
+  globalThis.setTimeout = (f, ms) => { const id = ++seq; timers.set(id, { f, at: now + ms }); return id; };
+  globalThis.clearTimeout = (id) => { timers.delete(id); };
+  performance.now = () => now;
+  const advance = (ms) => {
+    const end = now + ms;
+    for (;;) {
+      let next = null;
+      for (const [id, tm] of timers) if (tm.at <= end && (!next || tm.at < next[1].at)) next = [id, tm];
+      if (!next) break;
+      timers.delete(next[0]);
+      now = next[1].at;
+      next[1].f();
+    }
+    now = end;
+  };
+  const calls = [];
+  let adCb = null;
+  const sdk = new Sdk();
+  sdk.sdk = {
+    game: {
+      loadingStart: () => calls.push('loadingStart'),
+      loadingStop: () => calls.push('loadingStop'),
+      gameplayStart: () => calls.push('gameplayStart'),
+      gameplayStop: () => calls.push('gameplayStop'),
+      happytime: () => calls.push('happytime'),
+    },
+    ad: { requestAd: (type, cb) => { adCb = cb; } },
+  };
+  try {
+    return fn({ sdk, calls, advance, ad: () => adCb });
+  } finally {
+    globalThis.setTimeout = realST;
+    globalThis.clearTimeout = realCT;
+    performance.now = realNow;
+  }
+};
+const gameplayAlternates = (calls) => {
+  const gp = calls.filter((c) => c.startsWith('gameplay'));
+  gp.forEach((c, i) => assert.equal(c, i % 2 ? 'gameplayStop' : 'gameplayStart', 'gameplay events alternate: ' + gp.join(',')));
+  return gp;
+};
+
+test('sdk: loadingStart/loadingStop are sent once each, in order', () => withFakeSdk(({ sdk, calls }) => {
+  sdk.loadingStop(); // before start: ignored
+  sdk.loadingStart();
+  sdk.loadingStart();
+  sdk.loadingStop();
+  sdk.loadingStop();
+  assert.deepEqual(calls, ['loadingStart', 'loadingStop']);
+}));
+
+test('sdk: no gameplayStart while loading; the wanted state goes out after loadingStop', () => withFakeSdk(({ sdk, calls, advance }) => {
+  sdk.loadingStart();
+  sdk.gameplayStart();
+  sdk.gameplayStop();
+  sdk.gameplayStart();
+  advance(5000);
+  assert.deepEqual(calls, ['loadingStart']);
+  sdk.loadingStop();
+  assert.deepEqual(calls, ['loadingStart', 'loadingStop', 'gameplayStart']);
+  assert.equal(sdk.gameplay, true);
+}));
+
+test('sdk: a boot that pauses before loadingStop never starts gameplay', () => withFakeSdk(({ sdk, calls, advance }) => {
+  sdk.loadingStart();
+  sdk.gameplayStop();
+  sdk.loadingStop();
+  advance(5000);
+  assert.deepEqual(calls, ['loadingStart', 'loadingStop']);
+}));
+
+test('sdk: rapid menu toggles settle and never send duplicate or out-of-order events', () => withFakeSdk(({ sdk, calls, advance }) => {
+  sdk.loadingStart();
+  sdk.loadingStop();
+  sdk.gameplayStart();
+  assert.equal(calls.at(-1), 'gameplayStart', 'the first start is immediate');
+  for (let i = 0; i < 20; i++) { sdk.gameplayStop(); advance(50); sdk.gameplayStart(); advance(50); }
+  advance(3000);
+  assert.deepEqual(gameplayAlternates(calls), ['gameplayStart'], 'net state unchanged: nothing more sent');
+  sdk.gameplayStop();
+  sdk.gameplayStop();
+  advance(3000);
+  sdk.gameplayStart();
+  advance(100);
+  sdk.gameplayStop(); // closed again before the start settled
+  advance(3000);
+  assert.deepEqual(gameplayAlternates(calls), ['gameplayStart', 'gameplayStop']);
+  // consecutive events keep at least ~1.1 s apart
+  sdk.gameplayStart();
+  for (let i = 0; i < 300 && calls.at(-1) !== 'gameplayStart'; i++) advance(10);
+  sdk.gameplayStop(); // right after the start went out
+  advance(1000);
+  assert.equal(calls.at(-1), 'gameplayStart', 'held back for 1.1 s after the previous event');
+  advance(200);
+  assert.equal(calls.at(-1), 'gameplayStop');
+  sdk.gameplayStart();
+  advance(3000);
+  assert.equal(calls.at(-1), 'gameplayStart');
+  assert.equal(sdk.gameplay, true);
+}));
+
+test('sdk: ads stop gameplay at once and hold back starts until the ad ends', () => withFakeSdk(({ sdk, calls, advance, ad }) => {
+  sdk.loadingStart();
+  sdk.loadingStop();
+  sdk.gameplayStart();
+  let started = 0, ended = 0, result;
+  sdk.requestAd('rewarded', { start: () => started++, end: () => ended++ }).then((r) => { result = r; });
+  assert.equal(calls.at(-1), 'gameplayStart', 'nothing changes until the ad actually starts');
+  ad().adStarted();
+  assert.equal(sdk.adRunning, true);
+  assert.equal(calls.at(-1), 'gameplayStop', 'stopped immediately, no settle delay');
+  sdk.gameplayStart(); // e.g. focus came back during the ad
+  advance(5000);
+  assert.equal(calls.at(-1), 'gameplayStop', 'no start while the ad is on screen');
+  ad().adFinished();
+  ad().adError(); // late duplicate callbacks are ignored
+  assert.equal(sdk.adRunning, false);
+  assert.equal(started, 1);
+  assert.equal(ended, 1);
+  advance(5000);
+  assert.deepEqual(gameplayAlternates(calls), ['gameplayStart', 'gameplayStop', 'gameplayStart']);
+  return Promise.resolve().then(() => assert.equal(result, true));
+}));
+
+test('sdk: an ad that errors before starting leaves gameplay untouched', () => withFakeSdk(({ sdk, calls, advance, ad }) => {
+  sdk.loadingStart();
+  sdk.loadingStop();
+  sdk.gameplayStart();
+  let ended = 0;
+  sdk.requestAd('midgame', { end: () => ended++ });
+  ad().adError();
+  ad().adStarted(); // a stray start after the error must not pause anything
+  advance(5000);
+  assert.equal(sdk.adRunning, false);
+  assert.equal(ended, 1);
+  assert.deepEqual(gameplayAlternates(calls), ['gameplayStart']);
+}));
+
+test('sdk: a throwing ad hook still resolves and clears adRunning', () => withFakeSdk(({ sdk, ad }) => {
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    sdk.requestAd('midgame', { start: () => { throw new Error('x'); }, end: () => { throw new Error('y'); } });
+    ad().adStarted();
+    ad().adFinished();
+    assert.equal(sdk.adRunning, false);
+  } finally {
+    console.warn = warn;
+  }
+}));
+
+test('sdk: happytime fires on celebrations but not twice for one moment', () => withFakeSdk(({ sdk, calls, advance }) => {
+  sdk.happytime(); // plot handover
+  sdk.happytime(); // the same payout ranks the player up
+  assert.equal(calls.filter((c) => c === 'happytime').length, 1);
+  advance(2500);
+  sdk.happytime(); // valley complete, after the result screen
+  assert.equal(calls.filter((c) => c === 'happytime').length, 2);
+}));
+
+test('sdk: every call is a safe no-op without the platform SDK', () => {
+  const sdk = new Sdk();
+  sdk.loadingStart();
+  sdk.loadingStop();
+  sdk.gameplayStart();
+  sdk.gameplayStop();
+  sdk.happytime();
+  clearTimeout(sdk._gpT);
+  assert.equal(sdk.active, false);
+});
+
+test('rank-up and valley completion trigger happytime', () => {
+  const src = readFileSync(new URL('../src/game/meta.js', import.meta.url), 'utf8');
+  assert.match(src, /checkRank\(\)[\s\S]*?this\.game\.sdk\?\.happytime\(\)/);
+  let happy = 0, banner = null;
+  const g = Object.create(Game.prototype);
+  g.sdk = { happytime: () => happy++ };
+  g.jobs = { plot: null };
+  g.hud = { banner: (title) => { banner = title; } };
+  g.focusNextPlot();
+  assert.equal(happy, 1);
+  assert.equal(banner, 'Valley complete!');
+});
+
+test('a damaged save section is skipped and the rest still restores', () => {
+  const warn = console.warn;
+  const warned = [];
+  console.warn = (m) => warned.push(m);
+  try {
+    const g = Object.create(Game.prototype);
+    const got = [];
+    g.world = { terrain: { deserialize() { throw new Error('bad terrain'); } } };
+    g.jobs = { restore: (j) => got.push(['jobs', j]) };
+    g.vehicles = [{ type: 'truck', restore() { throw new Error('bad truck'); } }, { type: 'crane', restore: (m) => got.push(['crane', m]) }];
+    g.player = { setPosition: (x, z) => got.push(['player', x, z]) };
+    g.tutorial = { restore: () => got.push(['tutorial']) };
+    g.meta = { restore: () => got.push(['meta']) };
+    const warnings = g.restore({ v: 1, upgrades: { dig: 2 }, terrain: 'x', jobs: { cur: 1 }, machines: { truck: {}, crane: { a: 1 } }, player: { x: 1, z: 2 }, tutorial: {}, meta: {} });
+    assert.deepEqual(warnings, ['terrain', 'truck']);
+    assert.equal(warned.length, 2);
+    assert.deepEqual(g.upgrades, { dig: 2 });
+    assert.deepEqual(got, [['jobs', { cur: 1 }], ['crane', { a: 1 }], ['player', 1, 2], ['tutorial'], ['meta']]);
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test('boot always reaches loadingStop, even when starting fails', async () => {
+  const g = Object.create(Game.prototype);
+  const calls = [];
+  const realSdkInit = Sdk.prototype.init;
+  const realStart = Sdk.prototype.loadingStart, realStop = Sdk.prototype.loadingStop;
+  Sdk.prototype.init = async function () { return this; };
+  Sdk.prototype.loadingStart = function () { calls.push('start'); };
+  Sdk.prototype.loadingStop = function () { calls.push('stop'); };
+  globalThis.navigator ??= { language: 'en' };
+  const hadDoc = 'document' in globalThis;
+  if (!hadDoc) globalThis.document = { getElementById: () => null };
+  g.bootGame = async () => { throw new Error('boom'); };
+  try {
+    await assert.rejects(() => g.boot(), /boom/);
+    assert.deepEqual(calls, ['start', 'stop']);
+  } finally {
+    Sdk.prototype.init = realSdkInit;
+    Sdk.prototype.loadingStart = realStart;
+    Sdk.prototype.loadingStop = realStop;
+    if (!hadDoc) delete globalThis.document;
+  }
+});
+
+await queue;
 console.log(`\n${passed} passed`);

@@ -7,6 +7,8 @@ export class Sdk {
     this.env = 'none';
     this.settingsListeners = [];
     this.gameplay = false;
+    this.gameplayWanted = undefined;
+    this.loadingState = null; // null | 'loading' | 'done'
     this.adRunning = false;
     this.systemInfo = null;
     this.user = null;
@@ -64,29 +66,64 @@ export class Sdk {
     try { return this.systemInfo && this.systemInfo.locale; } catch (_) { return null; }
   }
 
-  loadingStart() { this._call(() => this.sdk.game.loadingStart()); }
-  loadingStop() { this._call(() => this.sdk.game.loadingStop()); }
+  // loadingStart()/loadingStop() go out exactly once each, in order, however often boot
+  // (or an error path) calls them. Gameplay events wait until loading has stopped.
+  loadingStart() {
+    if (this.loadingState) return;
+    this.loadingState = 'loading';
+    this._call(() => this.sdk.game.loadingStart());
+  }
+  loadingStop() {
+    if (this.loadingState !== 'loading') return;
+    this.loadingState = 'done';
+    this._call(() => this.sdk.game.loadingStop());
+    if (this.gameplayWanted !== undefined) this._wantGameplay(this.gameplayWanted);
+  }
+  get loading() {
+    return this.loadingState === 'loading';
+  }
 
   // Opening and closing a menu quickly would fire start/stop pairs faster than the platform
   // accepts (it throttles and logs errors), so the wanted state settles for a moment first.
+  // Whatever the order of calls, the platform only ever sees strictly alternating
+  // start/stop events, never a start while loading or while an ad is on screen.
   gameplayStart() { this._wantGameplay(true); }
   gameplayStop() { this._wantGameplay(false); }
   _wantGameplay(on) {
-    this.gameplayWanted = on;
+    this.gameplayWanted = !!on;
     clearTimeout(this._gpT);
-    const apply = () => {
-      if (this.gameplayWanted === !!this.gameplay) return;
-      this.gameplay = this.gameplayWanted;
-      this._lastGp = performance.now();
-      this._call(() => (this.gameplay ? this.sdk.game.gameplayStart() : this.sdk.game.gameplayStop()));
-    };
+    this._gpT = null;
+    if (this.loading) return; // re-applied by loadingStop()
+    if (this.gameplayWanted === this.gameplay) return; // nothing to send
+    if (this.gameplayWanted && this.adRunning) return; // re-applied when the ad ends
     // the very first start goes out at once; later changes wait until they have settled
     // and at least 1.1 s after the previous call
-    if (this._lastGp === undefined && on) return apply();
-    const wait = Math.max(350, 1100 - (performance.now() - (this._lastGp || 0)));
-    this._gpT = setTimeout(apply, wait);
+    if (this._lastGp === undefined) return this._applyGameplay();
+    const wait = Math.max(350, 1100 - (performance.now() - this._lastGp));
+    this._gpT = setTimeout(() => { this._gpT = null; this._applyGameplay(); }, wait);
   }
-  happytime() { this._call(() => this.sdk.game.happytime()); }
+  _applyGameplay() {
+    const on = !!this.gameplayWanted;
+    if (on === this.gameplay || this.loading || (on && this.adRunning)) return;
+    this.gameplay = on;
+    this._lastGp = performance.now();
+    this._call(() => (on ? this.sdk.game.gameplayStart() : this.sdk.game.gameplayStop()));
+  }
+  // An ad takes over the screen right now: stop gameplay without waiting for the settle delay.
+  _stopGameplayNow() {
+    clearTimeout(this._gpT);
+    this._gpT = null;
+    this.gameplayWanted = false;
+    if (this.gameplay) this._applyGameplay();
+  }
+
+  // Celebrations close together (a plot handover that also ranks the player up) count once.
+  happytime() {
+    const now = performance.now();
+    if (this._lastHappy !== undefined && now - this._lastHappy < 2000) return;
+    this._lastHappy = now;
+    this._call(() => this.sdk.game.happytime());
+  }
 
   // type: 'midgame' | 'rewarded'. Resolves true when the ad finished (reward may be given).
   requestAd(type, hooks = {}) {
@@ -96,13 +133,21 @@ export class Sdk {
       const finish = (ok) => {
         if (done) return;
         done = true;
+        const wasRunning = this.adRunning;
         this.adRunning = false;
-        hooks.end && hooks.end();
+        try { hooks.end && hooks.end(); } catch (e) { console.warn('ad end hook failed', e); }
+        // a start held back during the ad goes out now (after the usual settle delay)
+        if (wasRunning && this.gameplayWanted && !this.gameplay) this._wantGameplay(true);
         resolve(ok);
       };
       try {
         this.sdk.ad.requestAd(type, {
-          adStarted: () => { this.adRunning = true; hooks.start && hooks.start(); },
+          adStarted: () => {
+            if (done) return;
+            this.adRunning = true;
+            this._stopGameplayNow();
+            try { hooks.start && hooks.start(); } catch (e) { console.warn('ad start hook failed', e); }
+          },
           adFinished: () => finish(true),
           adError: () => finish(false),
         });

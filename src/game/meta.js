@@ -253,6 +253,7 @@ export class Meta {
       bonus = Math.round(bonus * this.mult);
       this.game.hud?.banner(t('Level {n}!', { n: r.level }), t('You are now a {rank}. Bonus: {v}', { rank: t(r.name), v: formatMoney(bonus) }), 3.5);
       this.game.audio?.play('fanfare', { volume: 0.6 });
+      this.game.sdk?.happytime();
       setTimeout(() => this.give(bonus, t('Level {n} bonus', { n: r.level })), 600);
       this.game.hud?.refreshMeta?.();
       this.game.save?.mark(true);
