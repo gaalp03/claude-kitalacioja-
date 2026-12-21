@@ -15,7 +15,8 @@
   },
   "license": "UNLICENSED",
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1"
   },
   "dependencies": {
     "three": "^0.187.0"
