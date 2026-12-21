@@ -149,3 +149,12 @@ house is handed over, `muteAudio` respected (and the settings listener), a rewar
 house's payout (optional, never during play), a midgame ad request after the results screen, the data
 module for progress, and the platform's device detection for touch controls. Off-platform every call
 is a no-op, so the same build runs anywhere.
+
+## ByteBrew analytics
+
+ByteBrew is unconfigured pending Péter’s Game ID and Secret Key. Keep credentials out of Git.
+Once supplied, add an optional analytics adapter in `src/core/` and connect it in `src/game/game.js`.
+
+- Initialize the adapter once in `boot()` without blocking startup.
+- In `updatePause()`, record gameplay starts and stops only when the effective pause state changes.
+- In `onPlotComplete(plot, pay)`, record the handover and payout.
