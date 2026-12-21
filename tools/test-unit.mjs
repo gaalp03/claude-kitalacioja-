@@ -443,6 +443,9 @@ test('boot always reaches loadingStop, even when starting fails', async () => {
 test('credits: CC BY 4.0 attribution intact in CREDITS.md and in-game, with no clickable links', () => {
   const html = creditsHtml();
   const md = readFileSync(new URL('../CREDITS.md', import.meta.url), 'utf8');
+  // The release ships CREDITS.md alongside the minified bundle.
+  const threeLicense = readFileSync(new URL('../node_modules/three/LICENSE', import.meta.url), 'utf8');
+  assert.ok(md.includes(threeLicense.trim()), 'include the full bundled three.js licence');
   // CC BY 4.0 needs title, author, source, licence and an indication of changes
   for (const s of ['Oculus Audio Pack 01', 'Oculus VR, LLC', 'developers.meta.com/vr/downloads/package/oculus-audio-pack-1',
     'CC BY 4.0', 'creativecommons.org/licenses/by/4.0', 'trimmed, faded, re-pitched, filtered and transcoded']) {
