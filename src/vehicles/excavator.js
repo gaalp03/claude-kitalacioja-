@@ -7,7 +7,7 @@ import { box, rbox, cyl, cylX, cylZ, mesh, profileX, Ram, bake, keep } from '../
 import { decalTexture } from '../world/textures.js';
 import { clamp, damp, approach } from '../core/util.js';
 import { MAT } from '../world/terrain.js';
-import { DigAssist } from './dig-assist.js';
+import { DigAssist, ScoopFeel } from './dig-assist.js';
 
 const L1 = 5.2; // boom pivot -> stick pivot
 const L2 = 2.7; // stick pivot -> bucket pivot
@@ -66,6 +66,7 @@ export class Excavator extends Vehicle {
     this._spheres = SHELL.map((s) => ({ x: 0, y: 0, z: 0, r: s.r }));
     this._v = new THREE.Vector3();
     this._carve = { removed: 0 };
+    this.feel = new ScoopFeel();
     this.build();
     this.applyArm();
   }
@@ -463,9 +464,10 @@ export class Excavator extends Vehicle {
         this.game.rig.shake = Math.max(this.game.rig.shake, 0.25);
       }
       this.digRate = damp(this.digRate, 0, 8, dt);
+      this._feel(dt, 0);
       return;
     }
-    let removed = 0;
+    let removed = 0, taken = 0;
     const capLeft = Math.max(0, this.capacity - this.fill);
     // which way is the bucket moving relative to its mouth?
     const sp = this._spheres;
@@ -502,6 +504,7 @@ export class Excavator extends Vehicle {
           const mt = T.matAt(t.x, t.z);
           this.fillMat = mt === MAT.GRASS || mt === MAT.BASE ? MAT.DIRT : mt;
           this.fill += removed;
+          taken = removed;
           this.game.onDug?.(removed, t);
         }
       } else {
@@ -517,6 +520,7 @@ export class Excavator extends Vehicle {
       }
     }
     this.digRate = damp(this.digRate, removed / dt, 8, dt);
+    this._feel(dt, taken);
     this.resist = damp(this.resist, clamp(removed / dt / 1.2, 0, 0.8), 6, dt);
     // spill when the mouth tips down and the bucket is out of the ground
     // (only once the mouth is turned clearly downward: lifting a loosely curled bucket out of the
@@ -539,6 +543,29 @@ export class Excavator extends Vehicle {
       if (this.fill <= 0.0005) this.fill = 0;
     } else this.spillRate = damp(this.spillRate, 0, 10, dt);
     this.lastTeeth.copy(this._teeth());
+  }
+
+  // the cut made tangible: a thud and a dust burst when the teeth bite, dust while soil comes in,
+  // and the scooped volume reported once the bucket stops taking soil
+  _feel(dt, taken) {
+    const f = this.feel.update(dt, taken);
+    if (!f.bite && !f.dust && !f.scoop) return;
+    const g = this.game;
+    const t = this._teeth();
+    if (f.dust) {
+      const sand = this.fillMat === MAT.SAND, gravel = this.fillMat === MAT.GRAVEL;
+      const col = sand ? [0.74, 0.65, 0.5] : gravel ? [0.6, 0.6, 0.58] : [0.55, 0.46, 0.36];
+      g.dirt?.puff?.(t.x, t.y + 0.1, t.z, f.bite ? 4 : 1, f.bite ? 1.1 : 0.8, col, f.bite ? 0.5 : 0.32, f.bite ? 0.9 : 0.5);
+    }
+    if (f.bite) {
+      g.audio?.play('bucketThud', { pos: t, volume: 0.55 });
+      if (g.active === this) {
+        const p = g.jobs?.plot;
+        if (p?.state === 'dig' && p.inPit(t.x, t.z, 0.6)) g.hud?.tickObjective(0);
+        if (g.rig) g.rig.shake = Math.max(g.rig.shake || 0, 0.35);
+      }
+    }
+    if (f.scoop && g.active === this) g.onScoop?.(f.scoop, t);
   }
 
   // where spilled soil leaves the bucket (world space)

@@ -448,6 +448,14 @@ export class Game {
   // ---------- events from systems ----------
   onDeposit(x, z, vol, mat) { this.jobs.onDeposit(x, z, vol, mat); }
   onDug(vol, at) { this.jobs.onDug(vol, at); }
+  // a bucketful just came out of the ground: show what it was worth right where it happened
+  onScoop(vol, at) {
+    const first = !this._scooped;
+    this._scooped = true;
+    this.hud?.floatText?.('+' + vol.toFixed(vol < 0.1 ? 2 : 1) + ' m³', at, 'float-dirt' + (first ? ' big' : ''), 1.2);
+    // the very first scoop of a new game gets a little chime on top of the dig sounds
+    if (first && this.tutorial && !this.tutorial.off && !this.tutorial.finished) this.audio?.play('uiConfirm', { volume: 0.45 });
+  }
   onPoured(plot, vol) { this.jobs.onPoured(plot, vol); }
   onConcreteWasted(vol) { this.jobs.onConcreteWasted(vol); }
   onMixerLoading(m, dt) {

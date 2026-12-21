@@ -145,6 +145,7 @@ export class Tutorial {
       },
       {
         id: 'auto', ph: 1, title: t('Scoop and load'), wants: 'action', skipIf: () => !assist(),
+        progress: () => (ex().fill + tr().load()) / ex().capacity,
         kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
         text: { kb: t('Press <b>Space</b>: the arm digs a bucketful, swings over the truck and dumps it.'), pad: t('Press <b>A</b>: the arm digs a bucketful, swings over the truck and dumps it.'), touch: t('Tap <b>SCOOP</b>: the arm digs a bucketful, swings over the truck and dumps it.') },
         target: pitTarget,
@@ -353,7 +354,8 @@ export class Tutorial {
   }
 
   hide() {
-    if (this.el) this.el.classList.remove('show');
+    if (this.el) this.el.classList.remove('show', 'nudge');
+    this.nudging = false;
     document.body.classList.remove('tut-on');
     this.marker.group.visible = false;
     this.cur = null;
@@ -439,9 +441,30 @@ export class Tutorial {
       this.tick();
     }
     if (this.cur) {
+      this.updateNudge(dt);
       this.sync.refresh(g.input);
       const t = this.preOk && this.cur.target ? this.cur.target() : null;
       this.marker.show(g.menus?.open ? null : t, g.world.terrain, dt, g.camera);
+    }
+  }
+
+  // nobody touching anything while a card is up: pulse the controls it shows, so the next key is
+  // impossible to miss (sooner on the very first card, the one a brand-new player sees)
+  updateNudge(dt) {
+    const g = this.game, a = g.active, s = this.cur;
+    const pos = a ? a.pos : g.player?.pos;
+    let busy = false;
+    if (a) busy = (a.hydraulicDemand || 0) > 0.06 || Math.abs(a.speed || 0) > 0.4 || !!a.assist?.active;
+    if (pos) {
+      const lp = this._lp || (this._lp = { x: pos.x, z: pos.z });
+      if (Math.abs(pos.x - lp.x) + Math.abs(pos.z - lp.z) > 0.05) busy = true;
+      lp.x = pos.x; lp.z = pos.z;
+    }
+    this.idleT = busy ? 0 : (this.idleT || 0) + dt;
+    const want = !!(this.preOk && !s.info && s.id !== 'look' && this.okTimer <= 0 && !g.menus?.open && this.idleT > (this.firstCard ? 2.5 : 6));
+    if (want !== this.nudging) {
+      this.nudging = want;
+      this.el?.classList.toggle('nudge', want);
     }
   }
 
@@ -457,7 +480,10 @@ export class Tutorial {
 
   tick() {
     const g = this.game;
-    if (!this.cur && this.done.size === 0 && (g.playTime || 0) < 3.5) return; // let the title banner breathe
+    // let the title banner breathe - but a new player who starts in the seat, arm over the pit,
+    // gets the first instruction almost at once (the banner makes way for it)
+    const seated = g.active === g.excavator && g.excavator.mode === 'dig';
+    if (!this.cur && this.done.size === 0 && (g.playTime || 0) < (seated ? 0.35 : 3.5)) return;
     // everything already done (in any order) counts
     let next = null;
     for (const s of this.steps) {
@@ -498,6 +524,13 @@ export class Tutorial {
       this.el.classList.add('show');
       document.body.classList.add('tut-on');
       if (next.id !== 'look') g.audio?.play('uiTick', { volume: 0.6 });
+      this.idleT = 0;
+      this.firstCard = !this.shownAny;
+      if (!this.shownAny) {
+        this.shownAny = true;
+        // the first card sits where the welcome banner is on short screens: clear it away
+        if (g.hud && g.hud.bannerTimer > 0) g.hud.bannerTimer = Math.min(g.hud.bannerTimer, 0.01);
+      }
     } else {
       const ok = !next.pre || next.pre();
       const altNow = !ok && typeof next.alt === 'function' ? next.alt(this.device()) : '';
@@ -510,6 +543,8 @@ export class Tutorial {
   complete(s) {
     this.ensureEl();
     this.el.classList.add('ok');
+    this.el.classList.remove('nudge');
+    this.nudging = false;
     this.q('.tut-pr i').style.width = '100%';
     this.okTimer = 0.85;
     const phaseEnd = !this.steps.some((x) => x.ph === s.ph && !this.done.has(x.id));

@@ -172,11 +172,27 @@ export class Hud {
 
   // "+$300" rising from where the money was earned
   floatMoney(amount, pos) {
+    this.floatText('+' + formatMoney(amount), pos, 'float-money' + (amount >= 1000 ? ' big' : ''));
+  }
+
+  // any short label rising from a point in the world (e.g. "+0.8 m³" from the bucket)
+  floatText(text, pos, cls = 'float-money', rise = 1.6) {
     const el = document.createElement('div');
-    el.className = 'float-money' + (amount >= 1000 ? ' big' : '');
-    el.textContent = '+' + formatMoney(amount);
+    el.className = cls;
+    el.textContent = text;
     this.root.appendChild(el);
-    (this.floaters || (this.floaters = [])).push({ el, x: pos.x, y: pos.y, z: pos.z, t: 0 });
+    const list = this.floaters || (this.floaters = []);
+    list.push({ el, x: pos.x, y: pos.y, z: pos.z, t: 0, rise });
+    while (list.length > 8) list.shift().el.remove();
+  }
+
+  // a contract bar just moved: make the tick visible (glow + label pop)
+  tickObjective(i = 0) {
+    const it = this.itemsEl?.children[i];
+    if (!it) return;
+    it.classList.remove('tick');
+    void it.offsetWidth;
+    it.classList.add('tick');
   }
 
   updateFloaters(dt) {
@@ -186,7 +202,7 @@ export class Hud {
     for (let i = list.length - 1; i >= 0; i--) {
       const f = list[i];
       f.t += dt;
-      const p = this._v.set(f.x, f.y + 1.6 + f.t * 1.3, f.z).project(cam);
+      const p = this._v.set(f.x, f.y + (f.rise ?? 1.6) + f.t * 1.3, f.z).project(cam);
       const vis = p.z < 1 && f.t < 1.6;
       if (!vis) {
         f.el.remove();
@@ -261,9 +277,26 @@ export class Hud {
       this.lastItems = key;
       this.titleEl.textContent = o.title;
       this.subEl.textContent = o.sub;
-      this.itemsEl.innerHTML = o.items
-        .map((it) => `<div class="c-item ${it.progress >= 1 ? 'done' : ''}"><div class="c-row"><span>${it.text}</span><span class="c-val">${it.label}</span></div><div class="bar"><i style="width:${Math.round(it.progress * 100)}%"></i></div></div>`)
-        .join('');
+      // same rows as before: update them in place so the bars animate (and visibly tick) instead
+      // of being rebuilt at their new width every time a number changes
+      const shape = o.title + '|' + o.items.map((it) => it.text).join('|');
+      const rows = this.itemsEl.children;
+      if (shape === this._itemsShape && rows.length === o.items.length) {
+        o.items.forEach((it, i) => {
+          const row = rows[i];
+          row.classList.toggle('done', it.progress >= 1);
+          const val = row.querySelector('.c-val');
+          if (val.textContent !== it.label) val.textContent = it.label;
+          const w = Math.round(it.progress * 100) + '%';
+          const bar = row.querySelector('.bar i');
+          if (bar.style.width !== w) bar.style.width = w;
+        });
+      } else {
+        this._itemsShape = shape;
+        this.itemsEl.innerHTML = o.items
+          .map((it) => `<div class="c-item ${it.progress >= 1 ? 'done' : ''}"><div class="c-row"><span>${it.text}</span><span class="c-val">${it.label}</span></div><div class="bar"><i style="width:${Math.round(it.progress * 100)}%"></i></div></div>`)
+          .join('');
+      }
       // what the house is worth: the handover price and the rent it pays from then on
       const p = g.jobs.plot;
       if (p && p.design) {

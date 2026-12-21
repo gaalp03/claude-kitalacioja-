@@ -9,7 +9,7 @@ import { t, tk } from '../core/i18n.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const PHI_CUT = -1.4, PHI_HOLD = -3.2, PHI_DUMP = 0.2, PHI_REST = -2.6;
+const PHI_CUT = -1.85, PHI_HOLD = -3.2, PHI_DUMP = 0.2, PHI_REST = -2.6;
 const TEETH_BELOW_PIVOT = 1.4; // bucket pivot to teeth with the bucket at the cutting angle
 
 export class DigAssist {
@@ -142,7 +142,8 @@ export class DigAssist {
         const depth = Math.max(s.floor - 0.45, T.heightAt(s.x, s.z) - 0.6);
         const o = this.steer(s.x, depth + TEETH_BELOW_PIVOT, s.z, PHI_CUT);
         o.swing *= 0.5;
-        if (o.err.y < 0.15 || this.t > 2.2) next('scoop');
+        if (ex.fill >= ex.capacity * 0.95) next('lift');
+        else if (o.err.y < 0.15 || this.t > 2.2) next('scoop');
         return o;
       }
       case 'scoop': {
@@ -234,5 +235,59 @@ export class DigAssist {
         }
       }
     } else this.spilled = Math.max(0, this.spilled - dt * 0.05);
+  }
+}
+
+// Turns the continuous cut into discrete, readable moments for feedback:
+// - 'bite' the instant the teeth start taking soil (thud, dust, a nudge of camera shake)
+// - 'scoop' with the volume once the bucket has stopped taking soil for a moment
+//   (the floating "+0.8 m³")
+// Pure state machine so it can be unit tested without a renderer.
+export class ScoopFeel {
+  constructor({ gap = 0.35, minScoop = 0.04, minBite = 0.0015 } = {}) {
+    this.gap = gap; // seconds without soil that end a scoop (and re-arm the bite)
+    this.minScoop = minScoop; // smaller nibbles are not worth a number
+    this.minBite = minBite; // m³ in one frame that counts as the teeth really biting (not grazing)
+    this.idle = gap;
+    this.armed = true;
+    this.vol = 0;
+    this.dustT = 0;
+    this.out = { bite: false, dust: false, scoop: 0 };
+  }
+
+  reset() {
+    this.idle = this.gap;
+    this.armed = true;
+    this.vol = 0;
+    this.dustT = 0;
+  }
+
+  // removed: m³ that went into the bucket this frame
+  update(dt, removed) {
+    const o = this.out;
+    o.bite = false;
+    o.dust = false;
+    o.scoop = 0;
+    if (removed > 0) {
+      if (this.armed && removed >= this.minBite) {
+        o.bite = true;
+        this.armed = false;
+      }
+      this.idle = 0;
+      this.vol += removed;
+      this.dustT -= dt;
+      if (o.bite || this.dustT <= 0) {
+        o.dust = true;
+        this.dustT = 0.11;
+      }
+      return o;
+    }
+    this.idle += dt;
+    if (this.idle >= this.gap) this.armed = true;
+    if (this.idle >= this.gap && this.vol > 0) {
+      if (this.vol >= this.minScoop) o.scoop = this.vol;
+      this.vol = 0;
+    }
+    return o;
   }
 }

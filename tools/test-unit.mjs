@@ -7,6 +7,7 @@ import { Terrain, MAT } from '../src/world/terrain.js';
 import { Heap } from '../src/game/dirt.js';
 import { readFileSync } from 'node:fs';
 import { creditsHtml } from '../src/ui/menus.js';
+import { ScoopFeel } from '../src/vehicles/dig-assist.js';
 
 let passed = 0;
 // async tests run one after another, after the synchronous ones have been reported
@@ -106,6 +107,39 @@ test('truck body heap: loads and tipping conserve volume', () => {
   }
   assert.ok(Math.abs(H.volume() + left - added) < 1e-6, 'nothing created or lost');
   assert.ok(H.volume() < added * 0.15, 'most of it slid out');
+});
+
+test('first scoop feedback: one bite, throttled dust, one summed scoop, nibbles ignored', () => {
+  const f = new ScoopFeel({ gap: 0.35, minScoop: 0.04 });
+  const dt = 1 / 60;
+  let bites = 0, dust = 0, scoops = [];
+  const run = (frames, removed) => {
+    for (let i = 0; i < frames; i++) {
+      const o = f.update(dt, removed);
+      if (o.bite) bites++;
+      if (o.dust) dust++;
+      if (o.scoop) scoops.push(o.scoop);
+    }
+  };
+  run(60, 0.01); // one second of cutting: 0.6 m³
+  assert.equal(bites, 1, 'the bite fires once, on the first frame soil comes in');
+  assert.ok(dust >= 8 && dust <= 11, `dust is throttled (~9/s), got ${dust}`);
+  assert.equal(scoops.length, 0, 'no number while still cutting');
+  run(10, 0); // a short pause in the cut does not end the scoop
+  run(30, 0.01);
+  assert.equal(bites, 1);
+  run(30, 0); // out of the ground
+  assert.equal(scoops.length, 1);
+  assert.ok(Math.abs(scoops[0] - 0.9) < 1e-9, 'the whole scoop is reported once');
+  run(60, 0);
+  assert.equal(scoops.length, 1, 'never twice');
+  run(2, 0.01); // a nibble: re-armed bite, but too small to show a number
+  run(30, 0);
+  assert.equal(bites, 2);
+  assert.equal(scoops.length, 1);
+  run(20, 0.0002); // grazing the surface: no thud
+  run(30, 0);
+  assert.equal(bites, 2);
 });
 
 test('index.html is clean for CrazyGames iframe embedding', () => {
