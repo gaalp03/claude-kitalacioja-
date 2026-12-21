@@ -44,6 +44,15 @@ for (const kind of Object.keys(SURFACES)) {
   assert.ok(Math.sqrt(spread) > 0.015, `${kind}: roughness varies`);
 }
 
+// a road is one long run of the same tile: patches in its sheen would repeat to the horizon in low sun
+{
+  const f = TX.SURFACE_PAINTERS.asphalt(S), B = 16, n = S / B, patch = new Float64Array(n * n);
+  for (let i = 0; i < S * S; i++) patch[((i / S / B) | 0) * n + (((i % S) / B) | 0)] += f.rough[i] / (B * B);
+  const mean = patch.reduce((a, b) => a + b, 0) / patch.length;
+  const uneven = Math.sqrt(patch.reduce((a, b) => a + (b / mean - 1) ** 2, 0) / patch.length);
+  assert.ok(uneven < 0.015, `asphalt: even sheen from afar (${uneven})`);
+}
+
 // parts wear their texture at real size, the grain along the longest side, whatever their shape
 {
   const span = (g, k) => { const a = g.attributes.uv, v = Array.from({ length: a.count }, (_, i) => (k ? a.getY(i) : a.getX(i))); return Math.max(...v) - Math.min(...v); };

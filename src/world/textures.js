@@ -461,7 +461,8 @@ function asphaltSurface(size) {
     const worn = smoothstep(0.3, 0.7, mid[i]); // binder worn off the stones here
     const stone = id[i] > 0 ? 1 : 0, c = cav[i], ck = hair[i];
     f.height[i] = Math.min(h[i], 1.5 + mid[i] * 0.5) * 0.9 + low[i] * 2.4 - ck * 1.1;
-    f.rough[i] = 0.6 - stone * worn * 0.12 + (0.5 - c) * 0.24 + (grain[i] - 0.5) * 0.14 + (0.5 - mid[i]) * 0.12;
+    // stone by stone only: patches of sheen repeat down the whole road as soon as it faces the sun
+    f.rough[i] = 0.6 - stone * 0.06 + (0.5 - c) * 0.24 + (grain[i] - 0.5) * 0.14;
     let t = 56 + mid[i] * 12 + low[i] * 8 + (grain[i] - 0.5) * 9;
     if (stone) t += (4 + id[i] * id[i] * 50) * (0.45 + worn * 0.55);
     t *= (0.64 + c * 0.68) * (1 - ck * 0.45);

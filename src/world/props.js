@@ -401,7 +401,7 @@ export function batchingPlant() {
   for (let i = 0; i < 3; i++) {
     const sx = 6 + i * 4.0, sz = -6;
     cyl(1.6, 1.6, 9, 20, white, g, sx, 9.5, sz);
-    cyl(0.25, 1.6, 2.6, 20, white, g, sx, 3.7, sz);
+    cyl(1.6, 0.25, 2.6, 20, white, g, sx, 3.7, sz); // the discharge hopper narrows downwards
     const top = new THREE.SphereGeometry(1.6, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2);
     top.scale(1, 0.25, 1);
     mesh(top, white, g, sx, 14, sz);
