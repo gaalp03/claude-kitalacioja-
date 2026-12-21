@@ -6,7 +6,7 @@ import { mats } from '../world/materials.js';
 import { box, rbox, cyl, cylX, cylZ, mesh, wheel, bake, keep, Ram } from '../world/geo.js';
 import { decalTexture } from '../world/textures.js';
 import { clamp, damp, approach } from '../core/util.js';
-import { Heap } from '../game/dirt.js';
+import { Heap, dustColor } from '../game/dirt.js';
 import { MAT } from '../world/terrain.js';
 
 export const TRUCK = {
@@ -279,7 +279,7 @@ export class DumpTruck extends Vehicle {
           back.set(0, 0, -1).transformDirection(m);
           this.game.dirt.emit(p.x, p.y, p.z, vx + back.x * 1.1, -0.2, vz + back.z * 1.1, this._acc[s], this.heap.mat, this);
           if (this.game.time >= (this.nextSpill || 0)) {
-            this.game.dirt.puff(p.x, p.y, p.z, 4, 1.15);
+            this.game.dirt.puff(p.x, p.y, p.z, 6, 1.15, dustColor(this.heap.mat));
             this.game.audio?.play('dirtThud', { pos: p, volume: 0.5 });
             this.nextSpill = this.game.time + 0.55;
           }

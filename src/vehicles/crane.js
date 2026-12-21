@@ -561,7 +561,10 @@ export class Crane extends Vehicle {
         V.x *= 1 - Math.min(1, 7 * dt);
         V.z *= 1 - Math.min(1, 7 * dt);
         this.resting = true;
-        if (!this._wasResting && this._lastVy < -0.8) this.game.audio?.play('panelDown', { pos: P, volume: 0.7 });
+        if (!this._wasResting && this._lastVy < -0.8) {
+          this.game.audio?.play('panelDown', { pos: P, volume: 0.7 });
+          this.game.dirt.impact(el.pos, Math.min(0.48, -this._lastVy * 0.18));
+        }
       }
       this._lastVy = V.y;
       this._wasResting = this.resting;

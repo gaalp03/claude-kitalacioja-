@@ -1,5 +1,6 @@
 // Crawler excavator: tracks, a 360° swinging house, boom / stick / bucket with hydraulics,
 // and a bucket that really digs into the height field.
+import { dustColor } from '../game/dirt.js';
 import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
 import { mats } from '../world/materials.js';
@@ -474,7 +475,7 @@ export class Excavator extends Vehicle {
       if (!this._clunkT || this.game.time - this._clunkT > 0.5) {
         this._clunkT = this.game.time;
         this.game.audio?.play('clunk', { pos: this._teeth(), volume: 0.7 });
-        this.game.rig.shake = Math.max(this.game.rig.shake, 0.25);
+        this.game.dirt.impact(this._teeth(), 0.32);
       }
       this.digRate = damp(this.digRate, 0, 8, dt);
       this._feel(dt, 0);
@@ -549,7 +550,7 @@ export class Excavator extends Vehicle {
         // (with the lip it flew a metre past where players aim when they open the bucket)
         const p = this.dropPoint(this._v);
         if (this.game.time >= (this.nextSpill || 0)) {
-          this.game.dirt.puff(p.x, p.y, p.z, 3, 0.8);
+          this.game.dirt.puff(p.x, p.y, p.z, 5, 0.8, dustColor(this.fillMat));
           this.game.audio?.play('dirtThud', { pos: p, volume: 0.38 });
           this.nextSpill = this.game.time + 0.55;
         }
@@ -571,8 +572,7 @@ export class Excavator extends Vehicle {
     const g = this.game;
     const t = this._teeth();
     if (f.dust) {
-      const sand = this.fillMat === MAT.SAND, gravel = this.fillMat === MAT.GRAVEL;
-      const col = sand ? [0.74, 0.65, 0.5] : gravel ? [0.6, 0.6, 0.58] : [0.55, 0.46, 0.36];
+      const col = dustColor(this.fillMat);
       g.dirt?.puff?.(t.x, t.y + 0.1, t.z, f.bite ? 6 : 1, f.bite ? 1.1 : 0.8, col, f.bite ? 0.5 : 0.32, f.bite ? 0.9 : 0.5);
     }
     if (f.bite) {

@@ -97,9 +97,9 @@ export class CameraRig {
     }
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt * 2.5);
-      const s = this.shake * 0.08;
-      this.camera.position.x += (Math.random() - 0.5) * s;
-      this.camera.position.y += (Math.random() - 0.5) * s;
+      const s = this.shake * 0.065;
+      this.camera.position.x += Math.sin(this.shake * 32) * s * 0.45;
+      this.camera.position.y += Math.sin(this.shake * 43) * s * 0.45;
     }
     this.first = false;
   }

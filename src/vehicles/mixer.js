@@ -1,3 +1,4 @@
+import { dustColor } from '../game/dirt.js';
 // Concrete mixer truck: rotating drum, loads under the plant chute, pours through a swinging chute.
 import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
@@ -172,6 +173,7 @@ export class Mixer extends Vehicle {
         const p = this.chuteEnd.getWorldPosition(this._v);
         const dir = this._v2.set(0, -0.35, -1).transformDirection(this.chuteEnd.matrixWorld);
         const vx = Math.sin(this.heading) * this.speed, vz = Math.cos(this.heading) * this.speed;
+        if (Math.random() < 0.18) this.game.dirt.puff(p.x, p.y, p.z, 2, 0.52, dustColor('concrete'), 0.16, 0.18);
         this.game.dirt.emit(p.x, p.y, p.z, vx + dir.x * 1.6, dir.y * 1.6, vz + dir.z * 1.6, this.pourAcc, 'concrete', this);
         this.pourAcc = 0;
       }

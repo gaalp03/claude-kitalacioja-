@@ -1,3 +1,4 @@
+import { dustColor } from './dirt.js';
 import { disposeTree } from '../world/dispose.js';
 // One building plot: the pit to dig, the slab to pour, the prefab elements to lift, the finished house.
 import * as THREE from 'three';
@@ -199,7 +200,7 @@ export class Plot {
     if (p.y > surf + 0.2) return false;
     this.poured += p.vol;
     this.game.onPoured?.(this, p.vol);
-    if (Math.random() < 0.3) this.game.dirt.puff(p.x, surf, p.z, 1, 0.9, [0.62, 0.62, 0.6], 0.25, 0.2);
+    if (Math.random() < 0.3) this.game.dirt.puff(p.x, surf, p.z, 3, 0.9, dustColor('concrete'), 0.25, 0.2);
     return true;
   }
 

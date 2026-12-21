@@ -5,9 +5,15 @@ import { MAT } from '../world/terrain.js';
 import { puffTexture } from '../world/textures.js';
 import { clamp, makeRng } from '../core/util.js';
 
-const MAX_CHUNKS = 1400;
+const CAPACITY = 350;
+const MAX_CHUNKS = CAPACITY * 7;
+const EARTH = [0.55, 0.46, 0.36], SAND = [0.74, 0.65, 0.5], STONE = [0.62, 0.62, 0.6];
+const EMBER = [2, 0.91, 0.33], CHIP = [0.32, 0.28, 0.24];
+export function dustColor(mat) {
+  return mat === MAT.SAND ? SAND : mat === MAT.GRAVEL || mat === 'concrete' ? STONE : EARTH;
+}
 const MAX_DUST = 500;
-const CHUNKS_PER_PACKET = 4;
+
 const rng = makeRng(17);
 
 export const MAT_COLORS = {
@@ -22,7 +28,20 @@ export const MAT_COLORS = {
 export class DirtSystem {
   constructor(game) {
     this.game = game;
-    this.packets = [];
+    // Active prefixes, plus one scratch packet for immediate overflow deposits.
+    this.packetCount = this.dustCount = 0;
+    this.packets = Array.from({ length: CAPACITY + 1 }, () => ({
+      x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, vol: 0, mat: 0, age: 0,
+      source: null, col: 0, off: new Float32Array(35),
+    }));
+    this.dustList = Array.from({ length: MAX_DUST }, () => ({
+      x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, size: 0, grow: 0,
+      a: 0, life: 0, max: 0, col: EARTH, ballistic: false,
+    }));
+    this._tryCatch = r => {
+      const p = this._falling;
+      if (!this._caught && r !== p.source && r.catchPacket) this._caught = r.catchPacket(p);
+    };
     this.receivers = new Set();
     const geo = new THREE.IcosahedronGeometry(0.11, 0);
     const mat = new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: false });
@@ -63,7 +82,7 @@ export class DirtSystem {
     this.dust.frustumCulled = false;
     this.dust.renderOrder = 5;
     game.scene.add(this.dust);
-    this.dustList = [];
+    dg.setDrawRange(0, 0);
   }
 
   setScale(h) {
@@ -71,57 +90,86 @@ export class DirtSystem {
   }
 
   emit(x, y, z, vx, vy, vz, vol, mat, source = null) {
-    if (this.packets.length > MAX_CHUNKS / CHUNKS_PER_PACKET - 2) {
-      // too many in flight: deposit straight away to keep volume exact
-      this._land({ x, y, z, vol, mat }, true);
+    const p = this.packets[this.packetCount];
+    p.x = x; p.y = y; p.z = z;
+    p.vx = vx; p.vy = vy; p.vz = vz;
+    p.vol = vol; p.mat = mat; p.age = 0; p.source = source;
+    if (this.packetCount === CAPACITY) {
+      if (!this._catch(p)) this._land(p, true);
+      p.source = null;
       return;
     }
-    const off = [];
-    for (let i = 0; i < CHUNKS_PER_PACKET; i++) off.push((rng() - 0.5) * 0.35, (rng() - 0.5) * 0.25, (rng() - 0.5) * 0.35, 0.6 + rng() * 0.9, rng() * 6);
-    this.packets.push({ x, y, z, vx, vy, vz, vol, mat, age: 0, off, source, col: rng() * 3 });
+    this.packetCount++;
+    p.col = rng() * 3;
+    for (let i = 0; i < 35; i += 5) {
+      const spread = i < 15 ? 0.24 : 0.46;
+      p.off[i] = (rng() - 0.5) * spread;
+      p.off[i + 1] = (rng() - 0.5) * spread;
+      p.off[i + 2] = (rng() - 0.5) * spread;
+      p.off[i + 3] = (i < 15 ? 1 : 0.45) * (0.8 + rng() * 0.75);
+      p.off[i + 4] = rng() * 6;
+    }
   }
 
-  puff(x, y, z, n = 3, size = 1.4, color = [0.55, 0.47, 0.38], alpha = 0.45, rise = 0.6) {
-    for (let i = 0; i < n; i++) {
-      if (this.dustList.length >= MAX_DUST) this.dustList.shift();
-      this.dustList.push({
-        x: x + (rng() - 0.5) * 0.6, y: y + rng() * 0.3, z: z + (rng() - 0.5) * 0.6,
-        vx: (rng() - 0.5) * 0.9, vy: rise * (0.5 + rng()), vz: (rng() - 0.5) * 0.9,
-        size: size * (0.7 + rng() * 0.6), grow: size * 0.9, a: alpha, life: 0, max: 1.6 + rng() * 1.4, col: color,
-      });
+  _catch(p) {
+    this._falling = p;
+    this._caught = false;
+    this.receivers.forEach(this._tryCatch);
+    return this._caught;
+  }
+
+  puff(x, y, z, n = 3, size = 1.4, color = EARTH, alpha = 0.45, rise = 0.6, ballistic = false) {
+    const q = this.game.settings.quality;
+    const limit = q === 'low' ? 160 : q === 'medium' ? 320 : MAX_DUST;
+    n = Math.ceil(n * (q === 'low' ? 0.45 : q === 'medium' ? 0.75 : 1));
+    for (let i = 0; i < n && this.dustCount < limit; i++) {
+      const d = this.dustList[this.dustCount++];
+      const fine = i % 2 === 1;
+      const spread = ballistic ? 0.1 : Math.min(size * 0.45, 0.6);
+      d.x = x + (rng() - 0.5) * spread;
+      d.y = y + rng() * spread * 0.45;
+      d.z = z + (rng() - 0.5) * spread;
+      const speed = ballistic ? 5 : fine ? 1.9 : 0.8;
+      d.vx = (rng() - 0.5) * speed;
+      d.vz = (rng() - 0.5) * speed;
+      d.vy = rise * (0.55 + rng());
+      d.size = size * (fine ? 0.42 : 0.8) * (0.8 + rng() * 0.5);
+      d.grow = ballistic ? 0 : size * (fine ? 1.45 : 0.78);
+      d.a = alpha; d.life = 0; d.ballistic = ballistic;
+      d.max = ballistic ? 0.19 + rng() * 0.18 : (fine ? 0.85 : 1.6) + rng() * 0.8;
+      d.col = ballistic && fine ? CHIP : color;
     }
+  }
+
+  impact(p, strength = 0.3) {
+    this.puff(p.x, p.y + 0.06, p.z, 10, 0.16, EMBER, 1, 2.4, true);
+    this.puff(p.x, p.y, p.z, 3, 0.85, STONE, 0.32);
+    this.game.rig.shake = Math.max(this.game.rig.shake, strength);
   }
 
   _land(p, silent = false) {
-    for (const r of this.receivers) {
-      if (r.catchPacket && r.catchPacket(p)) return;
-    }
     if (p.mat === 'concrete') {
-      if (!silent) this.puff(p.x, p.y, p.z, 1, 0.8, [0.6, 0.6, 0.58], 0.25, 0.2);
+      if (!silent) this.puff(p.x, p.y, p.z, 2, 0.8, STONE, 0.25, 0.2);
       this.game.onConcreteWasted?.(p.vol);
       return;
     }
     const T = this.game.world.terrain;
     T.deposit(p.x, p.z, p.vol, 0.62, p.mat);
     this.game.onDeposit?.(p.x, p.z, p.vol, p.mat);
-    if (!silent && rng() < 0.35) this.puff(p.x, T.heightAt(p.x, p.z), p.z, 1, 1.3, p.mat === MAT.SAND ? [0.72, 0.64, 0.5] : [0.52, 0.45, 0.37], 0.32, 0.4);
+    if (!silent && rng() < 0.35) this.puff(p.x, T.heightAt(p.x, p.z), p.z, 3, 1.3, dustColor(p.mat), 0.32, 0.4);
   }
 
   update(dt) {
     const T = this.game.world.terrain;
     const list = this.packets;
-    for (let i = list.length - 1; i >= 0; i--) {
+    for (let i = this.packetCount - 1; i >= 0; i--) {
       const p = list[i];
       p.age += dt;
       p.vy -= 9.81 * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;
-      let landed = false;
-      // receivers (truck bodies, formwork) catch packets as they fall into them
-      for (const r of this.receivers) {
-        if (r !== p.source && r.catchPacket && r.catchPacket(p)) { landed = true; break; }
-      }
+      let landed = this._catch(p);
       if (!landed) {
         const g = T.heightAt(p.x, p.z);
         if (p.y <= g + 0.05 || p.age > 6) {
@@ -131,20 +179,22 @@ export class DirtSystem {
         }
       }
       if (landed) {
-        list[i] = list[list.length - 1];
-        list.pop();
+        list[i] = list[this.packetCount - 1];
+        p.source = null;
+        list[--this.packetCount] = p;
       }
     }
     // dust
     const dl = this.dustList;
-    for (let i = dl.length - 1; i >= 0; i--) {
+    for (let i = this.dustCount - 1; i >= 0; i--) {
       const d = dl[i];
       d.life += dt;
-      if (d.life > d.max) { dl.splice(i, 1); continue; }
+      if (d.life > d.max) { dl[i] = dl[--this.dustCount]; dl[this.dustCount] = d; continue; }
       d.x += d.vx * dt;
       d.y += d.vy * dt;
       d.z += d.vz * dt;
-      d.vy *= 1 - dt * 0.8;
+      if (d.ballistic) d.vy -= 9.81 * dt;
+      else d.vy *= 1 - dt * 0.8;
       d.vx *= 1 - dt * 0.6;
       d.vz *= 1 - dt * 0.6;
       d.size += d.grow * dt;
@@ -154,25 +204,26 @@ export class DirtSystem {
   // Write the instance and dust buffers once per rendered frame (update() runs once per
   // simulation substep). Nothing in the air and nothing drawn last frame: skip the upload.
   sync() {
-    const list = this.packets;
-    if (list.length || this.chunks.count) this._syncChunks();
-    const dl = this.dustList;
-    if (dl.length || this._dustDrawn) this._syncDust();
+    if (this.packetCount || this.chunks.count) this._syncChunks();
+    if (this.dustCount || this._dustDrawn) this._syncDust();
   }
 
   _syncChunks() {
     const list = this.packets;
     let n = 0;
     const m = this._m, q = this._q, s = this._s, pos = this._p, e = this._e, col = this._c;
-    for (const p of list) {
+    const ql = this.game.settings.quality;
+    const count = ql === 'low' ? 3 : ql === 'medium' ? 5 : 7;
+    for (let i = 0; i < this.packetCount; i++) {
+      const p = list[i];
       const cols = MAT_COLORS[p.mat] || MAT_COLORS[MAT.DIRT];
-      for (let k = 0; k < CHUNKS_PER_PACKET && n < MAX_CHUNKS; k++) {
+      for (let k = 0; k < count && n < MAX_CHUNKS; k++) {
         const o = k * 5;
         pos.set(p.x + p.off[o], p.y + p.off[o + 1], p.z + p.off[o + 2]);
         e.set(p.age * 4 + p.off[o + 4], p.off[o + 4], p.age * 3);
         q.setFromEuler(e);
         const sc = p.off[o + 3] * clamp(p.vol * 9, 0.5, 1.4);
-        s.set(sc, sc, sc);
+        s.set(sc * 1.18, sc * 0.78, sc);
         m.compose(pos, q, s);
         this.chunks.setMatrixAt(n, m);
         col.setHex(cols[(k + Math.floor(p.col)) % cols.length]);
@@ -188,17 +239,17 @@ export class DirtSystem {
   _syncDust() {
     const dl = this.dustList;
     // only the slots used now or last frame can hold anything to write or clear
-    const n = Math.min(MAX_DUST, Math.max(dl.length, this._dustDrawn || 0));
-    this._dustDrawn = dl.length;
+    const n = Math.min(MAX_DUST, Math.max(this.dustCount, this._dustDrawn || 0));
+    this._dustDrawn = this.dustCount;
     for (let i = 0; i < n; i++) {
       const d = dl[i];
-      if (d) {
+      if (i < this.dustCount) {
         this.dPos[i * 3] = d.x;
         this.dPos[i * 3 + 1] = d.y;
         this.dPos[i * 3 + 2] = d.z;
         this.dSize[i] = d.size;
         const t = d.life / d.max;
-        this.dAlpha[i] = d.a * Math.min(1, d.life * 6) * (1 - t) * (1 - t);
+        this.dAlpha[i] = d.a * (d.ballistic ? 1 : Math.min(1, d.life * 9)) * (1 - t) * (1 - t);
         this.dCol[i * 3] = d.col[0];
         this.dCol[i * 3 + 1] = d.col[1];
         this.dCol[i * 3 + 2] = d.col[2];
@@ -207,13 +258,14 @@ export class DirtSystem {
         this.dSize[i] = 0;
       }
     }
+    this.dust.geometry.setDrawRange(0, this.dustCount);
     const a = this.dust.geometry.attributes;
     a.position.needsUpdate = a.size.needsUpdate = a.alpha.needsUpdate = a.dcolor.needsUpdate = true;
   }
 
   inFlight() {
     let v = 0;
-    for (const p of this.packets) v += p.vol;
+    for (let i = 0; i < this.packetCount; i++) v += this.packets[i].vol;
     return v;
   }
 }

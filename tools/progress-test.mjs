@@ -33,7 +33,7 @@ function makeGame() {
       terrain: flatTerrain(), colliders: [],
       terrainMaterial: { userData: { uPit: { value: new Vector4() }, uPitY: { value: 0 }, uPitOn: { value: 0 } } },
     },
-    dirt: { receivers: new Set(), puff() {} },
+    dirt: { receivers: new Set(), puff() {}, impact() {} },
     audio: { play() {} },
     rig: { shake: 0 },
     hint() {},

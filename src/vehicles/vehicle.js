@@ -3,6 +3,9 @@
 import * as THREE from 'three';
 import { clamp, damp, approach, wrapAngle } from '../core/util.js';
 
+import { dustColor } from '../game/dirt.js';
+import { MAT } from '../world/terrain.js';
+
 const G = 9.81;
 const _v = new THREE.Vector3();
 const _p = { x: 0, z: 0 };
@@ -32,6 +35,8 @@ export class Vehicle {
     this.engineOn = false;
     this.rpm = 0;
     this.engineLoad = 0;
+    this._exv = new THREE.Vector3();
+    this._smokeColor = new Float32Array(3);
     this.gear = 1;
     this.handbrake = true;
     this.occupied = false;
@@ -363,30 +368,42 @@ export class Vehicle {
     if (!dirt) return;
     if (this.engineOn && this.exhaust) {
       this._smokeT = (this._smokeT || 0) - dt;
-      const load = this.engineLoad || 0;
+      const load = Math.min(1, this.engineLoad + (this.pour || 0) * 0.45);
       if (this._smokeT <= 0) {
         this._smokeT = 0.32 - load * 0.22 + Math.random() * 0.1;
         const p = this.exhaustWorld();
         const g = 0.32 - load * 0.12;
-        dirt.puff(p.x, p.y, p.z, 1, 0.35 + load * 0.5, [g, g, g * 1.02], 0.18 + load * 0.3, 1.4);
+        this._smokeColor.fill(g);
+        dirt.puff(p.x, p.y, p.z, 1, 0.31 + load * 0.42, this._smokeColor, 0.16 + load * 0.22, 1.1 + load * 0.6);
       }
     }
     const sp = Math.abs(this.speed);
-    if (sp > 4 && (this.lastSurface === 'dirt' || this.lastSurface === 'gravel' || this.lastSurface === 'sand')) {
-      this._dustT = (this._dustT || 0) - dt * sp * 0.25;
-      if (this._dustT <= 0) {
-        this._dustT = 1;
-        const w = this.toWorld((Math.random() - 0.5) * 2, -2.5, {});
-        dirt.puff(w.x, this.pos.y + 0.2, w.z, 1, 1.6, [0.62, 0.55, 0.45], 0.22, 0.3);
-      }
+    if (sp < 0.35) return;
+    this._dustT = (this._dustT || 0) - dt * sp;
+    if (this._dustT > 0) return;
+    this._dustT = this.game.settings.quality === 'low' ? 1.25 : 0.68;
+    const terrain = this.game.world.terrain;
+    let rear = this.contacts[0].z;
+    for (let i = 1; i < this.contacts.length; i++) {
+      const z = this.contacts[i].z;
+      if ((z - rear) * this.speed < 0) rear = z;
+    }
+    for (let i = 0; i < this.contacts.length; i++) {
+      const c = this.contacts[i];
+      if (c.z !== rear) continue;
+      const w = this.toWorld(c.x, c.z);
+      const mat = terrain.matAt(w.x, w.z);
+      if (mat !== MAT.DIRT && mat !== MAT.GRAVEL && mat !== MAT.SAND) continue;
+      dirt.puff(w.x, terrain.heightAt(w.x, w.z) + 0.08, w.z, 1, 0.62 + Math.min(sp, 10) * 0.08,
+        dustColor(mat), 0.17 + Math.min(sp, 10) * 0.012, 0.28);
     }
   }
 
   exhaustWorld() {
     const o = this.exhaust;
-    const v = this._exv || (this._exv = new THREE.Vector3());
+    const v = this._exv;
     v.copy(o.pos);
-    (o.parent || this.root).updateMatrixWorld(false);
+    (o.parent || this.root).updateWorldMatrix(true, false);
     return v.applyMatrix4((o.parent || this.root).matrixWorld);
   }
 

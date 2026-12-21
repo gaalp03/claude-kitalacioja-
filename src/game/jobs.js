@@ -127,7 +127,7 @@ export class Jobs {
       this.pay(amount, chk.perfect ? t('Perfect fit!') : t('Element set'), el.pos);
       this.game.audio?.play(chk.perfect ? 'perfect' : 'placed', { volume: 0.8 });
       this.game.audio?.play('panelDown', { pos: el.pos, volume: 0.9 });
-      this.game.rig.shake = 0.3;
+      this.game.dirt.impact(el.pos);
     } else {
       el.state = 'free';
       p.addCollider(el);

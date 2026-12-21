@@ -2,6 +2,7 @@
 // allocation per quality change and a two-step FPS watchdog. Run through tools/test-unit.mjs.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { Vehicle } from '../src/vehicles/vehicle.js';
 import { Game } from '../src/game/game.js';
 import { disposeTree } from '../src/world/dispose.js';
 import { Post } from '../src/core/post.js';
@@ -99,45 +100,85 @@ import { Terrain, MAT } from '../src/world/terrain.js';
   assert.ok(attr.version > v2, 'a quality change rebuilds the tiles');
 }
 
-// dirt: buffers are written once per frame and not at all when nothing is in the air
+// Slow tracks emit at the trailing pair of contacts, even in reverse.
 {
-  const d = Object.create(DirtSystem.prototype);
-  let writes = 0;
-  const attr = () => ({ needsUpdate: false });
-  d.packets = [];
-  d.dustList = [];
-  d.chunks = {
-    count: 0, instanceMatrix: attr(), instanceColor: attr(),
-    setMatrixAt() { writes++; }, setColorAt() {},
-  };
-  d._m = new THREE.Matrix4(); d._q = new THREE.Quaternion(); d._s = new THREE.Vector3();
-  d._p = new THREE.Vector3(); d._e = new THREE.Euler(); d._c = new THREE.Color();
-  const N = 400;
-  d.dPos = new Float32Array(N * 3); d.dSize = new Float32Array(N); d.dAlpha = new Float32Array(N); d.dCol = new Float32Array(N * 3);
-  const da = { position: attr(), size: attr(), alpha: attr(), dcolor: attr() };
-  d.dust = { geometry: { attributes: da } };
+  const emissions = [];
+  let surface = MAT.DIRT;
+  const terrain = { matAt: () => surface, heightAt: () => 1 };
+  const v = new Vehicle({
+    scene: new THREE.Scene(), settings: { quality: 'high' }, world: { terrain },
+    dirt: { puff(...args) { emissions.push(args); } },
+  }, {});
+  for (surface of [MAT.DIRT, MAT.GRAVEL, MAT.SAND, MAT.BASE, MAT.GRASS]) {
+    for (const speed of [1, -1]) {
+      emissions.length = 0;
+      v.speed = speed;
+      v.effects(1);
+      const loose = surface !== MAT.BASE && surface !== MAT.GRASS;
+      assert.deepEqual(emissions.map(e => [e[0], e[2]]), loose ? [[1, -2 * speed], [-1, -2 * speed]] : []);
+    }
+  }
+  v.speed = 0;
+  v.engineOn = true;
+  v.exhaust = { pos: new THREE.Vector3(1, 3, 0), parent: v.body };
+  v.body.position.x = 2;
+  v.effects(1);
+  const idleDelay = v._smokeT;
+  v.engineLoad = 1;
+  v.effects(1);
+  assert.deepEqual(emissions[0].slice(0, 3), [3, 3, 0]);
+  assert.ok(v._smokeT < idleDelay && emissions[1][4] > emissions[0][4]);
+}
+
+// Exercise real buffers and teardown over repeated valley lifetimes.
+for (const quality of ['high', 'medium', 'low']) {
+  const scene = new THREE.Scene();
+  let volume = 0;
+  const terrain = { heightAt: () => 0, deposit(x, z, v) { volume += v; } };
+  const ctx = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+  const previous = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+  let d;
+  try {
+    d = new DirtSystem({ scene, settings: { quality }, world: { terrain }, rig: { shake: 0 } });
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+  const alpha = d.dust.geometry.attributes.alpha;
+  const matrix = d.chunks.instanceMatrix;
   d.sync();
-  assert.equal(d.chunks.instanceMatrix.needsUpdate, false, 'idle: no chunk upload');
-  assert.equal(da.alpha.needsUpdate, false, 'idle: no dust upload');
-  d.packets.push({ x: 0, y: 2, z: 0, vol: 0.05, mat: MAT.DIRT, age: 0.1, col: 0, off: new Array(40).fill(0.5) });
-  d.dustList.push({ x: 0, y: 1, z: 0, size: 1, a: 0.4, life: 0.2, max: 2, col: [0.5, 0.4, 0.3] });
-  d.sync();
-  assert.ok(writes > 0 && d.chunks.count > 0);
-  assert.ok(d.dAlpha[0] > 0 && da.alpha.needsUpdate);
-  // everything settles: one last write clears the slots, then the uploads stop
-  d.packets.length = 0;
-  d.dustList.length = 0;
-  da.alpha.needsUpdate = false;
-  d.chunks.instanceMatrix.needsUpdate = false;
-  d.sync();
-  assert.equal(d.chunks.count, 0);
-  assert.equal(d.dAlpha[0], 0);
-  assert.ok(da.alpha.needsUpdate && d.chunks.instanceMatrix.needsUpdate);
-  da.alpha.needsUpdate = false;
-  d.chunks.instanceMatrix.needsUpdate = false;
-  d.sync();
-  assert.equal(da.alpha.needsUpdate, false);
-  assert.equal(d.chunks.instanceMatrix.needsUpdate, false);
+  assert.equal(matrix.version + alpha.version, 0);
+  const packets = new Set(d.packets), dust = new Set(d.dustList);
+  for (let round = 1; round <= 3; round++) {
+    for (let i = 0; i < 600; i++) {
+      d.emit(0, 2, 0, 0, 0, 0, 0.125, MAT.DIRT);
+      d.impact({ x: 0, y: 1, z: 0 });
+    }
+    d.update(0.02);
+    d.sync();
+    assert.equal(d.packetCount, 350);
+    assert.equal(d.chunks.count, 350 * ({ high: 7, medium: 5, low: 3 })[quality]);
+    assert.equal(d.dust.geometry.drawRange.count, ({ high: 500, medium: 320, low: 160 })[quality]);
+    assert.ok(d.dAlpha[0] > 0);
+    assert.equal(volume + d.inFlight(), round * 75);
+    for (let i = 0; i < 200; i++) d.update(0.02);
+    d.sync();
+    assert.equal(volume, round * 75);
+    assert.equal(d.chunks.count + d.dustCount + d.dAlpha[0], 0);
+    assert.deepEqual(new Set(d.packets), packets);
+    assert.deepEqual(new Set(d.dustList), dust);
+    const uploads = matrix.version + alpha.version;
+    d.sync();
+    assert.equal(matrix.version + alpha.version, uploads, 'idle uploads');
+  }
+  const resources = [d.chunks, d.chunks.material, d.chunks.geometry, d.dust.material,
+    d.dust.geometry, d.dust.material.uniforms.tex.value];
+  const disposed = [];
+  for (const r of resources) r.addEventListener('dispose', () => disposed.push(r));
+  disposeTree(scene);
+  assert.equal(disposed.length, resources.length);
+  assert.ok(resources.every(r => disposed.includes(r)));
 }
 
 // grass flatteners reuse the same objects every frame and stay nearest-first
