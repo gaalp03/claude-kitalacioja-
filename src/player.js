@@ -1,6 +1,7 @@
 // Játékos bemenet: VR kontrollerek / kézkövetés, ütközők (tenyér + alkar), sebesség, haptika, középre állítás
 import * as THREE from 'three';
 import { segmentMatrix } from './util.js';
+import { locomotionOn } from './config.js';
 
 /** Egyszerű összefűzés: csak pozíció + normál (nem indexelt geometriák). */
 function mergeSimple(geos) {
@@ -390,10 +391,10 @@ export class PlayerInput {
       if (edge(4) || edge(5)) this.emit('menu', h);
       if (edge(3)) this.emit('recenter', h);
       h.buttonsPrev = pressed;
-      if (settings.locomotion && gp.axes.length >= 4) {
+      if (locomotionOn(settings) && gp.axes.length >= 4) {
         const ax = gp.axes[2], ay = gp.axes[3];
         if (Math.hypot(ax, ay) > 0.2) {
-          const speed = 2.2 * dt;
+          const speed = (settings.courtMode === 'full' ? 3.2 : 2.2) * dt;
           this.rig.position.addScaledVector(this.right, ax * speed).addScaledVector(this.fwd, -ay * speed);
         }
       }

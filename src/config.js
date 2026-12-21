@@ -6,12 +6,19 @@ export const GRAVITY = 9.81;
 // Kicsit kisebbre vesszük, hogy VR-ban jobban irányítható legyen.
 export const DRAG_K = 0.028;
 
+// Pálya mód: kicsi (a szobádhoz igazított térfél) vagy teljes (szabványos 16×8 m strandpálya)
+export const COURT_MODES = {
+  small: { label: 'Kicsi (a szobádhoz)', short: 'KICSI' },
+  full:  { label: 'Teljes (16×8 m)', short: 'TELJES' },
+};
+export const FULL_COURT = { w: 8.0, d: 8.0 };
+
+// A kicsi pálya méretei
 export const COURT_PRESETS = {
   auto:   { label: 'Automatikus (játéktér)', w: 3.5, d: 3.0 },
   small:  { label: 'Kicsi szoba 2,5×2,5 m', w: 2.5, d: 2.5 },
   medium: { label: 'Közepes 3,5×3 m', w: 3.5, d: 3.0 },
   large:  { label: 'Nagy 4,5×4 m', w: 4.5, d: 4.0 },
-  full:   { label: 'Valódi pálya 9×9 m', w: 9.0, d: 9.0 },
 };
 
 export const NET_HEIGHTS = {
@@ -91,6 +98,7 @@ export const SET_COUNTS = [1, 3];
 
 const DEFAULTS = {
   difficulty: 'normal',
+  courtMode: 'small', // 'small' | 'full'
   court: 'auto',
   net: 'medium',
   points: 15,
@@ -111,6 +119,8 @@ export function loadSettings() {
     if (!raw) return { ...DEFAULTS };
     const s = { ...DEFAULTS, ...JSON.parse(raw) };
     if (!DIFFICULTIES[s.difficulty]) s.difficulty = DEFAULTS.difficulty;
+    if (s.court === 'full') { s.courtMode = 'full'; s.court = DEFAULTS.court; } // régi mentés
+    if (!COURT_MODES[s.courtMode]) s.courtMode = DEFAULTS.courtMode;
     if (!COURT_PRESETS[s.court]) s.court = DEFAULTS.court;
     if (!NET_HEIGHTS[s.net]) s.net = DEFAULTS.net;
     if (!POINT_TARGETS.includes(s.points)) s.points = DEFAULTS.points;
@@ -134,6 +144,11 @@ export function loadBest() {
 
 export function saveBest(b) {
   try { localStorage.setItem(BEST_KEY, JSON.stringify(b)); } catch { /* ignore */ }
+}
+
+/** Joystick mozgás: teljes pályán mindig bekapcsol (szobában nem lehet 8 métert gyalogolni). */
+export function locomotionOn(s) {
+  return !!s.locomotion || s.courtMode === 'full';
 }
 
 export function cycle(list, current, dir = 1) {

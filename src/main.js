@@ -85,6 +85,20 @@ game.onGraphics = (s) => {
 fx.setNight(world.timeMode === 'night');
 
 // ------------------------------------------------------------------ felület
+// pálya választó (kicsi / teljes) a kezdőoldalon
+const seg = document.getElementById('court-seg');
+function syncSeg() {
+  for (const b of seg.querySelectorAll('button')) b.classList.toggle('active', b.dataset.mode === game.settings.courtMode);
+}
+seg.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  game.setCourtMode(b.dataset.mode, false);
+  syncSeg();
+});
+game.onCourtMode = syncSeg;
+syncSeg();
+
 const overlay = document.getElementById('overlay');
 const vrBtn = document.getElementById('vr-btn');
 const deskBtn = document.getElementById('desk-btn');

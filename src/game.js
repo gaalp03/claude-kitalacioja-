@@ -1,8 +1,8 @@
 // Játéklogika: menük, meccs szabályok, edzés, dekázás, fizika futtatás, ütközés a kezekkel
 import * as THREE from 'three';
 import {
-  BALL_R, COURT_PRESETS, NET_HEIGHTS, DIFFICULTIES, POINT_TARGETS, SET_COUNTS, QUALITY, TIMES,
-  loadSettings, saveSettings, loadBest, saveBest, cycle, resolveQuality,
+  BALL_R, COURT_PRESETS, COURT_MODES, FULL_COURT, NET_HEIGHTS, DIFFICULTIES, POINT_TARGETS, SET_COUNTS, QUALITY, TIMES,
+  loadSettings, saveSettings, loadBest, saveBest, cycle, resolveQuality, locomotionOn,
 } from './config.js';
 import {
   stepBall, collideNet, predictLanding, solveShot, solveOverNet, flightTimeForApex, closestOnSegment, heightAtNet,
@@ -75,6 +75,7 @@ export class Game {
   // ---------------------------------------------------------------- pálya
   courtDims() {
     const s = this.settings;
+    if (s.courtMode === 'full') return { w: FULL_COURT.w, d: FULL_COURT.d, netH: NET_HEIGHTS[s.net].h, full: true };
     let { w, d } = COURT_PRESETS[s.court];
     if (s.court === 'auto') {
       if (this.playArea) { w = this.playArea.w; d = this.playArea.d; }
@@ -99,6 +100,24 @@ export class Game {
     this.machine.position.set(0, 0, -c.d + 0.15);
   }
 
+  /** Kicsi / teljes pálya váltás (menüből vagy a kezdőoldalról). */
+  setCourtMode(mode, announce = true) {
+    if (!COURT_MODES[mode]) return;
+    const changed = mode !== this.settings.courtMode;
+    this.settings.courtMode = mode;
+    saveSettings(this.settings);
+    if (changed && ['menu', 'over'].includes(this.phase)) {
+      this.applyCourt();
+      this.recenter(false);
+    }
+    if (this.onCourtMode) this.onCourtMode(mode);
+    if (this.menu.visible && this.menu.page && this.menu.page.id === 'main') this.showMain();
+    if (announce && changed) {
+      const full = mode === 'full';
+      this.toast.show(full ? 'TELJES PÁLYA' : 'KICSI PÁLYA', full ? '16×8 m · joystickkal is mozoghatsz' : 'A térfeled a szobádhoz igazodik', '#7fe3ff', 2);
+    }
+  }
+
   playerSpot() { return new THREE.Vector3(0, 0, this.court.d * 0.5); }
 
   playerPos() {
@@ -114,7 +133,9 @@ export class Game {
       this.rig.position.set(s.x, 0, s.z);
       this.rig.rotation.set(0, 0, 0);
       this.desktop.yaw = 0;
+      this.camera.rotation.set(this.desktop.pitch, 0, 0);
     }
+    this.input.updateHead(); // a frissen elhelyezett fejpozícióval számoljon a többi (pl. dekázás labda)
     if (announce) {
       this.toast.show('KÖZÉPRE ÁLLÍTVA', 'A pályád a játékteredhez igazodik', '#7fe3ff', 1.6);
       this.audio.play('click');
@@ -197,7 +218,9 @@ export class Game {
     this.ball.marker.visible = false;
     this.ai.goHome();
     this.ai.serveState = null;
-    const tip = this.xr
+    const tip = this.settings.courtMode === 'full'
+      ? 'Teljes pálya (16×8 m): sétálj, és a joystickkal\nis mozoghatsz. Kisebb szobához: Pálya → Kicsi.'
+      : this.xr
       ? 'Állj a szobád közepére, nézz a háló felé.\nA pálya a valódi mozgásodhoz igazodik.'
       : 'Asztali mód: egér + WASD. VR-ban az igazi!';
     this.openPage({
@@ -208,6 +231,7 @@ export class Game {
         { label: 'Meccs a gép ellen', primary: true, action: () => this.startMatch() },
         { label: 'Edzés – labdagép', action: () => this.startTraining() },
         { label: 'Dekázás (labdaemelgetés)', action: () => this.startKeepup() },
+        { label: 'Pálya', value: COURT_MODES[this.settings.courtMode].label, action: (d) => this.setCourtMode(cycle(Object.keys(COURT_MODES), this.settings.courtMode, d)) },
         { label: 'Beállítások', action: () => this.showSettings() },
         { label: 'Hogyan játssz?', action: () => this.showHelp() },
         ...(this.xr ? [{ label: 'Középre állás', action: () => this.recenter(true) }] : []),
@@ -242,12 +266,13 @@ export class Game {
       subtitle: 'Kattints a sor bal/jobb felére a lapozáshoz',
       items: [
         { label: 'Nehézség', value: DIFFICULTIES[s.difficulty].label, action: change((d) => { s.difficulty = cycle(Object.keys(DIFFICULTIES), s.difficulty, d); }) },
-        { label: 'Pálya', value: courtLabel(), action: change((d) => { s.court = cycle(Object.keys(COURT_PRESETS), s.court, d); }) },
+        { label: 'Pálya', value: COURT_MODES[s.courtMode].label, action: (d) => { this.setCourtMode(cycle(Object.keys(COURT_MODES), s.courtMode, d)); this.showSettings(); } },
+        ...(s.courtMode === 'small' ? [{ label: 'Pályaméret', value: courtLabel(), action: change((d) => { s.court = cycle(Object.keys(COURT_PRESETS), s.court, d); }) }] : []),
         { label: 'Háló', value: NET_HEIGHTS[s.net].label, action: change((d) => { s.net = cycle(Object.keys(NET_HEIGHTS), s.net, d); }) },
         { label: 'Szett pontig', value: String(s.points), action: change((d) => { s.points = cycle(POINT_TARGETS, s.points, d); }) },
         { label: 'Szettek', value: s.sets === 1 ? '1 szett' : '3-ból 2', action: change((d) => { s.sets = cycle(SET_COUNTS, s.sets, d); }) },
         { label: 'Becsapódás jelző', value: s.marker ? 'BE' : 'KI', action: change(() => { s.marker = !s.marker; }) },
-        { label: 'Joystick mozgás', value: s.locomotion ? 'BE' : 'KI', action: change(() => { s.locomotion = !s.locomotion; }) },
+        { label: 'Joystick mozgás', value: s.courtMode === 'full' ? 'BE (teljes pálya)' : s.locomotion ? 'BE' : 'KI', action: change(() => { if (s.courtMode !== 'full') s.locomotion = !s.locomotion; }) },
         { label: 'Hang', value: s.sound ? 'BE' : 'KI', action: change(() => { s.sound = !s.sound; }) },
         { label: 'Grafika', value: s.quality === 'auto' ? `Auto · ${QUALITY[resolveQuality('auto')].label.split(' ')[0]}` : QUALITY[s.quality].label, action: gfx((d) => { s.quality = cycle(Object.keys(QUALITY), s.quality, d); }) },
         { label: 'Napszak', value: TIMES[s.time].label, action: gfx((d) => { s.time = cycle(Object.keys(TIMES), s.time, d); }) },
