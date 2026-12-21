@@ -8,7 +8,7 @@ Teljes értékű **WebXR röplabda játék**, amiben **a valóságban kell mozog
 
 👉 https://raw.githack.com/gaalp03/claude-kitalacioja-/claude/trusting-mayer-y8z658/index.html
 
-Majd: **VR indítása**. (HTTPS kell a VR-hoz – ez a link HTTPS.)
+Az első alkalommal a githack egy „One more step” oldalt mutat – nyomd meg az **Open the page** gombot. Majd: **VR indítása**. (HTTPS kell a VR-hoz – ez a link HTTPS.)
 
 VR nélkül is kipróbálható gépen: **„Kipróbálom böngészőben”** (egér + billentyűzet).
 
