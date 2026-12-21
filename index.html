@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>VR Röplabda – Strand Kupa</title>
+  <meta name="description" content="Teljes értékű WebXR röplabda játék: mozogj a valóságban, üsd a labdát a saját kezeddel!" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏐</text></svg>" />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1426; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #fff; }
+    #app canvas { display: block; }
+    #overlay {
+      position: fixed; inset: 0; display: flex; overflow-y: auto;
+      background: radial-gradient(ellipse at top, rgba(255,150,80,0.35), rgba(10,20,40,0.85) 60%);
+      backdrop-filter: blur(2px); z-index: 10; padding: 20px; box-sizing: border-box;
+    }
+    #overlay.hidden, .hidden { display: none !important; }
+    .card {
+      margin: auto; max-width: 620px; width: 100%; background: rgba(8, 18, 38, 0.88); border: 2px solid rgba(255, 200, 80, 0.8);
+      border-radius: 22px; padding: 28px 30px; box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    h1 { margin: 0 0 4px; font-size: 40px; letter-spacing: 1px; color: #ffd25a; }
+    .sub { margin: 0 0 18px; color: #cfe3ff; font-size: 17px; }
+    button {
+      display: block; width: 100%; padding: 16px; margin: 10px 0; font-size: 20px; font-weight: 700; border: 0; border-radius: 14px;
+      cursor: pointer; transition: transform .08s, filter .15s;
+    }
+    button:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    #vr-btn { background: linear-gradient(90deg, #ffb02e, #ff6b3d); color: #1a1205; font-size: 24px; }
+    #desk-btn { background: #24406f; color: #fff; }
+    #vr-status { font-size: 14px; color: #ffb4a8; min-height: 18px; margin: 4px 0 10px; }
+    #vr-status.ok { color: #8dffb0; }
+    ul { margin: 8px 0 0; padding-left: 20px; color: #d6e4fb; font-size: 15px; line-height: 1.5; }
+    .warn { margin-top: 14px; padding: 10px 14px; background: rgba(255, 120, 60, 0.15); border-left: 4px solid #ff7a3d; border-radius: 8px; font-size: 14px; color: #ffd9c8; }
+    details { margin-top: 12px; color: #cfe3ff; font-size: 14px; }
+    summary { cursor: pointer; font-weight: 700; }
+    #corner {
+      position: fixed; top: 12px; right: 12px; z-index: 5; width: auto; padding: 10px 16px; font-size: 15px;
+      background: rgba(8, 18, 38, 0.8); color: #fff; border: 1px solid rgba(255,200,80,0.7);
+    }
+    #crosshair { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,0.8); z-index: 4; pointer-events: none; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="crosshair" class="hidden"></div>
+  <button id="corner" class="hidden">☰ Kezdőlap</button>
+  <div id="overlay">
+    <div class="card">
+      <h1>🏐 VR Röplabda</h1>
+      <p class="sub">Strand Kupa naplementében – itt a <b>saját testeddel</b> mozogsz a labda alá, és a <b>saját kezeddel</b> ütöd.</p>
+      <button id="vr-btn">VR indítása</button>
+      <div id="vr-status">VR ellenőrzése…</div>
+      <button id="desk-btn">Kipróbálom böngészőben (egér + billentyűzet)</button>
+      <ul>
+        <li><b>Meccs</b> a gép ellen (pontszámlálás, szettek, adogatás, 3 érintés szabály)</li>
+        <li><b>Edzés</b> labdagéppel – célozd a piros köröket</li>
+        <li><b>Dekázás</b> – tartsd a levegőben a labdát, rekordokkal</li>
+        <li>Pályaméret a szobádhoz igazítva (automatikus is), állítható háló és nehézség</li>
+        <li>Kontroller <b>és</b> kézkövetés támogatás, rezgés visszajelzés, térhatású hangok</li>
+      </ul>
+      <div class="warn">⚠️ Tisztítsd meg a játékteret! A játékban valóban lépned, guggolnod és nyújtózkodnod kell. Állítsd a pálya méretét a szobádhoz (Beállítások → Pálya).</div>
+      <details>
+        <summary>Irányítás</summary>
+        <ul>
+          <li><b>Alás:</b> két kezed (kontroller) összeérintve deréktájon, a labda alá állva</li>
+          <li><b>Feladás:</b> két kéz a fejed fölött, a labda elé</li>
+          <li><b>Leütés / ütés:</b> lendítsd a kezed – minél gyorsabban, annál erősebb</li>
+          <li><b>Adogatás:</b> grip = megfogod, elengeded = feldobod, majd ütöd. Vagy ravasz = automatikus feldobás</li>
+          <li><b>A / X:</b> szünet menü · <b>Hüvelykujj-kar lenyomás:</b> középre állás</li>
+          <li><b>Böngészőben:</b> WASD mozgás, egér nézés, Szóköz = alás, F = feladás, bal klikk = ütés, E = adogatás, Esc = szünet</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
