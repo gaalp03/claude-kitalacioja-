@@ -343,6 +343,12 @@ for (const fps of [30, 60]) {
   g.camera = { position: new Vector3(-32, 2, -15) };
   traffic.park(new Vector3(-32, 0, -4));
   assert.ok(!traffic.parked[0].root.visible);
+  // The sightline clears the roof at the centre but passes through the rear window.
+  g.camera.position.set(-32, 7.5, -14);
+  traffic.park(new Vector3(-32, 0, -6.5));
+  assert.ok(!traffic.parked[0].root.visible, 'steep chase view');
+  traffic.park(new Vector3(-32, 5, -6.5));
+  assert.ok(traffic.parked[0].root.visible, 'clear above the roof');
   for (const plot of g.jobs.plots) plot.state = 'locked';
   traffic.park(g.player.pos);
   assert.ok(traffic.parked.every(p => !p.root.visible));

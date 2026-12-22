@@ -218,6 +218,14 @@ try {
   }
 
   // the digging rhythm belongs to game time, not to the screen's refresh rate
+  {
+    const g = await makeGame('dig');
+    g.run(.2);
+    g.audio.play = name => assert.notEqual(name, 'airBrake', 'cars have no air brakes');
+    Object.assign(g.traffic.car, { speed: 0, engineOn: false });
+    g.run(.2);
+  }
+
   const counts = [30, 60, 144].map(async (fps) => {
     const g = await makeGame('dig');
     let seed = 7;

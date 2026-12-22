@@ -192,9 +192,14 @@ export class Traffic {
     spots: for (const p of this.parked) {
       p.root.visible = false;
       if (p.plot.state !== 'done') continue;
-      const t = Math.max(0,Math.min(1,((p.x-eye.x)*dx+(p.z-eye.z)*dz)/(dx*dx+dz*dz || 1)));
-      if ((eye.x+t*dx-p.x)**2+(eye.z+t*dz-p.z)**2 < 6.25 &&
-          eye.y+t*(focus.y-eye.y)<p.root.position.y+2.2) continue;
+      // Only project onto the portion of the sightline below roof height.
+      const roof = p.root.position.y + 2.2;
+      if (eye.y <= roof || focus.y <= roof) {
+        const lo = eye.y > roof ? (eye.y-roof)/(eye.y-focus.y) : 0;
+        const hi = focus.y > roof ? (roof-eye.y)/(focus.y-eye.y) : 1;
+        const t = Math.max(lo,Math.min(hi,((p.x-eye.x)*dx+(p.z-eye.z)*dz)/(dx*dx+dz*dz || 1)));
+        if ((eye.x+t*dx-p.x)**2+(eye.z+t*dz-p.z)**2 < 6.25) continue;
+      }
       for (const v of g.vehicles) {
         if (Math.abs(v.pos.x-p.x)>18 || Math.abs(v.pos.z-p.z)>18) continue;
         for (const box of v.outline()) if (boxesTouch(p,box)) continue spots;

@@ -333,7 +333,7 @@ export class AudioSystem {
     }
     // air brake when a truck comes to a stop
     const moving = Math.abs(v.speed) > 1.5;
-    if (voice.wasMoving && Math.abs(v.speed) < 0.05 && v.type !== 'excavator') this.play('airBrake', { pos, volume: 0.5 });
+    if (voice.wasMoving && Math.abs(v.speed) < 0.05 && type !== 'excavator' && type !== 'car') this.play('airBrake', { pos, volume: 0.5 });
     if (moving) voice.wasMoving = true;
     else if (Math.abs(v.speed) < 0.05) voice.wasMoving = false;
     // reverse beeper
