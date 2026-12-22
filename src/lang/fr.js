@@ -359,6 +359,7 @@ export default {
   "Outriggers stowed": "Stabilisateurs repliés",
   "Radius": "Portée",
   "Boom": "Flèche",
+  "Hook height": "Hauteur du crochet",
   "load moment": "moment de charge",
   "Overload — raise the boom or pull it in": "Surcharge : relève la flèche ou rentre-la",
   "Pouring…": "Coulage…",

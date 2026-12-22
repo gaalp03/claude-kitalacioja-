@@ -244,7 +244,10 @@ body.is-touch .waypoint .wp-label { font-size: 13px; }
 .dial.lmi .d-val { stroke: #3ccf6a; filter: drop-shadow(0 0 5px rgba(60,207,106,.6)); }
 .dial.lmi.warn .d-val { stroke: #ffb020; filter: drop-shadow(0 0 6px rgba(255,176,32,.7)); }
 .dial.lmi.over .d-val { stroke: #ff4d3d; filter: drop-shadow(0 0 8px rgba(255,77,61,.9)); animation: blink .5s infinite alternate; }
-.dial.lmi .d-num span { font-size: 10px; }
+/* number and caption sit centred inside the arc; long captions break into two lines */
+.dial.lmi .d-num { top: 28px; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.dial.lmi .d-num b { font-size: 28px; }
+.dial.lmi .d-num span { max-width: 62px; font-size: 11px; letter-spacing: .5px; text-wrap: balance; }
 @keyframes blink { to { opacity: .45; } }
 .mstats { flex: 1; min-width: 0; }
 .st { margin: 5px 0; } .st.thin .bar { height: 5px; }
@@ -253,8 +256,8 @@ body.is-touch .waypoint .wp-label { font-size: 13px; }
 .st.full .bar i { background: linear-gradient(90deg, #2fbf5f, #8dff9f); box-shadow: 0 0 10px rgba(80,230,120,.5); }
 .st.grey .bar i { background: linear-gradient(90deg, #8f969d, #dfe3e6); box-shadow: none; }
 .st-note { font-size: 14px; color: var(--mute); }
-.cgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
-.cgrid div { display: flex; flex-direction: column; } .cgrid span { font-size: 12px; color: var(--mute); text-transform: uppercase; letter-spacing: .6px; } .cgrid b { font-size: 17px; }
+.cgrid div { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; line-height: 19px; white-space: nowrap; }
+.cgrid span { font-size: 12px; color: var(--mute); text-transform: uppercase; letter-spacing: .4px; } .cgrid b { font-size: 16px; }
 .mnote { font-size: 15px; } .mnote:empty { display: none; } .mnote .warn { color: #ff6b5a; font-weight: 800; } .mnote .info { color: #9be7ff; }
 
 /* prompt, fleet, toasts */

@@ -359,6 +359,7 @@ export default {
   "Outriggers stowed": "Stabilizzatori richiusi",
   "Radius": "Raggio",
   "Boom": "Braccio",
+  "Hook height": "Altezza gancio",
   "load moment": "momento di carico",
   "Overload — raise the boom or pull it in": "Sovraccarico: alza il braccio o accorcialo",
   "Pouring…": "Getto in corso…",

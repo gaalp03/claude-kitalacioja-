@@ -359,6 +359,7 @@ export default {
   "Outriggers stowed": "Estabilizadores recogidos",
   "Radius": "Radio",
   "Boom": "Pluma",
+  "Hook height": "Altura del gancho",
   "load moment": "momento de carga",
   "Overload — raise the boom or pull it in": "Sobrecarga: sube la pluma o recógela",
   "Pouring…": "Vertiendo…",

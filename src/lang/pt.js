@@ -359,6 +359,7 @@ export default {
   "Outriggers stowed": "Patolas recolhidas",
   "Radius": "Raio",
   "Boom": "Lança",
+  "Hook height": "Altura do gancho",
   "load moment": "momento de carga",
   "Overload — raise the boom or pull it in": "Sobrecarga — levante a lança ou recolha-a",
   "Pouring…": "Despejando…",

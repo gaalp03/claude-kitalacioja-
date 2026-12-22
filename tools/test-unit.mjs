@@ -1306,6 +1306,22 @@ import { Crane } from '../src/vehicles/crane.js';
 import { Hud } from '../src/ui/hud.js';
 import { LANGS, setLang, t } from '../src/core/i18n.js';
 
+test('crane panel names the hook height, the touch button keeps its verb', () => {
+  try {
+    for (const [lang] of LANGS) {
+      setLang(lang);
+      const part = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent: '', innerHTML: '' });
+      const el = { ...part(), querySelector: part };
+      const crane = { type: 'crane', hud: () => ({ mode: 'work', util: 0.5, radius: 9, boom: 12, hookH: 4, load: 1, capacity: 5 }) };
+      Hud.prototype.updateMachine.call({ game: { active: crane }, machineEl: el, mKey: '', mVals: {} });
+      const label = el.innerHTML.match(/<span>([^<]*)<\/span><b id="cr-h">/)[1];
+      assert.equal(label, t('Hook height'));
+      assert.notEqual(label, t('Hook'));
+      if (lang !== 'en') assert.notEqual(label, 'Hook height');
+    }
+  } finally { setLang('en'); }
+});
+
 test('crane cues, missed releases and perfect payout share the slot tolerance', () => {
   try {
     for (const [lang] of LANGS) for (const device of ['keyboard', 'gamepad', 'touch']) {

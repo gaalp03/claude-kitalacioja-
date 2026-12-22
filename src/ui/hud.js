@@ -484,7 +484,7 @@ export class Hud {
       if (a.type === 'truck') stats = stat('a', tk('Load')) + stat('b', tk('Body'), 'thin');
       if (a.type === 'mixer') stats = stat('a', tk('Concrete'), 'grey');
       if (a.type === 'crane' && !crane) stats = `<div class="st-note">${t('Outriggers stowed')}</div>`;
-      if (crane) stats = `<div class="cgrid"><div><span>${t('Radius')}</span><b id="cr-r"></b></div><div><span>${t('Boom')}</span><b id="cr-b"></b></div><div><span>${t('Hook')}</span><b id="cr-h"></b></div><div><span>${t('Load')}</span><b id="cr-l"></b></div></div>`;
+      if (crane) stats = `<div class="cgrid"><div><span>${t('Radius')}</span><b id="cr-r"></b></div><div><span>${t('Boom')}</span><b id="cr-b"></b></div><div><span>${t('Hook height')}</span><b id="cr-h"></b></div><div><span>${t('Load')}</span><b id="cr-l"></b></div></div>`;
       el.innerHTML = `
         <div class="mh"><span class="mh-ic">${ICONS[a.type] || ''}</span><span class="mh-n">${t(NAMES[a.type] || a.name)}</span>${modeLbl}</div>
         <div class="mb">

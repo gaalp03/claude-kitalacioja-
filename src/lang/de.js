@@ -359,6 +359,7 @@ export default {
   "Outriggers stowed": "Stützen eingefahren",
   "Radius": "Radius",
   "Boom": "Ausleger",
+  "Hook height": "Hakenhöhe",
   "load moment": "Lastmoment",
   "Overload — raise the boom or pull it in": "Überlast – Ausleger anheben oder einfahren",
   "Pouring…": "Gieße…",
