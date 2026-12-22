@@ -100,6 +100,8 @@ export default {
   "Concrete is landing outside the formwork - aim the chute with Q / E.": "El hormigón cae fuera del encofrado: apunta la canaleta con Q / E.",
   "Perfect fit!": "¡Encaje perfecto!",
   "Perfect x{n}": "Perfecto x{n}",
+  "Perfect x{n} · next +{v}": "Perfecto x{n} · siguiente +{v}",
+  "Perfect fit: +{v}": "Encaje perfecto: +{v}",
   "Element set": "Elemento colocado",
   "Not quite - turn the load with Q / E to match the blue outline.": "Casi: gira la carga con Q / E para que coincida con el contorno azul.",
   "Not quite - line it up with the blue outline.": "Casi: alinéala con el contorno azul.",

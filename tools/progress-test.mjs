@@ -246,7 +246,7 @@ for (const [cycle, m] of [[0, 1], [2, 1.5]]) {
   J.cycle = cycle;
   digPlot(J, J.plot);
   pourPlot(J, J.plot);
-  const sounds = [], toasts = [], floats = [], sparks = [];
+  const sounds = [], toasts = [], floats = [], sparks = [], offers = new Set();
   const watch = (game) => {
     game.audio = { play: (name, o) => { if (name === 'perfect' || name === 'placed') sounds.push([name, o.rate, o.vary]); } };
     game.hud = { toast: (text, sub) => toasts.push([text, sub]), floatMoney: (amount, _, label) => floats.push([amount, label]), coinBurst() {}, banner() {} };
@@ -263,10 +263,20 @@ for (const [cycle, m] of [[0, 1], [2, 1.5]]) {
     el.plot = p;
     el.pos.set(el.slot.x + { perfect: 0, plain: 0.3, miss: 2 }[mode], el.slot.y, el.slot.z);
     el.yaw = el.slot.yaw;
-    const before = [J.money, J.earned];
+    const before = [J.money, J.earned], run = J.perfectRun;
+    const carried = () => { J.game.crane = { load: el }; const o = J.objectives(); J.game.crane = null; return o; };
+    const plain = J.objectives(), offer = carried();
+    assert.equal(offer.rating, plain.rating, 'the star target stays');
     J.onRelease(el);
-    assert.equal(J.money - before[0], J.earned - before[1]);
-    return J.money - before[0];
+    const paid = J.money - before[0];
+    assert.equal(paid, J.earned - before[1]);
+    if (mode === 'perfect') {
+      const v = '+$' + paid.toLocaleString('en-US');
+      assert.equal(offer.streak, run >= 2 ? `Perfect x${run} · next ${v}` : `Perfect fit: ${v}`, 'the hook announces what the fit pays');
+      offers.add(run);
+    }
+    if (mode === 'miss') assert.equal(carried().streak, offer.streak, 'picked up again: the same offer');
+    return paid;
   };
 
   assert.equal(J.stats.bestPerfectRun, 0);
@@ -321,6 +331,7 @@ for (const [cycle, m] of [[0, 1], [2, 1.5]]) {
     }
   }
   assert.notEqual(J.plot.id, plot.id, 'the streak went on into the next plot');
+  for (const run of [0, 1, 6]) assert.ok(offers.has(run));
   assert.deepEqual(paid, [500, 550, 600, 650, 700, 750, 750].map((v) => v * m));
   assert.deepEqual(floats.filter((f) => paid.includes(f[0]) && f[1] !== undefined && f[1] !== '').map((f) => f[1]), [2, 3, 4, 5, 6, 7].map((n) => 'Perfect x' + n));
   assert.deepEqual(sparks, [1, 2, 3, 4, 5, 6, 7]);
@@ -469,7 +480,7 @@ for (const [cycle, m] of [[0, 1], [2, 1.5]]) {
     elements.length = 0;
     for (let i = 0; i < placed; i++) elements.push({ state: 'placed', perfect: i < perfect });
     assert.deepEqual(placementScore(plot), { total: 7, perfect, stars, next });
-    const { rating } = Jobs.prototype.objectives.call({ plot, contractPay: () => 15000, streakText: () => '' });
+    const { rating } = Jobs.prototype.objectives.call({ game: {}, plot, contractPay: () => 15000, streakText: () => '' });
     assert.ok(rating.startsWith('★'.repeat(stars) + '☆'.repeat(3 - stars)));
     assert.ok(rating.endsWith(next ? perfect + '/' + next + ' → ' + (stars + 1) + '★ +' + (stars === 1 ? '$1,500' : '$2,250') : String(perfect)));
   }

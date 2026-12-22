@@ -33,6 +33,8 @@ export const PRICES = {
 const STREAK_STEPS = PRICES.streakMax / PRICES.streakStep;
 const streakStep = (run) => Math.min(run - 1, STREAK_STEPS);
 export const streakBonus = (run) => PRICES.streakStep * streakStep(run);
+// The whole payment for it, before the valley multiplier.
+const perfectPay = (run) => PRICES.element + PRICES.perfect + streakBonus(run);
 export const streakRate = (run) => 2 ** (streakStep(run) / 12);
 
 // Paid once in a career, on the spot: the first bucket in the truck and the first full load. The
@@ -189,7 +191,7 @@ export class Jobs {
         this.stats.bestPerfectRun = Math.max(this.stats.bestPerfectRun || 0, run);
         this.stats.perfect++;
         const streak = this.streakText();
-        this.pay(PRICES.element + PRICES.perfect + streakBonus(run), streak || t('Perfect fit!'), el.pos, streak);
+        this.pay(perfectPay(run), streak || t('Perfect fit!'), el.pos, streak);
         // no random pitch here, it would drown the steps
         this.game.audio?.play('perfect', { volume: 0.8, rate: streakRate(run), vary: false });
         this.game.dirt.goldSparks(el, run);
@@ -212,6 +214,12 @@ export class Jobs {
   // "Perfect x3", once there is a streak to speak of.
   streakText() {
     return this.perfectRun >= 2 ? t('Perfect x{n}', { n: this.perfectRun }) : '';
+  }
+
+  // The same while an element hangs on the hook, with what setting it perfectly pays.
+  offerText() {
+    const v = formatMoney(Math.round(perfectPay(this.perfectRun + 1) * this.payMultiplier()));
+    return this.perfectRun >= 2 ? t('Perfect x{n} · next +{v}', { n: this.perfectRun, v }) : t('Perfect fit: +{v}', { v });
   }
 
   payMultiplier(cycle = this.cycle) {
@@ -408,7 +416,7 @@ export class Jobs {
             const contract = this.contractPay(p);
             rating += '/' + next + ' → ' + (stars + 1) + '★ +' + formatMoney(starBonus(contract, stars + 1) - starBonus(contract, stars));
           }
-          streak = this.streakText();
+          streak = this.game.crane?.load ? this.offerText() : this.streakText();
           sub = t('Lift them into place with the crane');
           const act = p.activeElements();
           const done = act.filter((e) => e.state === 'placed').length;
