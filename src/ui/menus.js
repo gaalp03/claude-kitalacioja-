@@ -93,6 +93,12 @@ export class Menus {
     this.dismissButton = wrap.querySelector('.modal-close');
     this.dismissButton.onclick = () => this.dismiss();
     this.open = null;
+    if (game.input) game.input.onLabelsChanged = () => {
+      if (this.open !== 'help') return;
+      for (const cap of this.box.querySelectorAll('kbd[data-code]')) {
+        cap.textContent = game.input.keyLabel(cap.dataset.code);
+      }
+    };
     this.nav = new PadNav(this);
     listen(wrap, 'pointerdown', (e) => e.stopPropagation());
     listen(wrap, 'click', (e) => {
@@ -297,7 +303,7 @@ export class Menus {
   openHelp() {
     if (this.payoutPending) return;
     const g = this.game;
-    const k = (c) => `<kbd>${g.input.keyLabel(c)}</kbd>`;
+    const k = (c) => `<kbd data-code="${c}">${g.input.keyLabel(c)}</kbd>`;
     // arrows first, then the letters that do the same on keyboards where the arrows are small or missing
     const or = '<i class="kor">/</i>';
     const upDown = k('ArrowUp') + k('ArrowDown') + or + k('KeyI') + k('KeyK') + or + k('KeyZ') + k('KeyX');
@@ -314,7 +320,7 @@ export class Menus {
         <h3>${t('Crane')}</h3>${row('X', tk('Outriggers'))}${row('LS ↔', tk('Slew'))}${row('LS ↕', tk('Boom up / down'))}${row('RS ↔', tk('Telescope'))}${row('RS ↕', tk('Hoist'))}${row('LB / RB', tk('Turn load'))}${row('A', tk('Hook / release'))}${row('B', tk('Hook camera'))}
       </div>` : `
       <div class="help-grid">
-        <h3>${t('On foot')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), tk('Walk'))}${row(k('KeyF'), tk('Get in / out'))}${row('1 – 4', tk('Call a machine'))}${row(t('Drag / wheel'), tk('Camera'))}${row(k('KeyR'), tk('Free a stuck machine'))}${row(k('KeyC'), tk('Chase / cab / hook camera'))}
+        <h3>${t('On foot')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), tk('Walk'))}${row(k('KeyF'), tk('Get in / out'))}${row(k('Digit1') + ' – ' + k('Digit4'), tk('Call a machine'))}${row(t('Drag / wheel'), tk('Camera'))}${row(k('KeyR'), tk('Free a stuck machine'))}${row(k('KeyC'), tk('Chase / cab / hook camera'))}
         <h3>${t('Excavator')}</h3>${row(k('Tab'), tk('Drive / Dig mode'))}${row(k('KeyW') + k('KeyS'), tk('Arm up / down'))}${row(k('KeyA') + k('KeyD'), tk('Swing'))}${row(upDown, tk('Reach out / in'))}${row(k('ArrowLeft') + or + k('KeyJ'), tk('Scoop'))}${row(k('ArrowRight') + or + k('KeyL'), tk('Dump'))}${row(k('KeyT'), tk('Auto / Manual digging'))}${row(k('KeyQ') + k('KeyE'), tk('Camera'))}
         <h3>${t('Trucks')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), tk('Drive'))}${row(k('Space'), tk('Brake'))}${row(upDown, tk('Tip body'))}${row(k('ArrowUp') + or + k('KeyI') + or + k('KeyZ'), tk('Pour (mixer)'))}${row(k('KeyQ') + k('KeyE'), tk('Swing chute'))}${row(k('KeyH'), tk('Horn'))}
         <h3>${t('Crane')}</h3>${row(k('Tab'), tk('Outriggers'))}${row(k('KeyA') + k('KeyD'), tk('Slew'))}${row(k('KeyW') + k('KeyS'), tk('Boom up / down'))}${row(k('ArrowLeft') + k('ArrowRight') + or + k('KeyJ') + k('KeyL'), tk('Telescope'))}${row(upDown, tk('Hoist'))}${row(k('KeyQ') + k('KeyE'), tk('Turn load'))}${row(k('Space'), tk('Hook / release'))}${row(k('KeyC'), tk('Hook camera'))}

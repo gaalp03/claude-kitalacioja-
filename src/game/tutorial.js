@@ -6,7 +6,7 @@ import { listen, later, cancel } from '../core/session.js';
 // precondition breaks (bucket emptied, mixer out of concrete...) the card says how to recover.
 // Steps that end in a payout say so up front (pays), so the next reward is always in sight.
 import * as THREE from 'three';
-import { ICON, wasd, either, keys, pad, mouse, GlyphSync } from '../ui/glyphs.js';
+import { keyLabels, ICON, wasd, either, keys, pad, mouse, GlyphSync } from '../ui/glyphs.js';
 import { ZONES, PLANT_BAY } from '../world/layout.js';
 import { wrapAngle, formatMoney } from '../core/util.js';
 import { PRICES, needsConcrete } from './jobs.js';
@@ -125,13 +125,17 @@ export class Tutorial {
       mixer: [tk('Get back into the mixer — tap its button at the bottom.'), tk('Get back into the mixer.'), tk('Get back into the mixer (<b>{key}</b>).')],
       crane: [tk('Get back into the crane — tap its button at the bottom.'), tk('Get back into the crane.'), tk('Get back into the crane (<b>{key}</b>).')],
     };
-    const back = (name, key) => (dev) => t(BACK[name][dev === 'touch' ? 0 : dev === 'pad' ? 1 : 2], { key }) + (dev === 'pad' ? ' ' + shortcut : '');
+    const back = (name, key) => (dev) => t(BACK[name][dev === 'touch' ? 0 : dev === 'pad' ? 1 : 2], { key: I.keyLabel('Digit' + key) }) + (dev === 'pad' ? ' ' + shortcut : '');
     const base = (amount) => () => Math.round(amount * g.jobs.payMultiplier());
-    const modeKey = (dev, kb, padBtn, touchBtn) => (dev === 'kb' ? `<b>${kb}</b>` : dev === 'pad' ? `<b>${padBtn}</b>` : `<b>${t(touchBtn)}</b>`);
+    const modeKey = (dev, kb, padBtn, touchBtn) => (dev === 'kb' ? `<b>${I.keyLabel(kb)}</b>` : dev === 'pad' ? `<b>${padBtn}</b>` : `<b>${t(touchBtn)}</b>`);
     // the keyboard's arrows in a text, each with its letter for keyboards where the arrows are hard to reach:
     // the digging lessons need all four, the other machines only up and down
-    const ijkl = { up: '↑ / I', down: '↓ / K', left: '← / J', right: '→ / L' };
-    const zx = () => ({ up: '↑ / ' + I.keyLabel('KeyZ'), down: '↓ / ' + I.keyLabel('KeyX') });
+    const ijkl = () => ({
+      ...keyLabels(I, 'WSAD'),
+      up: '↑ / ' + I.keyLabel('KeyI'), down: '↓ / ' + I.keyLabel('KeyK'),
+      left: '← / ' + I.keyLabel('KeyJ'), right: '→ / ' + I.keyLabel('KeyL'),
+    });
+    const zx = () => ({ ...keyLabels(I, 'WASDQE'), up: '↑ / ' + I.keyLabel('KeyZ'), down: '↓ / ' + I.keyLabel('KeyX') });
     const requiresDig = {
       pre: () => g.active === ex() && ex().mode === 'dig',
       alt: dev => g.active !== ex() ? back('excavator', '1')(dev)
@@ -161,18 +165,18 @@ export class Tutorial {
       {
         id: 'walk', ph: 0, title: t('Walk to the excavator'),
         kb: () => wasd(I), pad: () => pad('LS'), touch: () => tStick('up', t('left stick')),
-        text: { kb: t('<b>W A S D</b> to walk, hold <b>Shift</b> to run. Follow the yellow arrow.'), pad: t('Walk with the <b>left stick</b>. Follow the yellow arrow.'), touch: t('Walk with the <b>left stick</b>. Follow the yellow arrow.') },
+        text: { get kb() { return t('<b>{KeyW} {KeyA} {KeyS} {KeyD}</b> to walk, hold <b>Shift</b> to run. Follow the yellow arrow.', keyLabels(I, 'WASD')); }, pad: t('Walk with the <b>left stick</b>. Follow the yellow arrow.'), touch: t('Walk with the <b>left stick</b>. Follow the yellow arrow.') },
         target: () => vehTarget(ex()),
         done: () => !!g.active || d2(g.player.pos, ex().pos) < 6.5,
       },
       {
         id: 'getin', ph: 0, title: t('Climb in'), wants: 'interact',
         kb: () => keys(I, 'KeyF'), pad: () => pad('Y'), touch: () => tBtn('enter', t('Get in')),
-        text: { kb: t('Press <b>F</b> next to the machine to climb into the cab.'), pad: t('Press <b>Y</b> next to the machine to climb in.'), touch: t('Tap <b>GET IN</b>.') },
+        text: { get kb() { return t('Press <b>{KeyF}</b> next to the machine to climb into the cab.', keyLabels(I, 'F')); }, pad: t('Press <b>Y</b> next to the machine to climb in.'), touch: t('Tap <b>GET IN</b>.') },
         target: () => vehTarget(ex()),
         pre: () => (!g.active && d2(g.player.pos, ex().pos) < 9) || g.active === ex(),
         alt: (dev) => (g.active && g.active !== ex()
-          ? (dev === 'touch' ? t('You are in another machine — tap the <b>Excavator</b> button.') : dev === 'pad' ? t('Excavator') + ' · ' + shortcut : t('You are in another machine — press <b>1</b> for the excavator.'))
+          ? (dev === 'touch' ? t('You are in another machine — tap the <b>Excavator</b> button.') : dev === 'pad' ? t('Excavator') + ' · ' + shortcut : t('You are in another machine — press <b>{Digit1}</b> for the excavator.', keyLabels(I, '1')))
           : t('Walk back to the excavator first.')),
         done: () => g.active === ex() || this.done.has('digmode'),
       },
@@ -204,7 +208,7 @@ export class Tutorial {
       {
         id: 'lower', ph: 1, skipIf: assist, title: t('Lower the bucket'),
         kb: () => keys(I, 'KeyS') + plus + either(I, ['ArrowUp'], ['KeyI']), pad: () => pad('LS') + plus + pad('RS'), touch: () => tStick('down', t('left')) + plus + tStick('up', t('right')),
-        text: { get kb() { return t('Hold <b>S</b> to lower the arm and <b>{up}</b> to reach out, until the bucket bites into the <b>orange</b> area.', ijkl); }, pad: t('Left stick <b>down</b> lowers the arm, right stick <b>up</b> reaches out. Dig into the <b>orange</b> area.'), touch: t('Left stick <b>down</b> lowers the arm, right stick <b>up</b> reaches out. Dig into the <b>orange</b> area.') },
+        text: { get kb() { return t('Hold <b>{KeyS}</b> to lower the arm and <b>{up}</b> to reach out, until the bucket bites into the <b>orange</b> area.', ijkl()); }, pad: t('Left stick <b>down</b> lowers the arm, right stick <b>up</b> reaches out. Dig into the <b>orange</b> area.'), touch: t('Left stick <b>down</b> lowers the arm, right stick <b>up</b> reaches out. Dig into the <b>orange</b> area.') },
         target: pitTarget,
         ...requiresDig,
         done: () => (g.active === ex() && ex().mode === 'dig' && ex()._before && ex()._before.want > 0.02) || ex().fill > 0.05 || tr().load() > 0.3,
@@ -212,7 +216,7 @@ export class Tutorial {
       {
         id: 'scoop', ph: 1, skipIf: assist, title: t('Scoop it up'),
         kb: () => either(I, ['ArrowDown'], ['KeyK']) + plus + either(I, ['ArrowLeft'], ['KeyJ']), pad: () => pad('RS'), touch: () => tStick('left', t('right stick')),
-        text: { get kb() { return t('Pull the bucket toward you with <b>{down}</b> and curl it with <b>{left}</b> to fill it.', ijkl); }, pad: t('Right stick <b>down</b> pulls in, <b>left</b> curls the bucket to fill it.'), touch: t('Right stick <b>down</b> pulls in, <b>left</b> curls the bucket to fill it.') },
+        text: { get kb() { return t('Pull the bucket toward you with <b>{down}</b> and curl it with <b>{left}</b> to fill it.', ijkl()); }, pad: t('Right stick <b>down</b> pulls in, <b>left</b> curls the bucket to fill it.'), touch: t('Right stick <b>down</b> pulls in, <b>left</b> curls the bucket to fill it.') },
         target: pitTarget,
         progress: () => ex().fill / ex().capacity,
         pre: () => g.active === ex(), alt: back('excavator', '1'),
@@ -221,7 +225,7 @@ export class Tutorial {
       {
         id: 'swing', ph: 1, skipIf: assist, title: t('Swing over the truck'),
         kb: () => keys(I, 'KeyW') + plus + either(I, ['ArrowUp'], ['KeyI']) + plus + keys(I, 'KeyA', 'KeyD'), pad: () => pad('LS') + plus + pad('RS'), touch: () => tStick('up', t('left')) + plus + tStick('up', t('right')),
-        text: { get kb() { return t('Lift with <b>W</b>, reach out with <b>{up}</b> and swing with <b>A</b> / <b>D</b> until the bucket is over the truck body.', ijkl); }, pad: t('Left stick <b>up</b> lifts, right stick <b>up</b> reaches out, left stick <b>sideways</b> swings. Get the bucket over the truck body.'), touch: t('Left stick <b>up</b> lifts, right stick <b>up</b> reaches out, left stick <b>sideways</b> swings. Get the bucket over the truck body.') },
+        text: { get kb() { return t('Lift with <b>{KeyW}</b>, reach out with <b>{up}</b> and swing with <b>{KeyA}</b> / <b>{KeyD}</b> until the bucket is over the truck body.', ijkl()); }, pad: t('Left stick <b>up</b> lifts, right stick <b>up</b> reaches out, left stick <b>sideways</b> swings. Get the bucket over the truck body.'), touch: t('Left stick <b>up</b> lifts, right stick <b>up</b> reaches out, left stick <b>sideways</b> swings. Get the bucket over the truck body.') },
         target: bedWorld,
         pre: () => g.active === ex() && (ex().fill > 0.12 || tr().load() > 0.3),
         alt: (dev) => (g.active !== ex() ? back('excavator', '1')(dev) : t('The bucket is empty — scoop another load in the <b>orange</b> area.')),
@@ -230,7 +234,7 @@ export class Tutorial {
       {
         id: 'dump', ph: 1, skipIf: assist, title: t('Dump it in the truck'), pays: () => g.jobs.starterPay('bucket'),
         kb: () => either(I, ['ArrowRight'], ['KeyL']), pad: () => pad('RS'), touch: () => tStick('right', t('right stick')),
-        text: { get kb() { return t('Open the bucket with <b>{right}</b> to drop the dirt into the body.', ijkl); }, pad: t('Right stick <b>right</b> opens the bucket.'), touch: t('Right stick <b>right</b> opens the bucket.') },
+        text: { get kb() { return t('Open the bucket with <b>{right}</b> to drop the dirt into the body.', ijkl()); }, pad: t('Right stick <b>right</b> opens the bucket.'), touch: t('Right stick <b>right</b> opens the bucket.') },
         target: bedWorld,
         start: () => ({ load: tr().load() }),
         pre: () => g.active === ex() && (ex().fill > 0.05 || tr().load() > 0.3),
@@ -253,14 +257,14 @@ export class Tutorial {
       {
         id: 'totruck', ph: 2, title: t('Take the truck'),
         kb: () => keys(I, 'Digit2'), pad: () => pad('Y'), touch: () => tBtn('truck', t('Truck')),
-        text: { kb: t('Press <b>2</b> to jump straight into the dump truck.'), pad: t('Dump Truck') + ' · ' + shortcut, touch: t('Tap the <b>Dump Truck</b> button at the bottom.') },
+        text: { get kb() { return t('Press <b>{Digit2}</b> to jump straight into the dump truck.', keyLabels(I, '2')); }, pad: t('Dump Truck') + ' · ' + shortcut, touch: t('Tap the <b>Dump Truck</b> button at the bottom.') },
         target: () => vehTarget(tr(), 4.6),
         done: () => g.active === tr() || st() !== 'dig',
       },
       {
         id: 'haul', ph: 2, title: t('Drive to the Spoil Yard'),
         kb: () => wasd(I), pad: () => pad('RT') + pad('LT'), touch: () => tStick('down', t('left stick')),
-        text: { kb: t('<b>W</b> gas, <b>S</b> brake / reverse, <b>A D</b> steer. Back up until the rear is inside the Spoil Yard.'), pad: t('<b>RT</b> / <b>LT</b> (reverse). Back up until the rear is inside the Spoil Yard.'), touch: t('Left stick <b>↓</b> (reverse). Back up until the rear is inside the Spoil Yard.') },
+        text: { get kb() { return t('<b>{KeyW}</b> gas, <b>{KeyS}</b> brake / reverse, <b>{KeyA} {KeyD}</b> steer. Back up until the rear is inside the Spoil Yard.', keyLabels(I, 'WSAD')); }, pad: t('<b>RT</b> / <b>LT</b> (reverse). Back up until the rear is inside the Spoil Yard.'), touch: t('Left stick <b>↓</b> (reverse). Back up until the rear is inside the Spoil Yard.') },
         target: () => ({ x: spoil.x - 8, z: spoil.z + 16, r: 4 }),
         start: () => ({ d0: Math.max(30, Math.hypot(tr().pos.x - spoil.x, tr().pos.z - spoil.z)) }),
         progress: (m) => 1 - Math.hypot(tr().pos.x - spoil.x, tr().pos.z - spoil.z) / m.d0,
@@ -279,7 +283,7 @@ export class Tutorial {
       {
         id: 'finishdig', ph: 2, title: t('Finish the pit'), pays: base(PRICES.pitDone),
         kb: () => keys(I, 'Digit1') + keys(I, 'Digit2'), pad: () => pad('Y'), touch: () => tBtn('dig', t('Machines')),
-        text: { kb: t('Dig out the whole orange area and haul the spoil. <b>1</b> and <b>2</b> swap machines in a blink.'), pad: t('Dig out the whole orange area and haul the spoil away.') + ' ' + shortcut, touch: t('Dig out the whole orange area and haul the spoil. The buttons at the bottom swap machines.') },
+        text: { get kb() { return t('Dig out the whole orange area and haul the spoil. <b>{Digit1}</b> and <b>{Digit2}</b> swap machines in a blink.', keyLabels(I, '12')); }, pad: t('Dig out the whole orange area and haul the spoil away.') + ' ' + shortcut, touch: t('Dig out the whole orange area and haul the spoil. The buttons at the bottom swap machines.') },
         phase: () => pitPrompt(),
         progress: () => {
           const p = plot();
@@ -294,13 +298,13 @@ export class Tutorial {
         when: () => st() === 'pour' && nextGoal(g).ready,
         skipIf: () => st() === 'pour' && (g.active === mx() || plot().poured > 0.3 || (this.cur?.id === 'upgrade' && this.stepTime > 30)),
         kb: () => keys(I, 'KeyO'), pad: () => pad('Start'), touch: () => tBtn('wrench', t('Upgrades')),
-        text: { kb: t('You earned faster engines. Press <b>O</b> or click the green button by your cash to buy them.'), pad: t('You earned faster engines. Press <b>Start</b> and open <b>Upgrades</b> to buy them.'), touch: t('You earned faster engines. Tap the green button by your cash and buy them.') },
+        text: { get kb() { return t('You earned faster engines. Press <b>{KeyO}</b> or click the green button by your cash to buy them.', keyLabels(I, 'O')); }, pad: t('You earned faster engines. Press <b>Start</b> and open <b>Upgrades</b> to buy them.'), touch: t('You earned faster engines. Tap the green button by your cash and buy them.') },
         done: () => Object.values(g.upgrades || {}).some((n) => n > 0),
       },
       {
         id: 'mixer', ph: 3, title: t('Concrete time!'),
         kb: () => keys(I, 'Digit3'), pad: () => pad('Y'), touch: () => tBtn('pour', t('Mixer')),
-        text: { kb: t('The formwork is set. Press <b>3</b> to take the concrete mixer.'), pad: t('Mixer') + ' · ' + shortcut, touch: t('The formwork is set. Tap the <b>Mixer</b> button.') },
+        text: { get kb() { return t('The formwork is set. Press <b>{Digit3}</b> to take the concrete mixer.', keyLabels(I, '3')); }, pad: t('Mixer') + ' · ' + shortcut, touch: t('The formwork is set. Tap the <b>Mixer</b> button.') },
         target: () => vehTarget(mx(), 4.6),
         pre: () => st() === 'pour' || after('pour'), alt: t('Finish the pit first.'),
         done: () => g.active === mx() || after('pour'),
@@ -317,7 +321,7 @@ export class Tutorial {
       {
         id: 'pour', ph: 3, title: t('Pour the slab'), pays: base(PRICES.slabDone),
         kb: () => either(I, ['ArrowUp'], ['KeyZ']) + plus + keys(I, 'KeyQ', 'KeyE'), pad: () => pad('RS') + plus + pad('LB') + pad('RB'), touch: () => tStick('up', t('pour')) + plus + tStick('right', t('chute')),
-        text: { get kb() { return t('Back up to the formwork. Hold <b>{up}</b> to pour, aim the chute with <b>Q</b> / <b>E</b> — the blue ring shows where it lands.', zx()); }, pad: t('Back up to the formwork. Right stick <b>up</b> pours, <b>LB</b> / <b>RB</b> aim the chute.'), touch: t('Back up to the formwork. Right stick <b>up</b> pours, <b>sideways</b> aims the chute.') },
+        text: { get kb() { return t('Back up to the formwork. Hold <b>{up}</b> to pour, aim the chute with <b>{KeyQ}</b> / <b>{KeyE}</b> — the blue ring shows where it lands.', zx()); }, pad: t('Back up to the formwork. Right stick <b>up</b> pours, <b>LB</b> / <b>RB</b> aim the chute.'), touch: t('Back up to the formwork. Right stick <b>up</b> pours, <b>sideways</b> aims the chute.') },
         target: pitTarget,
         progress: () => { const p = plot(); return p ? p.poured / p.pourTarget : 1; },
         done: () => after('pour'),
@@ -325,13 +329,13 @@ export class Tutorial {
       {
         id: 'wait', ph: 3, title: t('Nice pour!'), info: true,
         kb: () => `<span class="tg-ic">${ICON.star}</span>`, pad: () => `<span class="tg-ic">${ICON.star}</span>`, touch: () => `<span class="tg-ic">${ICON.star}</span>`,
-        text: { kb: t('The slab cures and a truck brings the wall panels. Get the <b>crane</b> ready meanwhile (<b>4</b>).'), pad: t('The slab cures and a truck brings the wall panels. Get the <b>crane</b> ready meanwhile.'), touch: t('The slab cures and a truck brings the wall panels. Get the <b>crane</b> ready meanwhile.') },
+        text: { get kb() { return t('The slab cures and a truck brings the wall panels. Get the <b>crane</b> ready meanwhile (<b>{Digit4}</b>).', keyLabels(I, '4')); }, pad: t('The slab cures and a truck brings the wall panels. Get the <b>crane</b> ready meanwhile.'), touch: t('The slab cures and a truck brings the wall panels. Get the <b>crane</b> ready meanwhile.') },
         done: () => elementPhase() || g.active === cr(),
       },
       {
         id: 'crane', ph: 4, title: t('Take the crane'),
         kb: () => keys(I, 'Digit4'), pad: () => pad('Y'), touch: () => tBtn('hook', t('Crane')),
-        text: { kb: t('Press <b>4</b> to take the mobile crane.'), pad: t('Crane') + ' · ' + shortcut, touch: t('Tap the <b>Crane</b> button.') },
+        text: { get kb() { return t('Press <b>{Digit4}</b> to take the mobile crane.', keyLabels(I, '4')); }, pad: t('Crane') + ' · ' + shortcut, touch: t('Tap the <b>Crane</b> button.') },
         target: () => vehTarget(cr(), 5),
         done: () => g.active === cr() || this.done.has('setup'),
       },
@@ -354,7 +358,7 @@ export class Tutorial {
       {
         id: 'hook', ph: 4, title: t('Hook a wall panel'), wants: 'action',
         kb: () => wasd(I) + plus + either(I, ['ArrowDown'], ['KeyX']) + plus + keys(I, 'Space'), pad: () => pad('LS') + plus + pad('RS') + plus + pad('A'), touch: () => tStick('any', t('hook')) + plus + tStick('down', t('hoist')) + plus + tBtn('hook', t('Hook')),
-        text: { get kb() { return t('Move the hook over a panel with <b>W A S D</b>, lower it with <b>{down}</b> onto the lugs, then press <b>Space</b>.', zx()); }, pad: t('Left stick moves the hook, right stick <b>down</b> lowers it. Press <b>A</b> over the lugs.'), touch: t('Left stick moves the hook, right stick <b>down</b> lowers it. Tap <b>HOOK</b> over the lugs.') },
+        text: { get kb() { return t('Move the hook over a panel with <b>{KeyW} {KeyA} {KeyS} {KeyD}</b>, lower it with <b>{down}</b> onto the lugs, then press <b>Space</b>.', zx()); }, pad: t('Left stick moves the hook, right stick <b>down</b> lowers it. Press <b>A</b> over the lugs.'), touch: t('Left stick moves the hook, right stick <b>down</b> lowers it. Tap <b>HOOK</b> over the lugs.') },
         target: () => { const w = g.jobs.waypoint(); return w ? { x: w.x, z: w.z, y: (w.y ?? 0) + 2.2, ring: false, dist: w.dist } : null; },
         pre: () => elementPhase() && g.active === cr() && cr().mode === 'work',
         alt: (dev) => (!elementPhase() ? t('Hang on — the delivery truck is bringing the panels.') : g.active !== cr() ? back('crane', '4')(dev) : t('Put the outriggers down with {key}.', { key: modeKey(dev, 'Tab', 'X', tk('SET UP')) })),
@@ -363,7 +367,7 @@ export class Tutorial {
       {
         id: 'place', ph: 4, title: t('Set it in place'), wants: 'action', pays: base(PRICES.element),
         kb: () => either(I, ['ArrowUp'], ['KeyZ']) + plus + wasd(I) + plus + keys(I, 'KeyQ', 'KeyE') + plus + keys(I, 'Space'), pad: () => pad('RS') + plus + pad('LS') + plus + pad('LB') + pad('RB') + plus + pad('A'), touch: () => tStick('up', t('lift')) + plus + tStick('any', t('move')) + plus + tBtn('hook', t('Release')),
-        text: { get kb() { return t('Lift with <b>{up}</b>, carry it to the <b>blue outline</b>, turn it with <b>Q E</b>, lower until it turns <b>green</b> and press <b>Space</b>.', zx()); }, pad: t('Lift, carry it to the <b>blue outline</b>, turn it with <b>LB RB</b>, lower until it turns <b>green</b>, press <b>A</b>.'), touch: t('Lift, carry it to the <b>blue outline</b>, turn it with <b>⟲ ⟳</b>, lower until it turns <b>green</b>, tap <b>RELEASE</b>.') },
+        text: { get kb() { return t('Lift with <b>{up}</b>, carry it to the <b>blue outline</b>, turn it with <b>{KeyQ} {KeyE}</b>, lower until it turns <b>green</b> and press <b>Space</b>.', zx()); }, pad: t('Lift, carry it to the <b>blue outline</b>, turn it with <b>LB RB</b>, lower until it turns <b>green</b>, press <b>A</b>.'), touch: t('Lift, carry it to the <b>blue outline</b>, turn it with <b>⟲ ⟳</b>, lower until it turns <b>green</b>, tap <b>RELEASE</b>.') },
         target: () => { const w = g.jobs.waypoint(); return w && cr().load ? { x: w.x, z: w.z, y: (w.y ?? 0) + 1.2, ring: false, dist: w.dist } : null; },
         start: () => ({ n: g.jobs.stats.lifted }),
         pre: () => !!cr().load || g.jobs.stats.lifted > (this.mem.n ?? 1e9), alt: t('Hook another panel first.'),
@@ -482,6 +486,7 @@ export class Tutorial {
     this.prompt = prompt;
     const dev = this.device();
     this.dev = dev;
+    this.labelVersion = this.game.input.labelVersion;
     const ok = !prompt.pre || prompt.pre();
     this.preOk = ok;
     this.q('.tut-ph').textContent = t(PHASES[step.ph]);
@@ -664,7 +669,7 @@ export class Tutorial {
     } else {
       const ok = !prompt.pre || prompt.pre();
       const altNow = !ok && typeof prompt.alt === 'function' ? prompt.alt(this.device()) : '';
-      if (prompt !== this.prompt || ok !== this.preOk || this.device() !== this.dev || altNow !== this.altShown) this.render(next, prompt);
+      if (prompt !== this.prompt || ok !== this.preOk || this.device() !== this.dev || this.labelVersion !== g.input.labelVersion || altNow !== this.altShown) this.render(next, prompt);
     }
     const pr = prompt.progress ? Math.max(0, Math.min(1, prompt.progress(this.mem))) : 0;
     this.q('.tut-pr i').style.width = Math.round(pr * 100) + '%';

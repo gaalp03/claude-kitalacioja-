@@ -111,6 +111,72 @@ for (const [streak, paint, payout] of [[2, 'copper', 3000], [7, 'gold', 10500]])
   });
 }
 
+import { ControlsPanel } from '../src/ui/controls.js';
+
+test('keyboard labels agree across lessons, controls and Help in every language', () => {
+  const azerty = { W: 'Z', A: 'Q', Q: 'A', Z: 'W' };
+  const prompts = { walk: 'WASD', getin: 'F', lower: 'SI', scoop: 'KJ', swing: 'WIAD',
+    dump: 'L', haul: 'WSAD', tip: 'ZX', upgrade: 'O', pour: 'ZQE', hook: 'WASDX', place: 'ZQE' };
+  try {
+    for (const [lang] of LANGS) for (const layout of [{}, azerty, { Z: 'Y', Y: 'Z' }, null]) {
+      setLang(lang);
+      const input = Object.assign(Object.create(Input.prototype), {
+        labelVersion: 0, learnedLabels: new Map(), layoutMap: layout &&
+          new Map(Object.entries(layout).map(([k, v]) => ['Key' + k, v.toLowerCase()])),
+      });
+      const game = { input, settings: { hints: true }, scene: { add() {} } };
+      const tutorial = new Tutorial(game);
+      const panel = new ControlsPanel(game, { classList: { toggle() {}, add() {}, remove() {} } });
+      let draws = 0, help;
+      panel.sync = { scan() { draws++; }, refresh() {} };
+      panel.update();
+      const labels = layout || { ...azerty, I: 'U', J: 'H', K: 'N', L: 'M', F: 'V', O: 'P' };
+      const label = k => labels[k] || k;
+      if (!layout) {
+        for (const flag of ['ctrlKey', 'metaKey', 'shiftKey', 'altKey', 'repeat', 'isComposing'])
+          input.learnLabel({ code: 'KeyW', key: 'z', [flag]: true });
+        for (const key of ['1', 'Dead', '!', ' ']) input.learnLabel({ code: 'KeyW', key });
+        assert.equal(input.labelVersion, 0);
+        for (const [k, key] of Object.entries(labels)) {
+          input.learnLabel({ code: 'Key' + k, key: key.toLowerCase() });
+          input.learnLabel({ code: 'Key' + k, key });
+        }
+        assert.equal(input.labelVersion, Object.keys(labels).length);
+      } else input.learnLabel({ code: 'KeyW', key: 'u' });
+      panel.update();
+      panel.update();
+      assert.equal(draws, layout ? 1 : 2);
+      Menus.prototype.openHelp.call({ game, show(_, html) { help = html; }, bind() {} });
+      let controls = panel.el.innerHTML;
+      game.active = { type: 'excavator', mode: 'dig' };
+      panel.update();
+      controls += panel.el.innerHTML;
+      for (const type of ['excavator', 'crane', 'mixer', 'truck']) {
+        game.active = { type, mode: type === 'crane' ? 'work' : 'drive' };
+        panel.update();
+        controls += panel.el.innerHTML;
+        if (type === 'excavator' || type === 'crane') {
+          for (const pair of ['WS', 'AD', 'IK', 'JL'])
+            assert.ok(panel.el.innerHTML.includes([...pair].map(label).join(' ')), lang + pair);
+        }
+      }
+      for (const step of tutorial.steps) {
+        const text = step.text.kb;
+        assert.doesNotMatch(text, /[{]/);
+        for (const k of prompts[step.id] || '') {
+          const value = label(k), cap = new RegExp('data-codes="Key' + k + '[^"]*">' + value + '<');
+          assert.ok(text.includes(value), lang + ' ' + step.id + ' ' + text);
+          if (!(step.id === 'tip' && k === 'X')) assert.match(step.kb(), cap);
+          if (k !== 'O') {
+            assert.ok(help.includes('data-code="Key' + k + '">' + value + '<'));
+            assert.match(controls, cap);
+          }
+        }
+      }
+    }
+  } finally { setLang('en'); }
+});
+
 test('fractional rent survives repeated saves and pays whole dollars once', () => {
   const realNow = Date.now;
   let now = 1_700_000_000_000;
@@ -1760,7 +1826,7 @@ for (const controlScheme of ['assist', 'manual']) test(controlScheme + ' fill re
       let load = 2, paid = 0;
       const ex = { mode: 'dig', controlScheme };
       const game = { active: ex, mixer: {}, excavator: ex, scene: { add() {} }, touch: dev === 'touch',
-        input: { keyLabel: k => k, lastDevice: dev === 'pad' ? 'gamepad' : 'keyboard' },
+        input: { keyLabel: Input.prototype.keyLabel, learnedLabels: new Map(), lastDevice: dev === 'pad' ? 'gamepad' : 'keyboard' },
         truck: { pos: { x: 0, z: 0 }, canTip: () => false, load: () => load, toWorld: () => ({ x: 8, z: 0 }), y: 0 } };
       game.jobs = { starterPay: Jobs.prototype.starterPay, payStarters: Jobs.prototype.payStarters, game, starters: [],
         plot: { state: 'dig', def: { x: 2, z: 0 } }, payMultiplier: () => 1,

@@ -47,13 +47,18 @@ export class Input {
     this.enabled = true;
     this.resetHandlers = [];
     this.layoutMap = null;
+    this.learnedLabels = new Map();
+    this.labelVersion = 0;
     this.cancelFleet();
     this.gamepadPrev = {};
     this.padMuted = new Set();
     this.pad = { connected: false, buttons: [], axes: [0, 0, 0, 0] }; // raw state, for on-screen glyphs
     this._bind();
     if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
-      navigator.keyboard.getLayoutMap().then((m) => (this.layoutMap = m)).catch(() => {});
+      Promise.resolve().then(() => navigator.keyboard.getLayoutMap()).then((map) => {
+        this.layoutMap = map;
+        this.labelsChanged();
+      }).catch(() => {});
     }
   }
 
@@ -98,6 +103,7 @@ export class Input {
     };
     for (const type of ['pointerdown', 'pointermove', 'keydown']) listen(window, type, offPad, true);
     listen(window, 'keydown', (e) => {
+      this.learnLabel(e);
       if (!this.enabled && KEY_BUTTONS[e.code] !== 'pause') return;
       if (PREVENT.has(e.code)) e.preventDefault();
       if (e.repeat) return;
@@ -346,11 +352,26 @@ export class Input {
   }
 
   // Human readable label for a physical key code, respecting the keyboard layout when known.
+  labelsChanged() {
+    this.labelVersion++;
+    this.onLabelsChanged?.();
+  }
+
+  learnLabel(e) {
+    if (this.layoutMap || e.isTrusted === false || e.repeat || e.isComposing ||
+        e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.getModifierState?.('AltGraph') ||
+        !/^Key[A-Z]$/.test(e.code) || !/^\p{L}$/u.test(e.key)) return;
+    const label = e.key.toUpperCase();
+    if (label === this.keyLabel(e.code)) return;
+    this.learnedLabels.set(e.code, label);
+    this.labelsChanged();
+  }
+
   keyLabel(code) {
     const special = { Space: 'Space', Tab: 'Tab', ShiftLeft: 'Shift', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Enter: 'Enter' };
     if (special[code]) return special[code];
     if (this.layoutMap && this.layoutMap.get(code)) return this.layoutMap.get(code).toUpperCase();
-    if (code.startsWith('Key')) return code.slice(3);
+    if (code.startsWith('Key')) return (!this.layoutMap && this.learnedLabels?.get(code)) || code.slice(3);
     if (code.startsWith('Digit')) return code.slice(5);
     return code;
   }

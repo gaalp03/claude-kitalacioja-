@@ -1,6 +1,6 @@
 // The controls card (bottom left): what every key does right now, drawn as real keycaps that
 // light up while held. Switches to gamepad glyphs as soon as a pad is used.
-import { ICON, wasd, arrows, either, keys, pad, mouse, GlyphSync } from './glyphs.js';
+import { keyLabels, ICON, wasd, arrows, either, keys, pad, mouse, GlyphSync } from './glyphs.js';
 import { t, tk } from '../core/i18n.js';
 
 const NAMES = { excavator: tk('Excavator'), truck: tk('Dump Truck'), mixer: tk('Mixer'), crane: tk('Crane') };
@@ -21,7 +21,7 @@ export function controlRows(g) {
   if (a.type === 'excavator') {
     if (a.mode === 'drive') {
       out.mode = 'drive';
-      out.rows.push(R(wasd(I), pad('LS'), tk('Drive'), tk('W S tracks · A D turn')), R(arrows(I), pad('RS'), tk('Arm'), tk('↑ ↓ I K boom · ← → J L bucket')));
+      out.rows.push(R(wasd(I), pad('LS'), tk('Drive'), tk('{KeyW} {KeyS} tracks · {KeyA} {KeyD} turn')), R(arrows(I), pad('RS'), tk('Arm'), tk('↑ ↓ {KeyI} {KeyK} boom · ← → {KeyJ} {KeyL} bucket')));
       out.extra.push(R(keys(I, 'Tab'), pad('X'), tk('<b>Dig mode</b>')));
     } else if (a.controlScheme === 'assist') {
       out.mode = 'dig';
@@ -47,7 +47,7 @@ export function controlRows(g) {
       if (a.controlScheme === 'simple') {
         out.rows.push(R(wasd(I), pad('LS'), tk('Move the hook')), R(upDown(), pad('RS'), tk('Hoist'), tk('↑ up · ↓ down')), R(keys(I, 'KeyQ', 'KeyE'), pad('LB') + pad('RB'), tk('Turn the load')));
       } else {
-        out.rows.push(R(wasd(I), pad('LS'), tk('Boom · Slew'), tk('W S boom · A D slew')), R(arrows(I), pad('RS'), tk('Hoist · Telescope'), tk('↑ ↓ I K hoist · ← → J L telescope')), R(keys(I, 'KeyQ', 'KeyE'), pad('LB') + pad('RB'), tk('Turn the load')));
+        out.rows.push(R(wasd(I), pad('LS'), tk('Boom · Slew'), tk('{KeyW} {KeyS} boom · {KeyA} {KeyD} slew')), R(arrows(I), pad('RS'), tk('Hoist · Telescope'), tk('↑ ↓ {KeyI} {KeyK} hoist · ← → {KeyJ} {KeyL} telescope')), R(keys(I, 'KeyQ', 'KeyE'), pad('LB') + pad('RB'), tk('Turn the load')));
       }
       out.extra.push(R(keys(I, 'Space'), pad('A'), tk('<b>Hook</b>')), R(keys(I, 'Tab'), pad('X'), tk('Stow')));
     }
@@ -98,14 +98,14 @@ export class ControlsPanel {
     }
     const gp = g.input.lastDevice === 'gamepad';
     const a = g.active;
-    const key = [a ? a.type : 'foot', a ? a.mode : '', a ? a.controlScheme : '', g.touch ? 'touch' : gp ? 'gp' : 'kb', used ? 1 : 0, g.input.layoutMap ? 1 : 0].join('|');
+    const key = [a ? a.type : 'foot', a ? a.mode : '', a ? a.controlScheme : '', g.touch ? 'touch' : gp ? 'gp' : 'kb', used ? 1 : 0, g.input.labelVersion].join('|');
     if (key !== this.key) {
       this.key = key;
       const c = controlRows(g);
       const row = (r, small) => {
         const glyph = gp ? r.gp : r.kb;
         if (!glyph) return '';
-        return `<div class="${small ? 'cx' : 'cr'}"><div class="cg">${glyph}</div><div class="ct"><b>${t(r.t)}</b>${r.s && !small && !gp ? `<span>${t(r.s)}</span>` : ''}</div></div>`;
+        return `<div class="${small ? 'cx' : 'cr'}"><div class="cg">${glyph}</div><div class="ct"><b>${t(r.t)}</b>${r.s && !small && !gp ? `<span>${t(r.s, keyLabels(g.input, 'WSADIKJL'))}</span>` : ''}</div></div>`;
       };
       this.el.classList.toggle('legend', manual);
       const arrow = (names) => names.map((n) => ICON[n]).join('');

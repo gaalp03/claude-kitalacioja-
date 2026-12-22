@@ -1,3 +1,4 @@
+import { keyLabels } from '../src/ui/glyphs.js';
 // Keyboards without comfortable arrow keys: Z X (up / down) and I J K L work every tool, clash with nothing
 // and are shown beside the arrows. Real Input and real machines. Run from tools/test-unit.mjs.
 import assert from 'node:assert/strict';
@@ -116,7 +117,7 @@ try {
   const steps = {};
   for (const [lang] of LANGS) {
     setLang(lang);
-    const card = (v, mode, scheme = 'simple') => { g.active = v; if (mode) v.mode = mode; v.controlScheme = scheme; return controlRows(g).rows.map((r) => r.kb + t(r.s)).join(''); };
+    const card = (v, mode, scheme = 'simple') => { g.active = v; if (mode) v.mode = mode; v.controlScheme = scheme; return controlRows(g).rows.map((r) => r.kb + t(r.s, keyLabels(input, 'WSADIKJL'))).join(''); };
     has(card(crane, 'work'), ['ArrowUp', 'ArrowDown', 'KeyZ', 'KeyX'], lang + ' crane');
     has(card(truck), ['ArrowUp', 'ArrowDown', 'KeyZ', 'KeyX'], lang + ' truck');
     has(card(mixer), ['ArrowUp', 'KeyZ'], lang + ' mixer');
@@ -131,7 +132,7 @@ try {
 
     let help = '';
     Menus.prototype.openHelp.call({ game: g, show: (_, html) => { help = html; }, bind: nop });
-    const rows = [...help.matchAll(/<div class="krow"><span>(.*?)<\/span><span>(.*?)<\/span><\/div>/g)].map((m) => [m[1], [...m[2].matchAll(/<kbd>(.*?)<\/kbd>/g)].map((k) => k[1]).join('')]);
+    const rows = [...help.matchAll(/<div class="krow"><span>(.*?)<\/span><span>(.*?)<\/span><\/div>/g)].map((m) => [m[1], [...m[2].matchAll(/<kbd[^>]*>(.*?)<\/kbd>/g)].map((k) => k[1]).join('')]);
     for (const label of ['Reach out / in', 'Tip body', 'Hoist']) assert.ok(rows.some(([name, keys]) => name === t(label) && keys === '↑↓IKZX'), `${lang} help: ${label}`);
     for (const [label, keys] of [['Pour (mixer)', '↑IZ'], ['Scoop', '←J'], ['Dump', '→L'], ['Telescope', '←→JL']]) assert.ok(rows.some((r) => r[0] === t(label) && r[1] === keys), `${lang} help: ${label}`);
 

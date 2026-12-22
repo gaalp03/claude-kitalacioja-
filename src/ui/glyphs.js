@@ -138,3 +138,13 @@ export class GlyphSync {
     }
   }
 }
+
+// Resolve physical codes only when drawing a card, after any keyboard layout changes.
+export function keyLabels(input, letters) {
+  const labels = {};
+  for (const letter of letters) {
+    const code = (letter >= '0' && letter <= '9' ? 'Digit' : 'Key') + letter;
+    labels[code] = input.keyLabel(code);
+  }
+  return labels;
+}
