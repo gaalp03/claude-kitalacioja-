@@ -14,6 +14,7 @@ export class AudioSystem {
     this.settings = { master: 0.85, sfx: 1, music: 0.45 };
     this.sdkMuted = false;
     this.adMuted = false;
+    this.worldPaused = false;
     this.voices = new Map();
     this._f = new THREE.Vector3();
     this._u = new THREE.Vector3();
@@ -37,6 +38,10 @@ export class AudioSystem {
       comp.connect(this.master);
       this.sfx = c.createGain();
       this.sfx.connect(comp);
+      // everything that sounds out in the valley: machine loops, beepers and positional one-shots
+      this.worldBus = c.createGain();
+      this.worldBus.gain.value = this.worldPaused ? 0 : 1;
+      this.worldBus.connect(this.sfx);
       this.ui = c.createGain();
       this.ui.connect(this.master);
       this.amb = c.createGain();
@@ -75,6 +80,21 @@ export class AudioSystem {
         else this.playTrack();
       }
     }
+  }
+
+  // Machines fall silent while the game is paused. Their loops keep turning behind the closed bus,
+  // so they come back where they were; music, ambience and menu sounds do not pass through it.
+  setWorldPaused(paused) {
+    if (this.worldPaused === paused) return;
+    this.worldPaused = paused;
+    if (!this.worldBus) return;
+    const gain = this.worldBus.gain;
+    const t = this.ctx.currentTime;
+    // already muted (ad, hidden tab): close at once, or the fade would be heard when the sound returns
+    if (paused && this.muted) gain.setValueAtTime(0, t);
+    else gain.setTargetAtTime(paused ? 0 : 1, t, 0.04);
+    // a beeper only has a few minutes of beeps scheduled: updateMachine() starts a fresh one on resume
+    if (paused) for (const voice of this.voices.values()) this.updateBeeper(voice, false);
   }
 
   async loadAll(names) {
@@ -124,6 +144,9 @@ export class AudioSystem {
   play(key, opts = {}) {
     if (!this.ctx) return null;
     if (UI_SYNTH[key]) return this.synth(key, opts.volume ?? 1);
+    const isUi = key === 'cash' || key === 'cashBig' || key === 'placed' || key === 'perfect' || key === 'stageDone' || key === 'fanfare' || key === 'confetti';
+    const inWorld = !!opts.pos && !isUi;
+    if (inWorld && this.worldPaused) return null;
     const name = this.resolve(key);
     const buf = this.buffers[name];
     if (!buf) {
@@ -148,11 +171,10 @@ export class AudioSystem {
     g.gain.setValueAtTime(vol, t0 + Math.max(att, dur - rel));
     g.gain.linearRampToValueAtTime(0, t0 + dur);
     src.connect(g);
-    const isUi = key === 'cash' || key === 'cashBig' || key === 'placed' || key === 'perfect' || key === 'stageDone' || key === 'fanfare' || key === 'confetti';
-    if (opts.pos && !isUi) {
+    if (inWorld) {
       const p = this.panner(opts.pos);
       g.connect(p);
-      p.connect(this.sfx);
+      p.connect(this.worldBus);
     } else g.connect(isUi ? this.ui : this.sfx);
     src.start(t0, off);
     src.stop(t0 + dur + 0.01);
@@ -254,7 +276,7 @@ export class AudioSystem {
       return;
     }
     if (!l) {
-      l = this.makeLoop(name, this.sfx, pos);
+      l = this.makeLoop(name, this.worldBus, pos);
       if (!l) return;
       voice.loops[name] = l;
     }
@@ -266,8 +288,9 @@ export class AudioSystem {
     if (l.pan && pos) setPannerPos(l.pan, pos);
   }
 
-  updateMachine(v, isActive, cabView) {
-    if (!this.ctx) return;
+  // dt: gameplay seconds since the last call
+  updateMachine(v, isActive, dt) {
+    if (!this.ctx || this.worldPaused) return;
     const voice = this.machineVoice(v);
     const pos = v.pos;
     const near = isActive ? 1.25 : 1;
@@ -285,9 +308,10 @@ export class AudioSystem {
       const hd = v.hydraulicDemand || 0;
       this.setLoop(voice, 'hydraulic', on ? clamp(hd * 0.3, 0, 0.42) : 0, 0.85 + clamp(hd * 0.25, 0, 0.5), pos, isActive);
       this.setLoop(voice, 'dirt_pour', clamp((v.spillRate || 0) * 0.5, 0, 0.75), 0.9, pos, isActive);
-      voice.digT -= 1 / 60;
+      voice.digT -= dt;
       if ((v.digRate || 0) > 0.08 && voice.digT <= 0) {
-        voice.digT = 0.28 + Math.random() * 0.25;
+        // carry over the part of this frame past the due time, so the rhythm is the same at any frame rate
+        voice.digT = Math.max(voice.digT, -dt) + 0.28 + Math.random() * 0.25;
         this.play('dig', { pos: v.lastTeeth || pos, volume: clamp(v.digRate * 0.6, 0.25, 0.9) });
       }
     } else if (type === 'truck') {
@@ -332,7 +356,7 @@ export class AudioSystem {
       osc.connect(f);
       f.connect(g);
       g.connect(p);
-      p.connect(this.sfx);
+      p.connect(this.worldBus);
       osc.start();
       // gate: 0.45 s on, 0.4 s off
       const t0 = c.currentTime + 0.05;
@@ -344,8 +368,8 @@ export class AudioSystem {
     } else if (!on && voice.beep) {
       const b = voice.beep;
       b.g.gain.cancelScheduledValues(c.currentTime);
-      b.g.gain.setValueAtTime(0, c.currentTime);
-      try { b.osc.stop(c.currentTime + 0.05); } catch (_) { /* ignore */ }
+      b.g.gain.setTargetAtTime(0, c.currentTime, 0.015);
+      try { b.osc.stop(c.currentTime + 0.12); } catch (_) { /* ignore */ }
       voice.beep = null;
     }
     if (voice.beep && pos) setPannerPos(voice.beep.p, pos);

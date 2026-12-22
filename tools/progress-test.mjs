@@ -881,7 +881,7 @@ const roundTrip = (g) => {
   let cb = null, requests = 0;
   g.sdk = new Sdk();
   g.sdk._wantGameplay = (on) => { g.playing = on; };
-  g.audio = { adMuted: false, suspended: false, applyVolumes() {}, resume() {} };
+  g.audio = { adMuted: false, suspended: false, applyVolumes() {}, resume() {}, setWorldPaused() {} };
   g.menus = { open: null };
   g.updatePause();
   assert.equal(await g.showAd('midgame'), false, 'no platform SDK: no ad, no pause');

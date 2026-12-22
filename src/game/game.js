@@ -659,6 +659,7 @@ export class Game {
   updatePause() {
     this.paused = !!(this.contextLost || this.menuPaused || this.adPaused || this.inactive || this.menus?.open);
     this.input?.setPaused(this.paused);
+    this.audio?.setWorldPaused(this.paused);
     if (this.paused) this.sdk.gameplayStop();
     else this.sdk.gameplayStart();
   }
@@ -799,9 +800,9 @@ export class Game {
     if ((this._lodT = (this._lodT || 0) + 1) % 10 === 0) this.world.terrain.updateLod(this.camera.position, this.settings.quality === 'low' ? 40 : this.settings.quality === 'medium' ? 55 : 72);
     this.audio.update(this.camera);
     this.renderDt = dt;
-    if (this.audio.ready) {
-      for (const v of this.vehicles) this.audio.updateMachine(v, v === this.active, this.rig.mode !== 'orbit');
-      this.audio.updateMachine(this.delivery, false, false);
+    if (this.audio.ready && !this.paused) {
+      for (const v of this.vehicles) this.audio.updateMachine(v, v === this.active, dt);
+      this.audio.updateMachine(this.delivery, false, dt);
     }
     this.hud.update(dt);
     if (this.touch) this.touchUi.update();

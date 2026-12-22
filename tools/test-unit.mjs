@@ -846,6 +846,9 @@ test('upgrades: felt on the machines, the first one affordable when the first pi
 test('phone controls: thumb sticks, forgiving and lockable SCOOP, one-tap TIP, quick machine switches', async () => {
   await import('./touch-test.mjs');
 });
+test('machine sound: silent on every pause, back without a restart, digging rhythm independent of FPS', async () => {
+  await import('./audio-test.mjs');
+});
 test('first haul follows rear readiness and keeps unloading through the last trickle', () => {
   const previous = globalThis.document;
   const classList = { add() {}, remove() {}, toggle() {} };
