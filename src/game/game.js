@@ -81,9 +81,7 @@ export class Game {
     this.paint = 'yellow';
     this.ownedPaints = ['yellow'];
     this.fps = 60;
-    this.fpsAcc = 0;
-    this.fpsN = 0;
-    this.lowFpsTime = 0;
+    this.resetFps();
   }
 
   async boot() {
@@ -378,7 +376,7 @@ export class Game {
   }
 
   applyQuality(q) {
-    this.fpsAcc = this.fpsN = this.lowFpsTime = 0;
+    this.resetFps();
     for (const plot of this.jobs.plots) plot.clearRipples();
     this.sky.setQuality(q);
     this.post.setQuality(q);
@@ -669,7 +667,9 @@ export class Game {
   }
 
   updatePause() {
+    const before = this.paused;
     this.paused = !!(this.contextLost || this.menuPaused || this.adPaused || this.inactive || this.menus?.open);
+    if (before && !this.paused) this.resetFps(); // also after a restored WebGL context
     this.input?.setPaused(this.paused);
     this.audio?.setWorldPaused(this.paused);
     if (this.paused) this.sdk.gameplayStop();
@@ -852,10 +852,16 @@ export class Game {
     return out;
   }
 
+  // Start measuring afresh: after boot, a quality change, a resume or a restored WebGL context.
+  resetFps() {
+    this.fpsAcc = this.fpsN = this.lowFpsTime = this.crawlTime = 0;
+    this.fpsSettling = true;
+  }
+
   trackFps(dt) {
     if (dt <= 0) return;
     if (this.paused || dt > 1) {
-      this.fpsAcc = this.fpsN = this.lowFpsTime = 0;
+      this.resetFps();
       return;
     }
     this.fpsAcc += dt;
@@ -863,12 +869,18 @@ export class Game {
     if (this.fpsAcc >= 1) {
       this.fps = this.fpsN / this.fpsAcc;
       this.fpsAcc = this.fpsN = 0;
+      // Shaders may still compile in the first second, so it never counts as crawling.
+      const settling = this.fpsSettling;
+      this.fpsSettling = false;
       const next = presets[this.settings.quality].next;
       if (!next || this.debug) return;
-      // Require sustained pressure. A healthy second cancels two slow ones.
+      // Below 20 FPS the game is barely playable: two such seconds in a row are enough. (19.9 keeps
+      // a screen locked to 20 FPS, which measures a hair less, on the slower rule.)
+      this.crawlTime = !settling && this.fps < 19.9 ? this.crawlTime + 1 : 0;
+      // Otherwise require sustained pressure. A healthy second cancels two slow ones.
       if (this.fps < 40) this.lowFpsTime++;
       else this.lowFpsTime = Math.max(0, this.lowFpsTime - 2);
-      if (this.lowFpsTime >= 7) {
+      if (this.crawlTime >= 2 || this.lowFpsTime >= 7) {
         this.settings.quality = next;
         this.applyQuality(next);
         this.hud?.toast((this.settings.quality === 'low' ? t('Graphics set to low') : t('Graphics set to medium')), t('to keep things smooth · change it in Settings'));

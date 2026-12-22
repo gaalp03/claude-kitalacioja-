@@ -236,11 +236,11 @@ for (const quality of ['high', 'medium', 'low']) {
   const g = Object.create(Game.prototype);
   const toasts = [];
   g.settings = { quality: 'high' };
-  g.fpsAcc = 0; g.fpsN = 0; g.lowFpsTime = 0;
+  g.resetFps();
   g.paused = false;
   g.hud = { toast: (a) => toasts.push(a) };
   g.preferredQuality = 'high';
-  g.applyQuality = () => { g.fpsAcc = g.fpsN = g.lowFpsTime = 0; };
+  g.applyQuality = () => g.resetFps();
   g.save = { saveSettings: s => { g.saved = s; } };
   const run = (seconds, fps) => { for (let i = 0; i < seconds * fps; i++) g.trackFps(1 / fps); };
   run(20, 60);
@@ -265,6 +265,87 @@ for (const quality of ['high', 'medium', 'low']) {
   assert.equal(g.settings.quality, 'low', 'manual selection re-arms the watchdog');
   assert.equal(g.saved.quality, 'medium');
   assert.equal(toasts.length, 3, 'one notice per step, nothing past low');
+}
+
+// FPS watchdog below 20 FPS: two crawling seconds are enough, the first second never counts
+{
+  const make = (quality = 'high') => {
+    const g = Object.create(Game.prototype);
+    g.settings = { quality };
+    g.preferredQuality = quality;
+    g.paused = false;
+    g.hud = { toast() {} };
+    g.sdk = { gameplayStart() {}, gameplayStop() {} };
+    g.save = { saveSettings: s => { g.saved = JSON.parse(JSON.stringify(s)); } };
+    g.applyQuality = () => g.resetFps();
+    g.resetFps();
+    return g;
+  };
+  // seconds of frames at `fps` until the preset is `target` (or `limit` seconds passed)
+  const until = (g, fps, target, limit = 60) => {
+    let n = 0;
+    while (g.settings.quality !== target && n < limit * fps) { g.trackFps(1 / fps); n++; }
+    return n / fps;
+  };
+  const run = (g, seconds, fps) => { for (let i = 0; i < Math.round(seconds * fps); i++) g.trackFps(1 / fps); };
+  const near = (value, expected, slack, message) => assert.ok(Math.abs(value - expected) <= slack, `${message}: ${value} s`);
+
+  for (const fps of [5, 8, 10, 15, 19]) {
+    const g = make();
+    const time = until(g, fps, 'low');
+    assert.ok(time >= 6 - 1e-6 && time <= 7.3, `${fps} FPS reaches low after ${time} s`);
+    if (fps === 10) assert.ok(time <= 7, `10 FPS reaches low within 7 s, took ${time} s`);
+  }
+  // 20 to 40 FPS keeps 7 s per step, counted from the start as before
+  for (const fps of [20, 59.94 / 3, 30, 38]) {
+    const g = make();
+    near(until(g, fps, 'medium'), 7, 0.4, `${fps} FPS leaves high after 7 s`);
+    near(until(g, fps, 'low'), 7, 0.4, `${fps} FPS leaves medium after 7 s`);
+  }
+
+  // hitches: one slow second in play, and shader compiling right after the start
+  let g = make();
+  run(g, 5, 60);
+  run(g, 1, 10);
+  run(g, 20, 60);
+  assert.equal(g.settings.quality, 'high', 'a single slow second changes nothing');
+  for (let i = 0; i < 5; i++) { run(g, 1.2, 10); run(g, 3, 60); }
+  assert.equal(g.settings.quality, 'high', 'separate slow seconds do not add up');
+  for (const hitch of [[1], [0.5, 0.5], [0.3, 0.7], [0.1, 0.95], [1.4]]) {
+    g = make();
+    for (const dt of hitch) g.trackFps(dt);
+    run(g, 20, 60);
+    assert.equal(g.settings.quality, 'high', `a boot hitch of ${hitch} s changes nothing`);
+  }
+
+  // every resume (menu, ad, focus, restored context) gets a fresh first second, even when no
+  // frame ran while the game was paused
+  for (const blocker of ['menuPaused', 'adPaused', 'inactive', 'contextLost']) {
+    g = make();
+    run(g, 5, 60);
+    run(g, 1, 8);
+    g[blocker] = true;
+    g.updatePause();
+    g[blocker] = false;
+    g.updatePause();
+    run(g, 2, 8); // 8 FPS: the frames add up to whole seconds exactly
+    assert.equal(g.settings.quality, 'high', `the second after ${blocker} is ignored`);
+    g.updatePause();
+    run(g, 1, 8);
+    assert.equal(g.settings.quality, 'medium', `crawling on after ${blocker} still steps down`);
+  }
+
+  // a rescue lasts for the session only: the saved choice is what a reload starts from
+  g = make();
+  until(g, 10, 'low');
+  assert.equal(g.saved, undefined, 'a rescue writes no settings');
+  g.setSetting('follow', true);
+  assert.equal(g.settings.quality, 'low');
+  const reloaded = make(g.saved.quality);
+  assert.equal(reloaded.settings.quality, 'high', 'a reload starts from the saved preset');
+  g.setSetting('quality', 'high');
+  assert.ok(until(g, 10, 'low') <= 7, 'choosing a preset re-arms the rescue');
+  assert.equal(g.saved.quality, 'high');
 }
 
 // session timers can be cancelled (tutorial skip confirmation relies on it)
