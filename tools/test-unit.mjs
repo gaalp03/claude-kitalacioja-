@@ -1587,6 +1587,46 @@ test('raised truck discharge groups ground impacts and respects Low dust capacit
   }
 });
 
+test('curing reload resumes HUD and pays once without replaying stageDone', () => {
+  const events = [];
+  const game = { dirt: { receivers: new Set() }, audio: { play: name => events.push(name) } };
+  function boot(save) {
+    const plot = Object.assign(Object.create(Plot.prototype), {
+      game, def: { name: 'Test' }, elements: [], spoil: 0, poured: 1, pourTarget: 1,
+      startPour() { this.state = 'pour'; game.dirt.receivers.add(this); },
+      updatePour() {}, finishSlab() {},
+    });
+    const jobs = Object.assign(Object.create(Jobs.prototype), {
+      game, plots: [plot], stats: {}, current: 0,
+      pay(amount) { events.push(amount); },
+      requestDelivery(p, phase) { events.push(['delivery', phase]); p.state = 'delivery'; },
+    });
+    plot.startPour();
+    if (save) jobs.restore(save);
+    return jobs;
+  }
+  const original = boot();
+  original.update(0);
+  original.update(1.5);
+  const save = JSON.parse(JSON.stringify(original.serialize()));
+  assert.deepEqual(events, ['stageDone']);
+  for (const legacy of [false, true]) {
+    events.length = 0;
+    if (legacy) delete save.plots[0].cureTimer;
+    const jobs = boot(save);
+    assert.equal(jobs.objectives().items[0].progress, legacy ? 0 : .6);
+    assert.equal(game.dirt.receivers.has(jobs.plot), false);
+    assert.equal(jobs.plot.catchPacket({ mat: 'concrete' }), false);
+    for (let i = 0; i < (legacy ? 149 : 59); i++) jobs.update(1 / 60);
+    assert.deepEqual(events, []);
+    jobs.update(1 / 60);
+    jobs.update(1 / 60);
+    assert.deepEqual(events, [1800, ['delivery', 0]]);
+    for (let i = 0; i < 180; i++) jobs.update(1 / 60);
+    assert.equal(events.length, 2);
+  }
+});
+
 test('bucket and chute reload with airborne packets, flush once and earn one slab payout', () => {
   let json;
   function boot(data) {

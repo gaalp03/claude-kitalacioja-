@@ -488,6 +488,10 @@ export class Jobs {
         p.startDig();
       } else if (st === 'pour' || st === 'cure') {
         p.startPour();
+        if (st === 'cure') {
+          p.startCure();
+          if (Number.isFinite(ps.cureTimer)) p.cureTimer = clamp(ps.cureTimer, 0, 2.5);
+        }
         p.updatePour(0);
       } else if (st && st !== 'locked') {
         this.fastForward(p, ps, false);

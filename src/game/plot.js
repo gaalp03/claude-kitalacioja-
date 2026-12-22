@@ -623,6 +623,7 @@ export class Plot {
       sp: +this.spoil.toFixed(2),
       dv: +(this.dugVol || 0).toFixed(2),
       po: this.poured,
+      cureTimer: this.state === 'cure' ? this.cureTimer : undefined,
       el: this.elements.map((el) => (el.state === 'placed' ? 1 : 0)),
       pf: this.elements.map((el) => (el.perfect ? 1 : 0)),
       ...(this.extras && { x: this.extras }),
