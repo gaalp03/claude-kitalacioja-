@@ -81,10 +81,17 @@ export class Jobs {
     return Math.abs(x - s.x) < s.w / 2 + margin && Math.abs(z - s.z) < s.d / 2 + margin;
   }
 
+  spoilNeeded(p) {
+    // Remove subtraction noise so an exact final load meets the target.
+    return Math.max(0, Math.round((p.spoilTarget - SPOIL_SLACK - p.spoil) * 1e10) / 1e10);
+  }
+
   // Spoil the truck should carry on this trip: what the plot still needs, or a full body.
   loadTarget() {
     const p = this.plot;
-    return Math.max(1, Math.min(this.game.truck.capacity * 0.9, p ? p.spoilTarget - p.spoil : 5));
+    const full = this.game.truck.capacity * 0.9;
+    // Keep a positive loading goal for tutorial progress and bonuses after quota.
+    return Math.min(full, p ? this.spoilNeeded(p) || full : 5);
   }
 
   // What a starter bonus is worth now (0 once it was paid).
@@ -262,7 +269,7 @@ export class Jobs {
           p.measurePit();
           this.payStarters();
         }
-        if (p.dug >= p.digTarget && p.spoil >= p.spoilTarget - SPOIL_SLACK) {
+        if (p.dug >= p.digTarget && this.spoilNeeded(p) === 0) {
           this.stats.pits = (this.stats.pits || 0) + 1;
           this.pay(PRICES.pitDone, t('Foundation pit finished'));
           this.game.clearExcavation(p);
@@ -411,7 +418,13 @@ export class Jobs {
     if (!p) return null;
     const a = g.active;
     if (p.state === 'dig') {
-      if (a && a.type === 'truck' && a.heap.volume() > Math.max(1, Math.min(4, p.spoilTarget - p.spoil - 0.3))) return { x: ZONES.spoil.x, z: ZONES.spoil.z, label: tk('Spoil Yard') };
+      if (a?.type === 'truck') {
+        const needed = this.spoilNeeded(p);
+        const load = a.heap.volume();
+        if (needed > 0 && (load > 4 || load >= needed)) {
+          return { x: ZONES.spoil.x, z: ZONES.spoil.z, label: tk('Spoil Yard') };
+        }
+      }
       return { x: p.def.x, z: p.def.z, label: tk('Pit') };
     }
     if (p.state === 'pour') {

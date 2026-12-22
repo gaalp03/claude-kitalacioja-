@@ -154,6 +154,36 @@ function spoilJobs(save) {
   return jobs;
 }
 
+test('truck guidance follows the completion allowance on the last spoil trip', () => {
+  const jobs = spoilJobs();
+  const p = jobs.plot;
+  Object.assign(p, { def: { x: 1, z: 2 }, dug: 5, digTarget: 10, spoilTarget: 10, spoil: 0 });
+  let load = 4;
+  jobs.game.active = jobs.game.truck = { type: 'truck', capacity: 10, heap: { volume: () => load } };
+  assert.equal(jobs.loadTarget(), 9);
+  assert.equal(jobs.waypoint().label, 'Pit');
+  load = 4.01;
+  assert.equal(jobs.waypoint().label, 'Spoil Yard');
+
+  p.spoil = 9.1;
+  assert.equal(jobs.loadTarget(), 0.7);
+  load = 0.7;
+  assert.equal(jobs.waypoint().label, "Spoil Yard");
+  load = 0.69;
+  assert.equal(jobs.waypoint().label, 'Pit');
+  load = 0.8;
+  assert.equal(jobs.waypoint().label, 'Spoil Yard');
+
+  load = 2;
+  jobs.onDeposit(ZONES.spoil.x, ZONES.spoil.z, 0.69);
+  assert.equal(jobs.waypoint().label, 'Spoil Yard');
+  jobs.onDeposit(ZONES.spoil.x, ZONES.spoil.z, 0.02);
+  assert.equal(jobs.waypoint().label, 'Pit');
+  assert.equal(jobs.loadTarget(), 9);
+  p.spoil = 9.8;
+  assert.equal(jobs.waypoint().label, 'Pit');
+});
+
 const spoilTotals = (j) => [j.money, j.earned, j.stats.hauled, j.plot.spoil];
 const reloadSpoil = (j) => spoilJobs(JSON.parse(JSON.stringify(j.serialize())));
 
