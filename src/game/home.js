@@ -33,10 +33,6 @@ export class Home {
   constructor(game, plot) {
     this.game = game;
     this.plot = plot;
-    const M = mats();
-    for (const el of plot.elements) {
-      el.obj.traverse((o) => { if (o.material === M.windowGlass) o.material = M.windowLit; });
-    }
     this.smokeT = 0;
     // one mesh for the body and one for the waving arm
     const g = this.resident = new THREE.Group();
@@ -54,7 +50,16 @@ export class Home {
     this.waveT = this.raise = 0;
     this.time = plot.index * 1.7;
     g.rotation.y = plot.yaw;
+    g.visible = false;
     plot.group.add(g);
+  }
+
+  // The keys are handed over: lights on, and the resident steps out.
+  arrive() {
+    const M = mats();
+    for (const el of this.plot.elements) {
+      el.obj.traverse((o) => { if (o.material === M.windowGlass) o.material = M.windowLit; });
+    }
     this.pose();
   }
 

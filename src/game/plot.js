@@ -436,6 +436,8 @@ export class Plot {
       this.addGarden();
       this.game.dirt.puff(this.def.x, this.slabTop + 1, this.def.z, 14, 3.5, [0.85, 0.85, 0.8], 0.35, 0.8);
     }
+    // the resident is built in a quiet frame, the handover itself has enough to do
+    if (this.finishTimer > 1.3 && !this.home) this.nextHome ??= new Home(this.game, this);
     return this.finishTimer > 2.2;
   }
 
@@ -488,7 +490,31 @@ export class Plot {
   // Handover: the last site gear leaves the lot and somebody moves in.
   moveIn() {
     this.game.world.clearPlotDecor?.(this.id);
-    this.home ??= new Home(this.game, this);
+    if (this.home) return;
+    this.home = this.nextHome ?? new Home(this.game, this);
+    this.nextHome = null;
+    this.home.arrive();
+    this.mergeHouse();
+  }
+
+  // Nobody lifts these panels again: draw them as one mesh per material and drop the parts and the
+  // ghosts. The element records stay for the stars, the colliders and the save.
+  mergeHouse() {
+    const house = new THREE.Group();
+    const parts = new Set(); // (a ghost shares the geometry of its element)
+    for (const el of this.elements) {
+      el.obj.traverse((o) => { if (o.isMesh) parts.add(o.geometry); });
+      house.add(el.obj);
+      el.ghost.removeFromParent();
+    }
+    this.group.add(house);
+    bake(house);
+    for (const el of this.elements) {
+      el.obj.removeFromParent();
+      el.obj = el.ghost = null;
+    }
+    for (const geometry of parts) geometry.dispose();
+    this.house = house;
   }
 
   // ---------- persistence ----------

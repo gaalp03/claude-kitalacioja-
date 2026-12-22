@@ -118,7 +118,7 @@ for (let cycle = 0; cycle < LOOKS.length; cycle++) {
   for (const p of g.jobs.plots) {
     g.jobs.fastForward(p, { ph: 3, el: [] }, true);
     const used = new Set();
-    for (const el of p.elements) el.obj.traverse((o) => { if (o.material) used.add(o.material); });
+    p.house.traverse((o) => { if (o.material) used.add(o.material); });
     const svg = houseSketch(p);
     for (const name of [p.design.wallMat, p.design.roofMat]) {
       assert.ok(used.has(M[name]), `${p.id} is built with ${name}`);

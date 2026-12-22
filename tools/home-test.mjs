@@ -2,9 +2,10 @@
 // and the house gets lit windows, chimney smoke and a resident who waves but never stands in the way.
 // Run from tools/test-unit.mjs (plain Node, no renderer).
 import assert from 'node:assert/strict';
-import { Scene, Vector4 } from 'three';
+import { Box3, Scene, Vector4 } from 'three';
 import { Game } from '../src/game/game.js';
 import { Jobs } from '../src/game/jobs.js';
+import { placementScore } from '../src/game/placement-score.js';
 import { frontDoor } from '../src/game/home.js';
 import { Terrain, MAT } from '../src/world/terrain.js';
 import { World } from '../src/world/world.js';
@@ -33,7 +34,8 @@ const meshes = (root) => { const out = []; root.traverse((o) => { if (o.isMesh &
 const dressed = (g) => Object.keys(g.world.plotDecor).join('');
 const run = (home, s) => { for (let t = 0; t < s; t += 1 / 60) home.update(1 / 60); };
 const M = mats();
-const panes = (p, m) => p.elements.flatMap((el) => meshes(el.obj)).filter((o) => o.material === m).length;
+const shell = (p) => (p.house ? meshes(p.house) : p.elements.flatMap((el) => meshes(el.obj)));
+const panes = (p, m) => shell(p).filter((o) => o.material === m).length;
 
 // ---------- a new valley has the gear on every plot, in few draws ----------
 {
@@ -56,7 +58,11 @@ const panes = (p, m) => p.elements.flatMap((el) => meshes(el.obj)).filter((o) =>
   p.startFinish();
   g.jobs.update(0.6);
   assert.ok(dressed(g).startsWith('A'));
-  g.jobs.update(2);
+  g.jobs.update(1);
+  assert.ok(p.nextHome && !p.nextHome.resident.visible && !p.home && panes(p, M.windowLit) === 0, 'built ahead, out of sight');
+  const { nextHome } = p;
+  g.jobs.update(1);
+  assert.ok(p.home === nextHome && !p.nextHome && p.home.resident.visible);
   assert.equal(p.state, 'done');
   assert.equal(dressed(g), 'BCDEF');
   assert.equal(freed, 4, 'its geometry and sign are released');
@@ -72,7 +78,7 @@ const panes = (p, m) => p.elements.flatMap((el) => meshes(el.obj)).filter((o) =>
   const [A, B, C, D] = g.jobs.plots;
   for (const p of [A, B, C]) {
     assert.equal(panes(p, M.windowGlass), 0, p.id + ': every window is lit');
-    assert.ok(panes(p, M.windowLit) >= 3);
+    assert.equal(panes(p, M.windowLit), 1, 'all in one mesh');
     assert.equal(!!p.chimney, p.id !== 'B', 'chimneys on gable roofs only');
     assert.equal(meshes(p.home.resident).length, 2, 'a body and a waving arm');
     assert.equal(meshes(p.garden).filter((m) => m.material === M.brick).length, p.id === 'B' ? 0 : 1);
@@ -134,4 +140,62 @@ const panes = (p, m) => p.elements.flatMap((el) => meshes(el.obj)).filter((o) =>
   assert.equal(g.world.colliders.length, colliders);
   const pos = { x: spot.x, z: spot.z };
   assert.equal(g.world.collide(pos, 0.3), false, 'nothing solid where the resident stands');
+}
+
+// ---------- the finished house is a few meshes that look and count like the panels did ----------
+for (const live of [true, false]) {
+  const g = makeGame();
+  if (live) g.jobs.start();
+  const look = (p) => {
+    p.group.updateMatrixWorld(true);
+    const box = new Box3(), triangles = new Map();
+    for (const m of shell(p)) {
+      m.geometry.computeBoundingBox();
+      box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld));
+      // (the windows are lit in the same step)
+      const key = m.material === M.windowGlass ? M.windowLit : m.material;
+      const { index, attributes } = m.geometry;
+      triangles.set(key, (triangles.get(key) || 0) + (index || attributes.position).count / 3);
+    }
+    return { box: [...box.min, ...box.max], triangles };
+  };
+  const rules = (p) => structuredClone({
+    colliders: g.world.colliders, solids: p.building.solids, stars: placementScore(p), save: { ...p.serialize(), st: 'done' },
+    supports: p.placedSupports.map(({ el, ...s }) => ({ ...s, el: p.elements.indexOf(el) })),
+  });
+  for (const p of g.jobs.plots) {
+    const label = `${p.id} ${live ? 'live' : 'restored'}`;
+    const saved = { ph: p.phases.length - 1, el: p.phases.flatMap((x) => x.elements).map(() => 1), pf: p.phases.flatMap((x) => x.elements).map((_, i) => (i % 3 ? 1 : 0)) };
+    const moveIn = p.moveIn;
+    let before, kept, parts, freed = 0;
+    p.moveIn = function () {
+      before = look(this);
+      kept = rules(this);
+      parts = new Set(shell(this).map((m) => m.geometry));
+      for (const geometry of parts) geometry.addEventListener('dispose', () => freed++);
+      moveIn.call(this);
+    };
+    g.jobs.fastForward(p, saved, !live);
+    if (live) {
+      p.startFinish();
+      g.jobs.update(0.6);
+      g.jobs.update(2);
+    }
+    assert.equal(p.state, 'done', label);
+    const after = look(p), now = shell(p);
+    assert.ok(parts.size > 30 && now.length <= 14, `${label}: ${parts.size} parts became ${now.length}`);
+    assert.equal(new Set(now.map((m) => m.material)).size, now.length, `${label}: one mesh per material`);
+    assert.equal(freed, parts.size, `${label}: every single part is released`);
+    after.box.forEach((v, i) => assert.ok(Math.abs(v - before.box[i]) < 1e-3, `${label}: same bounds`));
+    assert.deepEqual(after.triangles, before.triangles, `${label}: same triangles in the same materials`);
+    assert.deepEqual(rules(p), kept, `${label}: colliders, camera solids, supports, stars and save`);
+    p.group.traverse((o) => {
+      assert.ok(![M.ghost, M.ghostOk, M.ghostGold].includes(o.material), `${label}: no ghosts`);
+      assert.ok(!parts.has(o.geometry), `${label}: no part left behind`);
+    });
+    assert.ok(p.elements.every((el) => !el.obj && !el.ghost));
+    const house = p.house;
+    p.moveIn();
+    assert.equal(p.house, house, `${label}: merged once`);
+  }
 }
