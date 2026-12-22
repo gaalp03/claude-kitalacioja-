@@ -597,7 +597,7 @@ export class Plot {
       ph: this.state === 'delivery' ? this.pendingPhase : this.phaseIndex,
       sp: +this.spoil.toFixed(2),
       dv: +(this.dugVol || 0).toFixed(2),
-      po: +this.poured.toFixed(2),
+      po: this.poured,
       el: this.elements.map((el) => (el.state === 'placed' ? 1 : 0)),
       pf: this.elements.map((el) => (el.perfect ? 1 : 0)),
       ...(this.extras && { x: this.extras }),

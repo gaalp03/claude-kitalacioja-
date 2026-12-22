@@ -407,7 +407,7 @@ export class DumpTruck extends Vehicle {
   }
 
   serialize() {
-    return { ...super.serialize(), heap: Array.from(this.heap.h, (v) => Math.round(v * 100)), hm: this.heap.mat, tip: +this.tip.toFixed(3) };
+    return { ...super.serialize(), heap: Array.from(this.heap.h, (v) => v * 100), hm: this.heap.mat, tip: +this.tip.toFixed(3) };
   }
   restore(s) {
     super.restore(s);

@@ -682,7 +682,7 @@ export class Excavator extends Vehicle {
   }
 
   serialize() {
-    return { ...super.serialize(), sw: +this.swing.toFixed(3), b: +this.boomElev.toFixed(3), s: +this.stickAng.toFixed(3), k: +this.bucketAng.toFixed(3), f: +this.fill.toFixed(3), fm: this.fillMat, m: this.mode };
+    return { ...super.serialize(), sw: +this.swing.toFixed(3), b: +this.boomElev.toFixed(3), s: +this.stickAng.toFixed(3), k: +this.bucketAng.toFixed(3), f: this.fill, fm: this.fillMat, m: this.mode };
   }
   restore(s) {
     this.launchDt = 0;

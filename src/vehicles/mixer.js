@@ -282,7 +282,7 @@ export class Mixer extends Vehicle {
   }
 
   serialize() {
-    return { ...super.serialize(), l: +this.load.toFixed(2) };
+    return { ...super.serialize(), l: this.load };
   }
   restore(s) {
     super.restore(s);

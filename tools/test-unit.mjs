@@ -314,7 +314,12 @@ test('mid-tip save restores only pending and airborne truck soil once', () => {
   for (const vol of [0.2, 0.35]) g.dirt.emit(x, 5, z, 1, -1, 0, vol, MAT.SAND, g.truck);
   g.dirt.update(0.1);
   g.save.write();
-  const resumed = boot(g.save.load());
+  const legacy = g.save.load();
+  for (const packet of legacy.truckSoil.packets) {
+    delete packet.source;
+    delete packet.pending;
+  }
+  const resumed = boot(legacy);
   assert.deepEqual(resumed.save.truckSoil(), g.save.truckSoil());
   const expected = settle(g);
   assert.ok(Math.abs(expected[3] - 0.875) < 0.001);
@@ -1492,6 +1497,76 @@ test('raised truck discharge groups ground impacts and respects Low dust capacit
     assert.ok(hits.length >= 7 && truck.outRate > 0);
     assert.deepEqual(bursts, hits);
   }
+});
+
+test('bucket and chute reload with airborne packets, flush once and earn one slab payout', () => {
+  let json;
+  function boot(data) {
+    const game = { time: 0, world: { terrain: { heightAt: () => 0, serialize: () => '' } },
+      sdk: { getItem: () => json, setItem(k, v) { json = v; return true; } } };
+    const truck = game.truck = Object.assign(Object.create(DumpTruck.prototype), {
+      game, type: 'truck', pos: new Vector3(), heading: 0, tip: 0, capacity: 10, place() {},
+      bed: { matrixWorld: new Matrix4() }, bedDim: { W: 2, L: 5, floor: .25 },
+      _lp: new Vector3(), _inv: new Matrix4(), heap: new Heap(9, 21, .25, null),
+    });
+    truck.heap.mesh = new Object3D();
+    truck.initOutflow();
+    truck.restore(data?.machines.truck);
+    game.vehicles = [game.active = truck];
+    game.excavator = Object.assign(Object.create(Excavator.prototype), {
+      game, fill: 0, mouth: new Vector3(0, 1, 0), spillRate: 0,
+    });
+    game.mixer = Object.assign(Object.create(Mixer.prototype), { game, _discharge: { mat: 'concrete' } });
+    const plot = Object.assign(Object.create(Plot.prototype), {
+      game, def: { x: 10, z: 0 }, pit: { hx: 4, hz: 3 }, floorY: 0, slabTop: 1,
+      state: 'pour', poured: .943, pourTarget: 1, elements: [], spoil: 0,
+      startPour() {}, updatePour() {}, startCure() { this.state = 'cure'; this.cureTimer = 0; },
+      finishSlab() {},
+    });
+    const jobs = game.jobs = Object.assign(Object.create(Jobs.prototype), {
+      game, plots: [plot], stats: { poured: 0 },
+      requestDelivery() { plot.state = 'delivery'; },
+      fastForward(p, ps) { p.state = ps.st; },
+    });
+    jobs.restore(data?.jobs ?? { money: 10 });
+    game.onPoured = (p, v) => jobs.onPoured(p, v);
+    game.dirt = Object.assign(Object.create(DirtSystem.prototype), {
+      game, paper: {}, packets: Array.from({ length: 8 }, () => ({ off: new Float32Array(35) })),
+      packetCount: 0, dustCount: 0, puff() {},
+      _catch: p => (p.source !== truck && truck.catchPacket(p)) || plot.catchPacket(p),
+    });
+    game.save = new SaveSystem(game);
+    game.save.restoreTruckSoil(data?.truckSoil);
+    return game;
+  }
+  function settle(g) {
+    g.excavator._spill(1 / 60, 0);
+    if (g.mixer.pourAcc) g.mixer.flushPour();
+    for (let i = 0; i < 240; i++) {
+      g.dirt.update(1 / 60);
+      g.jobs.update(1 / 60);
+    }
+    assert.equal(g.save.truckSoil(), undefined);
+    return [g.truck.load(), g.jobs.plot.poured, g.jobs.stats.poured, g.jobs.money, g.jobs.earned];
+  }
+  const g = boot();
+  g.truck.heap.addAt(0, 0, .073);
+  Object.assign(g.excavator, { spillAcc: .017, spillPoint: new Vector3(0, 3, 2),
+    spillVx: .2, spillVz: .3, spillMat: MAT.SAND });
+  g.mixer.pourAcc = .018;
+  Object.assign(g.mixer._discharge, { x: 10, y: 3, z: 0, vx: .1, vy: -.5, vz: -1, age: 0 });
+  g.dirt.emit(0, 3, 2, .2, -.3, .3, .04, MAT.SAND, g.excavator);
+  g.dirt.emit(10, 3, 0, .1, -.5, -1, .04, 'concrete', g.mixer);
+  g.dirt.update(.075);
+  g.save.write();
+  const resumed = boot(g.save.load());
+  assert.deepEqual(resumed.save.truckSoil(), g.save.truckSoil());
+  const expected = settle(g);
+  assert.ok(Math.abs(expected[0] - .13) < .001 && Math.abs(expected[1] - 1.001) < .001);
+  assert.ok(expected[4] > 0);
+  assert.deepEqual(settle(resumed), expected);
+  resumed.save.write();
+  assert.deepEqual(settle(boot(resumed.save.load())), expected);
 });
 
 await queue;

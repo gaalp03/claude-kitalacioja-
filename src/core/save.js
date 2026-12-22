@@ -1,5 +1,6 @@
 // Progress save: money, upgrades, every plot's state, machine positions and the dug ground.
 // Stored through the CrazyGames data module when available (synced to the player's account).
+import { Vector3 } from 'three';
 import { t } from './i18n.js';
 
 const KEY = 'hardhat-valley-save-v1';
@@ -75,27 +76,38 @@ export class SaveSystem {
   }
 
   truckSoil() {
-    const { truck, dirt } = this.game;
+    const { truck, excavator, mixer, dirt } = this.game;
     if (!truck?.spills || !dirt) return;
     const packets = [];
     for (let i = 0; i < dirt.packetCount; i++) {
       const p = dirt.packets[i];
-      if (p.source !== truck || p.mat === 'concrete') continue;
+      if (!p.source) continue;
+      const source = p.source === truck ? 'truck' : p.source === excavator ? 'excavator' :
+        p.source === mixer ? 'mixer' : null;
+      if (!source) continue;
       const { x, y, z, vx, vy, vz, vol, mat, age } = p;
-      packets.push({ x, y, z, vx, vy, vz, vol, mat, age });
+      packets.push({ source, pending: p.pending, x, y, z, vx, vy, vz, vol, mat, age });
     }
-    if (!packets.length && !truck.spills.some(s => s.vol)) return;
+    let bucket, pour;
+    if (excavator?.spillAcc > 0) {
+      const { x, y, z } = excavator.spillPoint;
+      bucket = { x, y, z, vx: excavator.spillVx, vz: excavator.spillVz,
+        vol: excavator.spillAcc, mat: excavator.spillMat };
+    }
+    if (mixer?.pourAcc > 0) pour = { ...mixer._discharge, vol: mixer.pourAcc };
+    if (!bucket && !pour && !packets.length && !truck.spills.some(s => s.vol)) return;
     const spills = truck.spills.map(({ pos, vx, vz, vol, mat }) =>
       vol ? { x: pos.x, y: pos.y, z: pos.z, vx, vz, vol, mat } : null);
-    return { spills, packets };
+    return { spills, packets, bucket, pour };
   }
 
   // Called at boot after machine restore, with an empty packet pool.
   restoreTruckSoil(saved) {
     if (!saved) return;
-    const { truck, dirt } = this.game;
-    const valid = p => p && p.vol > 0 &&
-      [p.x, p.y, p.z, p.vx, p.vz, p.vol, p.mat].every(Number.isFinite);
+    const { truck, excavator, mixer, dirt } = this.game;
+    const valid = (p, concrete = false) => p && p.vol > 0 &&
+      [p.x, p.y, p.z, p.vx, p.vz, p.vol].every(Number.isFinite) &&
+      (concrete ? p.mat === 'concrete' : Number.isFinite(p.mat));
     truck.spills.forEach((slot, i) => {
       const p = saved.spills?.[i];
       if (!valid(p)) return;
@@ -105,13 +117,31 @@ export class SaveSystem {
       slot.vol = p.vol;
       slot.mat = p.mat;
     });
+    const { bucket, pour } = saved;
+    if (excavator && valid(bucket)) {
+      excavator.spillPoint = new Vector3(bucket.x, bucket.y, bucket.z);
+      excavator.spillVx = bucket.vx;
+      excavator.spillVz = bucket.vz;
+      excavator.spillMat = bucket.mat;
+      excavator.spillAcc = bucket.vol;
+    }
+    if (mixer && valid(pour, true) && Number.isFinite(pour.vy)) {
+      const { x, y, z, vx, vy, vz } = pour;
+      Object.assign(mixer._discharge, { x, y, z, vx, vy, vz, age: 0 });
+      mixer.pourAcc = pour.vol;
+    }
     if (!Array.isArray(saved.packets)) return;
     for (const p of saved.packets) {
       // The final pool entry is reserved for immediate overflow deposits.
       if (dirt.packetCount >= dirt.packets.length - 1) break;
-      if (!valid(p) || !Number.isFinite(p.vy) || !Number.isFinite(p.age)) continue;
-      dirt.emit(p.x, p.y, p.z, p.vx, p.vy, p.vz, p.vol, p.mat, truck);
-      dirt.packets[dirt.packetCount - 1].age = p.age;
+      // Before source tags, only truck packets were saved.
+      const source = p?.source === undefined || p.source === 'truck' ? truck :
+        p.source === 'excavator' ? excavator : p.source === 'mixer' ? mixer : null;
+      if (!source || !valid(p, source === mixer) || !Number.isFinite(p.vy) || !Number.isFinite(p.age)) continue;
+      dirt.emit(p.x, p.y, p.z, p.vx, p.vy, p.vz, p.vol, p.mat, source);
+      const packet = dirt.packets[dirt.packetCount - 1];
+      packet.age = p.age;
+      if (source === mixer && p.pending > 0 && p.pending < 1 / 60) packet.pending = p.pending;
     }
   }
 
