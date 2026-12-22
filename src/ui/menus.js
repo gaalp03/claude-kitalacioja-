@@ -2,8 +2,9 @@ import { placementScore } from '../game/placement-score.js';
 import { listen, later } from '../core/session.js';
 // Modal screens: pause, settings, controls, upgrades shop and the "house handed over" results.
 import { formatMoney } from '../core/util.js';
-import { ICON } from './glyphs.js';
+import { ICON, pad } from './glyphs.js';
 import { houseSketch } from './blueprint.js';
+import { nextValley, valleyCard } from './valley-card.js';
 import { STREAK } from '../game/meta.js';
 import { t, tk, LANGS, lang } from '../core/i18n.js';
 
@@ -86,6 +87,8 @@ export class Menus {
     listen(wrap, 'click', (e) => {
       if (e.target === wrap && this.open !== 'result') this.dismiss();
     });
+    // a key still held from the menu before must not press the button that has the focus now
+    listen(wrap, 'keydown', (e) => { if (e.repeat && (e.code === 'Enter' || e.code === 'Space')) e.preventDefault(); });
   }
 
   show(name, html) {
@@ -111,6 +114,7 @@ export class Menus {
     if (!this.open || this.payoutPending || this.game.adPending) return;
     // Continue through normal handover logic, including reward and ad bookkeeping.
     if (this.open === 'result') this.box.querySelector('#m-next').click();
+    else if (this.open === 'valley') this.leaveValley();
     else this.close();
   }
 
@@ -135,8 +139,28 @@ export class Menus {
     el.insertAdjacentHTML('beforebegin', `<p class="save-failed" role="alert">${t('Could not save your progress')}</p>`);
   }
 
-  newValley() {
-    if (!this.game.newValley()) this.saveFailed(this.box.querySelector('#m-valley'));
+  // all plots done: the next valley's card with its start button
+  valleyOffer(cls = '') {
+    const v = nextValley(this.game);
+    return v ? `${valleyCard(v)}<button class="mbtn ${cls}" id="m-valley">${t('Start the next valley')}</button>` : '';
+  }
+
+  // Asks once, because the finished houses stay behind. back: where "Keep playing" leads.
+  openValley(back = () => this.close()) {
+    const v = nextValley(this.game);
+    if (!v || this.payoutPending || this.game.adPending) return;
+    this.leaveValley = back;
+    const gp = this.game.input?.lastDevice === 'gamepad';
+    this.show('valley', `<h2>${t('Start the next valley?')}</h2>${valleyCard(v)}
+      <p>${t('The houses you built here stay behind, but they keep paying rent. Six new plots are waiting.')}</p>
+      <div class="mbtns"><button class="mbtn primary" id="m-start">${gp ? pad('A') : ''}${t('Start the next valley')}</button><button class="mbtn" id="m-no">${gp ? pad('B') : ''}${t('Keep playing')}</button></div>`);
+    this.bind('#m-start', () => this.startValley());
+    this.bind('#m-no', () => back());
+    if (!this.game.touch) this.box.querySelector('#m-start').focus({ preventScroll: true });
+  }
+
+  startValley() {
+    if (!this.game.newValley()) this.saveFailed(this.box.querySelector('#m-start'));
   }
 
   openPause() {
@@ -144,6 +168,7 @@ export class Menus {
     if (this.open === 'pause') return this.close();
     const o = this.game.jobs.objectives();
     this.show('pause', `<h2>${t('Paused')}</h2>${this.game.jobs.plot ? this.houseCard(this.game.jobs.plot, o.title) : `<p>${o.title}</p>`}
+      <div class="mbtns v-offer">${this.valleyOffer()}</div>
       <div id="strip">${this.dailyStrip()}</div>
       <div class="mbtns">
         <button class="mbtn primary" id="m-resume">${t('Resume')}</button>
@@ -152,10 +177,9 @@ export class Menus {
         <div class="row2"><button class="mbtn" id="m-daily">${t('Daily')}</button><button class="mbtn" id="m-medals">${t('Medals')}</button></div>
         <div class="row2"><button class="mbtn" id="m-settings">${t('Settings')}</button><button class="mbtn" id="m-credits">${t('Credits')}</button></div>
         ${this.game.active ? `<button class="mbtn" id="m-free">${t('Machine stuck? Free it')}</button>` : ''}
-        ${this.game.jobs.plot ? '' : `<button class="mbtn" id="m-valley">${t('Start a new valley (+25% pay)')}</button>`}
       </div>`);
     this.wireStrip();
-    this.bind('#m-valley', () => this.newValley());
+    this.bind('#m-valley', () => this.openValley(() => this.openPause()));
     this.bind('#m-free', () => { this.close(); this.game.recoverVehicle(); });
     this.bind('#m-resume', () => this.close());
     this.bind('#m-shop', () => this.openShop());
@@ -410,8 +434,8 @@ export class Menus {
       <p style="text-align:center">${t('{a} of {b} elements set perfectly. The new owners are moving in!', { a: perfect, b: els })}</p>
       <div class="mbtns">
         ${canAd ? `<button class="mbtn ad" id="m-double">${t('Double the payout (watch an ad)')}</button>` : ''}
-        <button class="mbtn primary" id="m-next">${g.jobs.plot ? t('Next plot: {name}', { name: t(g.jobs.plot.def.name) }) : t('Keep exploring')}</button>
-        ${g.jobs.plot ? '' : `<button class="mbtn" id="m-valley">${t('Start a new valley (+25% pay)')}</button>`}
+        ${this.valleyOffer('primary')}
+        <button class="mbtn ${g.jobs.plot ? 'primary' : ''}" id="m-next">${g.jobs.plot ? t('Next plot: {name}', { name: t(g.jobs.plot.def.name) }) : t('Keep exploring')}</button>
       </div>
       ${this.resultMeta()}
       <p class="small" style="text-align:center">${t('Total earned: {v} · Houses built: {n}', { v: formatMoney(g.jobs.earned), n: g.jobs.stats.built })}</p>`);
@@ -421,7 +445,7 @@ export class Menus {
       this.watchedReward = false;
       g.focusNextPlot();
     });
-    this.bind('#m-valley', () => this.newValley());
+    this.bind('#m-valley', () => this.openValley(() => this.openResult(plot, pay, bonus)));
     this.wireStrip();
     this.bind('#m-double', async () => {
       const btn = this.box.querySelector('#m-double');

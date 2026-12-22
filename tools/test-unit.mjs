@@ -488,7 +488,7 @@ test('result waits for delayed rewarded callbacks before allowing navigation', a
     const menu = Object.assign(Object.create(Menus.prototype), {
       game, dismissButton: {}, wrap: { classList: { remove() {} } },
       box: { querySelector: id => buttons[id], querySelectorAll: () => Object.values(buttons) },
-      show(name) { this.open = name; }, newValley() { valleys++; },
+      show(name) { this.open = name; }, valleyOffer: () => '', openValley() { valleys++; },
     });
     menu.openResult({ id: 1, def: { name: 'Test' }, phases: [], elements: [] }, 42);
     buttons['#m-double'].click();
@@ -742,11 +742,11 @@ test('rank-up and valley completion trigger happytime', () => {
   let happy = 0, banner = null;
   const g = Object.create(Game.prototype);
   g.sdk = { happytime: () => happy++ };
-  g.jobs = { plot: null };
-  g.hud = { banner: (title) => { banner = title; } };
+  g.jobs = { plot: null, plots: [], cycle: 0, payMultiplier: Jobs.prototype.payMultiplier };
+  g.hud = { banner: (...said) => { banner = said; } };
   g.focusNextPlot();
   assert.equal(happy, 1);
-  assert.equal(banner, 'Valley complete!');
+  assert.deepEqual(banner.slice(0, 2), ['Valley complete!', 'Every plot is built. The next valley is waiting: Summer noon.']);
 });
 
 test('a damaged save section is skipped and the rest still restores', () => {
@@ -854,6 +854,9 @@ test('homes: site gear leaves at the handover, lit windows, smoke and a resident
 });
 test('valley looks: today\'s light first, a new one each valley, kept on reload, drawings match the houses', async () => {
   await import('./look-test.mjs');
+});
+test('next valley: offered once all plots are done, right look, pay and colours, asked once, on every device', async () => {
+  await import('./valley-test.mjs');
 });
 test('machine sound: silent on every pause, back without a restart, digging rhythm independent of FPS', async () => {
   await import('./audio-test.mjs');

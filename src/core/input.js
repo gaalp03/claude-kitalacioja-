@@ -5,6 +5,8 @@ import { listen, later } from './session.js';
 // Axes:    move (WASD / left stick)  tool (arrows / right stick)  aux (Q/E / bumpers)
 // Buttons: action (Space)  interact (F)  mode (Tab)  camera (C)  horn (H)  run (Shift)
 //          pause (P / Esc)  map (M)  help (F1 / ?)  tap (click / tap on the open screen)
+//          valley (N)  view (the gamepad's Back button, which is also reset)
+// While a menu is open only pause gets through, and from a gamepad confirm (A) and back (B).
 
 const KEY_AXES = {
   KeyW: ['move', 'y', 1], KeyS: ['move', 'y', -1], KeyA: ['move', 'x', -1], KeyD: ['move', 'x', 1],
@@ -16,8 +18,9 @@ const KEY_BUTTONS = {
   Space: 'action', KeyF: 'interact', Enter: 'interact', Tab: 'mode', KeyG: 'mode', KeyC: 'camera', KeyV: 'camera',
   KeyH: 'horn', ShiftLeft: 'run', ShiftRight: 'run', KeyP: 'pause', Escape: 'pause', KeyM: 'map',
   F1: 'help', Slash: 'help', KeyR: 'reset', KeyB: 'beacon', Digit1: 'v1', Digit2: 'v2', Digit3: 'v3', Digit4: 'v4',
-  Digit5: 'v5', KeyO: 'shop', Digit0: 'shop', // the letter O reads like a zero next to the machines' 1 - 4
+  Digit5: 'v5', KeyO: 'shop', KeyN: 'valley', Digit0: 'shop', // the letter O reads like a zero next to the machines' 1 - 4
 };
+const MENU_PAD = { 0: 'confirm', 1: 'back', 9: 'pause' };
 // a press on the open screen that is shorter and moves less than this is a tap, not a camera drag
 const TAP_MS = 350, TAP_PX = 8;
 const PREVENT = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F1', 'Slash']);
@@ -216,7 +219,7 @@ export class Input {
     for (let i = 0; i < 4; i++) this.pad.axes[i] = Math.abs(gp.axes[i] || 0) < 0.15 ? 0 : gp.axes[i];
     // Keep edge history current in menus so holding Start cannot immediately reopen them.
     if (!this.enabled) {
-      if (this.pad.buttons[9] && !this.gamepadPrev[9]) this.pressedSet.add('pause');
+      for (const i in MENU_PAD) if (this.pad.buttons[i] && !this.gamepadPrev[i]) this.pressedSet.add(MENU_PAD[i]);
       for (let i = 0; i < 16; i++) this.gamepadPrev[i] = this.pad.buttons[i];
       return;
     }
@@ -239,6 +242,7 @@ export class Input {
         this.held.add(map[i]);
         if (!this.gamepadPrev[i]) { this.pressedSet.add(map[i]); this.lastDevice = 'gamepad'; }
       }
+      if (+i === 8 && p && !this.gamepadPrev[i]) this.pressedSet.add('view');
       this.gamepadPrev[i] = p;
     }
     // Bumpers = aux axis, triggers scale throttle on the move axis when sticks are idle.

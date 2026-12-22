@@ -176,8 +176,8 @@ export class Jobs {
     }
   }
 
-  payMultiplier() {
-    return 1 + 0.25 * (this.cycle || 0);
+  payMultiplier(cycle = this.cycle) {
+    return 1 + 0.25 * (cycle || 0);
   }
 
   // What a plot's contract pays in this valley, before the star bonus.

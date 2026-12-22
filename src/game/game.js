@@ -18,6 +18,7 @@ import { World } from '../world/world.js';
 import { Sky } from '../world/sky.js';
 import { initMaterials, mats, setHouseColors, setSurfaceDetail } from '../world/materials.js';
 import { lookFor } from '../world/looks.js';
+import { nextValley } from '../ui/valley-card.js';
 import { paintNextSurface } from '../world/textures.js';
 import { Player } from './player.js';
 import { DirtSystem } from './dirt.js';
@@ -633,10 +634,15 @@ export class Game {
     const p = this.jobs.plot;
     if (!p) {
       this.sdk.happytime();
-      this.hud.banner(t('Valley complete!'), t('Every plot is built. Keep exploring - more contracts are coming soon.'), 6);
+      this.hud.banner(t('Valley complete!'), t('Every plot is built. The next valley is waiting: {name}.', { name: t(nextValley(this).look.title) }), 6);
       return;
     }
     this.hud.banner(t('New contract'), t('{name} - plot {id}. Dig the pit!', { name: t(p.def.name), id: p.id }), 5);
+  }
+
+  // Every plot is handed over and the last result has been shown: the HUD offers the next valley.
+  get valleyReady() {
+    return !this.jobs.plot && !this.handovers?.length;
   }
 
   // ---------- ads ----------
@@ -787,7 +793,7 @@ export class Game {
       return;
     }
     if (!this.paused) this.handleGlobalInput();
-    else if (this.input.pressed('pause') && this.menus.open) this.menus.dismiss();
+    else if (this.menus.open) this.handleMenuInput();
     const steps = Math.max(1, Math.ceil(dt / (1 / 60) - 0.01));
     const h = dt / steps;
     this.updateHandover(dt);
@@ -899,11 +905,22 @@ export class Game {
     }
   }
 
+  handleMenuInput() {
+    const inp = this.input;
+    if (inp.pressed('pause')) this.menus.dismiss();
+    else if (this.menus.open === 'valley') { // the one question a gamepad answers
+      if (inp.pressed('confirm')) this.menus.startValley();
+      else if (inp.pressed('back')) this.menus.dismiss();
+    }
+  }
+
   handleGlobalInput() {
     const inp = this.input;
     if (inp.pressed('pause')) { this.menus.openPause(); return; }
     if (inp.pressed('help')) { this.menus.openHelp(); return; }
     if (inp.pressed('shop')) { this.menus.openShop(this.hud.goal?.id); return; }
+    // a gamepad has no button to spare: Back opens the card's question, unless a machine needs freeing
+    if (this.valleyReady && (inp.pressed('valley') || (inp.pressed('view') && !this.stuck))) { this.menus.openValley(); return; }
     if (inp.pressed('interact')) {
       if (this.active) this.exitVehicle();
       else {

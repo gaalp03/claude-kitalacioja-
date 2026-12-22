@@ -785,3 +785,23 @@ body.portrait .prompt { max-width: 92vw; }
   body:not(.is-touch) .tut-tx { width: 100%; }
   .tut-top { flex-wrap: wrap; gap: 4px 8px; }
 }
+
+/* ---------- the next valley: HUD card while every plot is done, and its version in the menus ---------- */
+#ui .valley-card { display: block; width: 100%; box-sizing: border-box; margin-top: 10px; padding: 9px 12px 11px; border-radius: 6px 14px 14px 6px; cursor: pointer; color: #fff; font: inherit; font-size: 15px; line-height: 1.25; text-align: left; background: var(--glass); border: 1px solid rgba(95,224,138,.55); border-left: 4px solid #5fe08a; box-shadow: 0 8px 22px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.06); animation: goalReady 1.8s infinite; }
+#ui .valley-card[hidden] { display: none; }
+.valley-card:hover { border-color: #8dff9f; }
+.valley-card em { display: block; font-style: normal; font-size: 12px; letter-spacing: .9px; text-transform: uppercase; color: #8dff9f; }
+.valley-card > b { display: block; margin-bottom: 2px; font-size: 21px; line-height: 1.1; font-weight: 800; color: #ffd23f; text-transform: uppercase; letter-spacing: .5px; }
+.valley-card span b { color: #8dff9f; }
+.valley-card > span { display: block; }
+.v-go { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; padding: 6px 8px; border-radius: 9px; font-style: normal; font-size: 17px; font-weight: 800; text-align: center; color: #0f2a18; background: linear-gradient(180deg, #8dff9f, #4fd67a); }
+.modal .house-card.valley { margin: 0 0 2px; }
+.house-card.valley > div > span { display: block; }
+.modal .mbtn .pb { margin-right: 8px; vertical-align: middle; }
+.modal .mbtn:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+body.np-contract #ui .valley-card { display: none; }
+body.portrait #ui .valley-card { margin-top: 8px; padding: 6px 10px 8px; }
+body.portrait .valley-card > b { font-size: 18px; }
+@media (max-width: 759px) { body.is-touch:not(.portrait).tut-on #ui .valley-card { display: none; } }
+@media (prefers-reduced-motion: reduce) { #ui .valley-card { animation: none; } }
+.v-offer:empty { display: none; }

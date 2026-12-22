@@ -85,6 +85,7 @@ plot, until the whole valley is built.
 | Dump truck | `↑` `↓` tip the body · `Space` brake · `H` horn | |
 | Mixer | stop under the plant chute to load · hold `↑` to pour · `Q` `E` swing the chute | |
 | Crane | `Tab` outriggers · Easy: `W` `A` `S` `D` move the hook · `↑` `↓` hoist · `Q` `E` turn the load · `Space` hook / release | A = hook |
+| Start the next valley (all six plots done) | `N` or the card at the top left | Back, then A |
 | Free a stuck machine | `R` (a button also appears when you are stuck) | Back |
 | Pause | `P` or `Esc` | Start |
 

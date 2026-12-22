@@ -5,6 +5,7 @@ import { formatMoney, clamp } from '../core/util.js';
 import { MAT } from '../world/terrain.js';
 import * as L from '../world/layout.js';
 import { ICON, keycap, pad } from './glyphs.js';
+import { nextValley, valleyText } from './valley-card.js';
 import { ControlsPanel } from './controls.js';
 import { t, tk } from '../core/i18n.js';
 import { nextGoal } from '../game/goals.js';
@@ -39,6 +40,7 @@ export class Hud {
           <div class="c-items" id="c-items"></div>
           <div class="c-pay" id="c-pay"></div>
         </div>
+        <button class="valley-card" id="valley" aria-keyshortcuts="N" hidden></button>
       </div>
       <div class="hud-tr">
         <canvas id="minimap" width="180" height="180"></canvas>
@@ -68,6 +70,9 @@ export class Hud {
     this.ratingEl = this.el('c-rating');
     this.itemsEl = this.el('c-items');
     this.payEl = this.el('c-pay');
+    this.contractEl = this.el('contract');
+    this.valleyEl = this.el('valley');
+    this.valleyEl.onclick = () => game.menus?.openValley();
     // the rescue button lives in the prompt
     listen(this.el('prompt'), 'pointerdown', (e) => {
       if (e.target.closest && e.target.closest('#rescue')) {
@@ -179,6 +184,18 @@ export class Hud {
     E.val.innerHTML = o.ready && !g.touch ? `${val} ${keycap(g.input, 'KeyO')}` : val;
     E.bar.style.width = Math.round(o.progress * 100) + '%';
     E.box.setAttribute('aria-label', `${E.label.textContent} ${E.name.textContent} ${val}`);
+  }
+
+  // all plots done: the next valley's card takes the place of the contract
+  refreshValley() {
+    const g = this.game, on = g.valleyReady;
+    const key = on ? `${g.jobs.cycle} ${g.input.lastDevice} ${g.input.keyLabel('KeyN')}` : '';
+    if (key === this._valleyKey) return;
+    this._valleyKey = key;
+    this.contractEl.hidden = on;
+    this.valleyEl.hidden = !on;
+    const button = g.input.lastDevice === 'gamepad' ? pad('Back') : g.touch ? '' : keycap(g.input, 'KeyN');
+    this.valleyEl.innerHTML = on ? `${valleyText(nextValley(g))}<i class="v-go">${button}${t('Start the next valley')}</i>` : '';
   }
 
   // coins fly from the middle of the screen into the money counter
@@ -363,6 +380,7 @@ export class Hud {
         this.payEl.innerHTML = `${ICON.house}<span>${t('Handover <b>{a}</b> · then <b>+{b}/h</b> rent', { a: formatMoney(v.price), b: formatMoney(v.rent) })}</span>`;
       } else this.payEl.innerHTML = '';
     }
+    this.refreshValley();
     // timers
     if (this.hintTimer > 0) {
       this.hintTimer -= dt;
