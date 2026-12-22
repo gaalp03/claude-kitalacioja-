@@ -190,14 +190,17 @@ try {
   assert.deepEqual([pic.width, pic.height], [0, 0], 'the picture gives its memory back');
 
   // a long frame while the photo is taken does not swallow the pops
-  const el = { textContent: '' }, s = [{}, {}, {}], heard = [];
+  const el = { textContent: '', offsetWidth: 180, style: {} }, s = [{}, {}, {}], heard = [];
   const r = new Reveal({ stars: s, money: el, to: 10, play: (x) => heard.push(x) });
+  assert.equal(el.style.minWidth, '180px');
   const until = performance.now() + 700;
   while (performance.now() < until);
   await sleep(5);
   assert.ok(heard.length <= 1);
   r.finish();
   assert.equal(el.textContent, '+$10');
+  assert.equal(el.style.minWidth, '', 'the final amount can resize');
+  assert.deepEqual([r.money, r.stars, r.play], [null, null, null], 'release the old card');
 } finally {
   for (const [name, d] of saved) if (d) Object.defineProperty(globalThis, name, d); else delete globalThis[name];
 }

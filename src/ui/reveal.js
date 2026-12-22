@@ -56,5 +56,9 @@ export class Reveal {
     cancel(this.timer);
     while (this.shown < this.stars.length) this.show(this.stars[this.shown++]);
     this.say(this.to);
+    // Let the final amount reflow on rotation. Keeping a child here would also
+    // retain the detached card and its button handlers after the next menu opens.
+    if (this.money.style) this.money.style.minWidth = '';
+    this.stars = this.money = this.play = null;
   }
 }
