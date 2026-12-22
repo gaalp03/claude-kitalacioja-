@@ -812,5 +812,38 @@ test('mixer preview matches concrete catches across all four edges and slab heig
   }
 });
 
+test('short mixer pours flush once at the last discharge and reset discards residue', () => {
+  const packets = [], noop = () => {};
+  let x = 0;
+  const mixer = Object.assign(Object.create(Mixer.prototype), {
+    game: { dirt: { puff: noop, emit: (...args) => packets.push(args) } },
+    drive: {}, drum: { rotation: {} }, drumSpeed: 0, drumAngle: 0,
+    baseUpdate: noop, driveWheeled: noop, poseChute: noop, hopperWorld: () => ({ x: 999, z: 0 }),
+    _settle: noop, applyTransform: noop, updateWheels: noop, root: { updateMatrixWorld: noop },
+    chuteEnd: { matrixWorld: new Matrix4(), getWorldPosition: v => v.set(x, 2, 3) },
+    _v: new Vector3(), _v2: new Vector3(), _discharge: { mat: 'concrete' }, _landing: {},
+    aimRing: {}, occupied: true, predictLanding(shot) { shot.x = shot.vx = -999; },
+    load: 5, heading: Math.PI / 2,
+  });
+  mixer.resetTools();
+  for (const site of [4, 25, 50]) {
+    const before = mixer.load;
+    x = mixer.speed = site;
+    mixer.pour = 0.021;
+    mixer.update(1 / 120);
+    assert.ok(mixer.pourAcc > 0 && mixer.pourAcc < 0.03);
+    if (site === 50) mixer.resetTools();
+    x = mixer.speed = 0;
+    mixer.update(1 / 60);
+    mixer.update(1 / 60);
+    assert.equal(mixer.pourAcc, 0);
+    if (site === 50) break;
+    const packet = packets.at(-1);
+    assert.deepEqual(packet.slice(0, 4), [site, 2, 3, site]);
+    assert.ok(Math.abs(packet[6] - (before - mixer.load)) < 1e-12);
+  }
+  assert.equal(packets.length, 2);
+});
+
 await queue;
 console.log(`\n${passed} passed`);
