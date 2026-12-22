@@ -102,7 +102,11 @@ export class Meta {
     if (last !== today) {
       const gap = last ? daysBetween(last, today) : null;
       // a bonus left in the calendar is not lost: it is paid together with the next one
-      if (last && !this.daily.claimed) this.daily.kept = (this.daily.kept || 0) + this.streakReward();
+      if (last && !this.daily.claimed) {
+        this.daily.kept = (this.daily.kept || 0) + this.streakReward();
+        // Paint milestones are cumulative, even across multiple missed days.
+        if (gap !== 1) this.daily.keptPaintStreak = Math.max(this.daily.keptPaintStreak || 0, this.daily.streak);
+      }
       this.daily.streak = gap === 1 ? this.daily.streak + 1 : 1;
       this.daily.claimed = false;
       this.daily.last = today;
@@ -133,18 +137,20 @@ export class Meta {
     if (this.daily.claimed) return 0;
     const amount = this.dailyBonus() * times;
     this.daily.claimed = true;
+    const paintStreak = Math.max(this.daily.streak, this.daily.keptPaintStreak || 0);
     delete this.daily.kept;
+    delete this.daily.keptPaintStreak;
     this.give(amount, t('Day {d} streak bonus', { d: this.daily.streak }));
-    this.unlockStreakPaints();
+    this.unlockStreakPaints(paintStreak);
     this.game.save?.mark(true);
     return amount;
   }
 
-  unlockStreakPaints() {
+  unlockStreakPaints(paintStreak) {
     const g = this.game;
     g.ownedPaints = g.ownedPaints || ['yellow'];
     for (const p of PAINTS) {
-      if (!p.streak || this.daily.streak < p.streak || g.ownedPaints.includes(p.id)) continue;
+      if (!p.streak || paintStreak < p.streak || g.ownedPaints.includes(p.id)) continue;
       g.ownedPaints.push(p.id);
       if (g.paint === 'yellow') g.applyPaint(p.id); // still in the factory colour: show the prize at once
       g.hud?.toast(t('{name} unlocked!', { name: t(p.title) }), t('Your {n}-day streak prize — find it in Upgrades', { n: p.streak }), 'money', 4);

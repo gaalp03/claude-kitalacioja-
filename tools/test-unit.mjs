@@ -1,5 +1,5 @@
 import { Input } from '../src/core/input.js';
-import { Meta } from '../src/game/meta.js';
+import { Meta, dayKey } from '../src/game/meta.js';
 import { LoadingStream } from '../src/game/loading-stream.js';
 import { SaveSystem } from '../src/core/save.js';
 import { TrackMarks } from '../src/game/track-marks.js';
@@ -78,6 +78,35 @@ for (const [method, reward, delay] of [
     } finally {
       globalThis.setTimeout = original;
     }
+  });
+}
+
+for (const [streak, paint, payout] of [[2, 'copper', 3000], [7, 'gold', 10500]]) {
+  test(`unclaimed day ${streak} paint and cash survive a missed day and reload exactly once`, () => {
+    const last = new Date();
+    last.setDate(last.getDate() - 2);
+    const owned = streak === 7 ? ['yellow', 'copper'] : ['yellow'];
+    const game = { ownedPaints: [...owned], jobs: { money: 0, stats: {}, earned: 0, payMultiplier: () => 1 } };
+    let meta = new Meta(game);
+    meta.restore({ d: { last: dayKey(last), streak, claimed: false } });
+    meta.checkDay();
+    function reload() {
+      const saved = JSON.parse(JSON.stringify(meta.serialize()));
+      meta = new Meta(game);
+      meta.restore(saved);
+      meta.checkDay();
+      assert.equal(meta.daily.streak, 1);
+    }
+    reload();
+    assert.deepEqual(game.ownedPaints, owned);
+    assert.equal(meta.claimDaily(), payout);
+    assert.equal(meta.daily.streak, 1);
+    assert.deepEqual(game.ownedPaints, [...owned, paint]);
+    reload();
+    assert.equal(meta.daily.keptPaintStreak, undefined);
+    assert.equal(meta.claimDaily(), 0);
+    assert.equal(game.jobs.money, payout);
+    assert.deepEqual(game.ownedPaints, [...owned, paint]);
   });
 }
 
