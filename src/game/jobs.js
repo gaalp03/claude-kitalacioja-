@@ -164,7 +164,8 @@ export class Jobs {
       el.state = 'free';
       p.addCollider(el);
       if (el.ghost) el.ghost.visible = false;
-      if (chk.dist < 2.5) this.game.hint(chk.dyaw > 0.22 ? t('Not quite - turn the load with Q / E to match the blue outline.') : t('Not quite - line it up with the blue outline.'));
+      if (chk.heightHint) this.game.hint(chk.heightHint);
+      else if (chk.dist < 2.5) this.game.hint(chk.dyaw > 0.22 ? t('Not quite - turn the load with Q / E to match the blue outline.') : t('Not quite - line it up with the blue outline.'));
     }
   }
 

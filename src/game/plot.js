@@ -1,3 +1,4 @@
+import { t } from '../core/i18n.js';
 import { dustColor } from './dirt.js';
 import { disposeTree } from '../world/dispose.js';
 // One building plot: the pit to dig, the slab to pour, the prefab elements to lift, the finished house.
@@ -376,7 +377,10 @@ export class Plot {
     if (el.e.kind === 'floor' || (el.e.roof === 'flat')) dyaw = Math.min(dyaw, Math.abs(Math.PI - dyaw));
     const dy = Math.abs(el.pos.y - s.y);
     const aligned = dist < 0.7 && dyaw < 0.22;
-    return { dist, dyaw, dy, aligned, ok: aligned && dy < 0.45, perfect: dist < 0.22 && dyaw < 0.07 };
+    const ok = aligned && dy < 0.45;
+    const heightHint = aligned && !ok
+      ? (el.pos.y > s.y ? t('Lower the load') : t('Raise the load')) : '';
+    return { dist, dyaw, dy, aligned, heightHint, ok, perfect: ok && dist < 0.22 && dyaw < 0.07 };
   }
 
   // machines and people bump into wall panels (in the rack, set down, or standing in place)

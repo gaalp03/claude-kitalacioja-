@@ -19,6 +19,14 @@ const SECTIONS = 3;
 const SEC_MAX = 5.8;
 const SIZES = [[0.92, 1.02], [0.8, 0.88], [0.68, 0.74], [0.56, 0.6]];
 
+const neutral = { color: 0x40c4ff, ghost: 'ghost' };
+const ready = { color: 0x40ff7a, ghost: 'ghostOk' };
+const perfect = { color: 0xffc329, ghost: 'ghostGold' };
+
+function placementCue(fit) {
+  return !fit?.ok ? neutral : fit.perfect ? perfect : ready;
+}
+
 export class Crane extends Vehicle {
   constructor(game) {
     super(game, {
@@ -594,7 +602,7 @@ export class Crane extends Vehicle {
       el.obj.rotation.y = el.yaw;
       // ghost feedback
       const chk = plot && el.plot === plot ? plot.checkSlot(el) : null;
-      if (chk?.aligned && !this.slotCheck?.aligned && this.occupied && this.game.time >= (this.nextTick || 0)) {
+      if (chk?.ok && !this.slotCheck?.ok && this.occupied && this.game.time >= (this.nextTick || 0)) {
         this.game.audio?.play('uiTick', { volume: 0.55 });
         this.nextTick = this.game.time + 0.6;
       }
@@ -602,7 +610,7 @@ export class Crane extends Vehicle {
       if (el.ghost) {
         el.ghost.visible = true;
         const M = mats();
-        const material = !chk?.aligned ? M.ghost : chk.perfect ? M.ghostGold : M.ghostOk;
+        const material = M[placementCue(chk).ghost];
         if (el.ghostMaterial !== material) {
           el.ghostMaterial = material;
           el.ghost.traverse((o) => { if (o.isMesh) o.material = material; });
@@ -652,10 +660,10 @@ export class Crane extends Vehicle {
     if (showMarker) {
       const fit = this.slotCheck;
       const marker = this.hookMarker;
-      marker.material.color.setHex(!this.load ? 0xffd54a : !fit?.aligned ? 0x40c4ff : fit.perfect ? 0xffc329 : 0x40ff7a);
-      marker.material.depthTest = !fit?.aligned;
-      marker.renderOrder = fit?.aligned ? 10 : 0;
-      marker.scale.setScalar(fit?.aligned ? 1.65 + 0.12 * Math.sin(this.game.time * 8) : 1);
+      marker.material.color.setHex(!this.load ? 0xffd54a : placementCue(fit).color);
+      marker.material.depthTest = !fit?.ok;
+      marker.renderOrder = fit?.ok ? 10 : 0;
+      marker.scale.setScalar(fit?.ok ? 1.65 + 0.12 * Math.sin(this.game.time * 8) : 1);
       const gy = support(P.x, P.z, this.load);
       this.hookMarker.position.set(P.x, gy + 0.06, P.z);
     }
@@ -664,13 +672,16 @@ export class Crane extends Vehicle {
   toggleHook() {
     const jobs = this.game.jobs;
     if (this.load) {
-      if (!this.resting) {
-        this.game.hint?.(t('Lower the load until it rests, then release it.'));
+      // Snap within the slot tolerance. Elsewhere only unhook a supported load.
+      const fit = this.load.plot?.checkSlot(this.load);
+      if (!this.resting && !fit?.ok) {
+        this.game.hint?.(fit?.heightHint || t('Lower the load until it rests, then release it.'));
         this.game.audio?.play('uiError', { volume: 0.5 });
         return;
       }
       const el = this.load;
       this.load = null;
+      this.slotCheck = null;
       el.hooked = false;
       jobs?.onRelease(el, this);
       this.game.audio?.play('chain', { pos: this.hook, volume: 0.7 });

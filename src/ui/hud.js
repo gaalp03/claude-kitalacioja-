@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { formatMoney, clamp } from '../core/util.js';
 import { MAT } from '../world/terrain.js';
 import * as L from '../world/layout.js';
-import { ICON, keycap } from './glyphs.js';
+import { ICON, keycap, pad } from './glyphs.js';
 import { ControlsPanel } from './controls.js';
 import { t, tk } from '../core/i18n.js';
 import { nextGoal } from '../game/goals.js';
@@ -417,8 +417,10 @@ export class Hud {
       }
       if (a.type === 'crane' && a.load) {
         const h = a.hud();
-        if (h.slot && h.slot.ok && h.resting) txt = g.touch ? t('Tap HOOK to release - it fits!') : k('Space') + ' ' + t('Release - it fits!');
-        else if (h.resting) txt = g.touch ? t('Tap HOOK to release here') : k('Space') + ' ' + t('Release here');
+        const action = g.input.lastDevice === 'gamepad' ? pad('A') : k('Space');
+        if (h.slot?.heightHint) txt = h.slot.heightHint;
+        else if (h.slot?.ok) txt = g.touch ? t('Tap RELEASE - it fits!') : action + ' ' + t('Release - it fits!');
+        else if (h.resting) txt = g.touch ? t('Tap RELEASE here') : action + ' ' + t('Release here');
       }
     }
     if (txt !== this._prompt) {

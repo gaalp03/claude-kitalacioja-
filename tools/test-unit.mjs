@@ -926,5 +926,52 @@ test('short mixer pours flush once at the last discharge and reset discards resi
   assert.equal(packets.length, 2);
 });
 
+import { Crane } from '../src/vehicles/crane.js';
+import { Hud } from '../src/ui/hud.js';
+import { LANGS, setLang, t } from '../src/core/i18n.js';
+
+test('crane cues, missed releases and perfect payout share the slot tolerance', () => {
+  try {
+    for (const [lang] of LANGS) for (const device of ['keyboard', 'gamepad', 'touch']) {
+      setLang(lang);
+      const payments = [], hints = [];
+      const game = { hint: msg => hints.push(msg), dirt: { impact() {} }, touch: device === 'touch',
+        input: { lastDevice: device, keyLabel: () => 'Space' } };
+      game.jobs = Object.assign(Object.create(Jobs.prototype), {
+        game, stats: { lifted: 0, perfect: 0 }, pay: amount => payments.push(amount), pickupCandidate: () => null,
+      });
+      const plot = { checkSlot: Plot.prototype.checkSlot, addCollider() {}, place(el) { el.state = 'placed'; } };
+      const el = { plot, pos: new Vector3(), slot: { x: 0, y: 0, z: 0, yaw: 0 }, yaw: 0, e: {} };
+      const crane = game.active = Object.assign(Object.create(Crane.prototype), {
+        game, type: 'crane', mode: 'work', load: el, hud: () => ({ slot: plot.checkSlot(el) }),
+      });
+      const hud = { game, promptEl: { classList: { remove() {}, toggle() {} } } };
+      for (const y of [0.46, -0.46]) {
+        el.pos.y = y;
+        const cue = y > 0 ? t('Lower the load') : t('Raise the load');
+        Hud.prototype.updatePrompt.call(hud);
+        assert.equal(hud._prompt, cue);
+        crane.toggleHook();
+        assert.equal(crane.load, el);
+        assert.equal(hints.pop(), cue);
+        crane.resting = true;
+        crane.toggleHook();
+        assert.equal(hints.pop(), cue);
+        assert.equal(el.state, 'free');
+        crane.load = el;
+        crane.resting = false;
+      }
+      el.pos.y = 0.44;
+      Hud.prototype.updatePrompt.call(hud);
+      assert.ok(hud._prompt.includes(game.touch ? t('Tap RELEASE - it fits!') : device === 'gamepad' ? 'data-pad="0"' : 'Space'));
+      crane.toggleHook();
+      assert.equal(el.state, 'placed');
+      assert.equal(crane.load, null);
+      assert.deepEqual(payments, [500]);
+      assert.equal(game.jobs.stats.perfect, 1);
+    }
+  } finally { setLang('en'); }
+});
+
 await queue;
 console.log(`\n${passed} passed`);

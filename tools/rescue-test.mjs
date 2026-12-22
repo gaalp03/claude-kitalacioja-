@@ -1,3 +1,4 @@
+import { mats } from '../src/world/materials.js';
 import assert from 'node:assert/strict';
 import { Scene, Vector3, Group } from 'three';
 import { Game } from '../src/game/game.js';
@@ -68,7 +69,7 @@ for (const Type of [null, Excavator, DumpTruck, Mixer, Crane]) {
 }
 delete globalThis.document;
 
-// Alignment is visible overhead, but release still requires the correct height.
+// Both cues require a valid release height.
 const crane = game.active;
 crane.mode = 'work';
 crane.occupied = true;
@@ -82,10 +83,18 @@ for (const kind of ['wall', 'roof']) {
     e: { kind }, slot, yaw: 0, pos: new Vector3(), obj: new Group(), ghost: new Group(),
     plot, built: { lift: new Vector3(), feet: [[0, 0]], rigging: [] },
   };
-  for (const [offset, color] of [[1, 0x40c4ff], [0.5, 0x40ff7a], [0, 0xffc329]]) {
+  const M = mats();
+  for (const [offset, height, color, ghost] of [
+    [1, 0, 0x40c4ff, M.ghost],
+    [0.5, 0, 0x40ff7a, M.ghostOk],
+    [0, 0.46, 0x40c4ff, M.ghost],
+    [0, 0.44, 0xffc329, M.ghostGold],
+  ]) {
+    slot.y = crane.hook.y - crane.rigging - height;
     slot.x = crane.hook.x + offset;
     crane.updateHook(1 / 60, 0);
     assert.equal(crane.hookMarker.material.color.getHex(), color);
-    assert.equal(crane.slotCheck.ok, false);
+    assert.equal(crane.load.ghostMaterial, ghost);
+    assert.equal(crane.slotCheck.ok, ghost !== M.ghost);
   }
 }
