@@ -567,5 +567,6 @@ export default {
   "Collection: {a} / {b}": "Sammlung: {a} / {b}",
   "All {n} finds collected!": "Alle {n} Funde gesammelt!",
   "Finds": "Funde",
+  "Plot {n}": "Grundstück {n}",
   "Every foundation pit hides one. Collect all {n} for <b>+{v}</b>.": "In jeder Baugrube steckt einer. Sammle alle {n} für <b>+{v}</b>.",
 };

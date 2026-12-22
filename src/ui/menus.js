@@ -484,12 +484,15 @@ export class Menus {
     this.bind('#m-back', () => this.openDaily());
   }
 
-  // what came up from the pits so far
+  // what came up from the pits so far, and which plot hides each of the others (never what it is)
   findsHtml() {
     const J = this.game.jobs, all = J.finds.length === FINDS.length;
-    const tiles = FINDS.map((f) => J.finds.includes(f.id)
-      ? `<div class="fd got"><div class="md-ic">${ICON[f.id]}</div><b>${t(f.title)}</b></div>`
-      : '<div class="fd"><div class="md-ic">?</div></div>').join('');
+    const tiles = FINDS.map((f) => {
+      if (J.finds.includes(f.id)) return `<div class="fd got"><div class="md-ic">${ICON[f.id]}</div><b>${t(f.title)}</b></div>`;
+      const at = J.findPlace(f);
+      const hint = at ? `<span class="fd-at">${at.next ? `<i>${t('Next valley')}</i>` : ''}${t('Plot {n}', { n: at.plot })}</span>` : '';
+      return `<div class="fd"><div class="md-ic">?</div>${hint}</div>`;
+    }).join('');
     return `<h3 class="dj-h"><span>${t('Finds')}</span><span class="dj-time">${J.finds.length} / ${FINDS.length}</span></h3>
       <p>${all ? t('All {n} finds collected!', { n: FINDS.length }) : t('Every foundation pit hides one. Collect all {n} for <b>+{v}</b>.', { n: FINDS.length, v: formatMoney(Math.round(FINDS_BONUS * J.payMultiplier())) })}</p>
       <div class="fd-list">${tiles}</div>`;

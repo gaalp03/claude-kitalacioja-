@@ -567,5 +567,6 @@ export default {
   "Collection: {a} / {b}": "Colección: {a} / {b}",
   "All {n} finds collected!": "¡Los {n} hallazgos reunidos!",
   "Finds": "Hallazgos",
+  "Plot {n}": "Parcela {n}",
   "Every foundation pit hides one. Collect all {n} for <b>+{v}</b>.": "Cada foso esconde uno. Reúne los {n} y gana <b>+{v}</b>.",
 };

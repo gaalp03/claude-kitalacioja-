@@ -33,7 +33,7 @@ function open({ claimed = false, answer } = {}) {
     return answer?.();
   } } };
   const g = Object.assign(Object.create(Game.prototype), {
-    sdk, jobs: { money: 0, earned: 0, stats: {}, finds: [], plots: [], payMultiplier: () => 1 }, ownedPaints: ['yellow'], paint: 'yellow',
+    sdk, jobs: { money: 0, earned: 0, stats: {}, finds: [], plots: [], findPlace: () => null, payMultiplier: () => 1 }, ownedPaints: ['yellow'], paint: 'yellow',
     applyPaint(id) { this.paint = id; }, hud: { toast() {}, refreshMeta() {} }, save: { mark() {} },
     audio: { play() {}, applyVolumes() {}, resume() {}, setWorldPaused() {} },
   });

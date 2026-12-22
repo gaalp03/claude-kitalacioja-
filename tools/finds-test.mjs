@@ -1,10 +1,11 @@
 // A find in every foundation pit: the real bucket brings each of the 12 up once in two valleys, the
-// pay follows the valley, and a reload never pays again. Run from tools/test-unit.mjs (plain Node).
+// pay follows the valley, a reload never pays again, and the menu tells where the others lie. Run from tools/test-unit.mjs (plain Node).
 import assert from 'node:assert/strict';
 import { Scene, Vector4 } from 'three';
 import { Game } from '../src/game/game.js';
 import { Jobs } from '../src/game/jobs.js';
 import { FINDS, FIND_PAY, FINDS_BONUS, FindShow } from '../src/game/finds.js';
+import { Menus } from '../src/ui/menus.js';
 import { DirtSystem } from '../src/game/dirt.js';
 import { Excavator } from '../src/vehicles/excavator.js';
 import { DumpTruck } from '../src/vehicles/truck.js';
@@ -46,6 +47,34 @@ function makeSite(save) {
   else g.jobs.start();
   g.jobs.starters = ['bucket', 'load']; // only the finds pay here
   return g;
+}
+
+// the menu's tiles in short: got, "3" (plot 3 of this valley), ">3" (plot 3 of the next one), "?" (no hint)
+function tiles(g) {
+  const html = Object.assign(Object.create(Menus.prototype), { game: g }).findsHtml();
+  for (const f of FINDS) assert.equal(html.includes(f.title), g.jobs.finds.includes(f.id), `${f.title} stays secret until it is found`);
+  return html.split('<div class="fd').slice(2).map((s) => s.startsWith(' got') ? 'got'
+    : (s.includes('Next valley') ? '>' : '') + (s.match(/Plot (\d)/)?.[1] ?? '?'));
+}
+const range = (mark = '') => [1, 2, 3, 4, 5, 6].map((n) => mark + n);
+const got = (n) => Array(n).fill('got');
+
+// "Start the next valley" as the game does it -> the save the reload reads
+function nextSave(g) {
+  let data;
+  Object.assign(g, {
+    save: { store: (d) => { data = structuredClone(d); return true; }, mark() {} },
+    tutorial: { serialize: () => ({ d: [] }) }, meta: { serialize: () => ({}) },
+  });
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  Object.defineProperty(globalThis, 'location', { value: { reload() {} }, configurable: true });
+  try {
+    assert.equal(g.newValley(), true);
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'location', had);
+    else delete globalThis.location;
+  }
+  return data.jobs;
 }
 
 // one step of the game
@@ -117,11 +146,13 @@ for (const schemes of [['assist', 'simple'], ['simple', 'assist']]) {
   let save, money = 0;
   const all = [];
   for (let cycle = 0; cycle < 2; cycle++) {
-    const g = makeSite(cycle ? { ...save, cycle, cur: 0, plots: [] } : null), J = g.jobs;
+    const g = makeSite(save), J = g.jobs;
     if (cycle) {
-      assert.equal(J.finds.length, 6, 'the finds come along to the next valley');
+      assert.deepEqual([J.cycle, J.finds.length], [1, 6], 'the finds come along to the next valley');
       J.start();
+      assert.deepEqual(tiles(makeSite(J.serialize())), [...got(6), ...range()], 'and a reload there shows the same plots');
     }
+    assert.deepEqual(tiles(g), cycle ? [...got(6), ...range()] : [...range(), ...range('>')]);
     for (const p of J.plots) {
       if (p.state === 'locked') p.startDig();
       p.dugVol = p.pitVolume * p.digTarget / 2 - 0.02; // the next scoop takes it past half
@@ -138,16 +169,19 @@ for (const schemes of [['assist', 'simple'], ['simple', 'assist']]) {
       dig(g, schemes[cycle], () => J.stats.dug > from + 0.3);
       assert.equal(g.found.length, n + 1);
       assert.equal(J.money, money);
+      const n2 = J.finds.length, left = [...range(), ...range('>')].slice(n2 - cycle * 6, 12 - cycle * 6);
+      assert.deepEqual(tiles(g), [...got(n2), ...left], `hints after plot ${p.id}, valley ${cycle + 1}`);
       J.current++;
     }
     assert.equal(g.happy, cycle, 'one big moment, for the whole collection');
-    save = J.serialize();
+    save = nextSave(g);
   }
   assert.deepEqual(all, FINDS.map((f) => f.id), 'all twelve, each once');
 
   // valley 3: a find still pays, but neither counts nor brings the bonus again
-  const g = makeSite({ ...save, cycle: 2, cur: 0, plots: [] }), J = g.jobs;
+  const g = makeSite(save), J = g.jobs;
   J.start();
+  assert.deepEqual([J.cycle, tiles(g)], [2, got(12)], 'nothing left to point at');
   J.plot.dugVol = J.plot.pitVolume * J.plot.digTarget / 2;
   dig(g, 'assist', () => g.found.length);
   assert.deepEqual(g.found, [['bone', FIND_PAY * 1.5, 12]]);
@@ -161,6 +195,7 @@ for (const schemes of [['assist', 'simple'], ['simple', 'assist']]) {
   J.onDug(3, { x: J.plot.def.x, y: 0, z: J.plot.def.z });
   for (let i = 0; i < 60; i++) J.update(DT);
   assert.deepEqual([g.found.length, J.money], [0, 7]);
+  assert.deepEqual(tiles(g), ['?', ...range().slice(1), ...range('>')], 'no hint to a pit that is closed');
   assert.deepEqual(makeSite({ fi: ['crown', 'x', 'crown', 'bone'], plots: [] }).jobs.finds, ['bone', 'crown']);
   // a pit from an older save that is past half shows its find with the next scoop, not at the start
   const old = makeSite({ cur: 0, plots: [{ st: 'dig', sp: 0, dv: 2.5 }] });

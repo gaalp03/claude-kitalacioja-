@@ -149,8 +149,17 @@ export class Jobs {
   }
 
   // What lies in a plot's pit: two valleys hold one of each.
-  findIn(p) {
-    return FINDS[(this.plots.indexOf(p) + this.cycle * this.plots.length) % FINDS.length];
+  findIn(p, cycle = this.cycle) {
+    return FINDS[(this.plots.indexOf(p) + cycle * this.plots.length) % FINDS.length];
+  }
+
+  // Where a find can still be dug up -> { plot: 1..6, next: in the next valley }. Null when its pit in
+  // this valley is already closed (older saves): it then only comes back in the valley after the next.
+  findPlace(find) {
+    const open = this.plots.findIndex((p) => this.findIn(p) === find && !p.found && (p.state === 'locked' || p.state === 'dig'));
+    if (open >= 0) return { plot: open + 1, next: false };
+    const later = this.plots.findIndex((p) => this.findIn(p, this.cycle + 1) === find);
+    return later >= 0 ? { plot: later + 1, next: true } : null;
   }
 
   // Once per pit. A find seen in an earlier valley pays again, the collection only counts it once.
