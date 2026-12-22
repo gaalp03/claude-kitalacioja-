@@ -2,6 +2,8 @@ import { wrapAngle } from '../core/util.js';
 import { segDist } from '../world/world.js';
 import { ROADS } from '../world/layout.js';
 
+export const CLEARED = 2; // m around the lot in which the crew clears spoil heaps before the pour
+
 function lug(p, yaw, lift) {
   return { x: p.x + lift.z * Math.sin(yaw), z: p.z + lift.z * Math.cos(yaw) };
 }
@@ -218,6 +220,43 @@ export function digStand(plot, ex, truck, { gain = 0, keepOff = false } = {}) {
     if (!alone && fits(ex, x, z, heading, withTruck)) alone = at;
   }
   return alone && { excavator: alone, truck: null };
+}
+
+// ---------- spoil heaps ----------
+const HEAP_R = 2.2; // m from the middle of a heap to its foot
+const HEAP_TOP = 1; // m, no more soil on a heap this high
+const HEAP_NEAR = 5, HEAP_FAR = 8; // m from the slewing centre: clear of the tracks, in reach with the bucket up
+
+// Where the excavator can empty its bucket beside the pit once no more spoil has to be hauled: the spot
+// with the shortest swing whose heap stays out of the pit, off the road and clear of machines and stores,
+// inside the area the crew clears for the formwork. Returns { x, z } or null.
+// `loaded`: the bucket is full already, so a heap that has grown a little too high since will do.
+export function heapSpot(plot, ex, loaded = false) {
+  const { game, def, lot } = plot, { world } = game, T = world.terrain, { x: cx, z: cz } = ex.pos;
+  const roads = [...ROADS, ...(world.drives || [])], yaw = ex.heading + ex.swing;
+  const q = { x: 0, z: 0 }, spots = [];
+  const hx = lot.hx + CLEARED - HEAP_R, hz = lot.hz + CLEARED - HEAP_R;
+  for (let x = def.x - hx; x <= def.x + hx; x += 0.5) for (let z = def.z - hz; z <= def.z + hz; z += 0.5) {
+    const d = Math.hypot(x - cx, z - cz);
+    if (d < HEAP_NEAR || d > HEAP_FAR || plot.inPit(x, z, 0.6 + HEAP_R)) continue;
+    if (T.raisedAt(x, z) > HEAP_TOP + (loaded ? 0.5 : 0)) continue;
+    spots.push({ x, z, cost: Math.abs(wrapAngle(Math.atan2(x - cx, z - cz) - yaw)) + Math.abs(d - 6.5) * 0.1 });
+  }
+  spots.sort((a, b) => a.cost - b.cost);
+  const free = ({ x, z }) => {
+    if (roads.some((road) => segDist(x, z, road).d < road.w / 2 + HEAP_R)) return false;
+    if ((world.loose || []).some((p) => Math.hypot(x - p.pos.x, z - p.pos.z) < HEAP_R + p.def.r)) return false;
+    if (game.crew?.workers?.some((w) => w.group.visible && Math.hypot(x - w.pos.x, z - w.pos.z) < 1.5)) return false;
+    // both push the point they test, so it is set again for each
+    for (const v of game.vehicles) {
+      q.x = x; q.z = z;
+      if (v !== ex && v.collideCircle?.(q, HEAP_R)) return false;
+    }
+    q.x = x; q.z = z;
+    return !world.collide(q, HEAP_R);
+  };
+  const best = spots.find(free);
+  return best ? { x: best.x, z: best.z } : null;
 }
 
 // Where to dig on once a stand is used up: its outline is on the ground, so it stays clear of the

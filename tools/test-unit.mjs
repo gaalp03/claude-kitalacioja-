@@ -1109,6 +1109,9 @@ test('next pit: crew parks excavator and truck in reach, first scoop lands witho
 test('big pit: next stand outlined, one press of SCOOP moves on until the pit is dug, by hand in Simple and Pro', async () => {
   await import('./next-stand-test.mjs');
 });
+test('spoil quota met: SCOOP finishes the pit onto heaps beside it when the truck is full or away', async () => {
+  await import('./heap-test.mjs');
+});
 test('finds: one in every pit, all twelve in two valleys, paid once and kept', async () => {
   await import('./finds-test.mjs');
 });

@@ -537,6 +537,7 @@ export default {
   "Tip": "Vider",
   "Stop and tap <b>TIP</b>. The bed empties and lowers itself.": "Arrête-toi et touche <b>VIDER</b>. La benne se vide et redescend seule.",
   "The truck is full - take it to the Spoil Yard.": "Le camion est plein : emmène-le à la décharge.",
+  "Enough hauled - the crew clears the rest.": "Assez transporté : l'équipe enlève le reste.",
   "Rent up to <b>{v}</b>": "Loyers : jusqu'à <b>{v}</b>",
   "3 new jobs <b>{v}</b>": "3 nouvelles missions <b>{v}</b>",
   "Sunrise Copper": "Cuivre Aurore",

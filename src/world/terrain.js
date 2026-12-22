@@ -75,6 +75,11 @@ export class Terrain {
     return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
   }
 
+  // how far the ground is piled up here (negative: dug out)
+  raisedAt(x, z) {
+    return this.heightAt(x, z) - this.h0[this.idx(Math.round(this.gi(x)), Math.round(this.gi(z)))];
+  }
+
   normalAt(x, z, out = new THREE.Vector3()) {
     const e = this.cell;
     const hl = this.heightAt(x - e, z), hr = this.heightAt(x + e, z);

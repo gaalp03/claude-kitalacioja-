@@ -537,6 +537,7 @@ export default {
   "Tip": "Scarica",
   "Stop and tap <b>TIP</b>. The bed empties and lowers itself.": "Fermati e tocca <b>SCARICA</b>. Il cassone si svuota e si abbassa da solo.",
   "The truck is full - take it to the Spoil Yard.": "Il camion è pieno: portalo alla discarica.",
+  "Enough hauled - the crew clears the rest.": "Basta così: il resto lo toglie la squadra.",
   "Rent up to <b>{v}</b>": "Affitto fino a <b>{v}</b>",
   "3 new jobs <b>{v}</b>": "3 nuovi compiti <b>{v}</b>",
   "Sunrise Copper": "Rame Aurora",

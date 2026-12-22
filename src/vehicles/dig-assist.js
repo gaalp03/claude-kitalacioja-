@@ -6,14 +6,19 @@
 // a pause in between. On a touchscreen a long press locks the button until the truck has its load.
 // Also owns the truck-body marker (shown while the bucket is loaded, green when over the body),
 // the forgiving auto-aim while dumping, and the "soil spilled" nudge, in every control scheme.
+// Once the plot needs no more spoil hauled, a truck that is full or out of reach is left alone: the
+// bucket is emptied on a heap beside the pit, which the crew clears before the pour.
 import * as THREE from 'three';
 import { t, tk } from '../core/i18n.js';
-import { canReach, FOOT } from '../game/parking.js';
+import { canReach, heapSpot, FOOT } from '../game/parking.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const PHI_CUT = -1.85, PHI_HOLD = -3.2, PHI_DUMP = 0.2, PHI_REST = -2.6;
 const TEETH_BELOW_PIVOT = 1.4; // bucket pivot to teeth with the bucket at the cutting angle
+const HEAP_DROP = 2.6; // bucket pivot above a heap while the soil runs out, clear of it with the bucket open
+const OVER_HEAPS = 3.8; // bucket pivot above the lot on the way between the pit and a heap
+const DROP_AHEAD = 0.35; // the soil leaves the bucket this far beyond its pivot
 const TAKEOVER_S = 0.2; // a stick has to be pushed for this long to end a running cycle
 const LOCK_S = 0.7; // holding the touch button this long locks it
 
@@ -37,6 +42,7 @@ export class DigAssist {
     this.ring.renderOrder = 18;
     this.ring.visible = false;
     this.game.scene.add(this.ring);
+    this.heap = null; // where this cycle empties the bucket if not into the truck
     this.spilled = 0;
     this.hintT = -99;
   }
@@ -47,6 +53,7 @@ export class DigAssist {
 
   cancel() {
     this.state = 'idle';
+    this.heap = null;
     this.queued = this.auto = false;
   }
 
@@ -90,6 +97,30 @@ export class DigAssist {
     return tr ? tr.capacity * 1.1 - tr.load() : Infinity;
   }
 
+  // nothing more to haul from this pit
+  get quotaMet() {
+    const J = this.game.jobs, p = J?.plot;
+    return p?.state === 'dig' && J.spoilNeeded?.(p) === 0;
+  }
+
+  // The spoil may stay beside the pit: none has to be hauled any more, and the truck cannot take this
+  // bucket (it catches up to 1.18 times its capacity) or stands out of reach.
+  get heaping() {
+    if (!this.quotaMet) return false;
+    const tr = this.game.truck;
+    return !tr || this.room() < Math.max(0.2, this.ex.fill - tr.capacity * 0.08) || !this.inReach(this.bed());
+  }
+
+  // Can the arm empty the bucket there? Measured from the boom foot once it has swung over.
+  inReach(b) {
+    const d = Math.hypot(b.x - this.ex.pos.x, b.z - this.ex.pos.z) - FOOT;
+    return d <= 8.4 && d >= 2.6;
+  }
+
+  findHeap(loaded) {
+    return this.heaping ? heapSpot(this.game.jobs.plot, this.ex, loaded) : null;
+  }
+
   // ---------- geometry ----------
   pivot() {
     return this.ex.boom.getWorldPosition(this._v);
@@ -108,6 +139,15 @@ export class DigAssist {
     if (!tr) return false;
     const l = tr.toLocal(x, z);
     return Math.abs(l.x) < 1.35 + slack && Math.abs(l.z + 1.2) < 2.3 + slack;
+  }
+
+  // bucket pivot over a spoil heap, before the bucket opens and while it does
+  overHeap(h, open) {
+    const { x, z } = this.ex.pos, d = Math.hypot(h.x - x, h.z - z) || 1, k = 1 - DROP_AHEAD / d;
+    const low = this.game.world.terrain.heightAt(h.x, h.z) + HEAP_DROP, b = this.bed();
+    // on the way there the arm passes over other heaps, or the truck
+    const y = open ? low : Math.max(low, this.game.jobs.plot.lotLevel + OVER_HEAPS, b && Math.hypot(b.x - x, b.z - z) < 12 ? b.y + 1.9 : -Infinity);
+    return { x: x + (h.x - x) * k, y, z: z + (h.z - z) * k };
   }
 
   // the spot within reach with the most soil left to take out, wherever the arm points now
@@ -146,7 +186,7 @@ export class DigAssist {
   get movesOn() {
     const { ex, game: g } = this;
     return !!g.jobs?.plot?.stand && ex.controlScheme === 'assist' && ex.mode === 'dig' && !this.active && !g.moving
-      && this.room() >= 0.2 && ex.fill <= ex.capacity * 0.35;
+      && (this.room() >= 0.2 || this.quotaMet) && ex.fill <= ex.capacity * 0.35;
   }
 
   // pressed: a new press of the button, not one held down or repeated by the assist
@@ -158,7 +198,7 @@ export class DigAssist {
       return;
     }
     this.queued = false;
-    if (this.room() < 0.2) {
+    if (this.room() < 0.2 && !this.findHeap() && !(this.quotaMet && g.jobs.plot.stand && ex.fill <= ex.capacity * 0.35)) {
       this.cancel();
       this.hint(tk('The truck is full - take it to the Spoil Yard.'));
       return;
@@ -182,6 +222,7 @@ export class DigAssist {
       this.state = 'aim';
     }
     this.t = 0;
+    this.heap = null;
     this.game.audio?.play('lever', { volume: 0.5 });
   }
 
@@ -211,8 +252,10 @@ export class DigAssist {
     switch (this.state) {
       case 'aim': {
         const s = this.spot, gy = T.heightAt(s.x, s.z);
-        const o = this.steer(s.x, gy + TEETH_BELOW_PIVOT + 0.5, s.z, PHI_CUT);
-        if ((o.err.yaw < 0.07 && o.err.r < 0.45 && o.err.y < 0.45 && o.err.phi < 0.35) || this.t > 4) next('cut');
+        let o = this.steer(s.x, gy + TEETH_BELOW_PIVOT + 0.5, s.z, PHI_CUT);
+        // swing back above the heaps, not through them
+        if (o.err.yaw > 0.3 && this.quotaMet) o = this.steer(s.x, g.jobs.plot.lotLevel + OVER_HEAPS, s.z, PHI_HOLD);
+        if ((o.err.yaw < 0.07 && o.err.r < 0.45 && o.err.y < 0.45 && o.err.phi < 0.35) || this.t > (this.quotaMet ? 7 : 4)) next('cut');
         return o;
       }
       case 'cut': {
@@ -239,15 +282,15 @@ export class DigAssist {
       }
       case 'lift': {
         const b = this.bed();
+        this.heap ??= this.findHeap(true);
         const pv = this.pivot(), f = ex.fk();
-        const top = b ? b.y + 1.9 : pv.y + 0.5;
+        const top = this.heap ? this.overHeap(this.heap).y : b ? b.y + 1.9 : pv.y + 0.5;
         const o = { swing: 0, reach: 0, up: clamp((top - pv.y - f.y) * 1.8, -1, 1), curl: clamp((PHI_HOLD - f.phi) * 1.8, -1, 1) };
         // clear of the pit the swing can start: the rest of the lift happens on the way to the truck
-        if (top - pv.y - f.y < 1.5 || this.t > 3) {
+        if (top - pv.y - f.y < (this.heap ? 0.8 : 1.5) || this.t > 3) {
+          if (this.heap) { next('swing'); return o; }
           if (!b) { next('idle'); return none; }
-          // from the boom foot once it has swung over there
-          const d = Math.hypot(b.x - ex.pos.x, b.z - ex.pos.z) - FOOT;
-          if (d > 8.4 || d < 2.6) {
+          if (!this.inReach(b)) {
             this.hint(tk('Bring the dump truck within reach of the arm - the bucket waits for it.'));
             if (this.t > 3) this.t = 2.5;
             return o;
@@ -257,6 +300,13 @@ export class DigAssist {
         return o;
       }
       case 'swing': {
+        if (this.heap) {
+          const h = this.overHeap(this.heap);
+          const o = this.steer(h.x, h.y, h.z, PHI_HOLD);
+          if (o.err.yaw < 0.08 && o.err.r < 0.4) next('dump');
+          else if (this.t > 8) this.cancel(); // something holds the arm: never drop the soil just anywhere
+          return o;
+        }
         const b = this.bed();
         if (!b) { next('idle'); return none; }
         const o = this.steer(b.x, b.y + 1.9, b.z, PHI_HOLD);
@@ -265,13 +315,13 @@ export class DigAssist {
         return o;
       }
       case 'dump': {
-        const b = this.bed();
-        const o = b ? this.steer(b.x, b.y + 1.9, b.z, PHI_DUMP) : { ...none, curl: 1 };
+        const b = this.bed(), h = this.heap && this.overHeap(this.heap, true);
+        const o = h ? this.steer(h.x, h.y, h.z, PHI_DUMP) : b ? this.steer(b.x, b.y + 1.9, b.z, PHI_DUMP) : { ...none, curl: 1 };
         o.curl = Math.max(o.curl, 0.6);
         if ((ex.fill < 0.01 && this.t > 0.5) || this.t > 3.5) {
           next('rest');
           // locked on: the truck has what this trip needs, so the player is up again
-          if (this.auto && g.truck && g.jobs?.loadTarget && g.truck.load() >= g.jobs.loadTarget()) this.auto = false;
+          if (this.auto && !this.quotaMet && g.truck && g.jobs?.loadTarget && g.truck.load() >= g.jobs.loadTarget()) this.auto = false;
           else if (this.queued || this.holding || this.auto) this.start();
         }
         return o;
@@ -287,20 +337,41 @@ export class DigAssist {
     }
   }
 
+  // green once the bucket is over the marked place
+  paintRing(over) {
+    const m = this.ring.material;
+    m.color.setRGB(over ? 0.35 : 2.2, over ? 2.2 : 1.6, over ? 0.6 : 0.2);
+    m.opacity = 0.55 + 0.3 * Math.sin(this.game.time * 6);
+  }
+
+  // once per contract, with the first soil that lands beside the pit
+  tellHeap() {
+    const p = this.game.jobs.plot;
+    if (p.heapTold) return;
+    p.heapTold = true;
+    this.hintT = this.game.time;
+    this.game.hint?.(t('Enough hauled - the crew clears the rest.'));
+  }
+
   // every frame, whoever is driving: the body marker, auto-aim while dumping, the spill nudge
   update(dt, armInput) {
     const ex = this.ex, g = this.game;
     const show = g.active === ex && ex.mode === 'dig' && ex.fill > 0.08 && g.truck;
-    this.ring.visible = !!show;
+    // no marker over a truck that cannot take the bucket
+    const heaping = !!this.heap || ((show || ex.spillRate > 0.01) && this.heaping);
+    this.ring.visible = !!show && (!heaping || !!this.heap);
     let dp = null;
     if (show || ex.spillRate > 0.01) dp = ex.dropPoint(this._d);
-    if (show) {
+    if (show && this.heap) {
+      const h = this.heap, over = Math.hypot(dp.x - h.x, dp.z - h.z) < 0.8;
+      this.ring.position.set(h.x, g.world.terrain.heightAt(h.x, h.z) + 0.15, h.z);
+      this.paintRing(over);
+    } else if (show && !heaping) {
       const b = this.bed();
       const over = this.overBed(dp.x, dp.z);
       this.ring.position.set(b.x, b.y + 0.15, b.z);
       this.ring.rotation.z = -b.tr.heading;
-      this.ring.material.color.setRGB(over ? 0.35 : 2.2, over ? 2.2 : 1.6, over ? 0.6 : 0.2);
-      this.ring.material.opacity = 0.55 + 0.3 * Math.sin(g.time * 6);
+      this.paintRing(over);
       // forgiving aim: opening the bucket near the body pulls the swing onto it
       if (armInput && armInput.curl > 0.3 && !over && this.overBed(dp.x, dp.z, 1.4)) {
         const pv = this.pivot();
@@ -316,7 +387,8 @@ export class DigAssist {
         this.spilled += ex.spillRate * dt;
         if (this.spilled > 0.15) {
           this.spilled = 0;
-          this.hint(tk('Soil spilled - open the bucket only over the truck body.'));
+          if (heaping) this.tellHeap();
+          else this.hint(tk('Soil spilled - open the bucket only over the truck body.'));
         }
       }
     } else this.spilled = Math.max(0, this.spilled - dt * 0.05);

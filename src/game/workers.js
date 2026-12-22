@@ -179,7 +179,7 @@ export class Crew {
     for (const w of this.workers) w.crew = this;
   }
 
-  // a standing spot with no machine (or wall) nearby, out of the pit
+  // a standing spot with no machine (or wall) nearby, out of the pit and off the spoil heaps
   clear(x, z) {
     const g = this.game;
     for (const v of [...g.vehicles, g.delivery]) {
@@ -188,6 +188,7 @@ export class Crew {
     }
     const p = this.plot;
     if (p && (p.state === 'dig' || p.state === 'pour') && p.inPit(x, z, 0.8)) return false;
+    if (p?.state === 'dig' && g.world.terrain?.raisedAt?.(x, z) > 0.2) return false; // a spoil heap
     if (g.world.collide({ x, z }, 0.6)) return false;
     return true;
   }

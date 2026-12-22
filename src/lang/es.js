@@ -537,6 +537,7 @@ export default {
   "Tip": "Volcar",
   "Stop and tap <b>TIP</b>. The bed empties and lowers itself.": "Para y toca <b>VOLCAR</b>. La caja se vacía y baja sola.",
   "The truck is full - take it to the Spoil Yard.": "El volquete está lleno: llévalo a la escombrera.",
+  "Enough hauled - the crew clears the rest.": "Ya no hace falta más: el equipo retira el resto.",
   "Rent up to <b>{v}</b>": "Alquiler: hasta <b>{v}</b>",
   "3 new jobs <b>{v}</b>": "3 tareas nuevas <b>{v}</b>",
   "Sunrise Copper": "Cobre Amanecer",

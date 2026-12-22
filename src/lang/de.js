@@ -537,6 +537,7 @@ export default {
   "Tip": "Kippen",
   "Stop and tap <b>TIP</b>. The bed empties and lowers itself.": "Halt an und tipp auf <b>KIPPEN</b>. Die Mulde leert und senkt sich automatisch.",
   "The truck is full - take it to the Spoil Yard.": "Der Kipper ist voll – bring ihn zur Deponie.",
+  "Enough hauled - the crew clears the rest.": "Genug abgefahren – den Rest räumt die Crew weg.",
   "Rent up to <b>{v}</b>": "Miete bis zu <b>{v}</b>",
   "3 new jobs <b>{v}</b>": "3 neue Aufträge <b>{v}</b>",
   "Sunrise Copper": "Morgenkupfer",

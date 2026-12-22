@@ -13,6 +13,7 @@ import { clamp, makeRng, angleDiff } from '../core/util.js';
 import * as P from '../world/props.js';
 import { lotHalf } from '../world/world.js';
 import { Home } from './home.js';
+import { CLEARED } from './parking.js';
 import { EXTRAS, buildExtras, extraSpots, terraceArea } from './extras.js';
 
 export const PHASE_TITLES = {
@@ -61,6 +62,7 @@ export class Plot {
     this.finishTimer = 0;
     this._tmp = new THREE.Vector3();
     this.found = false; // the find in this pit was dug up
+    this.heapTold = false; // the player knows that the crew clears the heaps
     this.extras = 0; // steps of EXTRAS bought for the finished house
   }
 
@@ -166,7 +168,7 @@ export class Plot {
       T.mat[k] = MAT.GRAVEL;
     });
     // ...and clears the spoil heaps left around the pit, so the mixer and the crane can get in
-    const lx = this.lot.hx + 2, lz = this.lot.hz + 2;
+    const lx = this.lot.hx + CLEARED, lz = this.lot.hz + CLEARED;
     T.levelRect(this.def.x - lx, this.def.z - lz, this.def.x + lx, this.def.z + lz, (k, wx, wz) => {
       if (this.inPit(wx, wz, 0.3)) return;
       if (T.h[k] > T.h0[k] + 0.04) {
@@ -631,6 +633,7 @@ export class Plot {
       sp: +this.spoil.toFixed(2),
       dv: +(this.dugVol || 0).toFixed(2),
       ...(this.found && { fd: 1 }),
+      ...(this.heapTold && { hp: 1 }),
       po: this.poured,
       cureTimer: this.state === 'cure' ? this.cureTimer : undefined,
       el: this.elements.map((el) => (el.state === 'placed' ? 1 : 0)),

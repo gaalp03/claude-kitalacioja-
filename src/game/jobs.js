@@ -612,6 +612,7 @@ export class Jobs {
       p.spoil = ps.sp || 0;
       p.dugVol = ps.dv || 0;
       p.found = !!ps.fd;
+      p.heapTold = !!ps.hp;
       p.poured = ps.po || 0;
       const st = ps.st;
       if (st === 'done') {

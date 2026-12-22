@@ -537,6 +537,7 @@ export default {
   "Tip": "Tombar",
   "Stop and tap <b>TIP</b>. The bed empties and lowers itself.": "Pare e toque em <b>TOMBAR</b>. A caçamba esvazia e desce sozinha.",
   "The truck is full - take it to the Spoil Yard.": "O caminhão está cheio: leve-o ao bota-fora.",
+  "Enough hauled - the crew clears the rest.": "Já é suficiente: a equipe retira o resto.",
   "Rent up to <b>{v}</b>": "Aluguel de até <b>{v}</b>",
   "3 new jobs <b>{v}</b>": "3 novas tarefas <b>{v}</b>",
   "Sunrise Copper": "Cobre Amanhecer",
