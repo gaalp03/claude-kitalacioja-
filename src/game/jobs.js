@@ -1,4 +1,4 @@
-import { craneParking } from './parking.js';
+import { craneParking, nextStand } from './parking.js';
 import { placementScore, starBonus } from './placement-score.js';
 // Contracts: which plot is being built, what has to be done next, and the money.
 import * as THREE from 'three';
@@ -94,6 +94,23 @@ export class Jobs {
   inSpoilYard(x, z, margin = 0) {
     const s = ZONES.spoil;
     return Math.abs(x - s.x) < s.w / 2 + margin && Math.abs(z - s.z) < s.d / 2 + margin;
+  }
+
+  // Once the excavator has nothing left in reach, `p.stand` is where the rest of the pit can be dug
+  // from ({ x, z, heading }). It stays until the excavator digs again or has driven there.
+  updateStand(p) {
+    const g = this.game, ex = g.excavator;
+    if (!ex?.assist || p.dug >= p.digTarget) { p.stand = null; return; }
+    if (g.active !== ex || ex.assist.active || g.moving) return;
+    const there = !!p.stand && Math.hypot(ex.pos.x - p.stand.x, ex.pos.z - p.stand.z) < 1.5;
+    if (ex.assist.pickDigSpot()) {
+      if (there || ex.mode === 'dig') p.stand = null;
+      return;
+    }
+    if ((p.stand && !there) || g.time < (p.standT ?? 0)) return;
+    p.stand = nextStand(p, ex, g.truck)?.excavator || null;
+    if (p.stand) p.stand.label = tk('Next digging spot');
+    else p.standT = g.time + 8; // no free stand: look again later
   }
 
   spoilNeeded(p) {
@@ -330,6 +347,7 @@ export class Jobs {
         if (this._measureT <= 0) {
           this._measureT = 0.25;
           p.measurePit();
+          this.updateStand(p);
           this.payStarters();
           if (!p.found) {
             if (this._scoop && p.dug >= p.digTarget / 2) this.collectFind(p, this._scoop);
@@ -518,6 +536,7 @@ export class Jobs {
     if (!p) return null;
     const a = g.active;
     if (p.state === 'dig') {
+      if (a?.type === 'excavator' && p.stand) return p.stand;
       if (a?.type === 'truck') {
         const needed = this.spoilNeeded(p);
         const load = a.heap.volume();

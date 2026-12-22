@@ -8,6 +8,7 @@
 // the forgiving auto-aim while dumping, and the "soil spilled" nudge, in every control scheme.
 import * as THREE from 'three';
 import { t, tk } from '../core/i18n.js';
+import { canReach, FOOT } from '../game/parking.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -61,7 +62,7 @@ export class DigAssist {
         this.holdT = -Infinity;
       } else {
         this.holdT = 0;
-        this.start();
+        this.start(true);
       }
     }
     const manual = push > 0.25 && !this.sticksOff;
@@ -109,7 +110,7 @@ export class DigAssist {
     return Math.abs(l.x) < 1.35 + slack && Math.abs(l.z + 1.2) < 2.3 + slack;
   }
 
-  // the spot within reach with the most soil left to take out
+  // the spot within reach with the most soil left to take out, wherever the arm points now
   pickDigSpot() {
     const g = this.game, p = g.jobs?.plot, T = g.world.terrain;
     const pv = this.pivot();
@@ -118,17 +119,16 @@ export class DigAssist {
       const a = cur;
       return { x: pv.x + Math.sin(a) * 5, z: pv.z + Math.cos(a) * 5, floor: T.heightAt(pv.x + Math.sin(a) * 5, pv.z + Math.cos(a) * 5) - 0.5 };
     }
-    const floor = p.lotLevel - p.pitDepth;
+    const floor = p.lotLevel - p.pitDepth, c = this.ex.pos;
     let best = null, bestS = -1e9;
     const x0 = p.def.x - p.pit.hx + 0.3, x1 = p.def.x + p.pit.hx - 0.3, z0 = p.def.z - p.pit.hz + 0.3, z1 = p.def.z + p.pit.hz - 0.3;
     for (let x = x0; x <= x1; x += 0.6) {
       for (let z = z0; z <= z1; z += 0.6) {
-        const d = Math.hypot(x - pv.x, z - pv.z);
-        if (d < 3.8 || d > 7.0) continue;
+        if (!canReach(c, x, z)) continue;
         const left = T.heightAt(x, z) - floor;
         if (left < 0.06) continue;
-        const da = Math.abs(wrap(Math.atan2(x - pv.x, z - pv.z) - cur));
-        const s = left - da * 0.12 - Math.abs(d - 5.3) * 0.04;
+        const da = Math.abs(wrap(Math.atan2(x - c.x, z - c.z) - cur));
+        const s = left - da * 0.12 - Math.abs(Math.hypot(x - c.x, z - c.z) - 6.25) * 0.04;
         if (s > bestS) { bestS = s; best = { x, z, floor }; }
       }
     }
@@ -142,8 +142,17 @@ export class DigAssist {
     g.hint?.(t(key));
   }
 
-  start() {
-    const ex = this.ex;
+  // SCOOP would move the machines to the next stand now
+  get movesOn() {
+    const { ex, game: g } = this;
+    return !!g.jobs?.plot?.stand && ex.controlScheme === 'assist' && ex.mode === 'dig' && !this.active && !g.moving
+      && this.room() >= 0.2 && ex.fill <= ex.capacity * 0.35;
+  }
+
+  // pressed: a new press of the button, not one held down or repeated by the assist
+  start(pressed = false) {
+    const ex = this.ex, g = this.game;
+    if (g.moving) return;
     if (this.active && this.state !== 'rest') {
       this.queued = true;
       return;
@@ -160,6 +169,12 @@ export class DigAssist {
       const s = this.pickDigSpot();
       if (!s) {
         this.cancel();
+        const p = g.jobs?.plot;
+        if (p?.state === 'dig') g.jobs.updateStand?.(p);
+        if (p?.stand) { // the prompt offers the move, and only a new press makes it
+          if (pressed) g.moveToStand();
+          return;
+        }
         this.hint(tk('Nothing left to dig within reach - drive closer to the orange area.'));
         return;
       }
@@ -230,7 +245,8 @@ export class DigAssist {
         // clear of the pit the swing can start: the rest of the lift happens on the way to the truck
         if (top - pv.y - f.y < 1.5 || this.t > 3) {
           if (!b) { next('idle'); return none; }
-          const d = Math.hypot(b.x - pv.x, b.z - pv.z);
+          // from the boom foot once it has swung over there
+          const d = Math.hypot(b.x - ex.pos.x, b.z - ex.pos.z) - FOOT;
           if (d > 8.4 || d < 2.6) {
             this.hint(tk('Bring the dump truck within reach of the arm - the bucket waits for it.'));
             if (this.t > 3) this.t = 2.5;

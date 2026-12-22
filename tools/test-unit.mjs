@@ -1106,6 +1106,9 @@ test('next delivery: waits down the road for the crane, 7 s at most, one load pe
 test('next pit: crew parks excavator and truck in reach, first scoop lands without driving, kept on reload', async () => {
   await import('./stand-test.mjs');
 });
+test('big pit: next stand outlined, one press of SCOOP moves on until the pit is dug, by hand in Simple and Pro', async () => {
+  await import('./next-stand-test.mjs');
+});
 test('finds: one in every pit, all twelve in two valleys, paid once and kept', async () => {
   await import('./finds-test.mjs');
 });

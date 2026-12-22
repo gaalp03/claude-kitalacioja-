@@ -26,6 +26,44 @@ const AHEAD = 9, HIGHER = 1.1, SMALL = 0.75;
 const TILT = -0.8, TILT_FAST = -0.95; // rad, the chase camera is lower at speed
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
 
+// The outline of a parked machine with an arrow in the driving direction. +Z is its front.
+// `ring`: also show where the slewing ring comes to rest, in the middle.
+function bay(width, length, ring) {
+  const canvas = document.createElement('canvas');
+  const W = canvas.width = 256, H = canvas.height = Math.round(256 * length / width);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgba(57,36,0,.4)';
+  ctx.fillRect(18, 30, W - 36, H - 60);
+  ctx.beginPath();
+  ctx.rect(18, 30, W - 36, H - 60);
+  const tip = ring ? H - 102 : H / 2 + 70;
+  ctx.moveTo(52, tip - 83);
+  ctx.lineTo(128, tip);
+  ctx.lineTo(204, tip - 83);
+  ctx.moveTo(128, tip);
+  ctx.lineTo(128, tip - 141);
+  if (ring) {
+    ctx.moveTo(128, H / 2 - 70);
+    ctx.arc(128, H / 2, 70, -Math.PI / 2, Math.PI * 1.5);
+  }
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#301e00';
+  ctx.lineWidth = 28;
+  ctx.stroke();
+  ctx.strokeStyle = '#ffcb28';
+  ctx.lineWidth = 17;
+  ctx.stroke();
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, length, width < 4 ? 6 : 1, width < 4 ? 8 : 1), new THREE.MeshBasicMaterial({
+    map, transparent: true, depthWrite: false, toneMapped: false, opacity: .9,
+  }));
+  mesh.visible = false;
+  mesh.renderOrder = 29;
+  mesh.layers.set(1);
+  return mesh;
+}
+
 export class Guide {
   constructor(game) {
     this.game = game;
@@ -77,38 +115,13 @@ export class Guide {
     this.beam.renderOrder = 5;
     this.beam.visible = false;
     game.scene.add(this.beam);
-    // A single ground decal. +Z is the cab end of the carrier.
-    const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 768;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = 'rgba(57,36,0,.4)';
-    ctx.fillRect(18, 30, 220, 708);
-    ctx.beginPath();
-    ctx.rect(18, 30, 220, 708);
-    ctx.moveTo(52, 583);
-    ctx.lineTo(128, 666);
-    ctx.lineTo(204, 583);
-    ctx.moveTo(128, 666);
-    ctx.lineTo(128, 525);
-    ctx.moveTo(128, 314);
-    ctx.arc(128, 384, 70, -Math.PI / 2, Math.PI * 1.5);
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#301e00';
-    ctx.lineWidth = 28;
-    ctx.stroke();
-    ctx.strokeStyle = '#ffcb28';
-    ctx.lineWidth = 17;
-    ctx.stroke();
-    const map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace;
-    this.parking = new THREE.Mesh(new THREE.PlaneGeometry(4, 12), new THREE.MeshBasicMaterial({
-      map, transparent: true, depthWrite: false, toneMapped: false, opacity: .9,
-    }));
-    this.parking.visible = false;
-    this.parking.renderOrder = 29;
-    this.parking.layers.set(1);
-    game.scene.add(this.parking);
+    // ground decals: where to park the crane, and where to dig on
+    this.parking = bay(4, 12, true);
+    this.stand = bay(3.6, 5, false);
+    this.stand.geometry.rotateX(-Math.PI / 2); // lies on the ground, bent to it by layStand()
+    this.stand.frustumCulled = false;
+    this.standAt = null;
+    game.scene.add(this.parking, this.stand);
     this.alpha = 0;
     this.beamAlpha = 0;
   }
@@ -120,12 +133,31 @@ export class Guide {
       const spot = g.jobs?.waypoint();
       if (spot?.heading != null) return spot;
     }
+    if (g.active?.type === 'excavator') {
+      const p = g.jobs?.plot;
+      if (p?.state === 'dig' && p.stand) return p.stand;
+    }
     const tut = g.tutorial;
     if (tut && !tut.off && !tut.finished && tut.cur && tut.prompt?.target && tut.preOk !== false) {
       const t = tut.prompt.target();
       if (t) return t;
     }
     return g.jobs ? g.jobs.waypoint() : null;
+  }
+
+  // the outline of the next digging spot, draped over the ground
+  layStand(spot) {
+    if (this.standAt === spot) return;
+    this.standAt = spot;
+    const pos = this.stand.geometry.attributes.position, T = this.game.world.terrain;
+    const s = Math.sin(spot.heading), c = Math.cos(spot.heading);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      pos.setY(i, T.heightAt(spot.x + x * c + z * s, spot.z - x * s + z * c) + .12);
+    }
+    pos.needsUpdate = true;
+    this.stand.position.set(spot.x, 0, spot.z);
+    this.stand.rotation.y = spot.heading;
   }
 
   update(dt) {
@@ -140,6 +172,8 @@ export class Guide {
       this.parking.position.set(t.x, g.world.terrain.heightAt(t.x, t.z) + .11, t.z);
       this.parking.rotation.set(-Math.PI / 2, t.heading, 0, 'YXZ');
     }
+    this.stand.visible = t?.heading != null && v?.type === 'excavator';
+    if (this.stand.visible) this.layStand(t);
     let dist = 0, dx = 0, dz = 0;
     if (t) {
       dx = t.x - f.x;

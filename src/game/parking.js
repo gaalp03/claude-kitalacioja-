@@ -69,12 +69,14 @@ export function craneParking(plot, crane) {
 }
 
 // ---------- the dig stand ----------
-const DIG_NEAR = 3.8, DIG_FAR = 7.0; // m from the boom foot in which the assist digs
 const BED_NEAR = 3.2, BED_FAR = 7.9; // m from the boom foot to the truck body, inside the assist's 2.6 to 8.4
-const FOOT = 0.95, BED = -1.2; // boom foot ahead of the slewing centre, body centre behind the truck's
+const DIG_NEAR = 4.75, DIG_FAR = 7.95; // m from the slewing centre in which the assist digs: 3.8 to 7 from the boom foot, which swings along
+export const FOOT = 0.95; // boom foot ahead of the slewing centre
+const BED = -1.2; // body centre behind the truck's
 const TAIL = 3.1; // m around the slewing centre that the house needs to turn
 const CELL = 0.6; // m between the samples of a pit
 const VIEW = 18; // m behind the excavator where no tree may hide it from the chase camera
+const GAIN = 0.5; // m³ that moving to another stand has to bring into reach
 const GAP = 0.8; // m of firm ground between the pit and the machines
 
 // What is left to dig in the pit, as [x, z, m of soil].
@@ -88,26 +90,30 @@ function soilLeft(plot) {
   return out;
 }
 
-function inReach(soil, x, z, heading) {
-  const px = x + FOOT * Math.sin(heading), pz = z + FOOT * Math.cos(heading);
+// Can the bucket of an excavator standing at `at` dig at x, z?
+export function canReach(at, x, z) {
+  const d2 = (x - at.x) ** 2 + (z - at.z) ** 2;
+  return d2 > DIG_NEAR * DIG_NEAR && d2 < DIG_FAR * DIG_FAR;
+}
+
+function inReach(soil, at) {
   let sum = 0;
-  for (const [i, j, left] of soil) {
-    const d2 = (i - px) ** 2 + (j - pz) ** 2;
-    if (d2 > DIG_NEAR * DIG_NEAR && d2 < DIG_FAR * DIG_FAR) sum += left;
-  }
+  for (const [x, z, left] of soil) if (canReach(at, x, z)) sum += left;
   return sum * CELL * CELL;
 }
 
 // m³ the excavator can dig from where it stands.
 export function soilInReach(plot, ex) {
-  return inReach(soilLeft(plot), ex.pos.x, ex.pos.z, ex.heading);
+  return inReach(soilLeft(plot), ex.pos);
 }
 
 // Where the crew parks the excavator and the truck for a new pit: the free stand with the most soil in
 // reach, preferably with no tree in the player's view, that also has room for the truck body beside it.
 // Returns { excavator, truck } as { x, z, heading }; truck is null if only the excavator fits, and the
 // whole answer is null if that does not either.
-export function digStand(plot, ex, truck) {
+// `gain`: only stands that bring this many m³ more into reach than the current one.
+// `keepOff`: only stands the excavator can drive to with the truck left where it is now.
+export function digStand(plot, ex, truck, { gain = 0, keepOff = false } = {}) {
   const { game, def, pit, design } = plot, { world, jobs } = game, T = world.terrain;
   const near = (c, r) => Math.abs(c.x - def.x) < plot.lot.hx + r && Math.abs(c.z - def.z) < plot.lot.hz + r;
   // only what stands around this lot
@@ -191,12 +197,13 @@ export function digStand(plot, ex, truck) {
   const soil = soilLeft(plot), stands = [];
   const total = soil.reduce((sum, s) => sum + s[2], 0) * CELL * CELL;
   if (!total) return null;
+  const least = gain && inReach(soil, ex.pos) + gain;
   const road = Math.hypot(def.access.x - def.x, def.access.z - def.z);
   for (let i = -pit.hx - 7; i <= pit.hx + 7; i += 0.5) for (let j = -pit.hz - 7; j <= pit.hz + 7; j += 0.5) {
     const x = def.x + i, z = def.z + j;
     if (plot.inPit(x, z, 2)) continue;
-    const heading = Math.atan2(-i, -j), sum = inReach(soil, x, z, heading);
-    if (!sum) continue;
+    const heading = Math.atan2(-i, -j), sum = inReach(soil, { x, z });
+    if (!sum || sum < least) continue;
     // a clear view is worth a tenth of the pit; of two equal ones, the side towards the road
     const rank = sum / total - (hidden(x, z, heading) ? 0.1 : 0) - 0.03 * Math.hypot(def.access.x - x, def.access.z - z) / road;
     stands.push({ x, z, heading, rank });
@@ -205,10 +212,17 @@ export function digStand(plot, ex, truck) {
   const others = game.vehicles.filter((v) => v !== ex && v !== truck), withTruck = [...others, truck];
   let alone = null;
   for (const { x, z, heading } of stands) {
-    if (!fits(ex, x, z, heading, others)) continue;
+    if (!fits(ex, x, z, heading, keepOff ? withTruck : others)) continue;
     const at = { x, z, heading }, beside = truckBeside(at, others);
     if (beside) return { excavator: at, truck: { x: beside.x, z: beside.z, heading: beside.heading } };
     if (!alone && fits(ex, x, z, heading, withTruck)) alone = at;
   }
   return alone && { excavator: alone, truck: null };
+}
+
+// Where to dig on once a stand is used up: its outline is on the ground, so it stays clear of the
+// truck as well, unless the only room left is where the truck stands now (SCOOP moves both).
+export function nextStand(plot, ex, truck) {
+  return digStand(plot, ex, truck, { gain: GAIN, keepOff: true })
+    || (ex.controlScheme === 'assist' ? digStand(plot, ex, truck, { gain: GAIN }) : null);
 }

@@ -457,6 +457,11 @@ export class Hud {
       if (v) txt = (g.touch ? '' : k('KeyF') + ' ') + t('Get in the {name}', { name: t(NAMES[v.type] || v.name) });
     } else {
       const a = g.active;
+      if (a.type === 'excavator' && a.mode === 'dig' && g.jobs.plot?.stand) {
+        const key = (kb, btn) => (g.input.lastDevice === 'gamepad' ? pad(btn) : k(kb)) + ' ';
+        if (a.assist?.movesOn) txt = g.touch ? t('Tap SCOOP to move to the next digging spot') : key('Space', 'A') + t('Move to the next digging spot');
+        else if (a.controlScheme !== 'assist') txt = g.touch ? t('Tap DRIVE and go to the yellow outline') : key('Tab', 'X') + t('Drive to the yellow outline');
+      }
       if (a.type === 'mixer') {
         const h = a.hud();
         if (h.loading) txt = t('Loading concrete…') + ' ' + Math.round((h.load / a.capacity) * 100) + '%';

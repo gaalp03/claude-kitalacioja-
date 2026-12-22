@@ -186,7 +186,7 @@ export function takePhoto(game, plot) {
   let picture = null;
   try {
     const { camera, inTheWay } = photoCamera(game, plot, gl.width / gl.height);
-    [guide?.arrow, guide?.beam, guide?.parking, crane?.hookMarker, mixer?.aimRing, excavator?.assist?.ring, tutorial?.marker?.group, cockpit?.root, ...inTheWay].forEach(hide);
+    [guide?.arrow, guide?.beam, guide?.parking, guide?.stand, crane?.hookMarker, mixer?.aimRing, excavator?.assist?.ring, tutorial?.marker?.group, cockpit?.root, ...inTheWay].forEach(hide);
     pit.value = 0;
     post.cockpitOn = false;
     if (game._cabShell) showOutside(game._cabShell, true);

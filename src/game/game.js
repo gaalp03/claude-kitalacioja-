@@ -28,7 +28,7 @@ import { paintNextSurface } from '../world/textures.js';
 import { Player } from './player.js';
 import { DirtSystem } from './dirt.js';
 import { Jobs } from './jobs.js';
-import { digStand, soilInReach } from './parking.js';
+import { digStand, nextStand, soilInReach } from './parking.js';
 import { Tutorial } from './tutorial.js';
 import { Meta } from './meta.js';
 import { takePhoto } from './photo.js';
@@ -673,13 +673,36 @@ export class Game {
     const { jobs, excavator, truck } = this;
     if (jobs?.upNext !== 'bring' || !excavator || !truck) return;
     jobs.upNext = 'seat';
-    const stand = digStand(jobs.plot, excavator, truck);
-    for (const v of [excavator, truck]) {
+    this.parkCrew(digStand(jobs.plot, excavator, truck));
+  }
+
+  parkCrew(stand) {
+    for (const v of [this.excavator, this.truck]) {
       if (!stand?.[v.type]) continue;
       this.park(v, stand[v.type]);
       if (v === this.active) this.rig.snap();
     }
     this.save?.mark(true);
+  }
+
+  // SCOOP with nothing left in reach: excavator and truck go to the next stand (with a quick fade)
+  // and the arm digs on.
+  moveToStand() {
+    const { jobs, excavator: ex, truck } = this, p = jobs.plot;
+    if (this.moving || this.switching || !p?.stand) return;
+    this.moving = true;
+    this.hud.fade(true);
+    later(() => {
+      this.moving = false;
+      if (!this.switching) this.hud.fade(false);
+      if (this.active !== ex || ex.mode !== 'dig' || jobs.plot !== p || p.state !== 'dig') return;
+      const stand = nextStand(p, ex, truck);
+      p.stand = null;
+      if (!stand) return;
+      this.parkCrew(stand);
+      ex.setMode('dig');
+      ex.assist.start();
+    }, 280);
   }
 
   // A pit begins: the player sits in the excavator, ready to dig if it stands within reach.
