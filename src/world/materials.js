@@ -43,6 +43,10 @@ export function wear(m, surface = m.userData.surface) {
   return m;
 }
 
+export function forgetSurface(event) {
+  worn.delete(event.target);
+}
+
 // Overall roughness and metalness of a material, whether or not a map varies them.
 export function setFinish(m, { roughness, metalness }) {
   const s = m.userData.surface;

@@ -5,7 +5,7 @@ import { disposeTree } from '../world/dispose.js';
 import * as THREE from 'three';
 import { DESIGNS, WALL_H, FLOOR_T } from './designs.js';
 import { buildElement } from './elements.js';
-import { mats } from '../world/materials.js';
+import { mats, wear, forgetSurface } from '../world/materials.js';
 import { box, mesh, bake, surfaceUV } from '../world/geo.js';
 import { MAT } from '../world/terrain.js';
 import { elementSolid } from '../world/sightline.js';
@@ -198,7 +198,9 @@ export class Plot {
     // the rising concrete
     const cg = new THREE.BoxGeometry(hx * 2 - 0.02, 1, hz * 2 - 0.02);
     cg.translate(0, 0.5, 0);
-    this.concrete = mesh(cg, M.concreteWet, this.group, this.def.x, floorY, this.def.z);
+    this.concrete = mesh(cg, wear(M.concreteWet.clone()), this.group, this.def.x, floorY, this.def.z);
+    // Only the slab owns this copy. Keep preset changes active until handoff or reset.
+    this.concrete.material.addEventListener('dispose', forgetSurface);
     this.concrete.scale.y = 0.001;
     this.concrete.visible = false;
     this.game.dirt.receivers.add(this);
@@ -233,6 +235,15 @@ export class Plot {
     const f = clamp(this.poured / this.pourTarget, 0, 1);
     if (this.concrete) {
       this.ripples?.update(dt);
+      if (this.state === 'cure') {
+        const { concreteWet: wet, concrete: dry } = mats();
+        const material = this.concrete.material;
+        const t = clamp(this.cureTimer / 2.5, 0, 1);
+        material.color.lerpColors(wet.color, dry.color, t);
+        material.roughness = THREE.MathUtils.lerp(wet.roughness, dry.roughness, t);
+        material.userData.surface.rough = THREE.MathUtils.lerp(
+          wet.userData.surface.rough, dry.userData.surface.rough, t);
+      }
       this.concrete.visible = f > 0.002;
       this.concrete.scale.y = Math.max(0.001, (this.slabTop - this.floorY) * f);
     }
@@ -255,6 +266,7 @@ export class Plot {
     const M = mats();
     if (this.formwork) { disposeTree(this.formwork, { geometryOnly: true }); this.formwork = null; }
     if (this.concrete) {
+      if (this.concrete.material !== M.concrete) this.concrete.material.dispose();
       this.concrete.material = M.concrete;
       surfaceUV(this.concrete.geometry, M.concrete.userData.surface);
     }
