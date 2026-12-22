@@ -2,6 +2,7 @@
 export default {
   "Hold <b>Y</b>, choose with ← →, then release <b>Y</b>.": "<b>Y</b> halten, mit ← → wählen und <b>Y</b> loslassen.",
   "Use the D-pad or left stick. B cancels.": "Steuerkreuz oder linken Stick nutzen. B bricht ab.",
+  "Best perfect streak": "Beste Perfektserie",
   "Perfect fits": "Perfekte",
   "HARD HAT AREA": "HELMPFLICHT",
   "First scoop": "Erste Schaufel",

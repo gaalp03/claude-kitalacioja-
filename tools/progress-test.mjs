@@ -268,6 +268,27 @@ for (const [cycle, m] of [[0, 1], [2, 1.5]]) {
     return J.money - before[0];
   };
 
+  assert.equal(J.stats.bestPerfectRun, 0);
+  ['perfect', 'perfect', 'perfect', 'plain', 'perfect', 'perfect'].forEach(set);
+  assert.equal(J.stats.bestPerfectRun, 3);
+  const resumed = makeGame();
+  resumed.jobs.restore(JSON.parse(JSON.stringify(J.serialize())));
+  assert.equal(resumed.jobs.stats.bestPerfectRun, 3);
+  let valley;
+  resumed.save.store = data => { valley = data; return false; };
+  resumed.tutorial = { serialize: () => ({ d: 1 }) };
+  resumed.newValley();
+  J = makeGame().jobs;
+  J.restore(valley.jobs);
+  assert.equal(J.stats.bestPerfectRun, 3);
+  watch(J.game);
+  set('perfect');
+  set('perfect');
+  assert.equal(J.stats.bestPerfectRun, 4);
+  J = makeGame().jobs;
+  J.cycle = cycle;
+  watch(J.game);
+  sounds.length = 0;
   assert.deepEqual(['perfect', 'perfect', 'plain', 'perfect'].map(set), [500 * m, 550 * m, 300 * m, 500 * m]);
   assert.equal(J.perfectRun, 1);
   assert.equal(J.objectives().streak, '', 'one perfect fit is no streak yet');
@@ -289,9 +310,9 @@ for (const [cycle, m] of [[0, 1], [2, 1.5]]) {
     if (J.plot.remaining()) assert.equal(J.objectives().streak, n > 1 ? 'Perfect x' + n : '');
     if (n === 5) {
       // a reload in the middle of it
-      g.save.write();
+      J.game.save.write();
       const again = makeGame();
-      assert.deepEqual(again.restore(JSON.parse(JSON.stringify(g.save.load()))), []);
+      assert.deepEqual(again.restore(JSON.parse(JSON.stringify(J.game.save.load()))), []);
       assert.equal(again.jobs.money, J.money, 'nothing is paid again');
       assert.equal(again.jobs.perfectRun, 5);
       J = again.jobs;
@@ -314,10 +335,11 @@ for (const [cycle, m] of [[0, 1], [2, 1.5]]) {
   J.game.save.store = (data) => { next = data; return false; };
   J.game.tutorial = { serialize: () => ({ d: 1 }) };
   J.game.newValley();
-  for (const [jobs, run] of [[next.jobs, 7], [{ stats: { perfect: 9 }, plots: [] }, 0], [{ pr: 'x' }, 0], [{ pr: -2 }, 0], [{ pr: 1.5 }, 0]]) {
+  for (const [jobs, run] of [[next.jobs, 7], [{ pr: 3 }, 3], [{ stats: { perfect: 9 }, plots: [] }, 0], [{ pr: 'x' }, 0], [{ pr: -2 }, 0], [{ pr: 1.5 }, 0]]) {
     const r = makeGame();
     r.jobs.restore(jobs);
     assert.equal(r.jobs.perfectRun, run);
+    assert.equal(r.jobs.stats.bestPerfectRun, run);
   }
 }
 

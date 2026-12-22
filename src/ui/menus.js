@@ -453,7 +453,7 @@ export class Menus {
       <div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
       <div class="result-big">+${formatMoney(pay)}</div>
       ${bonus ? `<div class="res-pay"><div><span>${t('Contract')}</span><b>${formatMoney(pay - bonus)}</b></div><div class="res-star"><span>${t('Star bonus')}</span><b>+${formatMoney(bonus)}</b></div></div>` : ''}
-      <p style="text-align:center">${t('{a} of {b} elements set perfectly. The new owners are moving in!', { a: perfect, b: els })}</p>
+      <p style="text-align:center">${t('{a} of {b} elements set perfectly. The new owners are moving in!', { a: perfect, b: els })}<br><strong>${t('Best perfect streak')} · ${g.jobs.stats.bestPerfectRun}</strong></p>
       <div class="mbtns">
         ${canAd ? `<button class="mbtn ad" id="m-double">${t('Double the payout (watch an ad)')}</button>` : ''}
         ${this.valleyOffer('primary')}

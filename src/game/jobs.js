@@ -53,7 +53,7 @@ export class Jobs {
     this.current = 0;
     this.money = 0;
     this.earned = 0;
-    this.stats = { dug: 0, hauled: 0, poured: 0, lifted: 0, perfect: 0, built: 0 };
+    this.stats = { dug: 0, hauled: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, built: 0 };
     this.perfectRun = 0; // perfect fits in a row, across phases, plots and valleys
     this.cycle = 0;
     this.pendingSpoil = null;
@@ -185,6 +185,7 @@ export class Jobs {
       this.stats.lifted++;
       if (chk.perfect) {
         const run = ++this.perfectRun;
+        this.stats.bestPerfectRun = Math.max(this.stats.bestPerfectRun || 0, run);
         this.stats.perfect++;
         const streak = this.streakText();
         this.pay(PRICES.element + PRICES.perfect + streakBonus(run), streak || t('Perfect fit!'), el.pos, streak);
@@ -468,6 +469,8 @@ export class Jobs {
     this.current = s.cur || 0;
     this.cycle = s.cycle || 0;
     this.perfectRun = Number.isInteger(s.pr) && s.pr > 0 ? s.pr : 0;
+    const best = this.stats.bestPerfectRun;
+    this.stats.bestPerfectRun = Number.isSafeInteger(best) ? Math.max(best, this.perfectRun) : this.perfectRun;
     // careers from before the starter bonuses (or a new valley) are past their first job
     this.starters = Array.isArray(s.st) ? s.st : this.stats.hauled > 0 || this.current || this.cycle ? Object.keys(STARTERS) : [];
     (s.plots || []).forEach((ps, i) => {
