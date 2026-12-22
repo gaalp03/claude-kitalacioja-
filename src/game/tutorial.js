@@ -413,23 +413,24 @@ export class Tutorial {
     return g.input.lastDevice === 'gamepad' ? 'pad' : 'kb';
   }
 
-  render(step) {
+  render(step, prompt) {
+    this.prompt = prompt;
     const dev = this.device();
     this.dev = dev;
-    const ok = !step.pre || step.pre();
+    const ok = !prompt.pre || prompt.pre();
     this.preOk = ok;
     this.q('.tut-ph').textContent = t(PHASES[step.ph]);
     const idx = this.steps.indexOf(step);
     this.q('.tut-n').textContent = `${idx + 1} / ${this.steps.length}`;
-    this.q('.tut-ti').textContent = step.title;
+    this.q('.tut-ti').textContent = prompt.title;
     const pays = step.pays ? step.pays() : 0;
     this.q('.tut-pay').textContent = pays ? '+' + formatMoney(pays) : '';
-    const alt = typeof step.alt === 'function' ? step.alt(dev) : step.alt;
+    const alt = typeof prompt.alt === 'function' ? prompt.alt(dev) : prompt.alt;
     this.altShown = ok ? '' : alt;
-    this.q('.tut-te').innerHTML = ok ? step.text[dev] || step.text.kb : `<span class="tut-alt">${alt}</span>`;
-    this.q('.tut-g').innerHTML = (step[dev] || step.kb)();
+    this.q('.tut-te').innerHTML = ok ? prompt.text[dev] || prompt.text.kb : `<span class="tut-alt">${alt}</span>`;
+    this.q('.tut-g').innerHTML = (prompt[dev] || prompt.kb)();
     this.sync.scan(this.q('.tut-g'));
-    this.el.classList.toggle('noprog', !step.progress);
+    this.el.classList.toggle('noprog', !prompt.progress);
     this.el.classList.toggle('info', !!step.info);
     this.el.classList.toggle('blocked', !ok);
     const segs = this.el.querySelectorAll('.tut-seg i');
@@ -472,7 +473,7 @@ export class Tutorial {
     if (this.cur) {
       this.updateNudge(dt);
       this.sync.refresh(g.input);
-      const t = this.preOk && this.cur.target ? this.cur.target() : null;
+      const t = this.preOk && this.prompt.target ? this.prompt.target() : null;
       this.marker.show(g.menus?.open ? null : t, g.world.terrain, dt, g.camera);
     }
   }
@@ -542,13 +543,24 @@ export class Tutorial {
       return;
     }
     this.ensureEl();
+    // Keep dump's load baseline, course position and pay while coaching a retry.
+    let prompt = next;
+    if (next.id === 'dump') {
+      const ex = g.excavator;
+      const refilling = this.cur === next && this.prompt?.id === 'scoop';
+      if (ex.fill <= 0.12 || (refilling && ex.fill < ex.capacity * 0.55)) {
+        prompt = this.steps.find(s => s.id === 'scoop');
+      } else if (!ex.predictsCatch(g.truck)) {
+        prompt = this.steps.find(s => s.id === 'swing');
+      }
+    }
     if (next !== this.cur) {
       this.cur = next;
       this.stepTime = 0;
       this.mem = next.start ? next.start() : {};
       if (next.id === 'hook') this.mem.lifted0 = g.jobs.stats.lifted;
       if (next.id === 'look') this.yawAcc = 0;
-      this.render(next);
+      this.render(next, prompt);
       this.el.classList.remove('show', 'final');
       void this.el.offsetWidth;
       this.el.classList.add('show');
@@ -562,11 +574,11 @@ export class Tutorial {
         if (g.hud && g.hud.bannerTimer > 0) g.hud.bannerTimer = Math.min(g.hud.bannerTimer, 0.01);
       }
     } else {
-      const ok = !next.pre || next.pre();
-      const altNow = !ok && typeof next.alt === 'function' ? next.alt(this.device()) : '';
-      if (ok !== this.preOk || this.device() !== this.dev || altNow !== this.altShown) this.render(next);
+      const ok = !prompt.pre || prompt.pre();
+      const altNow = !ok && typeof prompt.alt === 'function' ? prompt.alt(this.device()) : '';
+      if (prompt !== this.prompt || ok !== this.preOk || this.device() !== this.dev || altNow !== this.altShown) this.render(next, prompt);
     }
-    const pr = next.progress ? Math.max(0, Math.min(1, next.progress(this.mem))) : 0;
+    const pr = prompt.progress ? Math.max(0, Math.min(1, prompt.progress(this.mem))) : 0;
     this.q('.tut-pr i').style.width = Math.round(pr * 100) + '%';
   }
 

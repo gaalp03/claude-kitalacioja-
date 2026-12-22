@@ -1078,5 +1078,64 @@ test('manual swing prediction matches soil catches on every bed edge without gam
   }
 });
 
+test('manual dump retries keep course progress and first bucket pay across devices', () => {
+  const previous = globalThis.document;
+  const classList = { add() {}, remove() {}, toggle() {} };
+  globalThis.document = { body: { classList } };
+  try {
+    for (const dev of ['kb', 'pad', 'touch']) {
+      let aligned = true, load = 0, paid = 0;
+      const ex = { mode: 'dig', capacity: 1, fill: 1, predictsCatch: () => aligned };
+      const game = { active: ex, excavator: ex, scene: { add() {} }, touch: dev === 'touch',
+        input: { keyLabel: k => k, lastDevice: dev === 'pad' ? 'gamepad' : 'keyboard' },
+        truck: { load: () => load, toWorld: () => ({ x: 8, z: 0 }), y: 0 } };
+      game.jobs = { starterPay: Jobs.prototype.starterPay, payStarters: Jobs.prototype.payStarters, game, starters: [],
+        plot: { state: 'dig', def: { x: 2, z: 0 } }, payMultiplier: () => 1,
+        loadTarget: () => 8, pay: amount => { paid += amount; } };
+      const tut = new Tutorial(game);
+      tut.steps = tut.steps.filter(s => ['scoop', 'swing', 'dump'].includes(s.id));
+      tut.el = { classList, querySelectorAll: () => [] };
+      const nodes = {};
+      tut.q = selector => nodes[selector] ||= { style: {} };
+      tut.sync.scan = () => {};
+      const check = id => {
+        tut.tick();
+        const prompt = tut.steps.find(s => s.id === id);
+        assert.equal(tut.cur.id, 'dump');
+        assert.equal(tut.prompt.target().x, id === 'scoop' ? 2 : 8);
+        assert.equal(nodes['.tut-te'].innerHTML, prompt.text[dev]);
+        assert.equal(nodes['.tut-g'].innerHTML, prompt[dev]());
+        assert.equal(nodes['.tut-n'].textContent, '3 / 3');
+        assert.match(nodes['.tut-pay'].textContent, /250/);
+      };
+      check('dump');
+      const baseline = tut.mem;
+      aligned = false;
+      check('swing');
+      ex.fill = 0;
+      game.jobs.payStarters();
+      check('scoop');
+      ex.fill = .3;
+      check('scoop');
+      ex.fill = 1;
+      check('swing');
+      aligned = true;
+      check('dump');
+      assert.equal(tut.mem, baseline);
+      assert.equal(paid, 0);
+      load = 1;
+      ex.fill = 0;
+      game.jobs.payStarters();
+      game.jobs.payStarters();
+      tut.tick();
+      assert.ok(tut.done.has('dump'));
+      assert.equal(paid, 250);
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});
+
 await queue;
 console.log(`\n${passed} passed`);
