@@ -848,7 +848,8 @@ export class Game {
       this.grass.update(dt, this.camera);
     }
     // during the finishing touches ground, grass and new meshes take turns: together they stop the picture
-    const finishing = this.jobs.plot?.state === 'finish';
+    // After the nominal finish time, let pending meshes through even during continuous digging.
+    const finishing = this.jobs.plot?.state === 'finish' && this.jobs.plot.finishTimer <= 2.2;
     const groundSent = this.world.terrain.flush(finishing ? 1 : 10);
     if ((this._lodT = (this._lodT || 0) + 1) % 10 === 0) this.world.terrain.updateLod(this.camera.position, this.settings.quality === 'low' ? 40 : this.settings.quality === 'medium' ? 55 : 72);
     this.audio.update(this.camera);

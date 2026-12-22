@@ -453,7 +453,8 @@ export class Plot {
     if (this.finishSteps < 1) this.levelLot(); // only when a few huge steps skipped them
     if (this.finishSteps < 2) this.addGarden();
     this.finishSteps = 2;
-    return true;
+    // The garden is queued last. On slow devices the timer can expire before its upload.
+    return this.garden.parent === this.group;
   }
 
   // the lot goes back to grass

@@ -202,7 +202,7 @@ for (const live of [true, false]) {
 }
 
 // ---------- the new meshes reach the GPU one mesh per frame, before the handover shows them ----------
-for (const fps of [30, 60]) {
+for (const fps of [10, 30, 60]) {
   const g = makeGame();
   g.jobs.start();
   const [p, next] = g.jobs.plots;
@@ -211,12 +211,14 @@ for (const fps of [30, 60]) {
   const sent = new Set(), buffers = (root) => meshes(root).flatMap((m) => Object.values(m.geometry.attributes)).map((a) => a.data);
   const frame = () => {
     g.jobs.update(1 / fps);
-    g.uploads.update();
+    // Ground chunks and grass take priority for several frames after levelling.
+    g.uploads.update(p.finishTimer >= 0.5 && p.finishTimer < 0.5 + 8 / fps);
     if (loader.visible) sent.add(loader.geometry.attributes.position.data);
   };
   assert.equal(loader.material.visible, false, 'uploads, but draws nothing');
   p.startFinish();
   while (p.state === 'finish') {
+    assert.ok(p.finishTimer < 6, 'handover must make progress');
     if (p.garden) assert.equal(!!p.garden.parent, buffers(p.garden).every((a) => sent.has(a)) && !g.uploads.queue.length, 'the garden shows once it is uploaded');
     assert.ok(!p.nextHouse?.parent && p.elements.every((el) => el.obj.parent), 'the panels stand until the handover');
     frame();
