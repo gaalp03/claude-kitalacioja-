@@ -7,6 +7,9 @@ import { mats } from '../world/materials.js';
 import { box, bake } from '../world/geo.js';
 import { clamp, angleDiff } from '../core/util.js';
 
+const UNLOAD_TIME = 1.2;
+const DRIVE_SHARE = 0.9;
+
 export class DeliveryTruck extends Vehicle {
   constructor(game) {
     super(game, { type: 'delivery', name: 'Delivery', colliders: [], contacts: truckContacts(), boundR: 0 });
@@ -41,6 +44,14 @@ export class DeliveryTruck extends Vehicle {
       this.path = [{ x: -104, z: roadZ }, { x: stopX - 6, z: roadZ }, { x: stopX + 2, z: roadZ }, { x: 112, z: roadZ }];
       this.stopIndex = 2;
     }
+    this.routeLength = 0;
+    this.deliveredProgress = 0;
+    for (let i = 1; i <= this.stopIndex; i++) {
+      const a = this.path[i - 1], b = this.path[i];
+      b.offset = this.routeLength;
+      b.length = Math.hypot(b.x - a.x, b.z - a.z);
+      this.routeLength += b.length;
+    }
     this.place(this.path[0].x, this.path[0].z, Math.PI / 2);
     this.root.visible = true;
     this.cargo.visible = true;
@@ -53,10 +64,12 @@ export class DeliveryTruck extends Vehicle {
   }
 
   progress() {
-    if (this.state !== 'driving' || !this.path.length) return 1;
-    const stop = this.path[this.stopIndex];
-    const total = Math.hypot(stop.x - this.path[0].x, stop.z - this.path[0].z) + 1;
-    return clamp(1 - Math.hypot(stop.x - this.pos.x, stop.z - this.pos.z) / total, 0, 1);
+    if (this.state === 'driving') return this.deliveredProgress;
+    if (this.state === 'unloading' && this.cargo.visible) {
+      // The HUD rounds to whole percentages. Keep 100% for onArrive.
+      return Math.min(0.99, DRIVE_SHARE + (1 - DRIVE_SHARE) * this.waitT / UNLOAD_TIME);
+    }
+    return 1;
   }
 
   update(dt) {
@@ -90,7 +103,7 @@ export class DeliveryTruck extends Vehicle {
     } else if (this.state === 'unloading') {
       this.waitT += dt;
       thr = 0;
-      if (this.waitT > 1.2 && this.cargo.visible) {
+      if (this.waitT > UNLOAD_TIME && this.cargo.visible) {
         this.cargo.visible = false;
         this.game.audio?.play('panelDown', { pos: this.pos, volume: 0.8 });
         this.onArrive && this.onArrive();
@@ -101,6 +114,12 @@ export class DeliveryTruck extends Vehicle {
       }
     }
     this.driveWheeled(dt, thr, steer, this.state === 'unloading');
+    if (this.state === 'driving') {
+      const a = this.path[this.target - 1], b = this.path[this.target];
+      const projection = ((this.pos.x - a.x) * (b.x - a.x) + (this.pos.z - a.z) * (b.z - a.z)) / b.length;
+      const distance = b.offset + clamp(projection, 0, b.length);
+      this.deliveredProgress = Math.max(this.deliveredProgress, DRIVE_SHARE * distance / this.routeLength);
+    }
     this._settle(dt);
     this.applyTransform();
     this.updateWheels(dt);

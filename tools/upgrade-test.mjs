@@ -13,7 +13,8 @@ import { Excavator } from '../src/vehicles/excavator.js';
 import { DumpTruck } from '../src/vehicles/truck.js';
 import { Mixer } from '../src/vehicles/mixer.js';
 import { Terrain, MAT } from '../src/world/terrain.js';
-import { SPAWNS, ZONES } from '../src/world/layout.js';
+import { DeliveryTruck } from '../src/game/delivery.js';
+import { PLOTS, SPAWNS, ZONES } from '../src/world/layout.js';
 
 const ctx = new Proxy({}, { get: (_, key) => key === 'getImageData'
   ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
@@ -212,4 +213,31 @@ for (const body of [1, 2]) {
   input.lastDevice = 'touch';
   assert.equal(hint(), keyboard.split(' <span')[0]);
   assert.equal(chimes, 1);
+}
+
+// Run the actual steering and unloading clock through both approaches.
+{
+  const truck = new DeliveryTruck(makeSite());
+  for (const fps of [30, 60]) for (const def of [PLOTS[0], PLOTS[5]]) {
+    let ready = false, unloading = false;
+    truck.dispatch({ def }, () => { ready = true; });
+    assert.equal(truck.progress(), 0);
+    for (let frame = 0; frame < fps * 40 && !ready; frame++) {
+      const before = truck.progress();
+      if (frame === fps) {
+        const length = def.id === "A" ? 74 : 50 + Math.hypot(2.4, 7.9) + 56;
+        assert.ok(Math.abs(before - 0.9 * (truck.pos.x + 104) / length) < 1e-8);
+      }
+      truck.update(1 / fps);
+      const value = truck.progress();
+      assert.ok(value >= before);
+      assert.equal(Math.round(value * 100) === 100, ready);
+      if (truck.state === 'unloading' && !ready) {
+        unloading ||= value > 0.9;
+        // Paused HUD refreshes have no simulation step.
+        assert.equal(truck.progress(), value);
+      }
+    }
+    assert.ok(unloading && ready, def.id + ' at ' + fps);
+  }
 }
