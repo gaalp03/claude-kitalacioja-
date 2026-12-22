@@ -595,6 +595,7 @@ export class Game {
   }
 
   // All plots built: start a fresh valley, keeping money, upgrades and paint, with better pay.
+  // The reload reads it back from the save; returns false (and plays on) when that was rejected.
   newValley() {
     const j = this.jobs;
     const data = {
@@ -611,9 +612,10 @@ export class Game {
       meta: this.meta.serialize(),
       playTime: Math.round(this.playTime || 0),
     };
-    this.sdk.setItem('hardhat-valley-save-v1', JSON.stringify(data));
+    if (!this.save.store(data)) return false;
     this.save.write = () => {};
     location.reload();
+    return true;
   }
 
   resetProgress() {

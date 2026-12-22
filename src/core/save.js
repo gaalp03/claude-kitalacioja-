@@ -1,8 +1,10 @@
 // Progress save: money, upgrades, every plot's state, machine positions and the dug ground.
 // Stored through the CrazyGames data module when available (synced to the player's account).
+import { t } from './i18n.js';
 
 const KEY = 'hardhat-valley-save-v1';
 const SETTINGS_KEY = 'hardhat-valley-settings-v1';
+const AUTOSAVE_S = 20; // between autosaves, and between retries while saves are rejected
 
 export class SaveSystem {
   constructor(game) {
@@ -10,15 +12,29 @@ export class SaveSystem {
     this.dirty = false;
     this.timer = 0;
     this.urgent = false;
+    this.failing = false; // no store took the last save
+    this.warned = false; // what the player was last told about it
+    this.base = null; // time stamp of the save the CrazyGames store holds
   }
 
+  // A save the CrazyGames store rejected went to local storage instead. It is the latest one as long
+  // as it continues the save that store still holds, not one from another account or device.
   load() {
+    const { sdk } = this.game;
+    const main = this.read(sdk.getItem(KEY)), local = this.read(sdk.getLocalItem?.(KEY));
+    const held = main ? main.t : null, base = local?.base ?? null; // older saves have no base
+    if (local && (local.t === held || base === held)) {
+      this.base = base;
+      return local;
+    }
+    this.base = held;
+    return main;
+  }
+
+  read(s) {
     try {
-      const s = this.game.sdk.getItem(KEY);
-      if (!s) return null;
-      const data = JSON.parse(s);
-      if (!data || data.v !== 1) return null;
-      return data;
+      const data = s && JSON.parse(s);
+      return data && data.v === 1 ? data : null;
     } catch (e) {
       console.warn('save unreadable, starting fresh', e);
       return null;
@@ -35,7 +51,9 @@ export class SaveSystem {
   }
 
   saveSettings(settings) {
-    this.game.sdk.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    try {
+      this.game.sdk.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch (_) { /* rejected: they still apply until the page is closed */ }
   }
 
   // ask for a save soon (urgent = right away, at milestones)
@@ -44,18 +62,23 @@ export class SaveSystem {
     if (urgent) this.urgent = true;
   }
 
+  // runs while the game is being played, so its messages are seen
   update(dt) {
     this.timer += dt;
-    if ((this.dirty && this.timer > 20) || this.urgent) this.write();
+    // while saves are rejected, milestones wait for the interval as well
+    if ((this.dirty && this.timer > AUTOSAVE_S) || (this.urgent && !this.failing)) this.write();
+    if (this.warned === this.failing) return;
+    this.warned = this.failing;
+    if (this.failing) this.game.hud?.toast(t('Could not save your progress'), t('keep the game open · it will try again by itself'), 'warn', 7);
+    else this.game.hud?.toast(t('Progress saved again'), '', 'money');
   }
 
   write() {
     const g = this.game;
     if (!g.jobs) return;
     this.timer = 0;
-    this.dirty = false;
     this.urgent = false;
-    const data = {
+    return this.store({
       v: 1,
       t: Date.now(),
       jobs: g.jobs.serialize(),
@@ -70,12 +93,21 @@ export class SaveSystem {
       tutorial: g.tutorial ? g.tutorial.serialize() : null,
       meta: g.meta ? g.meta.serialize() : null,
       playTime: Math.round(g.playTime || 0),
-    };
+    });
+  }
+
+  // Returns false when no store took the save: the progress stays dirty for the next retry, and
+  // the page must not be reloaded.
+  store(data) {
     try {
-      g.sdk.setItem(KEY, JSON.stringify(data));
+      if (this.game.sdk.setItem(KEY, JSON.stringify({ ...data, base: this.base }))) this.base = data.t;
     } catch (e) {
-      console.warn('save failed', e);
+      if (!this.failing) console.warn('save failed, will retry', e);
+      this.dirty = this.failing = true;
+      return false;
     }
+    this.dirty = this.failing = false;
+    return true;
   }
 
   clear() {

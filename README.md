@@ -53,7 +53,8 @@ plot, until the whole valley is built.
 - Every sound is a real recording (CC0 / CC BY, see [CREDITS.md](CREDITS.md)). The engines are layered
   loops pitched with the RPM; the reversing beeper beeps.
 - Progress (money, upgrades, every plot, the dug ground, machine positions) is saved, through the
-  CrazyGames data module when available.
+  CrazyGames data module when available. A save it rejects goes to local storage; if that fails too,
+  the game warns the player once and tries again at every autosave (20 s).
 
 ## Controls
 

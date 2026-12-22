@@ -177,13 +177,20 @@ export class Sdk {
     if (this.sdk) {
       try { return this.sdk.data.getItem(key); } catch (_) { /* fall back */ }
     }
+    return this.getLocalItem(key);
+  }
+  // the copy setItem() leaves in local storage when the data module rejects a write
+  getLocalItem(key) {
     try { return window.localStorage.getItem(key); } catch (_) { return null; }
   }
+  // Returns true when the data module took the value, false when only local storage did (always so
+  // off-platform). Throws like localStorage when neither did, so the caller can keep it and retry.
   setItem(key, value) {
     if (this.sdk) {
-      try { this.sdk.data.setItem(key, value); return; } catch (_) { /* fall back */ }
+      try { this.sdk.data.setItem(key, value); return true; } catch (_) { /* fall back */ }
     }
-    try { window.localStorage.setItem(key, value); } catch (_) { /* storage full or blocked */ }
+    window.localStorage.setItem(key, value);
+    return false;
   }
   removeItem(key) {
     if (this.sdk) {

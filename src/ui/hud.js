@@ -236,13 +236,13 @@ export class Hud {
   }
 
   // ---------- messages ----------
-  toast(text, sub = '', type = '') {
+  toast(text, sub = '', type = '', time = 2.3) {
     const d = document.createElement('div');
     d.className = 'toast ' + type;
     d.innerHTML = `<b>${text}</b>${sub ? `<span>${sub}</span>` : ''}`;
     this.toastsEl.appendChild(d);
-    later(() => d.classList.add('out'), 2300);
-    later(() => d.remove(), 2900);
+    later(() => d.classList.add('out'), time * 1000);
+    later(() => d.remove(), time * 1000 + 600);
     while (this.toastsEl.children.length > 4) this.toastsEl.firstChild.remove();
   }
 

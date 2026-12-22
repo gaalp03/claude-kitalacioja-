@@ -106,6 +106,17 @@ export class Menus {
     if (el) el.onclick = (e) => { this.game.audio?.play('uiClick'); fn(e); };
   }
 
+  // The action needs a page reload, which would lose the progress that could not be saved: say why
+  // nothing happened, right above the control.
+  saveFailed(el) {
+    this.box.querySelector('.save-failed')?.remove();
+    el.insertAdjacentHTML('beforebegin', `<p class="save-failed" role="alert">${t('Could not save your progress')}</p>`);
+  }
+
+  newValley() {
+    if (!this.game.newValley()) this.saveFailed(this.box.querySelector('#m-valley'));
+  }
+
   openPause() {
     if (this.open === 'pause') return this.close();
     this.show('pause', `<h2>${t('Paused')}</h2><p>${this.game.jobs.objectives().title}</p>
@@ -118,7 +129,7 @@ export class Menus {
         ${this.game.active ? `<button class="mbtn" id="m-free">${t('Machine stuck? Free it')}</button>` : ''}
         ${this.game.jobs.plot ? '' : `<button class="mbtn" id="m-valley">${t('Start a new valley (+25% pay)')}</button>`}
       </div>`);
-    this.bind('#m-valley', () => this.game.newValley());
+    this.bind('#m-valley', () => this.newValley());
     this.bind('#m-free', () => { this.close(); this.game.recoverVehicle(); });
     this.bind('#m-resume', () => this.close());
     this.bind('#m-shop', () => this.openShop());
@@ -167,9 +178,13 @@ export class Menus {
     if (ls) {
       ls.value = s.lang || 'auto';
       ls.onchange = () => {
+        // texts are set up once per page load: restart in the new language once progress is saved
+        if (g.save?.write?.() === false) {
+          ls.value = s.lang || 'auto';
+          this.saveFailed(ls.parentElement);
+          return;
+        }
         g.setSetting('lang', ls.value);
-        g.save?.write?.();
-        // texts are set up once per page load: restart in the new language (progress is saved)
         later(() => location.reload(), 120);
       };
     }
@@ -347,7 +362,7 @@ export class Menus {
       this.watchedReward = false;
       g.focusNextPlot();
     });
-    this.bind('#m-valley', () => this.game.newValley());
+    this.bind('#m-valley', () => this.newValley());
     const wireClaim = () => this.bind('#res-claim', () => {
       g.meta.claimDaily(1);
       g.audio?.play('cashBig', { volume: 0.7 });

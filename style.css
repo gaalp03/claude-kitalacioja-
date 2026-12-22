@@ -67,6 +67,7 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border-radius: 5
 .toast { background: rgba(16,20,26,.86); border-radius: 12px; padding: 6px 16px; display: flex; flex-direction: column; align-items: center; animation: tin .35s ease-out; transition: opacity .5s, transform .5s; }
 .toast b { font-size: 24px; font-weight: 800; }
 .toast.money b { color: #6cff8f; }
+.toast.warn b, .modal .save-failed { color: #ffb84d; }
 .toast span { font-size: 14px; opacity: .85; }
 .toast.out { opacity: 0; transform: translateY(-10px); }
 @keyframes tin { from { opacity: 0; transform: translateY(-14px) scale(.9); } to { opacity: 1; transform: none; } }
@@ -518,6 +519,8 @@ body.portrait .ibtn svg { width: 18px; height: 18px; }
 body.portrait .tut { top: var(--header-end); width: calc(100vw - 16px); max-width: none; }
 body.portrait .tut-g { min-width: 70px; }
 body.portrait.is-touch .hud-br { top: var(--header-end); }
+body.portrait .toasts { width: max-content; max-width: calc(100vw - 16px); }
+body.portrait .toast { text-align: center; }
 body.portrait .banner { top: 34%; }
 body.portrait .banner .b-text { max-width: 86vw; }
 body.portrait .prompt { bottom: calc(var(--floor) + var(--button) + var(--stick) + 100px); }

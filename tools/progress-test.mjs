@@ -1,5 +1,5 @@
-// Regression tests for the career loop: plot progression and pay, the save round-trip,
-// upgrades and the shop, daily streak / rent / rank maths, and ad pausing at the Game level.
+// Regression tests for the career loop: plot progression and pay, the save round-trip, storage
+// outages, upgrades and the shop, daily streak / rent / rank maths, and ad pausing at the Game level.
 // Run from tools/test-unit.mjs (plain Node, no renderer).
 import assert from 'node:assert/strict';
 import { Scene, Vector4 } from 'three';
@@ -391,6 +391,119 @@ const roundTrip = (g) => {
   seated(legacy);
   legacy.restore({ v: 1, jobs: { money: 50 }, player: null, machines: {} });
   assert.equal(legacy.restoredSeat, null, 'saves from before the seat field load on foot');
+}
+
+// ---------- storage outages ----------
+{
+  // Both stores behind the real wrapper. Like the real CrazyGames data module, this one already has
+  // a new value in memory when persisting it throws, so only a reload shows what was really saved.
+  const disk = { cloud: new Map(), local: new Map() };
+  const down = { cloud: false, local: false };
+  const tries = { cloud: 0, local: 0 };
+  const attempt = (name) => { tries[name]++; if (down[name]) throw new Error(name + ' store is full'); };
+  const boot = () => {
+    const g = makeGame(), memory = new Map(disk.cloud);
+    g.sdk = new Sdk();
+    g.sdk.sdk = { data: {
+      getItem: (k) => memory.get(k) ?? null,
+      setItem(k, v) { memory.set(k, v); attempt('cloud'); disk.cloud = new Map(memory); },
+    } };
+    g.toasts = [];
+    g.hud = { toast: (text) => g.toasts.push(text), banner() {}, floatMoney() {}, coinBurst() {} };
+    g.tutorial = { serialize: () => ({ d: [] }), restore() {} };
+    const data = g.save.load();
+    if (data) assert.deepEqual(g.restore(data), []);
+    return g;
+  };
+  const play = (g, seconds) => { for (let i = 0; i < Math.round(seconds * 60); i++) g.save.update(1 / 60); };
+  const told = (g) => g.toasts.filter((text) => /progress/i.test(text));
+  const WARNING = 'Could not save your progress', ALL_CLEAR = 'Progress saved again';
+  const warn = console.warn;
+  let logged = 0, reloads = 0;
+  console.warn = () => { logged++; };
+  globalThis.window = { localStorage: {
+    getItem: (k) => disk.local.get(k) ?? null,
+    setItem(k, v) { attempt('local'); disk.local.set(k, v); },
+  } };
+  globalThis.location = { reload: () => { reloads++; } };
+  try {
+    let g = boot();
+    g.save.mark(true);
+    play(g, 1);
+    assert.deepEqual(tries, { cloud: 1, local: 0 }, 'a healthy CrazyGames store takes the save alone');
+
+    // both stores reject: the milestone is tried once, not on every frame
+    down.cloud = down.local = true;
+    digPlot(g.jobs, g.jobs.plot);
+    play(g, 19.9);
+    assert.deepEqual(tries, { cloud: 2, local: 1 });
+    assert.deepEqual(told(g), [WARNING]);
+    // the progress stays unsaved, so it is tried again after the interval without anything new
+    play(g, 0.3);
+    assert.deepEqual(tries, { cloud: 3, local: 2 });
+    // later milestones wait for the interval too, and a failed retry does not warn again
+    g.save.mark(true);
+    play(g, 19);
+    assert.deepEqual(tries, { cloud: 3, local: 2 });
+    assert.deepEqual(told(g), [WARNING]);
+    assert.equal(logged, 1);
+    g.save.saveSettings({ music: 0 }); // rejected as well, without an error
+
+    // back again: the next interval saves the latest balance and plot, and a reload restores both
+    pourPlot(g.jobs, g.jobs.plot);
+    down.cloud = down.local = false;
+    const latest = g.jobs.serialize();
+    assert.notEqual(boot().jobs.money, latest.money, 'nothing is stored before the retry');
+    play(g, 20.1);
+    assert.deepEqual(told(g), [WARNING, ALL_CLEAR]);
+    g = boot();
+    assert.equal(g.jobs.money, latest.money);
+    assert.equal(g.jobs.plot.state, latest.plots[0].st);
+    assert.deepEqual(g.jobs.serialize(), latest);
+
+    // a save that fails while the tab is hidden warns once the game is being played again
+    down.cloud = down.local = true;
+    assert.equal(g.save.write(), false);
+    assert.deepEqual(told(g), []);
+    play(g, 1);
+    assert.deepEqual(told(g), [WARNING], 'every outage gets its own warning');
+
+    // only local storage recovers: its copy continues the older save in the CrazyGames store
+    down.local = false;
+    setElements(g.jobs, g.jobs.plot);
+    const { money } = g.jobs;
+    play(g, 20.1);
+    assert.deepEqual(told(g), [WARNING, ALL_CLEAR]);
+    g = boot();
+    assert.equal(g.jobs.money, money, 'the reload prefers the later local copy');
+    g.jobs.money += 7;
+    g.save.write();
+    assert.equal(boot().jobs.money, money + 7, 'also after several sessions without the CrazyGames store');
+    // ... but not when that store has moved on: another device, or another player's account
+    const [key, saved] = [...disk.cloud][0];
+    disk.cloud.set(key, JSON.stringify({ ...JSON.parse(saved), t: 1 }));
+    assert.equal(boot().jobs.money, latest.money);
+    disk.cloud.clear();
+    assert.equal(boot().jobs.money, 0, 'a new account starts fresh');
+    const { base: _, ...older } = JSON.parse(disk.local.get(key));
+    disk.local.set(key, JSON.stringify(older));
+    assert.equal(boot().jobs.money, money + 7, 'an older local save counts while the CrazyGames store is empty');
+
+    // a new valley reloads the page, so it waits until it can be saved
+    down.local = true;
+    g.jobs.cycle = 1;
+    assert.equal(g.newValley(), false);
+    assert.equal(reloads, 0);
+    down.cloud = false;
+    assert.equal(g.newValley(), true);
+    assert.equal(reloads, 1);
+    g = boot();
+    assert.deepEqual([g.jobs.cycle, g.jobs.money], [2, money + 7]);
+  } finally {
+    console.warn = warn;
+    delete globalThis.window;
+    delete globalThis.location;
+  }
 }
 
 // ---------- upgrades and the shop ----------
