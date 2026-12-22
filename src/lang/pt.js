@@ -156,7 +156,7 @@ export default {
   "All three daily jobs done!": "As três tarefas diárias concluídas!",
   "Rent from your houses": "Aluguel das suas casas",
   "Level {n}!": "Nível {n}!",
-  "You are now a {rank}. Bonus: {v}": "Agora você é {rank}. Bônus: {v}",
+  "Your new rank: {rank}. Bonus: {v}": "Agora você é {rank}. Bônus: {v}",
   "Level {n} bonus": "Bônus do nível {n}",
   "A new day!": "Um novo dia!",
   "Fresh daily jobs and your streak bonus are waiting": "Novas tarefas diárias e seu bônus de sequência estão esperando",

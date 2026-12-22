@@ -1,10 +1,12 @@
 // The ground crew: a few people at the active plot. They lean on shovels, step out of the way of
-// machines and act as banksman when the crane is setting a load.
+// machines, act as banksman when the crane is setting a load and cheer when a house is handed over.
 import * as THREE from 'three';
 import { buildPerson, walkPose } from './person.js';
 import { mats } from '../world/materials.js';
 import { box, cyl, mesh, bake } from '../world/geo.js';
-import { clamp, damp, dampAngle, angleDiff } from '../core/util.js';
+import { clamp, damp, dampAngle, lerp } from '../core/util.js';
+
+const PUMP_S = 1.1; // the banksman's fist after a perfect fit
 
 class Worker {
   constructor(game, kind, opts) {
@@ -20,6 +22,8 @@ class Worker {
     this.phase = Math.random() * 10;
     this.walk = 0;
     this.state = 'idle';
+    this.raise = 0; // arms up: 0..1
+    this.pumpT = 0;
     if (kind === 'shovel' || kind === 'rake') {
       // tool in the right hand
       const M = mats();
@@ -42,6 +46,7 @@ class Worker {
     if (!this.group.visible) {
       this.pos.set(x, this.ground(x, z), z);
       this.heading = heading;
+      this.speed = this.raise = this.pumpT = this.dodgeT = 0;
     }
     this.group.visible = true;
   }
@@ -56,7 +61,8 @@ class Worker {
     // keep clear of machines: step away from all of them at once (one at a time used to bounce a
     // worker back and forth between the truck and the excavator)
     let rx = 0, rz = 0, near = 1e9;
-    for (const v of [...g.vehicles, g.delivery]) {
+    for (let i = 0; i <= g.vehicles.length; i++) {
+      const v = i < g.vehicles.length ? g.vehicles[i] : g.delivery;
       if (!v || !v.pos || (v.root && !v.root.visible)) continue;
       const dx = this.pos.x - v.pos.x, dz = this.pos.z - v.pos.z, l = Math.hypot(dx, dz) || 0.01;
       const d = l - (v.boundR || 4) * 0.55;
@@ -76,6 +82,11 @@ class Worker {
         if (spot) { this.pos.set(spot.x, this.ground(spot.x, spot.z), spot.z); this.home.set(spot.x, 0, spot.z); }
         this.dodgeT = 0;
       }
+    } else if (this.crew?.party) this.state = 'cheer';
+    else if (this.pumpT > 0) {
+      tx = this.pos.x;
+      tz = this.pos.z;
+      this.state = 'pump';
     } else if (this.kind === 'banksman' && crane && crane.load && crane.mode === 'work') {
       // stand off the slot, facing the load
       const s = crane.load.slot;
@@ -85,6 +96,7 @@ class Worker {
       this.state = 'signal';
     } else this.state = 'idle';
     if (this.state !== 'dodge') this.dodgeT = 0;
+    this.pumpT = Math.max(0, this.pumpT - dt);
     const dx = tx - this.pos.x, dz = tz - this.pos.z, dist = Math.hypot(dx, dz);
     const want = dist > 0.4 ? Math.min(this.state === 'dodge' ? 3.2 : 1.6, dist * 1.5) : 0;
     this.speed = damp(this.speed, want, 6, dt);
@@ -95,8 +107,9 @@ class Worker {
     g.world.collide(this.pos, 0.35);
     this.pos.y = this.ground(this.pos.x, this.pos.z);
     let face = this.homeHeading;
-    if (this.speed > 0.2) face = Math.atan2(dx, dz);
-    else if (this.state === 'signal' && crane) face = Math.atan2(crane.hook.x - this.pos.x, crane.hook.z - this.pos.z);
+    if (this.state === 'cheer') face = Math.atan2(this.crew.plot.def.x - this.pos.x, this.crew.plot.def.z - this.pos.z);
+    else if (this.speed > 0.2 && this.state !== 'pump') face = Math.atan2(dx, dz);
+    else if ((this.state === 'signal' || this.state === 'pump') && crane) face = Math.atan2(crane.hook.x - this.pos.x, crane.hook.z - this.pos.z);
     else if (this.kind !== 'banksman' && g.active && Math.hypot(g.active.pos.x - this.pos.x, g.active.pos.z - this.pos.z) < 25) face = Math.atan2(g.active.pos.x - this.pos.x, g.active.pos.z - this.pos.z);
     this.heading = dampAngle(this.heading, face, 4, dt);
     // animation
@@ -105,9 +118,28 @@ class Worker {
     const amt = clamp(this.speed / 1.6, 0, 1);
     const sw = Math.sin(this.walk) * amt * 0.6;
     walkPose(this, this.walk, amt, { keepArms: true });
-    if (this.state === 'signal' && this.speed < 0.3) {
+    const up = this.state === 'cheer' || this.state === 'pump';
+    this.raise = damp(this.raise, up && this.speed < 0.3 ? 1 : 0, 10, dt);
+    let hop = 0;
+    if (up) {
+      const k = this.raise, beat = Math.sin(this.phase * 9);
+      this.body.rotation.x = 0;
+      if (this.state === 'cheer') {
+        // both arms up and waving, with little jumps
+        this.armL.rotation.set(0, 0, lerp(0.11, 2.6 + beat * 0.25, k));
+        this.armR.rotation.set(0, 0, lerp(-0.11, -2.6 + beat * 0.25, k));
+        this.elbowL.rotation.x = this.elbowR.rotation.x = -0.25;
+        hop = Math.abs(Math.sin(this.phase * 6)) * 0.09 * k;
+      } else {
+        // one fist, bent at the elbow
+        this.armL.rotation.set(0, 0, 0.11);
+        this.armR.rotation.set(lerp(0, -2.3 + beat * 0.45, k), 0, -0.11);
+        this.elbowR.rotation.x = lerp(-0.25, -0.9 + beat * 0.5, k);
+      }
+    } else if (this.state === 'signal' && this.speed < 0.3) {
       // banksman: one arm up, the other beckoning
-      this.armL.rotation.set(0, 0, -2.6 + Math.sin(this.phase * 2) * 0.15);
+      this.elbowR.rotation.x = -0.25;
+      this.armL.rotation.set(0, 0, 2.6 + Math.sin(this.phase * 2) * 0.15);
       this.armR.rotation.set(-1.2 + Math.sin(this.phase * 3) * 0.5, 0, 0);
     } else if (this.speed < 0.3 && (this.kind === 'shovel' || this.kind === 'rake')) {
       // working the ground
@@ -124,6 +156,7 @@ class Worker {
     }
     this.head.rotation.y = Math.sin(this.phase * 0.4) * 0.4;
     this.group.position.copy(this.pos);
+    this.group.position.y += hop;
     this.group.rotation.y = this.heading;
   }
 }
@@ -142,6 +175,7 @@ export class Crew {
     this.plot = null;
     this.state = '';
     this.checkT = 0;
+    this.party = false; // cheering at the plot just handed over
     for (const w of this.workers) w.crew = this;
   }
 
@@ -176,9 +210,41 @@ export class Crew {
     return best;
   }
 
+  // The house is handed over: everybody cheers right where they are. Whoever stood inside while
+  // guiding the last load comes out.
+  celebrate() {
+    for (const w of this.workers) {
+      if (this.plot.inPit(w.pos.x, w.pos.z, 0.5) || this.game.world.collide({ x: w.pos.x, z: w.pos.z }, 0.35)) {
+        const spot = this.freeSpot(w.pos.x, w.pos.z);
+        if (spot) {
+          w.speed = 0;
+          w.pos.set(spot.x, w.ground(spot.x, spot.z), spot.z);
+          w.heading = Math.atan2(this.plot.def.x - spot.x, this.plot.def.z - spot.z);
+        }
+      }
+      w.home.copy(w.pos);
+    }
+  }
+
+  // a perfect fit: the banksman pumps a fist, then goes on signalling
+  onPerfectFit() {
+    for (const w of this.workers) if (w.kind === 'banksman') w.pumpT = PUMP_S;
+  }
+
   update(dt) {
     const g = this.game;
-    const p = g.jobs.plot;
+    const cue = g.handovers?.[0]; // waits until the result card opens, which pauses the game
+    const party = !!cue && cue.plot === this.plot;
+    if (party && !this.party) this.celebrate();
+    this.party = party;
+    if (!party) this.followJob(dt);
+    for (const w of this.workers) w.update(dt, g.crane);
+  }
+
+  followJob(dt) {
+    const p = this.game.jobs.plot;
+    // the next plot is across the valley: be there, nobody walks that far
+    if (p !== this.plot) for (const w of this.workers) w.group.visible = false;
     if (p !== this.plot || (p && p.state !== this.state)) {
       this.plot = p;
       this.state = p ? p.state : '';
@@ -194,7 +260,6 @@ export class Crew {
         if (spot) w.home.set(spot.x, 0, spot.z);
       }
     }
-    for (const w of this.workers) w.update(dt, g.crane);
   }
 
   place(p) {

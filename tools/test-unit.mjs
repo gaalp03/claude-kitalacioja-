@@ -1062,6 +1062,9 @@ test('speed view: camera and arrow open up while driving, same at every FPS, no 
 test('homes: site gear leaves at the handover, lit windows, smoke and a resident who waves', async () => {
   await import('./home-test.mjs');
 });
+test('crew: cheers at the finished house until the card closes, then stands at the next plot', async () => {
+  await import('./crew-test.mjs');
+});
 test('valley looks: today\'s light first, a new one each valley, kept on reload, drawings match the houses', async () => {
   await import('./look-test.mjs');
 });

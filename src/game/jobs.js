@@ -195,6 +195,7 @@ export class Jobs {
         // no random pitch here, it would drown the steps
         this.game.audio?.play('perfect', { volume: 0.8, rate: streakRate(run), vary: false });
         this.game.dirt.goldSparks(el, run);
+        this.game.crew?.onPerfectFit();
       } else {
         this.perfectRun = 0;
         this.pay(PRICES.element, t('Element set'), el.pos);

@@ -347,7 +347,7 @@ export class Meta {
       for (let L = from + 1; L <= r.level; L++) bonus += L * 500;
       bonus = Math.round(bonus * this.mult);
       this.credit(bonus);
-      this.game.hud?.banner(t('Level {n}!', { n: r.level }), t('You are now a {rank}. Bonus: {v}', { rank: t(r.name), v: formatMoney(bonus) }), 3.5);
+      this.game.hud?.banner(t('Level {n}!', { n: r.level }), t('Your new rank: {rank}. Bonus: {v}', { rank: t(r.name), v: formatMoney(bonus) }), 3.5);
       this.game.audio?.play('fanfare', { volume: 0.6 });
       this.game.sdk?.happytime();
       later(() => this.celebratePayment(bonus, t('Level {n} bonus', { n: r.level })), 600);
