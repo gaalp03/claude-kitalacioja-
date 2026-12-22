@@ -1,5 +1,9 @@
 // Italian translations: English source text -> translation. Checked by tools/i18n-check.mjs.
 export default {
+  "Digging…": "Scavo in corso…",
+  "Lifting the bucket…": "Sollevamento della benna…",
+  "Swinging to the truck…": "Rotazione verso il camion…",
+  "Dumping into the truck…": "Scarico nel camion…",
   "Swap once for {job}": "Scambia una volta con «{job}»",
   "Hold <b>Y</b>, choose with ← →, then release <b>Y</b>.": "Tieni premuto <b>Y</b>, scegli con ← → e rilascia <b>Y</b>.",
   "Use the D-pad or left stick. B cancels.": "Usa la croce o la levetta sinistra. B annulla.",

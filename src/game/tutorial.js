@@ -133,6 +133,19 @@ export class Tutorial {
       alt: dev => g.active !== ex() ? back('excavator', '1')(dev)
         : t('Switch to dig mode with {key}.', { key: modeKey(dev, 'Tab', 'X', tk('DIG')) }),
     };
+    // Keep phase prompts stable between ticks. Only complete() fills the last 10%.
+    const cycle = (text, fraction) => ({
+      ...requiresDig, title: t('Scoop and load'), text: { kb: text },
+      kb: () => '', progress: () => fraction,
+    });
+    const digging = cycle(t('Digging…'), 0.2);
+    const dumping = cycle(t('Dumping into the truck…'), 0.9);
+    const scoopPhases = {
+      aim: digging, cut: digging, scoop: digging,
+      lift: cycle(t('Lifting the bucket…'), 0.5),
+      swing: cycle(t('Swinging to the truck…'), 0.75),
+      dump: dumping, rest: dumping,
+    };
     return [
       {
         id: 'look', ph: 0, title: t('Look around'),
@@ -168,7 +181,8 @@ export class Tutorial {
       },
       {
         id: 'auto', ph: 1, title: t('Scoop and load'), wants: 'action', skipIf: () => !assist(), pays: () => g.jobs.starterPay('bucket'),
-        progress: () => (ex().fill + tr().load()) / ex().capacity,
+        phase: () => scoopPhases[ex().assist?.state],
+        progress: () => 0,
         kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
         text: { kb: t('Press <b>Space</b> or click: the arm digs, swings and loads by itself.'), pad: t('Press <b>A</b>: the arm digs, swings and loads by itself.'), touch: t('Tap <b>SCOOP</b>: the arm digs, swings and loads by itself.') },
         target: pitTarget,
@@ -553,7 +567,7 @@ export class Tutorial {
     }
     this.ensureEl();
     // Keep dump's load baseline, course position and pay while coaching a retry.
-    let prompt = next;
+    let prompt = next.phase?.() || next;
     if (next.id === 'plant' || next.id === 'pour') {
       if (g.active !== g.mixer) prompt = this.steps.find(s => s.id === 'mixer');
       else if (needsConcrete(g.mixer)) prompt = this.steps.find(s => s.id === 'plant');

@@ -1,5 +1,9 @@
 // Portuguese (Brazil) translations: English source text -> translation. Checked by tools/i18n-check.mjs.
 export default {
+  "Digging…": "Escavando…",
+  "Lifting the bucket…": "Elevando a caçamba…",
+  "Swinging to the truck…": "Girando para o caminhão…",
+  "Dumping into the truck…": "Despejando no caminhão…",
   "Swap once for {job}": "Trocar uma vez por “{job}”",
   "Hold <b>Y</b>, choose with ← →, then release <b>Y</b>.": "Segure <b>Y</b>, escolha com ← → e solte <b>Y</b>.",
   "Use the D-pad or left stick. B cancels.": "Use o direcional ou o analógico esquerdo. B cancela.",

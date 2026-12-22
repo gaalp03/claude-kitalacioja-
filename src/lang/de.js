@@ -1,5 +1,9 @@
 // German translations: English source text -> translation. Checked by tools/i18n-check.mjs.
 export default {
+  "Digging…": "Graben…",
+  "Lifting the bucket…": "Schaufel anheben…",
+  "Swinging to the truck…": "Zum Lkw schwenken…",
+  "Dumping into the truck…": "In den Lkw kippen…",
   "Swap once for {job}": "Einmal tauschen gegen „{job}“",
   "Hold <b>Y</b>, choose with ← →, then release <b>Y</b>.": "<b>Y</b> halten, mit ← → wählen und <b>Y</b> loslassen.",
   "Use the D-pad or left stick. B cancels.": "Steuerkreuz oder linken Stick nutzen. B bricht ab.",

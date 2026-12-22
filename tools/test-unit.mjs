@@ -22,7 +22,7 @@ import { Terrain, MAT } from '../src/world/terrain.js';
 import { Heap } from '../src/game/dirt.js';
 import { readFileSync } from 'node:fs';
 import { creditsHtml, Menus } from '../src/ui/menus.js';
-import { ScoopFeel } from '../src/vehicles/dig-assist.js';
+import { DigAssist, ScoopFeel } from '../src/vehicles/dig-assist.js';
 
 let passed = 0;
 // async tests run one after another, after the synchronous ones have been reported
@@ -1607,6 +1607,73 @@ test('handover previews the closest daily goal without awarding it', () => {
   menu.game.jobs.plot = { def: { name: "House" } };
   list[1].done = true;
   assert.doesNotMatch(menu.resultMeta(), /res-job/);
+});
+
+test('first assisted scoop waits for receipt on every device and demo', () => {
+  const previous = globalThis.document;
+  const classList = { add() {}, remove() {}, toggle() {} };
+  globalThis.document = { body: { classList } };
+  try {
+    for (const demo of [false, true]) for (const dev of ['kb', 'pad', 'touch']) {
+      let load = 0, paid = 0;
+      const ex = { mode: 'dig', controlScheme: 'assist', capacity: 1, fill: 0 };
+      const game = { active: ex, mixer: {}, excavator: ex, scene: { add() {} }, touch: dev === 'touch',
+        input: { keyLabel: k => k, lastDevice: dev === 'pad' ? 'gamepad' : 'keyboard' },
+        truck: { pos: { x: 0, z: 0 }, canTip: () => false, load: () => load, toWorld: () => ({ x: 8, z: 0 }), y: 0 } };
+      game.jobs = { starterPay: Jobs.prototype.starterPay, payStarters: Jobs.prototype.payStarters, game, starters: [],
+        plot: { state: 'dig', def: { x: 2, z: 0 } }, payMultiplier: () => 1,
+        loadTarget: () => 8, pay: amount => { paid += amount; } };
+      ex.game = game;
+      ex.assist = new DigAssist(ex);
+      ex.assist.room = () => 8;
+      ex.assist.pickDigSpot = () => ({});
+      const tut = new Tutorial(game);
+      tut.steps = tut.steps.filter(s => ['auto', 'fillauto', 'fill', 'totruck', 'haul'].includes(s.id));
+      tut.el = { classList, querySelectorAll: () => [] };
+      const nodes = {};
+      tut.q = selector => nodes[selector] ||= { style: {} };
+      tut.sync.scan = () => {};
+      tut.tick();
+      const hint = () => [nodes['.tut-te'].innerHTML, nodes['.tut-g'].innerHTML];
+      const idle = hint();
+      ex.assist.start();
+      tut.tick();
+      ex.assist.cancel();
+      tut.tick();
+      assert.deepEqual(hint(), idle);
+      assert.ok(tut.wants('action'));
+      if (demo) tut.updateNudge(10);
+      else ex.assist.drive(0.016, true, true, 0, game.touch);
+      assert.equal(ex.assist.state, 'aim');
+      for (const [state, label, width] of [
+        ['aim', /Digging/, '20%'], ['cut', /Digging/, '20%'], ['scoop', /Digging/, '20%'],
+        ['lift', /Lifting/, '50%'], ['swing', /Swinging/, '75%'], ['dump', /Dumping/, '90%'],
+      ]) {
+        ex.assist.state = state;
+        if (state === 'lift') ex.fill = 1;
+        tut.tick();
+        assert.match(hint()[0], label);
+        assert.equal(hint()[1], '');
+        assert.equal(tut.wants('action'), false);
+        assert.equal(nodes['.tut-pr i'].style.width, width);
+        assert.ok(!tut.done.has('auto'));
+      }
+      load = 0.3;
+      game.jobs.payStarters(true);
+      tut.tick();
+      assert.equal(paid, 0);
+      assert.ok(!tut.done.has('auto'));
+      load = 0.31;
+      game.jobs.payStarters(true);
+      tut.tick();
+      assert.equal(nodes['.tut-pr i'].style.width, '100%');
+      tut.okTimer = 0;
+      tut.tick();
+      game.jobs.payStarters();
+      assert.equal(tut.cur.id, 'fillauto');
+      assert.equal(paid, 250);
+    }
+  } finally { globalThis.document = previous; }
 });
 
 for (const controlScheme of ['assist', 'manual']) test(controlScheme + ' fill recovers across devices and allows partial hauling', () => {
