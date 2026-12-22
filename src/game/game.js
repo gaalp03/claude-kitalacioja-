@@ -544,13 +544,24 @@ export class Game {
   onPlotComplete(plot, pay) {
     this.sdk.happytime();
     this.audio.play('fanfare');
-    later(() => this.audio.play('confetti'), 250);
+    (this.handovers ??= []).push({ plot, pay, elapsed: 0, sounded: false });
     this.confetti(plot);
     this.hud.banner(t('Handed over!'), t('{name} is finished.', { name: t(plot.def.name) }), 3);
-    later(() => {
+  }
+
+  updateHandover(dt) {
+    const cue = this.handovers?.[0];
+    if (!cue || this.paused || this.menus.open) return;
+    cue.elapsed += dt;
+    if (!cue.sounded && cue.elapsed >= 0.25) {
+      cue.sounded = true;
+      this.audio.play('confetti');
+    }
+    if (cue.elapsed >= 2.2) {
+      this.handovers.shift();
       if (this.active && Math.abs(this.active.speed) > 1) this.active.speed = 0;
-      this.menus.openResult(plot, pay);
-    }, 2200);
+      this.menus.openResult(cue.plot, cue.pay);
+    }
   }
 
   confetti(plot) {
@@ -619,6 +630,7 @@ export class Game {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.handovers = null;
     this.renderer.setAnimationLoop(null);
     endSession();
     this.sdk.dispose();
@@ -652,6 +664,7 @@ export class Game {
     };
     if (!this.save.store(data)) return false;
     this.save.write = () => {};
+    this.handovers = null;
     location.reload();
     return true;
   }
@@ -659,6 +672,7 @@ export class Game {
   resetProgress() {
     this.save.clear();
     this.save.write = () => {};
+    this.handovers = null;
     location.reload();
   }
 
@@ -704,6 +718,7 @@ export class Game {
     else if (this.input.pressed('pause') && this.menus.open) this.menus.dismiss();
     const steps = Math.max(1, Math.ceil(dt / (1 / 60) - 0.01));
     const h = dt / steps;
+    this.updateHandover(dt);
     if (!this.paused && dt > 0) {
       for (let i = 0; i < steps; i++) this.step(h);
       this.playTime += dt;

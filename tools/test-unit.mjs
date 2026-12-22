@@ -152,6 +152,51 @@ test('first scoop feedback: one bite, throttled dust, one summed scoop, nibbles 
   assert.equal(bites, 2);
 });
 
+test('handover cues use active gameplay time and reset cancels both', () => {
+  const events = [];
+  const plot = { def: { name: 'Test' } };
+  const g = Object.assign(Object.create(Game.prototype), {
+    sdk: { happytime() {} }, audio: { play: sound => events.push(sound) },
+    confetti() {}, hud: { banner() {} }, save: { clear() {} },
+    menus: { openResult: (p, pay) => events.push([p, pay]) },
+  });
+  const advance = ms => {
+    for (let i = 0; i < ms; i += 10) g.updateHandover(0.01);
+  };
+  g.onPlotComplete(plot, 42);
+  advance(100);
+  g.paused = true;
+  g.menus.open = 'pause';
+  advance(3000);
+  assert.equal(g.menus.open, 'pause');
+  g.menus.open = null;
+  advance(3000); // still suspended by focus loss or an ad
+  g.paused = false;
+  advance(140);
+  assert.deepEqual(events, ['fanfare']);
+  advance(10);
+  assert.deepEqual(events, ['fanfare', 'confetti']);
+  advance(1940);
+  assert.equal(events.length, 2);
+  advance(20);
+  assert.deepEqual(events, ['fanfare', 'confetti', [plot, 42]]);
+  advance(3000);
+  assert.equal(events.length, 3);
+
+  g.onPlotComplete(plot, 42);
+  advance(100);
+  const old = globalThis.location;
+  try {
+    globalThis.location = { reload() {} };
+    g.resetProgress();
+  } finally {
+    if (old === undefined) delete globalThis.location;
+    else globalThis.location = old;
+  }
+  advance(3000);
+  assert.deepEqual(events.slice(3), ['fanfare']);
+});
+
 test('index.html is clean for CrazyGames iframe embedding', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(!/claude:/i.test(html), 'no non-standard claude:* meta tags');
