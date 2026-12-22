@@ -424,10 +424,12 @@ export class Menus {
       const cls = got ? 'got' : d === day ? 'now' : 'next';
       return `<div class="sk ${cls}${d === 7 ? ' seven' : ''}"><span>${t('Day {d}', { d })}</span>${prize(d)}<b>${formatMoney(Math.round(amt * M.mult))}</b>${got ? `<i class="sk-ok">${ICON.check}</i>` : ''}</div>`;
     }).join('');
+    const swap = M.earthworksOffer();
     const jobs = (M.jobs ? M.jobs.list : []).map((j) => {
       const f = M.jobInfo(j);
       if (!f) return '';
-      return `<div class="dj-row ${f.done ? 'done' : ''}"><div class="dj-t"><span>${f.text}</span><b>${f.done ? ICON.check : '+' + formatMoney(f.reward)}</b></div><div class="bar"><i style="width:${Math.round(f.progress * 100)}%"></i></div><div class="dj-n">${f.done ? t('Done') : jobCount(f)}</div></div>`;
+      const button = swap?.job === j ? `<button class="mbtn" id="d-swap">${t('Swap once for {job}', { job: swap.next.text(swap.target) })}</button>` : '';
+      return `<div class="dj-row ${f.done ? 'done' : ''}"><div class="dj-t"><span>${f.text}</span><b>${f.done ? ICON.check : '+' + formatMoney(f.reward)}</b></div><div class="bar"><i style="width:${Math.round(f.progress * 100)}%"></i></div><div class="dj-n">${f.done ? t('Done') : jobCount(f)}</div>${button}</div>`;
     }).join('');
     const ms = M.msToMidnight();
     const hh = Math.floor(ms / 3.6e6), mm = Math.floor(ms / 6e4) % 60;
@@ -461,6 +463,9 @@ export class Menus {
       this.close();
       g.hud?.refreshMeta();
     };
+    if (swap) this.bind('#d-swap', () => {
+      if (!this.payoutPending && M.swapEarthworks(swap.job)) this.openDaily(welcome);
+    });
     this.bind('#d-claim', () => collect(1));
     this.bind('#d-medals', () => this.openMedals());
     this.bind('#d-close', () => this.close());

@@ -204,6 +204,29 @@ export class Meta {
     this.jobs = { day, list, all: false };
   }
 
+  earthworksOffer() {
+    const jobs = this.jobs;
+    if (!jobs || jobs.swapped || jobs.day !== dayKey() || this.game.adPending) return null;
+    const job = jobs.list[0], group = JOBS[0];
+    const current = group.find(d => d.id === job?.id);
+    if (!current || job.done || this.statNow(current.stat) !== job.base) return null;
+    const tier = current.targets.indexOf(job.target);
+    if (tier < 0) return null;
+    const next = group.find(d => d !== current);
+    return { job, next, target: next.targets[tier] };
+  }
+
+  swapEarthworks(expected) {
+    const offer = this.earthworksOffer();
+    if (!offer || offer.job !== expected) return false;
+    const { next, target } = offer;
+    this.jobs.list[0] = { id: next.id, target, base: this.statNow(next.stat), done: false };
+    this.jobs.swapped = true;
+    this.game.save?.mark(true);
+    this.game.hud?.refreshMeta?.();
+    return true;
+  }
+
   jobInfo(j) {
     const def = ALL_JOBS.find((d) => d.id === j.id);
     if (!def) return null;

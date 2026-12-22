@@ -441,6 +441,7 @@ body.is-touch .rent-line { font-size: 12px; }
 .dj-t { display: flex; justify-content: space-between; gap: 10px; font-size: 18px; }
 .dj-t b { color: #8dff9f; display: inline-flex; } .dj-t b svg { width: 20px; height: 20px; }
 .dj-n { font-size: 13px; color: var(--mute); margin-top: 3px; }
+#d-swap { width: 100%; margin-top: 6px; font-size: 15px; text-transform: none; }
 .dj-row.done { background: rgba(60,207,106,.1); }
 .dj-row.done .bar i { background: linear-gradient(90deg, #2fbf5f, #8dff9f); }
 .dj-all { text-align: right; font-size: 16px; color: #cdd5dd; }

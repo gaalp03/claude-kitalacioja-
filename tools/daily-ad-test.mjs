@@ -55,7 +55,7 @@ function open({ claimed = false, answer } = {}) {
 // every way out of the card, or to the money without the ad
 function pressAll({ g, menus, find }) {
   const frame = () => { g.input.update(-1); g.handleMenuInput(); g.input.endFrame(); };
-  for (const id of ['d-claim', 'd-close', 'd-medals', 'd-double']) find(id).click();
+  for (const id of ['d-claim', 'd-close', 'd-medals', 'd-double', 'd-swap']) find(id).click();
   menus.dismissButton.click();
   menus.wrap.dispatchEvent(new Event('click')); // the backdrop
   window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Escape' }));
@@ -78,6 +78,42 @@ try {
   }
   const BONUS = STREAK[1], RENT = 1000, SHOWN = BONUS + RENT; // five hours at 2% of $10,000
 
+  for (const [id, stat, targets, other, replacement, tiers] of [
+    ['dig', 'dug', [10, 15, 20], 'haul', 'hauled', [6, 10, 14]],
+    ['haul', 'hauled', [6, 10, 14], 'dig', 'dug', [10, 15, 20]],
+  ]) for (const [i, target] of targets.entries()) {
+    const { g, M, menus, find } = open();
+    const first = M.jobs.list[0] = { id, target, base: 0, done: false };
+    menus.openDaily(true);
+    g.jobs.stats[stat] = 0.01;
+    find('d-swap').click();
+    assert.equal(M.jobs.list[0], first);
+    g.jobs.stats[stat] = 0;
+    g.jobs.stats[replacement] = 27;
+    const button = find('d-swap');
+    if (i === 0) {
+      menus.nav.focus(button);
+      menus.nav.press();
+    } else button.click();
+    assert.ok(!find('d-swap'));
+    const restored = g.meta = new Meta(g);
+    restored.restore(JSON.parse(JSON.stringify(M.serialize())));
+    restored.checkDay();
+    const job = restored.jobs.list[0];
+    assert.deepEqual(job, { id: other, target: tiers[i], base: 27, done: false });
+    assert.equal(restored.jobInfo(job).reward, M.jobInfo(first).reward);
+    assert.equal(restored.earthworksOffer(), null);
+    const total = restored.jobs.list.reduce((sum, j) => sum + restored.jobInfo(j).reward, restored.allBonus());
+    for (const key of ['dug', 'hauled', 'poured', 'lifted', 'perfect', 'built']) g.jobs.stats[key] = 100;
+    g.jobs.earned = 50000;
+    restored.checkJobs();
+    restored.checkJobs();
+    assert.equal(g.jobs.money, total);
+    now += HOUR;
+    restored.checkDay();
+    assert.ok(restored.earthworksOffer());
+  }
+
   // ---------- watched to the end: the shown amount, once ----------
   // newDay: midnight passes during the ad, and the game notices before the ad is over
   for (const claimed of [false, true]) for (const newDay of [false, true]) {
@@ -87,7 +123,7 @@ try {
     find('d-double').click();
     pressAll(card);
     assert.deepEqual([menus.open, g.jobs.money, ad.requests, M.canClaimDaily()], ['daily', 0, 1, !claimed], 'nothing happens before adStarted');
-    assert.ok(['d-claim', 'd-close', 'd-medals', 'd-double'].every((id) => find(id).disabled) && menus.dismissButton.disabled);
+    assert.ok(['d-claim', 'd-close', 'd-medals', 'd-double', 'd-swap'].every((id) => find(id).disabled) && menus.dismissButton.disabled);
     ad.cb.adStarted();
     assert.equal(g.adPaused, true);
     now += HOUR / 2; // $100 more rent, and past midnight

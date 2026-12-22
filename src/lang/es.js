@@ -1,5 +1,6 @@
 // Spanish translations: English source text -> translation. Checked by tools/i18n-check.mjs.
 export default {
+  "Swap once for {job}": "Cambiar una vez por «{job}»",
   "Hold <b>Y</b>, choose with ← →, then release <b>Y</b>.": "Mantén <b>Y</b>, elige con ← → y suelta <b>Y</b>.",
   "Use the D-pad or left stick. B cancels.": "Usa la cruceta o el stick izquierdo. B cancela.",
   "Valley stars": "Estrellas del valle",
