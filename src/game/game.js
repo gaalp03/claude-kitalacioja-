@@ -969,11 +969,15 @@ export class Game {
     if (key !== this._cabKey) {
       this._cabKey = key;
       setCabGlass(on);
-      this.camera.fov = on ? 66 : 58;
       this.camera.near = on ? 0.45 : 0.22;
       this.camera.updateProjectionMatrix();
       this.cockpit.show(on, a && a.type, a && a.mode);
       this.post.cockpitOn = on;
+    }
+    const fov = on ? 66 : 58 + (this.debugCam ? 0 : this.rig.lens);
+    if (fov !== this.camera.fov) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
     }
     if (on) this.cockpit.update(dt, a, this.input);
   }

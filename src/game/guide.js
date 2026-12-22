@@ -1,6 +1,7 @@
 // Where to go next, impossible to miss: a big arrow floating over you (or your machine) that
 // turns toward the destination, and a tall beam of light standing on the destination itself,
-// visible from anywhere in the valley. Both step aside once you are close.
+// visible from anywhere in the valley. Both step aside once you are close. At speed the arrow shrinks
+// and flies ahead of the machine, above the road instead of in front of it.
 import * as THREE from 'three';
 
 const BEAM_VS = /* glsl */ `
@@ -18,6 +19,12 @@ void main() {
   float a = pow(1.0 - vH, 1.6) * (0.75 + 0.25 * sin(uTime * 3.0 - vH * 18.0));
   gl_FragColor = vec4(uColor * a, a * uAlpha);
 }`;
+
+// At full travel: metres ahead of the machine, metres higher, and size. Further away it also looks
+// smaller: on screen this comes to about half.
+const AHEAD = 9, HIGHER = 1.1, SMALL = 0.75;
+const TILT = -0.8, TILT_FAST = -0.95; // rad, the chase camera is lower at speed
+const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
 
 export class Guide {
   constructor(game) {
@@ -37,20 +44,24 @@ export class Guide {
     geo.translate(0, 0, -0.11);
     geo.rotateX(-Math.PI / 2); // shape +y -> world -z ... flip below so the tip points +z
     geo.rotateY(Math.PI);
-    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.15, 0.78, 0.06), depthTest: false, depthWrite: false, transparent: true, opacity: 0.96, toneMapped: false });
-    const edge = new THREE.MeshBasicMaterial({ color: 0x120d04, depthTest: false, depthWrite: false, transparent: true, opacity: 0.7, toneMapped: false });
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.15, 0.78, 0.06), depthFunc: THREE.AlwaysDepth, depthWrite: false, transparent: true, opacity: 0.96, toneMapped: false });
+    const edge = new THREE.MeshBasicMaterial({ color: 0x120d04, depthFunc: THREE.AlwaysDepth, depthWrite: false, transparent: true, opacity: 0.7, toneMapped: false });
     this.arrow = new THREE.Group();
     // tipped up toward the chase camera, so it reads as an arrow instead of a flat sliver
     const tilt = new THREE.Group();
-    tilt.rotation.x = -0.8;
     this.arrow.add(tilt);
     this.tilt = tilt;
+    this.turn = 0; // heading of the arrow
+    this._q = new THREE.Quaternion();
+    this._p = new THREE.Quaternion();
     const back = new THREE.Mesh(geo, edge);
     back.scale.set(1.14, 1, 1.14);
     back.position.y = -0.06;
     const front = new THREE.Mesh(geo, mat);
     back.renderOrder = 30;
     front.renderOrder = 31;
+    back.layers.set(1); // drawn after the ambient occlusion, which must not see it
+    front.layers.set(1);
     tilt.add(back, front);
     this.arrow.visible = false;
     game.scene.add(this.arrow);
@@ -101,18 +112,33 @@ export class Guide {
     if (this.arrow.visible) {
       const lift = v ? (v.type === 'crane' ? 6.2 : v.type === 'excavator' ? 6.0 : 5.6) : 2.9;
       const fy = v ? v.y : f.y;
-      this.arrow.position.set(f.x, fy + lift + Math.sin(this.t * 3) * 0.18, f.z);
+      const go = v && g.rig.mode === 'orbit' ? g.rig.pace : 0; // the cab view keeps it overhead
+      const ahead = AHEAD * go;
+      this.arrow.position.set(f.x + (v ? Math.sin(v.heading) * ahead : 0), fy + lift + HIGHER * go + Math.sin(this.t * 3) * 0.18, f.z + (v ? Math.cos(v.heading) * ahead : 0));
       const want = Math.atan2(dx, dz);
-      let cur = this.arrow.rotation.y;
+      const cur = this.turn;
       let d = want - cur;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
-      this.arrow.rotation.y = cur + d * Math.min(1, dt * 8);
-      const s = (v ? 1.25 : 0.7) * (0.94 + 0.06 * Math.sin(this.t * 6));
+      this.turn = cur + d * Math.min(1, dt * 8);
+      const q = this.arrow.quaternion.setFromAxisAngle(Y, this.turn).multiply(this._p.setFromAxisAngle(X, TILT));
+      if (go) {
+        // seen from low behind, a tip that always points up would read "straight on" for a target behind:
+        // turn the arrow within a plane that faces the camera instead
+        const view = g.rig.yaw + Math.PI;
+        this._q.setFromAxisAngle(Y, view).multiply(this._p.setFromAxisAngle(X, TILT_FAST)).multiply(this._p.setFromAxisAngle(Y, this.turn - view));
+        q.slerp(this._q, go);
+      }
+      const s = (v ? 1.25 : 0.7) * (0.94 + 0.06 * Math.sin(this.t * 6)) * (1 - (1 - SMALL) * go);
       this.arrow.scale.setScalar(s * Math.max(0.2, this.alpha));
       const cd = g.camera.position.distanceTo(this.arrow.position);
       const camFade = Math.min(1, Math.max(0, (cd - 3) / 4));
-      for (const m of this.tilt.children) m.material.opacity = (m.renderOrder === 31 ? 0.96 : 0.7) * this.alpha * camFade;
+      const seen = this.alpha * camFade;
+      for (const m of this.tilt.children) {
+        m.material.opacity = (m.renderOrder === 31 ? 0.96 : 0.7) * seen;
+        // against the far hills it would be washed out by their haze: let it count at its own distance
+        m.material.depthWrite = go > 0.02 && seen > 0.5;
+      }
     }
     // beam on the destination, fading in with distance
     const wantB = t ? Math.min(1, Math.max(0, (dist - 8) / 10)) : 0;

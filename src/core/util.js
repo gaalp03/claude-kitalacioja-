@@ -13,6 +13,15 @@ export const smoothstep = (a, b, v) => {
 // Frame-rate independent exponential smoothing.
 export const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));
 
+// Critically damped follower of s = { x, v }: starts and stops softly, no overshoot, and (solved exactly
+// for a target that holds still during the step) the same at every frame rate.
+export function settle(s, target, omega, dt) {
+  const a = s.x - target, b = s.v + omega * a, e = Math.exp(-omega * dt);
+  s.x = target + (a + b * dt) * e;
+  s.v = (b - omega * (a + b * dt)) * e;
+  return s.x;
+}
+
 export function approach(v, target, maxStep) {
   if (v < target) return Math.min(v + maxStep, target);
   return Math.max(v - maxStep, target);

@@ -849,6 +849,9 @@ test('phone controls: thumb sticks, forgiving and lockable SCOOP, one-tap TIP, q
 test('chase camera: gives way to finished, half-built and neighbouring houses, unchanged in the open', async () => {
   await import('./camera-test.mjs');
 });
+test('speed view: camera and arrow open up while driving, same at every FPS, no jumps, own zoom kept', async () => {
+  await import('./cruise-test.mjs');
+});
 test('homes: site gear leaves at the handover, lit windows, smoke and a resident who waves', async () => {
   await import('./home-test.mjs');
 });

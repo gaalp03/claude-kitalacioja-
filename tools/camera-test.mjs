@@ -112,6 +112,26 @@ for (const [name, house] of Object.entries(houses)) {
   }
 }
 
+// the lower, wider view at speed gives way just the same, also while it opens and closes on the lap
+for (const [name, house] of Object.entries(houses)) {
+  const { x, z } = house.b, R = Math.hypot(house.W, house.D) / 2 + 3.5;
+  const rig = makeRig([house]), f = truckAt(0, 0, 0);
+  f.follow = false;
+  f.body.drive = { maxSpeed: 15 };
+  rig.lastLook = -1e9;
+  let a = 0, most = 0;
+  watch(`${name}, a lap at speed`, rig, house, f, 900, (i) => {
+    f.speed = 5.5 + 4 * Math.sin(i * DT * 0.8);
+    a += f.speed * DT / R;
+    f.pos.set(x + Math.sin(a) * R, 0, z + Math.cos(a) * R);
+    f.heading = f.body.heading = a + Math.PI / 2;
+    rig.yaw = f.heading + Math.PI;
+    most = Math.max(most, rig.cruise);
+  });
+  assert.ok(a > 2 * Math.PI || R > 11, `${name}: all the way round`);
+  assert.ok(most > 0.9, `${name}: the speed view was on (${most})`);
+}
+
 // the report: Birch House finished, the truck in front of it facing the road
 for (const [w, h] of [[1280, 720], [900, 510], [390, 844]]) {
   const house = houses['Birch House'], rig = makeRig([house], w, h), f = truckAt(26, -13, 0);

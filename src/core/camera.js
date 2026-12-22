@@ -1,6 +1,6 @@
 // Third-person orbit camera that follows the active machine, plus cab and hook views.
 import * as THREE from 'three';
-import { clamp, damp, dampAngle, lerp, smoothstep, wrapAngle } from './util.js';
+import { clamp, damp, dampAngle, lerp, settle, smoothstep, wrapAngle } from './util.js';
 import { insideSolid, lineHitsSolid } from '../world/sightline.js';
 
 const GAP = 0.3; // room between the lens and a wall
@@ -11,6 +11,24 @@ const FLICK = 3.5; // rad/s: above this the picture is a blur and the camera may
 // Looking a little to both sides and lower makes the camera give way before a corner gets in between:
 // yaw and pitch offset (rad), and how much further out than there it may still be (m).
 const AHEAD = [[-0.12, 0, 1.7], [0.12, 0, 1.7], [-0.28, 0, 4], [0.28, 0, 4], [-0.5, 0, 7], [0.5, 0, 7], [0, -0.15, 2], [0, -0.35, 5]];
+// At speed the camera sinks and backs off a little and the lens opens, so the valley comes into the
+// picture and the road rushes by. All of it is added to the player's own angle and zoom.
+const CRUISE_FROM = 10 / 3.6; // m/s: below this nothing changes
+const CRUISE_FULL = 0.55; // of the rated top speed: what a loaded machine reaches on the avenue
+const CRUISE_DROP = 0.2; // rad lower
+const CRUISE_LOW = 0.12; // rad: a player already looking this flat is not taken any lower
+const CRUISE_BACK = 0.1; // further out, as a share of the distance
+const CRUISE_LENS = 6; // degrees wider
+const CRUISE_RATE = 6.5; // 1/s: settled within about a second
+const CRUISE_ROOM = [0.8, 2.6]; // m between the low line of sight and the ground: off below the first, full above the second
+const LOOK_HOLD = 1800; // ms after looking around until the camera takes over again
+
+// 0 = standing or manoeuvring, 1 = travelling; only for a machine on the move, not for digging, crane work or walking
+function travel(focus) {
+  const top = focus.body?.drive?.maxSpeed;
+  if (!top || focus.lift || focus.followAlways) return 0;
+  return smoothstep(CRUISE_FROM, Math.max(CRUISE_FROM * 2, top * CRUISE_FULL), Math.abs(focus.speed));
+}
 
 export class CameraRig {
   constructor(camera, terrain) {
@@ -45,6 +63,45 @@ export class CameraRig {
     this._c = new THREE.Vector3();
     this.viewDist = 0;
     this.viewPitch = 0;
+    this._pace = { x: 0, v: 0 };
+    this._cruise = { x: 0, v: 0 };
+    this.pace = 0; // how much the machine is travelling, eased
+    this.cruise = 0; // the same, but 0 while the player looks around: how much of the speed view is on
+    this.aim = this.pitch; // the player's pitch with the speed view on top
+    this.lens = 0; // degrees the chase view is wider than normal
+  }
+
+  updateCruise(dt, focus, now) {
+    const to = travel(focus);
+    let shown = now - this.lastLook > LOOK_HOLD ? to : 0;
+    if (shown && this.mode === 'orbit') shown *= smoothstep(CRUISE_ROOM[0], CRUISE_ROOM[1], this.groundRoom(focus));
+    this.pace = this.ease(this._pace, to, dt);
+    this.cruise = this.ease(this._cruise, shown, dt);
+    this.lens = this.mode === 'orbit' ? CRUISE_LENS * this.cruise : 0;
+  }
+
+  // Leaving a pit or dropping off a bank, the ground rises behind the machine: how much air would be left
+  // under the low camera there, looking a little further back than it stands.
+  groundRoom(focus) {
+    const p = focus.pos, y = p.y + (focus.height || 1.6), low = this.lowAim(1), slope = Math.sin(low);
+    const c = Math.cos(low), sx = Math.sin(this.yaw) * c, sz = Math.cos(this.yaw) * c, d = this.dist * (1 + CRUISE_BACK);
+    let room = Infinity;
+    for (let s = 0.25; s <= 1.5; s += 0.125) {
+      const at = d * s, h = y + slope * Math.min(at, d);
+      room = Math.min(room, h - this.terrain.heightAt(p.x + sx * at, p.z + sz * at));
+    }
+    return room;
+  }
+
+  lowAim(cruise) {
+    return this.pitch - cruise * clamp(this.pitch - CRUISE_LOW, 0, CRUISE_DROP);
+  }
+
+  ease(s, to, dt) {
+    if (!this.first) settle(s, to, CRUISE_RATE, dt);
+    // a cut starts settled, and a machine at rest gets exactly the player's own view back
+    if (this.first || (Math.abs(s.x - to) < 5e-4 && Math.abs(s.v) < 5e-3)) { s.x = to; s.v = 0; }
+    return s.x = clamp(s.x, 0, 1);
   }
 
   snap() {
@@ -55,12 +112,13 @@ export class CameraRig {
   update(dt, mouse, focus, now) {
     const sens = 0.0055;
     if (mouse.dx || mouse.dy) this.lastLook = now;
+    this.updateCruise(dt, focus, now);
     if (this.mode === 'orbit') {
       this.yaw -= mouse.dx * sens;
       this.pitch = clamp(this.pitch + mouse.dy * sens, -0.15, 1.35);
       if (mouse.wheel) this.distTarget = clamp(this.distTarget * Math.pow(1.12, mouse.wheel), this.minDist, this.maxDist);
       // drift back behind the machine while driving, unless the player looked around recently
-      if (focus.follow && (Math.abs(focus.speed) > 1.2 || focus.followAlways) && now - this.lastLook > 1800) {
+      if (focus.follow && (Math.abs(focus.speed) > 1.2 || focus.followAlways) && now - this.lastLook > LOOK_HOLD) {
         const behind = focus.heading + Math.PI + (focus.speed < -0.5 ? Math.PI : 0);
         this.yaw = dampAngle(this.yaw, behind, focus.followAlways ? 1.1 : 1.6, dt);
       }
@@ -77,6 +135,8 @@ export class CameraRig {
       this.dist = damp(this.dist, this.distTarget, 6, dt);
       // narrow (portrait) screens see little sideways: stand further back
       let d = this.dist * (this.camera && this.camera.aspect < 0.9 ? 1 + (0.9 - this.camera.aspect) * 0.9 : 1);
+      d *= 1 + CRUISE_BACK * this.cruise;
+      this.aim = this.lowAim(this.cruise);
       this.giveWay(dt, d, focus);
       d = this.viewDist;
       const cp = Math.cos(this.viewPitch), sp = Math.sin(this.viewPitch);
@@ -137,13 +197,13 @@ export class CameraRig {
     const now = focus.lift ? 1 : 0;
     this.work = this.first ? now : damp(this.work, now, 4, dt);
     if (Math.abs(this.work - now) < 0.01) this.work = now;
-    const dy = wrapAngle(this.yaw - this.lastYaw), dp = this.pitch - this.lastPitch;
+    const dy = wrapAngle(this.yaw - this.lastYaw), dp = this.aim - this.lastPitch;
     const flick = Math.abs(dy) + Math.abs(dp) > FLICK * dt;
     // mouse input arrives unevenly: judge the turn over a few frames
     this.turnYaw = this.first || flick || dt <= 0 ? 0 : damp(this.turnYaw, dy / dt, 25, dt);
     this.turnPitch = this.first || flick || dt <= 0 ? 0 : damp(this.turnPitch, dp / dt, 25, dt);
     this.lastYaw = this.yaw;
-    this.lastPitch = this.pitch;
+    this.lastPitch = this.aim;
     this.inner = lerp(Math.min(focus.body ? 3.5 : 1.5, full * 0.6), full * 0.1, this.work);
     this.rise = lerp(Math.min(focus.body ? 7 : 3, full), full, this.work);
 
@@ -179,7 +239,7 @@ export class CameraRig {
         if (full - this.way < 0.02) { this.way = full; this.yielding = false; }
       }
     }
-    this.setView(full, this.way, this.pitch);
+    this.setView(full, this.way, this.aim);
   }
 
   setView(full, way, pitch) {
@@ -228,7 +288,7 @@ export class CameraRig {
 
   // The furthest place on the path, no further out than `from`, with everything in sight.
   clearWay(full, from, dyaw, dpitch) {
-    const yaw = this.yaw + dyaw, pitch = Math.max(this.pitch + dpitch, Math.min(this.pitch, -0.15));
+    const yaw = this.yaw + dyaw, pitch = Math.max(this.aim + dpitch, Math.min(this.aim, -0.15));
     this.framed = false;
     if (this.work) this.framed = this.hookFramed(full, full, yaw, pitch);
     if (this.isClear(full, from, yaw, pitch)) return from;
