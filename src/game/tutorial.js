@@ -104,7 +104,6 @@ export class Tutorial {
     const vehTarget = (v, h = 4.4) => ({ x: v.pos.x, z: v.pos.z, y: g.world.terrain.heightAt(v.pos.x, v.pos.z) + h, r: 2.6 });
     const pitTarget = () => { const p = plot(); return { x: p.def.x, z: p.def.z, r: 2.4 }; };
     const bedWorld = () => { const t = tr(); const w = t.toWorld(0, -1.2); return { x: w.x, z: w.z, y: t.y + 3.6, ring: false }; };
-    const bucketPos = () => ex().dropPoint(this._v || (this._v = new THREE.Vector3()));
     const spoil = ZONES.spoil;
     // Both cards describe one delivery. Let the driver reposition until unloading starts.
     const unloading = () => this.cur?.id === 'tip' && (tr().tip > 0 || !!tr().autoTip);
@@ -203,11 +202,7 @@ export class Tutorial {
         target: bedWorld,
         pre: () => g.active === ex() && (ex().fill > 0.12 || tr().load() > 0.3),
         alt: (dev) => (g.active !== ex() ? back('excavator', '1')(dev) : t('The bucket is empty — scoop another load in the <b>orange</b> area.')),
-        done: () => {
-          if (tr().load() > 0.3) return true;
-          const b = bucketPos(), w = tr().toWorld(0, -1.2);
-          return Math.hypot(b.x - w.x, b.z - w.z) < 1.8 && b.y > tr().y + 2.4;
-        },
+        done: () => tr().load() > 0.3 || ex().predictsCatch(tr()),
       },
       {
         id: 'dump', ph: 1, skipIf: assist, title: t('Dump it in the truck'), pays: () => g.jobs.starterPay('bucket'),

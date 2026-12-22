@@ -235,7 +235,7 @@ export class DumpTruck extends Vehicle {
   }
 
   // Receiver for falling material
-  catchPacket(p) {
+  canCatchPacket(p) {
     if (p.mat === 'concrete') return false;
     const lp = this._lp.set(p.x, p.y, p.z);
     if (Math.abs(p.x - this.pos.x) > 7 || Math.abs(p.z - this.pos.z) > 7) return false;
@@ -249,7 +249,13 @@ export class DumpTruck extends Vehicle {
     const hz = (lp.z - L / 2) / this.heap.mesh.scale.z;
     const surf = floor + this.heapHeight(lp.x, hz);
     if (lp.y > surf + 0.12 || lp.y < floor - 0.6) return false;
-    if (this.heap.volume() > this.capacity * 1.18) return false;
+    return this.heap.volume() <= this.capacity * 1.18;
+  }
+
+  catchPacket(p) {
+    if (!this.canCatchPacket(p)) return false;
+    const lp = this._lp;
+    const hz = (lp.z - this.bedDim.L / 2) / this.heap.mesh.scale.z;
     this.heap.addAt(lp.x, hz, p.vol);
     if (p.mat !== MAT.DIRT && p.mat !== MAT.GRASS) this.heap.mat = p.mat;
     else if (this.heap.volume() < 0.3) this.heap.mat = MAT.DIRT;

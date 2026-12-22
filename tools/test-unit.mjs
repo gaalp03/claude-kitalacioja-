@@ -1026,5 +1026,57 @@ test('crawler impressions follow ground travel, skip asphalt and lose support af
   assert.equal(marks.mesh.visible, false);
 });
 
+test('manual swing prediction matches soil catches on every bed edge without gameplay effects', () => {
+  for (const fps of [30, 60]) for (const initial of [0, 5]) {
+    const steps = 60 / fps, dt = 1 / fps / steps;
+    for (const [axis, edge, sign] of [['x', -1.59, -1], ['x', 1.59, 1], ['z', -0.15, -1], ['z', 5.45, 1]]) {
+      // Moving outward from 52 cm inside clears an empty bed but strikes the raised heap.
+      for (const [speed, inset, expected] of [[0, .01, true], [0, -.01, false],
+        [6, .7, true], [6, .4, false], [6, .52, initial > 0]]) {
+        let volume = initial, sounds = 0, rewards = 0;
+        const game = { time: 0, world: { terrain: { heightAt: () => -1 } },
+          audio: { play() { sounds++; } }, onScoop() { rewards++; } };
+        const truck = Object.assign(Object.create(DumpTruck.prototype), {
+          game, pos: new Vector3(), bed: { matrixWorld: new Matrix4() }, capacity: 10,
+          bedDim: { W: 2.38, L: 5.35, floor: .12 }, _lp: new Vector3(), _inv: new Matrix4(),
+          heap: { mesh: { scale: { z: 1 } }, nx: 1, nz: 1, cell: 1, h: [initial ? .6 : 0],
+            volume: () => volume, addAt(x, z, v) { volume += v; } },
+        });
+        const dirt = game.dirt = Object.assign(Object.create(DirtSystem.prototype), {
+          game, packets: [{ off: new Float32Array(35) }], packetCount: 0, dustCount: 0,
+          paper: { visible: false }, puff() {}, _catch: p => truck.catchPacket(p), _land() {},
+        });
+        const teeth = new Vector3(0, 2.44, 2.6);
+        teeth[axis] = edge - sign * inset;
+        const ex = Object.assign(Object.create(Excavator.prototype), {
+          game, fill: .5, fillMat: MAT.DIRT, spillAcc: 0, spillRate: 0,
+          mouth: new Vector3(0, 1, 0), lastTeeth: teeth.clone(),
+          _teeth: () => teeth, dropPoint: out => out.copy(teeth),
+        });
+        ex.lastTeeth[axis] -= sign * speed * dt;
+        ex._spill(dt, 0);
+        ex.lastTeeth.copy(teeth);
+        const predicted = ex.predictsCatch(truck);
+        assert.deepEqual([volume, sounds, rewards, ex.fill, dirt.packetCount], [initial, 0, 0, .5, 0]);
+
+        // Also compare the exact open-mouth launch before advancing its live packet.
+        ex.lastTeeth[axis] -= sign * speed * dt;
+        ex.mouth.y = -1;
+        ex._spill(dt, 0);
+        ex.lastTeeth.copy(teeth);
+        assert.equal(dirt.packetCount, 1);
+        assert.equal(ex.predictsCatch(truck), predicted);
+        assert.deepEqual([volume, sounds, rewards, dirt.packetCount], [initial, 1, 0, 1]);
+        for (let frame = 0; frame < fps && dirt.packetCount; frame++) {
+          for (let i = 0; i < steps; i++) dirt.update(dt);
+        }
+        const label = JSON.stringify({ fps, initial, edge, speed, inset });
+        assert.equal(volume > initial, expected, label);
+        assert.equal(predicted, volume > initial, label);
+      }
+    }
+  }
+});
+
 await queue;
 console.log(`\n${passed} passed`);

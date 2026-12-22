@@ -1,7 +1,7 @@
 import { beacon, operatorCab } from './details.js';
 // Crawler excavator: tracks, a 360° swinging house, boom / stick / bucket with hydraulics,
 // and a bucket that really digs into the height field.
-import { dustColor } from '../game/dirt.js';
+import { dustColor, SOIL_VY } from '../game/dirt.js';
 import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
 import { mats } from '../world/materials.js';
@@ -355,6 +355,7 @@ export class Excavator extends Vehicle {
   }
 
   resetTools() {
+    this.launchDt = 0;
     this.spillAcc = 0;
     this.lastCentroid = null;
     this.resist = this.digRate = this.spillRate = 0;
@@ -562,8 +563,25 @@ export class Excavator extends Vehicle {
     this.lastTeeth.copy(this._teeth());
   }
 
+  _launchPoint(out) {
+    return this.dropPoint(out).addScaledVector(this.mouth, 0.1);
+  }
+
+  predictsCatch(truck) {
+    if (!this.launchDt || this.fill <= 0.0005) return false;
+    const p = this._launchPoint(this.previewPoint ??= new THREE.Vector3());
+    return this.game.dirt.previewSoil(p, this.launchVx, this.launchVz, this.fillMat, this.launchDt, truck);
+  }
+
   _spill(dt, penetration) {
     const mouth = this.mouth;
+    // Sample before lastTeeth advances, even while the bucket is curled shut.
+    if (this.fill > 0.0005) {
+      const t = this._teeth();
+      this.launchDt = dt;
+      this.launchVx = (t.x - this.lastTeeth.x) / dt * 0.15 + mouth.x * 0.35;
+      this.launchVz = (t.z - this.lastTeeth.z) / dt * 0.15 + mouth.z * 0.35;
+    }
     if (this.fill > 0.0005 && mouth.y < 0.12 && penetration < 0.01) {
       const rate = (0.12 - mouth.y) * 2.6;
       const dv = this.fill - rate * dt <= 0.0005 ? this.fill : rate * dt;
@@ -572,11 +590,9 @@ export class Excavator extends Vehicle {
       this.spillRate = damp(this.spillRate, dv / dt, 10, dt);
 
       // Keep the last flowing frame's trajectory even if the arm moves before flush.
-      const p = this.dropPoint(this.spillPoint ??= new THREE.Vector3());
-      p.addScaledVector(mouth, 0.1);
-      const t = this._teeth();
-      this.spillVx = (t.x - this.lastTeeth.x) / dt * 0.15 + mouth.x * 0.35;
-      this.spillVz = (t.z - this.lastTeeth.z) / dt * 0.15 + mouth.z * 0.35;
+      this._launchPoint(this.spillPoint ??= new THREE.Vector3());
+      this.spillVx = this.launchVx;
+      this.spillVz = this.launchVz;
       this.spillMat = this.fillMat;
       if (this.spillAcc <= 0.022 && this.fill > 0) return;
     } else {
@@ -590,7 +606,7 @@ export class Excavator extends Vehicle {
       this.game.audio?.play('dirtThud', { pos: p, volume: 0.38 });
       this.nextSpill = this.game.time + 0.55;
     }
-    this.game.dirt.emit(p.x, p.y, p.z, this.spillVx, -0.3, this.spillVz, this.spillAcc, this.spillMat, this);
+    this.game.dirt.emit(p.x, p.y, p.z, this.spillVx, SOIL_VY, this.spillVz, this.spillAcc, this.spillMat, this);
     this.spillAcc = 0;
   }
 
@@ -669,6 +685,7 @@ export class Excavator extends Vehicle {
     return { ...super.serialize(), sw: +this.swing.toFixed(3), b: +this.boomElev.toFixed(3), s: +this.stickAng.toFixed(3), k: +this.bucketAng.toFixed(3), f: +this.fill.toFixed(3), fm: this.fillMat, m: this.mode };
   }
   restore(s) {
+    this.launchDt = 0;
     this.spillAcc = 0;
     super.restore(s);
     if (!s) return;

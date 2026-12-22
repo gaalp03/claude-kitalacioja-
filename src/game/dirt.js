@@ -25,6 +25,7 @@ export const MAT_COLORS = {
   concrete: [0x9a9a96, 0x8c8c88, 0xa8a8a2],
 };
 
+export const SOIL_VY = -0.3;
 const POUR_STEP = 1 / 60;
 
 export class DirtSystem {
@@ -216,13 +217,27 @@ export class DirtSystem {
     return p;
   }
 
-  _stepPacket(p, dt, preview = false) {
+  previewSoil(point, vx, vz, mat, dt, truck) {
+    const p = this._soilPreview ??= {};
+    p.x = point.x; p.y = point.y; p.z = point.z;
+    p.vx = vx; p.vy = SOIL_VY; p.vz = vz;
+    p.mat = mat; p.age = 0; p.hit = false;
+    while (!this._stepPacket(p, dt, true, truck)) { /* advance to first contact */ }
+    return p.hit;
+  }
+
+  _stepPacket(p, dt, preview = false, truck = null) {
     p.age += dt;
     p.vy -= 9.81 * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.z += p.vz * dt;
-    if (preview) {
+    if (truck) {
+      if (truck.canCatchPacket(p)) {
+        p.hit = true;
+        return true;
+      }
+    } else if (preview) {
       const plot = this.game.jobs.plot;
       if (plot?.canCatchPacket(p)) {
         p.hit = true;
