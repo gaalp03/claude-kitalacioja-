@@ -28,14 +28,19 @@ export function creditsHtml() {
     </div>`;
 }
 
+// The shop's machine upgrades, cheapest first: the goal chip points at the cheapest one left, so the
+// order follows the job - engines for the first concrete run, the winch for the first lifts, then the
+// excavator for the next, bigger pit. at(level) is what the machines get and what the card shows.
+const pct = (v) => '+' + Math.round((v - 1) * 100) + '%';
+const m3 = (v) => +v.toFixed(1) + ' m³';
 export const UPGRADES = [
-  { id: 'bucket', title: tk('Bigger bucket'), desc: tk('+0.4 m³ per scoop'), prices: [5000, 9000] },
-  { id: 'hydraulics', title: tk('Hydraulic pump'), desc: tk('Excavator arm moves 25% faster'), prices: [4000, 8000] },
-  { id: 'body', title: tk('Truck body extension'), desc: tk('+3 m³ per load'), prices: [6000, 10000] },
-  { id: 'engine', title: tk('Turbo engines'), desc: tk('Trucks and mixer: +20% power and top speed'), prices: [4000, 8000] },
-  { id: 'drum', title: tk('Large mixer drum'), desc: tk('+2 m³ of concrete per trip'), prices: [5000, 9000] },
-  { id: 'winch', title: tk('Crane winch & slew motors'), desc: tk('Hoist and slew 35% faster'), prices: [4000, 7000] },
-  { id: 'boom', title: tk('Extra boom section'), desc: tk('+6 m of reach'), prices: [9000] },
+  { id: 'engine', title: tk('Turbo engines'), desc: tk('Trucks and mixer: 25% faster, with more pull'), prices: [2000, 7000], at: (n) => 1 + 0.25 * n, show: pct, on: ['truck', 'mixer'] },
+  { id: 'winch', title: tk('Crane winch & slew motors'), desc: tk('Hoist and slew 35% faster'), prices: [2500, 6500], at: (n) => 1 + 0.35 * n, show: pct, on: ['crane'] },
+  { id: 'bucket', title: tk('Bigger bucket'), desc: tk('A wider bucket: +0.4 m³ per scoop'), prices: [3000, 7500], at: (n) => 1.2 + 0.4 * n, show: m3, on: ['excavator'] },
+  { id: 'hydraulics', title: tk('Hydraulic pump'), desc: tk('Excavator arm moves 25% faster'), prices: [3500, 8000], at: (n) => 1 + 0.25 * n, show: pct, on: ['excavator'] },
+  { id: 'drum', title: tk('Large mixer drum'), desc: tk('+2 m³ of concrete per trip'), prices: [4500, 8500], at: (n) => 8 + 2 * n, show: m3, on: ['mixer'] },
+  { id: 'body', title: tk('Truck body extension'), desc: tk('+3 m³ per load'), prices: [5000, 9500], at: (n) => 10 + 3 * n, show: m3, on: ['truck'] },
+  { id: 'boom', title: tk('Extra boom section'), desc: tk('+6 m of reach'), prices: [9000], at: (n) => 6 * n, show: (v) => '+' + v + ' m', on: ['crane'] },
 ];
 
 export const PAINTS = [
@@ -224,7 +229,8 @@ export class Menus {
   }
 
   // goal: id of the upgrade or paint the HUD's goal chip points at, brought into view
-  openShop(goal) {
+  // bought: id of the upgrade that was just paid for
+  openShop(goal, bought) {
     const g = this.game;
     const up = g.upgrades;
     const items = UPGRADES.map((u) => {
@@ -232,7 +238,8 @@ export class Menus {
       const max = lv >= u.prices.length;
       const price = max ? 0 : u.prices[lv];
       const can = !max && g.jobs.money >= price;
-      return `<div class="shop-item"><div><div class="si-t">${t(u.title)}</div><div class="si-d">${t(u.desc)}</div><div class="si-lv">${t('Level {a} / {b}', { a: lv, b: u.prices.length })}</div></div>
+      const gain = `<span class="si-st">${u.show(u.at(lv))}${max ? '' : ` → <b>${u.show(u.at(lv + 1))}</b>`}</span>`;
+      return `<div class="shop-item${u.id === bought ? ' bought' : ''}"><div><div class="si-t">${t(u.title)}</div><div class="si-d">${t(u.desc)}</div><div class="si-lv">${t('Level {a} / {b}', { a: lv, b: u.prices.length })}${gain}</div>${u.id === bought ? `<div class="si-ok">${ICON.check}${t('Upgrade installed')}</div>` : ''}</div>
         <button class="mbtn ${can ? 'primary' : ''}" data-up="${u.id}" ${can ? '' : 'disabled'}>${max ? t('Maxed') : formatMoney(price)}</button></div>`;
     }).join('');
     const paints = PAINTS.map((p) => {
@@ -251,7 +258,7 @@ export class Menus {
       aim.classList.add('aim');
       aim.scrollIntoView({ block: 'nearest' });
     }
-    for (const b of this.box.querySelectorAll('[data-up]')) b.onclick = () => { if (g.buyUpgrade(b.dataset.up)) this.openShop(); };
+    for (const b of this.box.querySelectorAll('[data-up]')) b.onclick = () => { if (g.buyUpgrade(b.dataset.up)) this.openShop(null, b.dataset.up); };
     for (const b of this.box.querySelectorAll('[data-paint]')) b.onclick = () => { if (g.buyPaint(b.dataset.paint)) this.openShop(); };
     this.bind('#m-back', () => this.close());
   }

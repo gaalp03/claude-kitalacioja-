@@ -159,8 +159,8 @@ export class Mixer extends Vehicle {
       swing = -(aux.x || tl.x);
     }
     const eb = this.engineBoost || 1;
-    this.drive.accel = (2.4 * eb) / (1 + this.load / 12);
-    this.drive.maxSpeed = 14 * (0.85 + 0.15 * eb);
+    this.drive.accel = (2.4 * eb * eb) / (1 + this.load / 12);
+    this.drive.maxSpeed = 14 * eb;
     this.driveWheeled(dt, thr, st, brake || !this.occupied);
     // chute swing
     this.chuteVel = approach(this.chuteVel, swing * 0.9, 3 * dt);

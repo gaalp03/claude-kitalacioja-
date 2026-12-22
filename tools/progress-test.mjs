@@ -40,7 +40,7 @@ function makeGame() {
     rig: { shake: 0 },
     hint() {},
     completed: [],
-    upgrades: {}, paint: 'yellow', ownedPaints: ['yellow'], playTime: 0,
+    upgrades: {}, newKit: {}, paint: 'yellow', ownedPaints: ['yellow'], playTime: 0,
     vehicles: [], active: null, player: { pos: { x: 1.234, z: -5.678 }, setPosition(x, z) { this.pos = { x, z }; } },
     sdk: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) },
   });
@@ -638,7 +638,7 @@ const roundTrip = (g) => {
   assert.equal(J.money, 100000 - spent, 'every level costs exactly its listed price');
   assert.deepEqual(g.upgrades, Object.fromEntries(UPGRADES.map((u) => [u.id, u.prices.length])));
   assert.deepEqual([g.excavator.speedBoost, g.truck.capacity, g.truck.engineBoost, g.mixer.capacity, g.mixer.engineBoost, g.crane.boomBoost],
-    [1.5, 16, 1.4, 12, 1.4, 6]);
+    [1.5, 16, 1.5, 12, 1.5, 6]);
   assert.ok(Math.abs(g.crane.winchBoost - 1.7) < 1e-9);
   // the upgrade survives a save and applies on load
   assert.ok(g.save.marks >= 1);

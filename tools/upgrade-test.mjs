@@ -1,0 +1,169 @@
+// Upgrades have to be felt on the machine, and the first one has to be affordable early. Runs the real
+// machines, soil, pay and medals on flat ground, without a renderer. Run from tools/test-unit.mjs.
+import assert from 'node:assert/strict';
+import { Scene, Vector4 } from 'three';
+import { Game } from '../src/game/game.js';
+import { Jobs, PRICES } from '../src/game/jobs.js';
+import { Meta } from '../src/game/meta.js';
+import { DirtSystem } from '../src/game/dirt.js';
+import { nextGoal } from '../src/game/goals.js';
+import { Excavator } from '../src/vehicles/excavator.js';
+import { DumpTruck } from '../src/vehicles/truck.js';
+import { Mixer } from '../src/vehicles/mixer.js';
+import { Terrain, MAT } from '../src/world/terrain.js';
+import { SPAWNS, ZONES } from '../src/world/layout.js';
+
+const ctx = new Proxy({}, { get: (_, key) => key === 'getImageData'
+  ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
+  : () => ctx });
+globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
+
+const DT = 1 / 60;
+const road = { heightAt: () => 0, matAt: () => MAT.BASE };
+
+function makeSite(upgrades = {}) {
+  const T = new Terrain();
+  T.generate((x, z, o) => { o.h = 0; o.mat = MAT.GRASS; });
+  const shown = [];
+  const hud = {
+    toast: (text) => shown.push(text), floatText() {}, glowMachine() {}, medal() {}, banner() {}, floatMoney() {}, coinBurst() {}, tickObjective() {}, refreshMeta() {},
+  };
+  const input = {
+    move: { x: 0, y: 0 }, tool: { x: 0, y: 0 }, aux: { x: 0, y: 0 }, held: false,
+    axis(n) { return this[n]; },
+    down(n) { return n === 'action' && this.held; },
+    consume(n) { return n === 'action' && this.held; },
+  };
+  const g = Object.assign(Object.create(Game.prototype), {
+    scene: new Scene(), vehicles: [], active: null, time: 0, upgrades, newKit: {}, paint: 'yellow', ownedPaints: ['yellow'],
+    world: {
+      terrain: T, colliders: [], collide: () => false,
+      terrainMaterial: { userData: { uPit: { value: new Vector4() }, uPitY: { value: 0 }, uPitOn: { value: 0 } } },
+    },
+    settings: { quality: 'low' }, rig: { shake: 0, snap() {}, setOrbitBehind() {} }, audio: { play() {} }, save: { mark() {} },
+    player: { setPosition() {}, setVisible() {} }, crane: {}, delivery: { update() {} }, crew: { update() {} }, hud, input, shown,
+  });
+  g.dirt = new DirtSystem(g);
+  g.excavator = new Excavator(g);
+  g.truck = new DumpTruck(g);
+  g.mixer = new Mixer(g);
+  g.vehicles.push(g.excavator, g.truck, g.mixer);
+  for (const v of g.vehicles) v.place(SPAWNS[v.type].x, SPAWNS[v.type].z, SPAWNS[v.type].yaw);
+  g.jobs = new Jobs(g);
+  g.meta = new Meta(g);
+  g.jobs.start();
+  g.applyUpgrades();
+  g.excavator.controlScheme = 'assist';
+  return g;
+}
+const seat = (g, v, mode) => {
+  if (g.active) g.active.exit();
+  g.enterVehicle(v);
+  if (mode) v.setMode(mode);
+};
+
+// hold the button for two scoops: how long one takes and what it brings
+function scoop(upgrades) {
+  const g = makeSite(upgrades), ex = g.excavator;
+  seat(g, ex, 'dig');
+  g.input.held = true;
+  let was = '', t = 0, vol = 0, n = 0;
+  while (n < 2 && t < 40) {
+    g.step(DT);
+    t += DT;
+    const s = ex.assist.state;
+    if (s === 'lift' && was !== 'lift') vol += ex.fill;
+    if (was === 'dump' && s !== 'dump') n++;
+    was = s;
+  }
+  assert.equal(n, 2, 'the assist finishes its scoops');
+  return { time: t / 2, vol: vol / 2, share: (g.truck.load() + g.dirt.inFlight()) / vol };
+}
+const stock = scoop({});
+assert.ok(stock.share > 0.95, 'the stock arm hits the truck');
+for (const [level, most] of [[1, 0.84], [2, 0.72]]) {
+  const s = scoop({ hydraulics: level });
+  assert.ok(s.time < stock.time * most, `hydraulics ${level}: ${s.time.toFixed(1)} s a scoop, stock ${stock.time.toFixed(1)} s`);
+  assert.ok(s.share > 0.95, `hydraulics ${level}: the faster arm still hits the truck (${s.share.toFixed(2)})`);
+}
+for (const [level, least] of [[1, 1.28], [2, 1.55]]) {
+  const s = scoop({ bucket: level });
+  assert.ok(s.vol > stock.vol * least, `bucket ${level}: ${s.vol.toFixed(2)} m³ a scoop, stock ${stock.vol.toFixed(2)} m³`);
+  assert.ok(s.time < stock.time * 1.15, `bucket ${level}: filling the wider bucket takes about as long`);
+  assert.ok(s.share > 0.95, `bucket ${level}: the load lands in the truck (${s.share.toFixed(2)})`);
+}
+
+// full throttle on the road for 15 s
+{
+  const g = makeSite();
+  g.world.terrain = road;
+  g.input.move.y = 1;
+  for (const v of [g.truck, g.mixer]) {
+    seat(g, v);
+    const [v0, v1, v2] = [0, 1, 2].map((level) => {
+      g.upgrades.engine = level;
+      g.applyUpgrades();
+      v.speed = 0;
+      for (let i = 0; i < 15 * 60; i++) v.update(DT, g.input);
+      return v.speed;
+    });
+    assert.ok(v1 > v0 * 1.2 && v2 > v0 * 1.4, `${v.type}: ${[v0, v1, v2].map((s) => Math.round(s * 3.6)).join(' / ')} km/h`);
+  }
+}
+
+// a new player: three buckets, one trip, and the first upgrade is affordable when the pit is done
+{
+  const g = makeSite(), J = g.jobs, realTimeout = globalThis.setTimeout, due = [];
+  globalThis.setTimeout = (fn) => due.push(fn); // medals pay half a second after they show: here, next step
+  try {
+    g.meta.jobs = null; // no help from a daily job
+    let t = 0;
+    const until = (done, max) => {
+      const end = t + max;
+      while (!done()) {
+        assert.ok(t < end, 'stuck');
+        g.step(DT);
+        J.update(DT);
+        g.meta.update(DT);
+        while (due.length) due.shift()();
+        t += DT;
+      }
+    };
+    seat(g, g.excavator, 'dig');
+    g.input.held = true;
+    until(() => J.starters.length === 2, 60);
+    g.input.held = false;
+    const early = nextGoal(g);
+    assert.ok(!early.ready && early.progress > 0.25, 'not affordable yet, but well on the way after the first load');
+    seat(g, g.truck);
+    g.truck.place(ZONES.spoil.x, ZONES.spoil.z, 0);
+    t += 35; // the drive to the yard: a practised player needs 27 s
+    g.input.tool.y = 1;
+    until(() => J.plot.state !== 'dig', 30);
+    const first = nextGoal(g);
+    assert.ok(first.ready, `$${J.money} buys the first upgrade ($${first.need})`);
+    assert.ok(t < 90, `after ${t.toFixed(0)} s`);
+    assert.equal(first.id, 'engine', 'the one the next drive needs');
+
+    // bought: it works at once and is celebrated once on each machine it changes
+    g.shown.length = 0;
+    const before = g.mixer.engineBoost;
+    assert.equal(g.buyUpgrade('engine'), true);
+    assert.ok(g.mixer.engineBoost > before * 1.2);
+    g.showNewKit();
+    assert.deepEqual(g.shown, ['Turbo engines +25%']);
+    g.showNewKit();
+    assert.equal(g.shown.length, 1, 'once');
+    seat(g, g.excavator);
+    g.showNewKit();
+    assert.equal(g.shown.length, 1, 'nothing new on the excavator');
+    seat(g, g.mixer);
+    g.showNewKit();
+    assert.equal(g.shown.length, 2, 'and on the mixer when the player gets in');
+    // the slab and its medal pay for the winch, right before the first lift
+    J.money += PRICES.slabDone + 400;
+    assert.deepEqual([nextGoal(g).id, nextGoal(g).ready], ['winch', true]);
+  } finally {
+    globalThis.setTimeout = realTimeout;
+  }
+}

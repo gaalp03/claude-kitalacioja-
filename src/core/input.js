@@ -16,7 +16,7 @@ const KEY_BUTTONS = {
   Space: 'action', KeyF: 'interact', Enter: 'interact', Tab: 'mode', KeyG: 'mode', KeyC: 'camera', KeyV: 'camera',
   KeyH: 'horn', ShiftLeft: 'run', ShiftRight: 'run', KeyP: 'pause', Escape: 'pause', KeyM: 'map',
   F1: 'help', Slash: 'help', KeyR: 'reset', KeyB: 'beacon', Digit1: 'v1', Digit2: 'v2', Digit3: 'v3', Digit4: 'v4',
-  Digit5: 'v5', KeyO: 'shop',
+  Digit5: 'v5', KeyO: 'shop', Digit0: 'shop', // the letter O reads like a zero next to the machines' 1 - 4
 };
 // a press on the open screen that is shorter and moves less than this is a tap, not a camera drag
 const TAP_MS = 350, TAP_PX = 8;

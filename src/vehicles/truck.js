@@ -246,8 +246,8 @@ export class DumpTruck extends Vehicle {
     }
     const loadV = this.heap.volume();
     const eb = this.engineBoost || 1;
-    this.drive.accel = (2.5 * eb) / (1 + loadV / 14);
-    this.drive.maxSpeed = this.tip > 0.06 ? 2.2 : 15 * (0.85 + 0.15 * eb);
+    this.drive.accel = (2.5 * eb * eb) / (1 + loadV / 14); // drag grows with speed²: so does the pull
+    this.drive.maxSpeed = this.tip > 0.06 ? 2.2 : 15 * eb;
     this.driveWheeled(dt, thr, st, brake || (!this.occupied && true));
     // tipping
     this.tipVel = approach(this.tipVel, tipIn * (tipIn > 0 ? 0.24 : 0.36), 1.5 * dt);

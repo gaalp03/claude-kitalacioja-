@@ -44,6 +44,10 @@ plot, until the whole valley is built.
   first scoop itself). The first bucket and the first full load each pay a bonus on the spot, spoil
   pays while it is being tipped, and the training card says what a step pays before it is done. A chip
   under the cash always shows the next thing to save up for, and opens the shop there.
+- **Upgrades you can feel**: the first pit pays for the first one (after about 70 seconds), and prices
+  follow the job: engines before the first concrete run, the winch before the first lifts, the excavator
+  before the next, bigger pit. Each one really delivers what its card says (`tools/upgrade-test.mjs`
+  drives the machines to check), and lights up the machine it was fitted to.
 - **Looks**: its own post-processing chain (HDR, ambient occlusion, bloom, height haze, filmic tone
   mapping and colour grading), real grass blades that sway and get pressed flat under machines, trees
   built from leaf and needle cards, clear-coated paint with mud and dust that climb up the machines,

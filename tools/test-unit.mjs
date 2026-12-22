@@ -545,5 +545,8 @@ test('surfaces: seamless PBR maps at real size, colour only on low, right shader
 test('career: plot progression and pay, save round-trip, upgrades and shop, streak/rent/rank, ad pausing', async () => {
   await import('./progress-test.mjs');
 });
+test('upgrades: felt on the machines, the first one affordable when the first pit is done', async () => {
+  await import('./upgrade-test.mjs');
+});
 await queue;
 console.log(`\n${passed} passed`);

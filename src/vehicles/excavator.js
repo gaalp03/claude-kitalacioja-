@@ -18,11 +18,12 @@ const PIVOT = new THREE.Vector3(-0.2, 0.62, 0.95); // boom foot in house coordin
 const HOUSE_Y = 1.0;
 const LIM = { boom: [-0.7, 1.05], stick: [0.42, 2.62], bucket: [-0.95, 2.7] };
 
-// Bucket shell spheres in bucket coordinates (the volume that carves the ground).
-const SHELL = [];
-for (const x of [-0.36, 0, 0.36]) {
-  for (const [z, y, r] of [[0.42, 0.28, 0.3], [0.82, 0.3, 0.3], [1.14, 0.12, 0.26]]) SHELL.push({ p: new THREE.Vector3(x, y, z), r });
-}
+// Bucket shell spheres in bucket coordinates (the volume that carves the ground). They widen with
+// the bucket, so an upgraded one gets more columns to leave no ridges in between.
+const shell = (columns) => columns.flatMap((x) => [[0.42, 0.28, 0.3], [0.82, 0.3, 0.3], [1.14, 0.12, 0.26]]
+  .map(([z, y, r]) => ({ p: new THREE.Vector3(x, y, z), r })));
+const SHELL = shell([-0.36, 0, 0.36]), WIDE_SHELL = shell([-0.36, -0.18, 0, 0.18, 0.36]);
+const STOCK_BUCKET = 1.2; // m³
 
 export class Excavator extends Vehicle {
   constructor(game) {
@@ -52,7 +53,7 @@ export class Excavator extends Vehicle {
     this.controlScheme = 'simple';
     this.fill = 0;
     this.fillMat = MAT.DIRT;
-    this.capacity = 1.2;
+    this.capacity = STOCK_BUCKET;
     this.prevWant = 0;
     this.prevHard = 0;
     this.resist = 0;
@@ -65,12 +66,19 @@ export class Excavator extends Vehicle {
     this.lastTeeth = new THREE.Vector3();
     this.mouth = new THREE.Vector3();
     this.target = { r: 0, y: 0, phi: 0 };
-    this._spheres = SHELL.map((s) => ({ x: 0, y: 0, z: 0, r: s.r }));
+    this._spheres = [];
     this._v = new THREE.Vector3();
     this._carve = { removed: 0 };
     this.feel = new ScoopFeel();
     this.build();
     this.applyArm();
+  }
+
+  get capacity() { return this._capacity; }
+  // more capacity means a wider bucket: it shows, and it takes in more soil on the same path
+  set capacity(v) {
+    this._capacity = v;
+    if (this.bucket) this.bucket.scale.x = v / STOCK_BUCKET;
   }
 
   build() {
@@ -395,11 +403,12 @@ export class Excavator extends Vehicle {
     this.trackOffR += (this.trackR || 0) * dt;
     if (Math.abs(this.trackL || 0) + Math.abs(this.trackR || 0) > 0.01) this._layTracks();
     // ---------- arm ----------
-    const slow = (1 - this.resist * 0.6) * (this.speedBoost || 1);
-    const acc = 5 * dt;
+    const boost = this.speedBoost || 1; // the hydraulic pump: swing and every joint
+    const slow = (1 - this.resist * 0.6) * boost;
+    const acc = 5 * boost * dt;
     const vel = this.vel;
     const auto = this.assist.active; // the assist never overshoots, so it may swing faster
-    vel.swing = approach(vel.swing, armInput.swing * (auto ? 0.85 : 0.62), (auto ? 2.2 : 1.4) * dt);
+    vel.swing = approach(vel.swing, armInput.swing * (auto ? 0.85 : 0.62) * boost, (auto ? 2.2 : 1.4) * boost * boost * dt);
     this.swing += vel.swing * dt;
     let demand = Math.abs(vel.swing) * 1.2;
     if (this.controlScheme !== 'pro' && this.mode === 'dig') {
@@ -412,11 +421,11 @@ export class Excavator extends Vehicle {
       t.phi = clamp(t.phi + vel.phi * dt, -3.95, 0.35);
       const sol = this.ik(t.r, t.y, t.phi);
       // hydraulic speed limits per joint
-      this.boomElev = approach(this.boomElev, clamp(sol.b, LIM.boom[0], LIM.boom[1]), 0.9 * dt);
-      this.stickAng = approach(this.stickAng, clamp(sol.s, LIM.stick[0], LIM.stick[1]), 1.5 * dt);
+      this.boomElev = approach(this.boomElev, clamp(sol.b, LIM.boom[0], LIM.boom[1]), 0.9 * boost * dt);
+      this.stickAng = approach(this.stickAng, clamp(sol.s, LIM.stick[0], LIM.stick[1]), 1.5 * boost * dt);
       const f0 = this.fk(this.boomElev, this.stickAng, 0);
       const kWanted = f0.sig - t.phi;
-      this.bucketAng = approach(this.bucketAng, clamp(kWanted, LIM.bucket[0], LIM.bucket[1]), 2.4 * dt);
+      this.bucketAng = approach(this.bucketAng, clamp(kWanted, LIM.bucket[0], LIM.bucket[1]), 2.4 * boost * dt);
       // stop the target running away from what the arm can actually do
       const act = this.fk();
       t.r = damp(t.r, act.r, 4, dt);
@@ -444,15 +453,18 @@ export class Excavator extends Vehicle {
   }
 
   _shell() {
-    const m = this.bucket.matrixWorld;
-    for (let i = 0; i < SHELL.length; i++) {
-      this._v.copy(SHELL[i].p).applyMatrix4(m);
-      const s = this._spheres[i];
+    const m = this.bucket.matrixWorld, from = this.capacity > STOCK_BUCKET ? WIDE_SHELL : SHELL, out = this._spheres;
+    while (out.length < from.length) out.push({ x: 0, y: 0, z: 0, r: 0 });
+    out.length = from.length;
+    for (let i = 0; i < from.length; i++) {
+      this._v.copy(from[i].p).applyMatrix4(m);
+      const s = out[i];
       s.x = this._v.x;
       s.y = this._v.y;
       s.z = this._v.z;
+      s.r = from[i].r;
     }
-    return this._spheres;
+    return out;
   }
 
   _dig(dt, prev) {

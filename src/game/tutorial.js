@@ -10,6 +10,7 @@ import { ICON, wasd, arrows, keys, pad, mouse, GlyphSync } from '../ui/glyphs.js
 import { ZONES, PLANT_BAY } from '../world/layout.js';
 import { wrapAngle, formatMoney } from '../core/util.js';
 import { PRICES } from './jobs.js';
+import { nextGoal } from './goals.js';
 import { t, tk } from '../core/i18n.js';
 
 const DEMO_S = 9; // seconds of nobody touching the first card before the excavator demonstrates it
@@ -255,6 +256,16 @@ export class Tutorial {
         done: () => st() !== 'dig',
       },
       {
+        // the pit has just paid for the first upgrade, and the next drive is the one it speeds up.
+        // Never in the way: getting into the mixer or half a minute without buying moves on
+        id: 'upgrade', ph: 3, title: t('Your first upgrade'),
+        when: () => st() === 'pour' && nextGoal(g).ready,
+        skipIf: () => st() === 'pour' && (g.active === mx() || plot().poured > 0.3 || (this.cur?.id === 'upgrade' && this.stepTime > 30)),
+        kb: () => keys(I, 'KeyO'), pad: () => tBtn('wrench', t('Upgrades')), touch: () => tBtn('wrench', t('Upgrades')),
+        text: { kb: t('You earned faster engines. Press <b>O</b> or click the green button by your cash to buy them.'), pad: t('You earned faster engines. Tap the green button by your cash and buy them.'), touch: t('You earned faster engines. Tap the green button by your cash and buy them.') },
+        done: () => Object.values(g.upgrades || {}).some((n) => n > 0),
+      },
+      {
         id: 'mixer', ph: 3, title: t('Concrete time!'),
         kb: () => keys(I, 'Digit3'), pad: () => pad('Y'), touch: () => tBtn('pour', t('Mixer')),
         text: { kb: t('The formwork is set. Press <b>3</b> to take the concrete mixer.'), pad: t('The formwork is set. Walk to the concrete mixer and get in.'), touch: t('The formwork is set. Tap the <b>Mixer</b> button.') },
@@ -371,6 +382,11 @@ export class Tutorial {
   // touch buttons ask this to pulse the one the current step needs
   wants(btn) {
     return !this.off && !!this.cur && this.cur.wants === btn && this.okTimer <= 0;
+  }
+
+  // is this step still to come (or on screen right now)?
+  awaits(id) {
+    return !this.off && !this.finished && !this.done.has(id);
   }
 
   restart() {
@@ -515,7 +531,7 @@ export class Tutorial {
         if (s === this.cur) this.complete(s);
         continue;
       }
-      if (!next) next = s;
+      if (!next && (!s.when || s.when())) next = s;
     }
     if (this.okTimer > 0) return;
     if (!next) {

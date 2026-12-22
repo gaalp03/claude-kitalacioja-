@@ -166,7 +166,8 @@ export class Hud {
       E.box.classList.toggle('ready', o.ready);
       // only when it was just earned, not when a save with enough money loads
       if (was && o.ready && !was.ready) {
-        this.toast(t(o.title), t('Ready to buy!'), 'money');
+        // for the very first one the training card says it, between the pay, a medal and a banner
+        if (!g.tutorial?.awaits('upgrade')) this.toast(t(o.title), t('Ready to buy!'), 'money');
         g.audio?.play('uiConfirm', { volume: 0.7 });
       }
     }
@@ -257,6 +258,13 @@ export class Hud {
     requestAnimationFrame(() => el.classList.add('in'));
     later(() => el.classList.remove('in'), 3600);
     later(() => el.remove(), 4200);
+  }
+
+  // the machine card lights up when an upgrade has just been fitted
+  glowMachine() {
+    this.machineEl.classList.remove('kit');
+    void this.machineEl.offsetWidth;
+    this.machineEl.classList.add('kit');
   }
 
   bumpMoney() {
@@ -618,6 +626,8 @@ export class Hud {
     let hintTop = panel ? panel.bottom + 10 : 0;
     const tb = this.toastsEl.children.length ? box(this.toastsEl) : null;
     if (tb && tb.height > 4) hintTop = Math.max(hintTop, tb.bottom + 8);
+    const medal = portrait && box(this.root.querySelector('.medal-pop.in')); // upright it spans the screen
+    if (medal) hintTop = Math.max(hintTop, medal.bottom + 8);
     const bannerTop = hintTop > window.innerHeight * 0.3 ? Math.ceil(hintTop) + 'px' : '';
     if (this.bannerEl.style.top !== bannerTop) this.bannerEl.style.top = bannerTop;
     if (this.bannerEl.classList.contains('show')) {

@@ -39,6 +39,7 @@ import { t, tk, setLang, pickLang } from '../core/i18n.js';
 // machines long enough to flatten grass at both ends: [half length, radius]
 const FLATTEN_LONG = { truck: [2.3, 1.8], mixer: [2.3, 1.8], crane: [2.9, 1.9], delivery: [2.6, 1.8] };
 const byD2 = (a, b) => a.d2 - b.d2;
+const KIT_SPARKS = [[0.6, 2.4, 0.9], [2.4, 1.7, 0.4]]; // green like the money, and gold
 const DEFAULT_SETTINGS = { master: 0.85, sfx: 1, music: 0.45, quality: 'high', scheme: 'assist', hints: true, follow: true, lang: 'auto' };
 
 function bootProgress(p, msg) {
@@ -74,6 +75,7 @@ export class Game {
     this.debug = /[?&]dev=1/.test(location.search);
     this.settings = { ...DEFAULT_SETTINGS };
     this.upgrades = {};
+    this.newKit = {}; // machine type -> upgrades bought since the player last sat in it
     this.paint = 'yellow';
     this.ownedPaints = ['yellow'];
     this.fps = 60;
@@ -340,9 +342,27 @@ export class Game {
     this.upgrades[id] = lv + 1;
     this.applyUpgrades();
     this.audio.play('cashBig');
-    this.hud.toast(t(u.title), t('Upgrade installed'));
+    for (const type of u.on) (this.newKit[type] ||= new Set()).add(u);
     this.save.mark(true);
     return true;
+  }
+
+  // A new upgrade shows on the machine itself, the moment the player sits in it (or closes the shop
+  // in its seat): sparks rising all around it, a rev of the engine, and what it changed.
+  showNewKit() {
+    const v = this.active, kit = v && this.newKit[v.type];
+    if (!kit) return;
+    delete this.newKit[v.type];
+    for (const u of kit) this.hud.toast(`${t(u.title)} ${u.show(u.at(this.upgrades[u.id]))}`, t('Upgrade installed'), 'money', 3);
+    this.hud.glowMachine();
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2, x = v.pos.x + Math.sin(a) * 2.6, z = v.pos.z + Math.cos(a) * 2.6;
+      this.dirt.puff(x, v.y + 0.5, z, 6, 0.24, KIT_SPARKS[i % 2], 1, 3.6);
+    }
+    v.rpm = Math.max(v.rpm, 2100);
+    this.rig.shake = Math.max(this.rig.shake || 0, 0.25);
+    this.audio.play('perfect', { volume: 0.7 });
+    this.audio.play('engineStart', { pos: v.pos, volume: 0.8 });
   }
 
   buyPaint(id) {
@@ -367,15 +387,14 @@ export class Game {
   }
 
   applyUpgrades() {
-    const u = this.upgrades;
-    this.excavator.capacity = 1.2 + 0.4 * (u.bucket || 0);
-    this.excavator.speedBoost = 1 + 0.25 * (u.hydraulics || 0);
-    this.truck.capacity = 10 + 3 * (u.body || 0);
-    this.truck.engineBoost = 1 + 0.2 * (u.engine || 0);
-    this.mixer.engineBoost = 1 + 0.2 * (u.engine || 0);
-    this.mixer.capacity = 8 + 2 * (u.drum || 0);
-    this.crane.winchBoost = 1 + 0.35 * (u.winch || 0);
-    this.crane.boomBoost = 6 * (u.boom || 0);
+    const u = Object.fromEntries(UPGRADES.map((x) => [x.id, x.at(this.upgrades[x.id] || 0)]));
+    this.excavator.capacity = u.bucket;
+    this.excavator.speedBoost = u.hydraulics;
+    this.truck.capacity = u.body;
+    this.truck.engineBoost = this.mixer.engineBoost = u.engine;
+    this.mixer.capacity = u.drum;
+    this.crane.winchBoost = u.winch;
+    this.crane.boomBoost = u.boom;
   }
 
   // ---------- machines ----------
@@ -669,6 +688,7 @@ export class Game {
       this.jobs.update(dt);
       this.tutorial.update(dt);
       this.meta.update(dt);
+      this.showNewKit();
       this.watchStuck(dt);
       this.save.update(dt);
     }
@@ -761,7 +781,7 @@ export class Game {
     const inp = this.input;
     if (inp.pressed('pause')) { this.menus.openPause(); return; }
     if (inp.pressed('help')) { this.menus.openHelp(); return; }
-    if (inp.pressed('shop')) { this.menus.openShop(); return; }
+    if (inp.pressed('shop')) { this.menus.openShop(this.hud.goal?.id); return; }
     if (inp.pressed('interact')) {
       if (this.active) this.exitVehicle();
       else {

@@ -161,7 +161,7 @@ export class DigAssist {
       case 'scoop': {
         // drag the teeth toward the cab at cutting depth, curling as the bucket fills
         const s = this.spot, pv = this.pivot();
-        const k = Math.min(1, this.t / 2.4);
+        const k = Math.min(1, (this.t * (ex.speedBoost || 1)) / 2.4);
         const d = Math.hypot(s.x - pv.x, s.z - pv.z) || 1;
         const pull = Math.max(0, d - 2.6 * k) / d;
         const depth = Math.max(s.floor - 0.45, T.heightAt(s.x, s.z) - 0.55) + 0.25 * k;
