@@ -355,6 +355,7 @@ export class Excavator extends Vehicle {
   }
 
   resetTools() {
+    this.spillAcc = 0;
     this.lastCentroid = null;
     this.resist = this.digRate = this.spillRate = 0;
     this.assist?.cancel();
@@ -557,32 +558,40 @@ export class Excavator extends Vehicle {
     if (taken > 0) this.mud.value = Math.min(1, this.mud.value + taken * 0.15);
     this._feel(dt, taken);
     this.resist = damp(this.resist, clamp(removed / dt / 1.2, 0, 0.8), 6, dt);
-    // spill when the mouth tips down and the bucket is out of the ground
-    // (only once the mouth is turned clearly downward: lifting a loosely curled bucket out of the
-    // pit used to dribble the load straight back in)
-    if (this.fill > 0.0005 && mouthUp < 0.12 && m.want < 0.01) {
-      const rate = (0.12 - mouthUp) * 2.6;
-      const dv = Math.min(this.fill, rate * dt);
+    this._spill(dt, m.want);
+    this.lastTeeth.copy(this._teeth());
+  }
+
+  _spill(dt, penetration) {
+    const mouth = this.mouth;
+    if (this.fill > 0.0005 && mouth.y < 0.12 && penetration < 0.01) {
+      const rate = (0.12 - mouth.y) * 2.6;
+      const dv = this.fill - rate * dt <= 0.0005 ? this.fill : rate * dt;
       this.fill -= dv;
       this.spillAcc += dv;
       this.spillRate = damp(this.spillRate, dv / dt, 10, dt);
-      if (this.spillAcc > 0.022 || this.fill <= 0.0005) {
-        // soil leaves from the middle of the bucket, not the lip, so it lands under the bucket
-        // (with the lip it flew a metre past where players aim when they open the bucket)
-        const p = this.dropPoint(this._v);
-        if (this.game.time >= (this.nextSpill || 0)) {
-          this.game.dirt.puff(p.x, p.y, p.z, 5, 0.8, dustColor(this.fillMat));
-          this.game.audio?.play('dirtThud', { pos: p, volume: 0.38 });
-          this.nextSpill = this.game.time + 0.55;
-        }
-        const t = this._teeth();
-        const vx = (t.x - this.lastTeeth.x) / dt * 0.15, vz = (t.z - this.lastTeeth.z) / dt * 0.15;
-        this.game.dirt.emit(p.x + this.mouth.x * 0.1, p.y + this.mouth.y * 0.1, p.z + this.mouth.z * 0.1, vx + this.mouth.x * 0.35, -0.3, vz + this.mouth.z * 0.35, this.spillAcc, this.fillMat, this);
-        this.spillAcc = 0;
-      }
-      if (this.fill <= 0.0005) this.fill = 0;
-    } else this.spillRate = damp(this.spillRate, 0, 10, dt);
-    this.lastTeeth.copy(this._teeth());
+
+      // Keep the last flowing frame's trajectory even if the arm moves before flush.
+      const p = this.dropPoint(this.spillPoint ??= new THREE.Vector3());
+      p.addScaledVector(mouth, 0.1);
+      const t = this._teeth();
+      this.spillVx = (t.x - this.lastTeeth.x) / dt * 0.15 + mouth.x * 0.35;
+      this.spillVz = (t.z - this.lastTeeth.z) / dt * 0.15 + mouth.z * 0.35;
+      this.spillMat = this.fillMat;
+      if (this.spillAcc <= 0.022 && this.fill > 0) return;
+    } else {
+      this.spillRate = damp(this.spillRate, 0, 10, dt);
+      if (!this.spillAcc) return;
+    }
+
+    const p = this.spillPoint;
+    if (this.game.time >= (this.nextSpill || 0)) {
+      this.game.dirt.puff(p.x, p.y, p.z, 5, 0.8, dustColor(this.spillMat));
+      this.game.audio?.play('dirtThud', { pos: p, volume: 0.38 });
+      this.nextSpill = this.game.time + 0.55;
+    }
+    this.game.dirt.emit(p.x, p.y, p.z, this.spillVx, -0.3, this.spillVz, this.spillAcc, this.spillMat, this);
+    this.spillAcc = 0;
   }
 
   // the cut made tangible: a thud and a dust burst when the teeth bite, dust while soil comes in,
@@ -660,6 +669,7 @@ export class Excavator extends Vehicle {
     return { ...super.serialize(), sw: +this.swing.toFixed(3), b: +this.boomElev.toFixed(3), s: +this.stickAng.toFixed(3), k: +this.bucketAng.toFixed(3), f: +this.fill.toFixed(3), fm: this.fillMat, m: this.mode };
   }
   restore(s) {
+    this.spillAcc = 0;
     super.restore(s);
     if (!s) return;
     this.swing = s.sw ?? this.swing;

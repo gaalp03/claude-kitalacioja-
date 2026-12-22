@@ -1,3 +1,4 @@
+import { Excavator } from '../src/vehicles/excavator.js';
 import { Object3D, Matrix4, Vector3 } from 'three';
 import { Tutorial } from '../src/game/tutorial.js';
 import { Jobs } from '../src/game/jobs.js';
@@ -37,6 +38,48 @@ const flat = () => {
   return T;
 };
 const volume = (T) => T.h.reduce((a, b) => a + b, 0) * T.cellArea;
+test('interrupted bucket spills retain their trajectory and conserve soil across swings', () => {
+  const packets = [];
+  const teeth = new Vector3(1, 0, 2);
+  const e = Object.assign(Object.create(Excavator.prototype), {
+    game: { time: 0, dirt: { emit: (...args) => packets.push(args), puff() {} } },
+    fill: 0.1003, fillMat: MAT.SAND, spillAcc: 0, spillRate: 0,
+    mouth: new Vector3(1, 0, 0), lastTeeth: new Vector3(),
+    _teeth: () => teeth, dropPoint: out => out.copy(teeth),
+    feel: new ScoopFeel(), vel: {}, root: new Object3D(), setMode() {}, applyArm() {}, place() {},
+  });
+  const initial = e.fill;
+  e._spill(0.05, 0);
+  const lost = initial - e.fill;
+  assert.ok(lost > 0 && lost < 0.022 && e.fill > 0);
+  assert.equal(packets.length, 0);
+  teeth.set(10, 0, 12);
+  e.fillMat = MAT.DIRT;
+  e.mouth.set(0, 1, 0);
+  e._spill(0.05, 0);
+  e._spill(0.05, 0);
+  assert.equal(packets.length, 1);
+  assert.deepEqual(packets[0].slice(0, 6), [1.1, 0, 2, 3.35, -0.3, 6]);
+  assert.ok(Math.abs(packets[0][6] - lost) < 1e-12);
+  assert.equal(packets[0][7], MAT.SAND);
+  e.mouth.set(0, -1, 0);
+  e._spill(0.03, 0);
+  assert.equal(packets[1][0], 10);
+  assert.equal(e.fill, 0);
+  assert.ok(Math.abs(packets.reduce((sum, p) => sum + p[6], 0) - initial) < 1e-12);
+
+  for (const clear of [() => e.resetTools(), () => e.restore({ f: 0.2 })]) {
+    e.fill = 0.2;
+    e.mouth.set(1, 0, 0);
+    e._spill(0.05, 0);
+    assert.ok(e.spillAcc > 0);
+    clear();
+    e.mouth.set(0, 1, 0);
+    e._spill(0.05, 0);
+    assert.equal(packets.length, 2);
+  }
+});
+
 
 test('digging removes exactly what goes into the bucket', () => {
   const T = flat();
