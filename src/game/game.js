@@ -365,6 +365,7 @@ export class Game {
 
   applyQuality(q) {
     this.fpsAcc = this.fpsN = this.lowFpsTime = 0;
+    for (const plot of this.jobs.plots) plot.clearRipples();
     this.sky.setQuality(q);
     this.post.setQuality(q);
     // the post pass draws the haze itself; the simple path keeps three's fog
@@ -665,6 +666,7 @@ export class Game {
     this.disposed = true;
     this.handovers = null;
     this.dirt?.clearConfetti();
+    this.jobs?.plot?.clearRipples();
     this.renderer.setAnimationLoop(null);
     if (this.contextLost) document.getElementById('ui').inert = false;
     endSession();
@@ -701,6 +703,7 @@ export class Game {
     this.save.write = () => {};
     this.handovers = null;
     this.dirt?.clearConfetti();
+    this.jobs?.plot?.clearRipples();
     location.reload();
     return true;
   }
@@ -710,6 +713,7 @@ export class Game {
     this.save.write = () => {};
     this.handovers = null;
     this.dirt?.clearConfetti();
+    this.jobs?.plot?.clearRipples();
     location.reload();
   }
 

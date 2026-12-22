@@ -1,4 +1,4 @@
-import { Matrix4, Vector3 } from 'three';
+import { Object3D, Matrix4, Vector3 } from 'three';
 import { Tutorial } from '../src/game/tutorial.js';
 import { Jobs } from '../src/game/jobs.js';
 import { DumpTruck } from '../src/vehicles/truck.js';
@@ -773,6 +773,44 @@ test('first haul follows rear readiness and keeps unloading through the last tri
 import { DirtSystem } from '../src/game/dirt.js';
 import { Plot } from '../src/game/plot.js';
 import { Mixer } from '../src/vehicles/mixer.js';
+test('wet slab ripples sample accepted hits, freeze, recycle and clear', () => {
+  const game = { settings: { quality: 'low' }, dirt: { puff() {}, receivers: new Set() } };
+  const plot = Object.assign(Object.create(Plot.prototype), {
+    game, state: 'pour', def: { x: 10, z: 0 }, pit: { hx: 4, hz: 3 },
+    floorY: 0, slabTop: 1, poured: 1, pourTarget: 100, concrete: new Object3D(),
+  });
+  const packet = { x: 10, y: 0, z: 0, mat: 'concrete', vol: 0.01 };
+  assert.ok(plot.catchPacket(packet));
+  assert.equal(plot.concrete.children.length, 0);
+  for (const quality of ['medium', 'high']) {
+    game.settings.quality = quality;
+    assert.equal(plot.catchPacket({ ...packet, x: 14 }), false);
+    assert.equal(plot.concrete.children.length, 0);
+    plot.catchPacket(packet);
+    const { mesh, hits } = plot.ripples;
+    assert.equal(hits.count, quality === 'high' ? 10 : 5);
+    plot.updatePour(0);
+    assert.equal(hits.getZ(0), 1);
+    plot.updatePour(0.16);
+    assert.ok(hits.getZ(0) < 1);
+    for (let i = 0; i < 1000; i++) {
+      packet.x = 7 + (i % 7);
+      plot.catchPacket(packet);
+      plot.updatePour(1 / 60);
+    }
+    assert.equal(plot.ripples.hits, hits);
+    assert.equal(plot.concrete.children.length, 1);
+    assert.equal(plot.concrete.scale.y, plot.concreteSurface());
+    plot.updatePour(1);
+    assert.equal(mesh.visible, false);
+    plot.catchPacket(packet);
+    assert.ok(mesh.visible);
+    if (quality === 'medium') plot.clearRipples();
+    else plot.startCure();
+    assert.equal(mesh.parent, null);
+  }
+});
+
 
 test('mixer preview matches concrete catches across all four edges and slab heights', () => {
   const game = { world: { terrain: { heightAt: () => 0 } } };

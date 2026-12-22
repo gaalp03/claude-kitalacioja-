@@ -203,6 +203,11 @@ export class Plot {
     if (!this.canCatchPacket(p)) return false;
     const surf = this.concreteSurface();
     this.poured += p.vol;
+    const quality = this.game.settings?.quality;
+    if (this.concrete && (quality === 'high' || quality === 'medium')) {
+      this.ripples ??= new PourRipples(this.concrete, this.pit, quality);
+      this.ripples.hit(p.x - this.def.x, p.z - this.def.z);
+    }
     this.game.onPoured?.(this, p.vol);
     if (Math.random() < 0.3) this.game.dirt.puff(p.x, surf, p.z, 3, 0.9, dustColor('concrete'), 0.25, 0.2);
     return true;
@@ -216,12 +221,20 @@ export class Plot {
   updatePour(dt) {
     const f = clamp(this.poured / this.pourTarget, 0, 1);
     if (this.concrete) {
+      this.ripples?.update(dt);
       this.concrete.visible = f > 0.002;
       this.concrete.scale.y = Math.max(0.001, (this.slabTop - this.floorY) * f);
     }
   }
 
+  clearRipples() {
+    if (!this.ripples) return;
+    disposeTree(this.ripples.mesh);
+    this.ripples = null;
+  }
+
   startCure() {
+    this.clearRipples();
     this.state = 'cure';
     this.cureTimer = 0;
     this.game.dirt.receivers.delete(this);
@@ -464,5 +477,81 @@ export class Plot {
       el: this.elements.map((el) => (el.state === 'placed' ? 1 : 0)),
       pf: this.elements.map((el) => (el.perfect ? 1 : 0)),
     };
+  }
+}
+
+// One quad per sampled impact. Slab-local y=1 tracks the top even as the box scales.
+class PourRipples {
+  constructor(slab, pit, quality) {
+    this.capacity = quality === 'high' ? 10 : 5;
+    this.next = this.cooldown = 0;
+    this.hits = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 3), 3);
+    this.hits.setUsage(THREE.DynamicDrawUsage);
+    const geometry = new THREE.InstancedBufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([
+      -1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1,
+    ], 3));
+    geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    geometry.setAttribute('hit', this.hits);
+    geometry.instanceCount = this.capacity;
+    const material = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+      uniforms: { bounds: { value: new THREE.Vector2(pit.hx - 0.01, pit.hz - 0.01) } },
+      vertexShader: `
+        attribute vec3 hit;
+        varying vec2 local, point;
+        varying float life;
+        void main() {
+          life = hit.z;
+          local = position.xz;
+          float radius = 0.18 + 0.85 * (1.0 - life * life);
+          point = hit.xy + local * (life > 0.0 ? radius : 0.0);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(point.x, 1.0, point.y, 1.0);
+        }`,
+      fragmentShader: `
+        uniform vec2 bounds;
+        varying vec2 local, point;
+        varying float life;
+        void main() {
+          if (any(greaterThan(abs(point), bounds))) discard;
+          float d = length(local);
+          float w = max(0.055, fwidth(d));
+          float crest = 1.0 - smoothstep(0.0, w, abs(d - 0.80));
+          float trough = 1.0 - smoothstep(0.0, w * 1.5, abs(d - 0.68));
+          float flash = smoothstep(0.60, 1.0, life) * (1.0 - smoothstep(0.0, 0.68, d));
+          float shine = max(crest, flash);
+          gl_FragColor = vec4(mix(vec3(0.045), vec3(1.6, 1.5, 1.3), shine),
+                              life * max(0.34 * trough, 0.8 * shine));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.mesh = new THREE.Mesh(geometry, material);
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    slab.add(this.mesh);
+  }
+
+  hit(x, z) {
+    if (this.cooldown > 0) return;
+    this.hits.setXYZ(this.next, x, z, 1);
+    this.next = (this.next + 1) % this.capacity;
+    this.cooldown = 0.72 / this.capacity;
+    this.hits.needsUpdate = true;
+    this.mesh.visible = true;
+  }
+
+  update(dt) {
+    if (!this.mesh.visible || dt <= 0) return;
+    this.cooldown -= dt;
+    let active = false;
+    for (let i = 0; i < this.capacity; i++) {
+      const life = Math.max(0, this.hits.getZ(i) - dt / 0.72);
+      this.hits.setZ(i, life);
+      if (life > 0) active = true;
+    }
+    this.mesh.visible = active;
+    this.hits.needsUpdate = true;
   }
 }
