@@ -2,11 +2,11 @@
 // plot and drives off again. Scripted: nothing pushes it around, but it gives way to machines and
 // to the player on foot.
 import * as THREE from 'three';
-import { Vehicle } from '../vehicles/vehicle.js';
+import { RoadUser, NEARLY } from './road.js';
 import { buildTruckBase, truckContacts } from '../vehicles/truck.js';
 import { mats } from '../world/materials.js';
 import { box, bake } from '../world/geo.js';
-import { clamp, approach, angleDiff, smoothstep } from '../core/util.js';
+import { clamp, angleDiff, smoothstep } from '../core/util.js';
 import { t } from '../core/i18n.js';
 
 const UNIT = new THREE.Vector3(1, 1, 1);
@@ -15,41 +15,17 @@ const DRIVE_SHARE = 0.9;
 
 // Giving way: the bodywork plus some air to both sides, seen from the centre.
 const HALF_W = 1.45, FRONT = 4.3, REAR = -4.2;
-const KEEP = 3; // m it stays short of whatever is in the way
-const CREEP = 1; // m of extra room before it pulls up again
-const EASY = 2; // m/s², an unhurried stop
 const PATIENCE = 10; // s before it clears the road itself
-const NEW_STOP = 5; // m driven until the next halt counts as another stop
 const ASIDE = 7.5; // m from the road edge to the middle of a machine moved aside: a crane's boom stays clear
-const STEP = 0.5; // m between two looks along the route
 const SHORT = 18; // m before the plot's driveway where an early load waits for the crane
-const NEARLY = 6; // m short of that spot it settles for where it stands instead of asking
 const LOOK = 9; // m ahead on its lane that it steers for on the way there
 
 const MOTION = ['heading', 'speed', 'steer', 'y', 'pitch', 'roll', 'vy', 'vPitch', 'vRoll',
   'target', 'waitT', 'deliveredProgress'];
 
-// The flatbed's own box (see Vehicle.outline()) for a truck standing at x, z.
-function setBody(o, x, z, heading) {
-  const s = Math.sin(heading), c = Math.cos(heading), mid = (FRONT + REAR) / 2;
-  o.x = x + mid * s;
-  o.z = z + mid * c;
-  o.s = s;
-  o.c = c;
-}
-// Is there a line along one of `a`'s sides with the two boxes on either side of it?
-function parted(a, b) {
-  const dx = b.x - a.x, dz = b.z - a.z;
-  const cos = Math.abs(a.c * b.c + a.s * b.s), sin = Math.abs(a.c * b.s - a.s * b.c);
-  return Math.abs(dx * a.c - dz * a.s) > a.hx + b.hx * cos + b.hz * sin ||
-    Math.abs(dx * a.s + dz * a.c) > a.hz + b.hx * sin + b.hz * cos;
-}
-export const boxesTouch = (a, b) => !parted(a, b) && !parted(b, a);
-
-export class DeliveryTruck extends Vehicle {
+export class DeliveryTruck extends RoadUser {
   constructor(game) {
-    super(game, { type: 'delivery', name: 'Delivery', colliders: [], contacts: truckContacts(), boundR: 0 });
-    Object.assign(this.plan, { x: HALF_W, z0: REAR, z1: FRONT }); // nothing stops it, but it knocks cones over
+    super(game, { type: 'delivery', name: 'Delivery', colliders: [], contacts: truckContacts(), boundR: 0, plan: { x: HALF_W, z0: REAR, z1: FRONT } }); // nothing stops it, but it knocks cones over
     const M = mats();
     buildTruckBase(this, M.paintGreen, { brand: 'VALLEY PREFAB', brandColor: '#ffffff', rimMat: M.rim });
     // Flatbed with fixed stakes and two retractable tie-downs.
@@ -78,20 +54,7 @@ export class DeliveryTruck extends Vehicle {
     this.target = 0;
     this.early = false; // the crane still needs the last parts: hold short of the plot
     this.holdAt = 0; // m along the route
-    this._body = { x: 0, z: 0, s: 0, c: 1, hx: HALF_W, hz: (FRONT - REAR) / 2 };
-    this._ghost = { x: 0, z: 0, heading: 0, steer: 0, target: 0 };
-    this._aim = { x: 0, z: 0 };
-    this._foot = { who: 'player', x: 0, z: 0, s: 0, c: 1, hx: 0, hz: 0 };
-    this._near = [];
     this.clearRoad();
-  }
-
-  clearRoad() {
-    this.braking = false;
-    this.blocker = '';
-    this.stopT = 0; // s waited at the current stop
-    this.stopRun = 0; // m driven since
-    this.passing = []; // who it no longer waits for: machine types or 'player'
   }
 
   // Pack the actual pickup meshes. Walls travel upright, slabs and roof halves
@@ -273,114 +236,30 @@ export class DeliveryTruck extends Vehicle {
     return this._aim;
   }
 
-  // Everyone within `range` who could be in the way.
+  // A car that could not get away in time counts too (see traffic.js), but not one that drives on.
   gatherTraffic(range) {
-    const near = this._near, g = this.game;
-    near.length = 0;
-    const reach = range + 16; // both bodies, with an arm stretched out
-    for (const v of g.vehicles) {
-      if (Math.abs(v.pos.x - this.pos.x) > reach || Math.abs(v.pos.z - this.pos.z) > reach) continue;
-      for (const box of v.outline()) {
-        box.who = v.type;
-        near.push(box);
-      }
-    }
-    const p = g.player;
-    if (!g.active && p?.pos) {
-      const foot = this._foot;
-      foot.x = p.pos.x;
-      foot.z = p.pos.z;
-      foot.hx = foot.hz = p.radius;
-      near.push(foot);
+    const near = super.gatherTraffic(range), car = this.game.traffic?.car;
+    if (car?.root.visible && Math.abs(car.speed) < 4) {
+      const [box] = car.outline();
+      box.who = 'car';
+      near.push(box);
     }
     return near;
   }
 
-  // Metres it can roll along its route before it touches something; Infinity if `range` is clear.
-  // Follows the same steering as update(), so corners are covered as they will be driven.
-  roomAhead(range) {
-    const near = this.gatherTraffic(range), body = this._body, g = this._ghost, d = this.drive;
-    const met = this._met || (this._met = new Set());
-    met.clear();
-    g.x = this.pos.x;
-    g.z = this.pos.z;
-    g.heading = this.heading;
-    g.steer = this.steer;
-    g.target = this.target;
-    setBody(body, g.x, g.z, g.heading);
-    let n = 0;
-    for (const box of near) {
-      if (boxesTouch(body, box)) {
-        if (this.passing.includes(box.who)) met.add(box.who);
-        else if ((box.x - g.x) * body.s + (box.z - g.z) * body.c > FRONT) {
-          this.blocker = box.who;
-          return 0;
-        } else continue; // beside or under the bed already: waiting would not help
-      }
-      near[n++] = box;
-    }
-    near.length = n;
-    for (let s = 0; n && s < range; s += STEP) {
-      const goal = this.path[g.target];
-      if (!goal) break;
-      const dx = goal.x - g.x, dz = goal.z - g.z;
-      const at = this.aim(g.x, g.z, g.target);
-      const err = angleDiff(g.heading, Math.atan2(at.x - g.x, at.z - g.z));
-      const x = g.x, z = g.z, heading = g.heading;
-      const v = clamp(this.speed, 4, Math.abs(err) > 0.4 ? 5 : d.maxSpeed);
-      const lock = d.maxSteer * (1 - v / d.maxSpeed * 0.55);
-      g.steer = approach(g.steer, clamp(err * 2.2, -1, 1) * lock, d.steerRate * STEP / v);
-      g.heading += STEP * Math.tan(g.steer) / d.wheelbase;
-      g.x += Math.sin(g.heading) * STEP;
-      g.z += Math.cos(g.heading) * STEP;
-      if (Math.hypot(dx, dz) < (this.state === 'driving' && g.target === this.stopIndex ? 1.2 : 4)) g.target++;
-      setBody(body, g.x, g.z, g.heading);
-      let first = null, room = 1;
-      for (const box of near) {
-        if (!boxesTouch(body, box)) continue;
-        if (this.passing.includes(box.who)) { met.add(box.who); continue; }
-        // where within this step
-        let lo = 0, hi = 1;
-        for (let i = 0; i < 5; i++) {
-          const m = (lo + hi) / 2;
-          setBody(body, x + (g.x - x) * m, z + (g.z - z) * m, heading + (g.heading - heading) * m);
-          if (boxesTouch(body, box)) hi = m; else lo = m;
-        }
-        setBody(body, g.x, g.z, g.heading);
-        if (!first || lo < room) { first = box; room = lo; }
-      }
-      if (first) {
-        this.blocker = first.who;
-        return s + room * STEP;
-      }
-    }
-    // whoever it drove past may stop it again later
-    if (this.passing.length) this.passing = this.passing.filter(who => met.has(who));
-    this.blocker = '';
-    return Infinity;
-  }
-
-  // Brake for whoever is in the way within `rest` metres. Returns the pedal, 0 (drive on) to 1 (hold).
-  giveWay(dt, rest = Infinity) {
-    const v = Math.max(0, this.speed);
-    if (this.stopT > 0) {
-      this.stopRun += v * dt;
-      if (this.stopRun > NEW_STOP) this.stopT = this.stopRun = 0;
-    }
-    const room = this.roomAhead(Math.min(v * v / (2 * EASY) + KEEP + 4, rest + KEEP)) - KEEP;
-    const need = room > 0.02 ? v * v / (2 * room) : Infinity;
-    if (room === Infinity) this.braking = false;
-    else if (v < 0.3) this.braking = room <= CREEP;
-    else if (need > EASY) this.braking = true;
-    else if (need < EASY / 2) this.braking = false;
-    if (!this.braking) return 0;
-    if (v < 0.3 && rest > NEARLY) this.waitForRoad(dt);
-    return v < 0.6 ? 1 : Math.min(1, need / this.drive.brake);
+  // m around the next point of the route that count as being there
+  reach(target) {
+    return this.state === 'driving' && target === this.stopIndex ? 1.2 : 4;
   }
 
   // Standing in front of someone: ask once, and after a while clear the road or drive on.
   waitForRoad(dt) {
     const g = this.game;
+    if (this.blocker === 'car') { // it is about to turn round: nothing the player could do
+      this.carT += dt;
+      if (this.carT > PATIENCE) g.traffic.car.leave();
+      return;
+    }
     if (!this.stopT) {
       g.soundHorn(this.pos);
       g.hint(t('The delivery truck is waiting: clear the road.'));
@@ -410,7 +289,7 @@ export class DeliveryTruck extends Vehicle {
       const vmax = Math.min(stopping ? clamp(dist * 0.7, 0, 13) : Math.abs(err) > 0.4 ? 5 : 13, Math.max(0, rest * 0.7));
       thr = this.speed < vmax ? 0.8 : this.speed > vmax + 1 ? -0.6 : 0;
       if (rest < 0.8) hold = true; // the crane is not ready: nobody is asked to clear the road
-      else if (dist < (stopping ? 1.2 : 4)) {
+      else if (dist < this.reach(this.target)) {
         if (stopping) {
           this.state = 'unloading';
           this.speed = 0;
