@@ -37,8 +37,14 @@ export function signBoard(lines, opts = {}) {
   const w = opts.width || 3, h = opts.height || 1.5, post = opts.post || 1.4;
   const tex = signTexture(lines, opts);
   const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
-  const b = box(w, h, 0.08, [M.steelDark, M.steelDark, M.steelDark, M.steelDark, face, M.steel], g, 0, post + h / 2, 0);
-  b.castShadow = true;
+  // Single-material parts let bake() batch every board, including cloned warnings.
+  // Leave the +Z side open so the print never fights the steel for depth.
+  const shell = new THREE.BoxGeometry(w, h, 0.08);
+  const front = shell.groups[4];
+  shell.setIndex(Array.from(shell.index.array).filter((_, i) => i < front.start || i >= front.start + front.count));
+  shell.clearGroups();
+  mesh(shell, M.steelDark, g, 0, post + h / 2, 0);
+  mesh(new THREE.PlaneGeometry(w, h), face, g, 0, post + h / 2, 0.04);
   for (const sx of [-w / 2 + 0.15, w / 2 - 0.15]) box(0.1, post + h * 0.9, 0.1, M.steelDark, g, sx, (post + h * 0.9) / 2, -0.08);
   return g;
 }
