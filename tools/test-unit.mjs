@@ -6,7 +6,7 @@ import { Sdk } from '../src/core/sdk.js';
 import { Terrain, MAT } from '../src/world/terrain.js';
 import { Heap } from '../src/game/dirt.js';
 import { readFileSync } from 'node:fs';
-import { creditsHtml } from '../src/ui/menus.js';
+import { creditsHtml, Menus } from '../src/ui/menus.js';
 import { ScoopFeel } from '../src/vehicles/dig-assist.js';
 
 let passed = 0;
@@ -277,6 +277,55 @@ test('ads preserve menu, focus and mute state on success and error', () => {
 });
 
 // ---------- Sdk state machine (fake platform SDK, manual clock and timers) ----------
+test('result waits for delayed rewarded callbacks before allowing navigation', async () => {
+  for (const success of [true, false]) {
+    const sdk = new Sdk();
+    let callbacks, bonus = 0, midgames = 0, next = 0, valleys = 0;
+    sdk.sdk = { ad: { requestAd(type, cb) {
+      assert.equal(type, 'rewarded');
+      callbacks = cb;
+    } } };
+    const game = Object.assign(Object.create(Game.prototype), {
+      sdk, jobs: { earned: 42, stats: { built: 1 }, credit(n) { bonus += n; } },
+      audio: { play() {}, applyVolumes() {} },
+      setPaused(value, ad) { if (ad) this.adPaused = value; },
+      showMidgameAd() { midgames++; }, focusNextPlot() { next++; },
+    });
+    const buttons = {};
+    for (const id of ['#m-double', '#m-next', '#m-valley']) {
+      buttons[id] = { click() { if (!this.disabled) this.onclick(); } };
+    }
+    const menu = Object.assign(Object.create(Menus.prototype), {
+      game, dismissButton: {}, wrap: { classList: { remove() {} } },
+      box: { querySelector: id => buttons[id], querySelectorAll: () => Object.values(buttons) },
+      show(name) { this.open = name; }, newValley() { valleys++; },
+    });
+    menu.openResult({ id: 1, def: { name: 'Test' }, elements: [] }, 42);
+    buttons['#m-double'].click();
+    for (const button of Object.values(buttons)) button.click();
+    menu.dismiss();
+    menu.openPause();
+    menu.openDaily();
+    menu.openHelp();
+    menu.openShop();
+    assert.equal(menu.open, 'result');
+    assert.equal(menu.dailySeen, undefined);
+    assert.equal(menu.dismissButton.disabled, true);
+    assert.deepEqual([midgames, next, valleys, bonus], [0, 0, 0, 0]);
+    if (success) callbacks.adStarted();
+    callbacks[success ? 'adFinished' : 'adError']();
+    callbacks.adFinished();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(bonus, success ? 42 : 0);
+    assert.equal(menu.dismissButton.disabled, false);
+    assert.equal(buttons['#m-valley'].disabled, false);
+    menu.dismiss();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(menu.open, null);
+    assert.deepEqual([next, midgames], [1, success ? 0 : 1]);
+  }
+});
+
 const withFakeSdk = (fn) => {
   const realST = globalThis.setTimeout, realCT = globalThis.clearTimeout, realNow = performance.now;
   let now = 1000, seq = 0;

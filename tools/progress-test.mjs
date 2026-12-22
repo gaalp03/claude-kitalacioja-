@@ -201,7 +201,7 @@ function finishPlot(J, p, how) {
   g.sdk.active = true;
   g.showRewardedAd = async () => true;
   const menus = Object.assign(Object.create(Menus.prototype), {
-    game: g, box: { querySelector: () => btn },
+    game: g, dismissButton: {}, box: { querySelector: () => btn, querySelectorAll: () => [btn] },
     show: (_, h) => { html = h; }, bind: (sel, fn) => { handlers[sel] = fn; }, resultMeta: () => '',
   });
   menus.openResult(p, g.completed[0][1]);

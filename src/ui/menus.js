@@ -107,13 +107,14 @@ export class Menus {
   }
 
   dismiss() {
-    if (!this.open || this.game.adPending) return;
+    if (!this.open || this.payoutPending || this.game.adPending) return;
     // Continue through normal handover logic, including reward and ad bookkeeping.
     if (this.open === 'result') this.box.querySelector('#m-next').click();
     else this.close();
   }
 
   close() {
+    if (this.payoutPending) return;
     if (!this.open) return;
     this.open = null;
     this.wrap.classList.remove('show');
@@ -138,6 +139,7 @@ export class Menus {
   }
 
   openPause() {
+    if (this.payoutPending) return;
     if (this.open === 'pause') return this.close();
     const o = this.game.jobs.objectives();
     this.show('pause', `<h2>${t('Paused')}</h2>${this.game.jobs.plot ? this.houseCard(this.game.jobs.plot, o.title) : `<p>${o.title}</p>`}
@@ -229,6 +231,7 @@ export class Menus {
   }
 
   openHelp() {
+    if (this.payoutPending) return;
     const g = this.game;
     const k = (c) => `<kbd>${g.input.keyLabel(c)}</kbd>`;
     const row = (a, b) => `<div class="krow"><span>${t(b)}</span><span>${a}</span></div>`;
@@ -249,6 +252,7 @@ export class Menus {
   // goal: id of the upgrade or paint the HUD's goal chip points at, brought into view
   // bought: id of the upgrade that was just paid for
   openShop(goal, bought) {
+    if (this.payoutPending) return;
     const g = this.game;
     const up = g.upgrades;
     const items = UPGRADES.map((u) => {
@@ -320,6 +324,7 @@ export class Menus {
 
   // daily streak, daily jobs, rank and rent — also the welcome-back card
   openDaily(welcome = false) {
+    if (this.payoutPending) return;
     this.dailySeen = true;
     const g = this.game, M = g.meta;
     if (!M) return;
@@ -419,9 +424,20 @@ export class Menus {
     this.wireStrip();
     this.bind('#m-double', async () => {
       const btn = this.box.querySelector('#m-double');
-      btn.disabled = true;
+      if (btn.disabled) return;
+      this.payoutPending = true;
+      const controls = [this.dismissButton, ...this.box.querySelectorAll('button:enabled')];
+      for (const control of controls) control.disabled = true;
       btn.textContent = t('Loading ad…');
-      const ok = await g.showRewardedAd();
+      let ok = false;
+      try {
+        ok = await g.showRewardedAd();
+      } catch {
+        // Treat a rejected request like an unavailable ad.
+      } finally {
+        this.payoutPending = false;
+        for (const control of controls) if (control !== btn) control.disabled = false;
+      }
       this.adUsedFor = this.adUsedFor || new Set();
       if (ok) {
         this.adUsedFor.add(plot.id);
