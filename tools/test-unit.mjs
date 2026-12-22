@@ -852,6 +852,9 @@ test('chase camera: gives way to finished, half-built and neighbouring houses, u
 test('homes: site gear leaves at the handover, lit windows, smoke and a resident who waves', async () => {
   await import('./home-test.mjs');
 });
+test('valley looks: today\'s light first, a new one each valley, kept on reload, drawings match the houses', async () => {
+  await import('./look-test.mjs');
+});
 test('machine sound: silent on every pause, back without a restart, digging rhythm independent of FPS', async () => {
   await import('./audio-test.mjs');
 });

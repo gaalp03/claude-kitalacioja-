@@ -16,7 +16,8 @@ import { applyGrime, syncMachineColor, setCabGlass } from '../vehicles/grime.js'
 import { Cockpit } from '../core/cockpit.js';
 import { World } from '../world/world.js';
 import { Sky } from '../world/sky.js';
-import { initMaterials, mats, setSurfaceDetail } from '../world/materials.js';
+import { initMaterials, mats, setHouseColors, setSurfaceDetail } from '../world/materials.js';
+import { lookFor } from '../world/looks.js';
 import { paintNextSurface } from '../world/textures.js';
 import { Player } from './player.js';
 import { DirtSystem } from './dirt.js';
@@ -155,9 +156,8 @@ export class Game {
       this.audio.applyVolumes();
     });
     initMaterials(presets[this.settings.quality].detail);
-    this.sky = new Sky(this.scene, renderer);
+    this.sky = new Sky(this.scene);
     this.post = new Post(renderer);
-    this.post.settings.fogColor.copy(this.sky.colors.horizon).multiplyScalar(1.05);
     bootProgress(0.25, t('Shaping the valley…'));
     await nextFrame();
     this.scene.add(this.world.group);
@@ -194,6 +194,7 @@ export class Game {
     const data = this.save.load();
     if (data) this.restore(data);
     if (!data || this.jobs.plots.every((p) => p.state === 'locked')) this.jobs.start();
+    this.applyLook();
     this.meta.start(!data);
     this.applyUpgrades();
     this.applyPaint(this.paint);
@@ -243,7 +244,7 @@ export class Game {
       this.rig.snap && this.rig.snap();
     } else this.resumeSeat(this.restoredSeat);
     if (data) {
-      if (this.jobs.cycle && this.jobs.plots.every((p) => p.state !== 'done') && this.jobs.current === 0) this.hud.banner(t('A new valley'), t('Contracts pay {p}% now. Your machines and upgrades came along.', { p: Math.round(this.jobs.payMultiplier() * 100) }), 5);
+      if (this.jobs.cycle && this.jobs.plots.every((p) => p.state !== 'done') && this.jobs.current === 0) this.hud.banner(t('A new valley'), t(this.look.title) + ' · ' + t('Contracts pay {p}% now. Your machines and upgrades came along.', { p: Math.round(this.jobs.payMultiplier() * 100) }), 5);
       else this.hud.banner(this.sdk.username() ? t('Welcome back, {name}', { name: this.sdk.username() }) : t('Welcome back'), this.jobs.objectives().title, 3.5);
     }
     // returning players: streak bonus and the rent that came in while they were away
@@ -389,6 +390,16 @@ export class Game {
     this.camera.far = q === 'low' ? 700 : 1800;
     this.camera.updateProjectionMatrix();
     this.onResize();
+  }
+
+  // Every valley has its own light, sky and house colours, chosen by its number alone, so a reload
+  // finds the same ones. Runs once per boot, behind the loading screen.
+  applyLook() {
+    this.look = lookFor(this.jobs.cycle);
+    setHouseColors(this.look.house);
+    this.sky.setLook(this.look);
+    this.post.setLook(this.look);
+    this.sky.refreshEnvironment(this.scene, this.renderer);
   }
 
   // ---------- upgrades & paint ----------

@@ -267,6 +267,14 @@ export class Post {
     this.targets = null;
   }
 
+  // Haze of the valley's look (see world/looks.js), fading into the sky's horizon.
+  setLook({ sky, haze }) {
+    const s = this.settings;
+    s.fogColor.setHex(sky.horizon).multiplyScalar(1.05);
+    s.sunColor.fromArray(haze.glow);
+    s.fogDensity = haze.density;
+  }
+
   setQuality(q) {
     const { samples: msaa, bloom, ao } = presets[q];
     this.enabled = bloom > 0;

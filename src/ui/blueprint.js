@@ -2,9 +2,14 @@
 // stands is painted in, the rest is still lines on blueprint paper. Shown wherever a menu talks about
 // the house being built or the one that is up next.
 import { WALL_H, FLOOR_T } from '../game/designs.js';
+import { mats } from '../world/materials.js';
 
-const COLORS = { plaster: 0xf3ecdf, plasterWarm: 0xecd0ab, plasterGrey: 0xcfd4d9, roofRed: 0xc8634a, roofGrey: 0x7d8490, roofFlat: 0x8a9098, slab: 0xa9adb1, window: 0x86c3e8, door: 0x8a5a36, garage: 0xe3e6e8 };
-const shade = (name, k) => '#' + [16, 8, 0].map((s) => Math.round(((COLORS[name] >> s) & 255) * k).toString(16).padStart(2, '0')).join('');
+// Walls and roofs take the colour of the house's own material, which changes with the valley.
+const COLORS = { slab: 0xa9adb1, window: 0x86c3e8, door: 0x8a5a36, garage: 0xe3e6e8 };
+const shade = (name, k) => {
+  const hex = COLORS[name] ?? mats()[name].color.getHex();
+  return '#' + [16, 8, 0].map((s) => Math.round(((hex >> s) & 255) * k).toString(16).padStart(2, '0')).join('');
+};
 
 export function houseSketch(plot) {
   const { W, D, wallMat, roofMat } = plot.design;

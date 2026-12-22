@@ -1,6 +1,7 @@
 // Shared materials (created once, reused by every model).
 import * as THREE from 'three';
 import * as TX from './textures.js';
+import { LOOKS } from './looks.js';
 
 // The procedural surfaces: metres covered by one repeat of the texture, and how it lies on a part
 // (see surfaceUV in geo.js).
@@ -73,6 +74,7 @@ export function initMaterials(withDetail = true) {
   const tread = TX.treadTexture();
   const hazard = TX.hazardTexture();
   const litWindow = TX.litWindowTexture();
+  const { house } = LOOKS[0];
   M = {
     paintYellow: paint(0xf0b21a, 0.42, 0.15),
     paintOrange: paint(0xe8761c, 0.45, 0.15),
@@ -111,12 +113,12 @@ export function initMaterials(withDetail = true) {
     wood: surf('wood', { color: 0xf9ede1, roughness: 0.82 }),
     woodDark: surf('wood', { color: 0xaf9683, roughness: 0.88 }),
     plywood: surf('wood', { color: 0xffffff, roughness: 0.84, bump: 0.6 }),
-    plaster: surf('stucco', { color: 0xf6eee0, roughness: 0.92 }),
-    plasterWarm: surf('stucco', { color: 0xeecfaa, roughness: 0.92 }),
-    plasterGrey: surf('stucco', { color: 0xd0d4d8, roughness: 0.92 }),
-    roofRed: surf('roof', { color: 0xc25a40, roughness: 0.78 }),
-    roofGrey: surf('roof', { color: 0x6e737d, roughness: 0.72 }),
-    roofFlat: surf('stucco', { color: 0x64676c, roughness: 0.9, bump: 1.4 }),
+    plaster: surf('stucco', { color: house.plaster, roughness: 0.92 }),
+    plasterWarm: surf('stucco', { color: house.plasterWarm, roughness: 0.92 }),
+    plasterGrey: surf('stucco', { color: house.plasterGrey, roughness: 0.92 }),
+    roofRed: surf('roof', { color: house.roofRed, roughness: 0.78 }),
+    roofGrey: surf('roof', { color: house.roofGrey, roughness: 0.72 }),
+    roofFlat: surf('stucco', { color: house.roofFlat, roughness: 0.9, bump: 1.4 }),
     brick: surf('stucco', { color: 0xb05a38, roughness: 0.86, bump: 1.4 }),
     rock: surf('stucco', { color: 0x98928a, roughness: 0.94, bump: 1.8 }),
     windowGlass: std({ color: 0xffffff, roughness: 0.08, metalness: 0.3, map: TX.windowTexture(), envMapIntensity: 1.5 }),
@@ -143,6 +145,12 @@ export function initMaterials(withDetail = true) {
   };
   M.textures = { tread, hazard };
   return M;
+}
+
+// Walls and roofs in the colours of the valley's look: the built houses, the neighbours' and the
+// drawings in the menus all read them from these materials.
+export function setHouseColors(house) {
+  for (const name in house) mats()[name].color.setHex(house[name]);
 }
 
 export function mats() {

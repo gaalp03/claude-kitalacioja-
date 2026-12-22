@@ -28,7 +28,8 @@ plot, until the whole valley is built.
   the plot, steps out of the way of machines and signals the crane loads in, and the machines smoke,
   raise dust and beep when they reverse.
 - **More valleys**: when all six plots are built you can start a new valley, keeping your cash,
-  upgrades and paint, with every contract paying 25% more each time.
+  upgrades and paint, with every contract paying 25% more each time. Each one has its own light, sky
+  and house colours: golden hour, summer noon, evening glow, and round again.
 - **Careful crane work pays**: perfect fits earn 1 to 3 stars per house. Two stars add 10% of the
   contract at the handover, three add 25%; the contract card shows what the next star is worth.
 - **Reasons to come back**: every house you hand over joins your rental portfolio and pays rent from
@@ -151,6 +152,7 @@ src/world/world.js       the valley layout, roads, zones, props
 src/world/foliage.js     card-built trees and bushes with wind
 src/world/grass.js       instanced grass blades on the live height field
 src/world/sky.js         sky dome, clouds, sun, shadows, environment light
+src/world/looks.js       light, sky, haze and house colours of each new valley
 src/core/post.js         HDR post-processing: AO, bloom, haze, tone mapping, grading
 src/core/gpu.js          first-run graphics preset from the GPU
 src/core/audio.js        Web Audio mixer, engine layers, positional sound, music

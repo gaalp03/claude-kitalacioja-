@@ -1,5 +1,6 @@
 // Sky dome with drifting clouds and a sun, plus the matching lights and environment map.
 import * as THREE from 'three';
+import { LOOKS } from './looks.js';
 
 const SKY_VS = `
 varying vec3 vDir;
@@ -56,15 +57,11 @@ void main() {
 }`;
 
 export class Sky {
-  constructor(scene, renderer) {
+  // The environment map is baked by refreshEnvironment(), once the valley's look is known.
+  constructor(scene) {
     this.scene = scene;
-    this.sunDir = new THREE.Vector3(-0.7, 0.39, -0.16).normalize();
-    this.colors = {
-      top: new THREE.Color(0x2a64b4),
-      horizon: new THREE.Color(0xdad9d1),
-      ground: new THREE.Color(0x7d8170),
-      sun: new THREE.Color(0xffce91),
-    };
+    this.sunDir = new THREE.Vector3();
+    this.colors = { top: new THREE.Color(), horizon: new THREE.Color(), ground: new THREE.Color(), sun: new THREE.Color() };
     this.uniforms = {
       uSunDir: { value: this.sunDir },
       uTop: { value: this.colors.top },
@@ -72,7 +69,7 @@ export class Sky {
       uGround: { value: this.colors.ground },
       uSun: { value: this.colors.sun },
       uTime: { value: 0 },
-      uClouds: { value: 0.55 },
+      uClouds: { value: 0 },
     };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
@@ -87,25 +84,42 @@ export class Sky {
     this.dome.frustumCulled = false;
     scene.add(this.dome);
 
-    this.hemi = new THREE.HemisphereLight(0xabceff, 0xa57951, 0.94);
+    this.hemi = new THREE.HemisphereLight();
     this.hemi.layers.enable(1);
     this.hemi.layers.enable(2);
     scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xffdbac, 3.85);
+    this.sun = new THREE.DirectionalLight();
     this.sun.castShadow = true;
-    this.shadowRight = new THREE.Vector3().crossVectors(this.sun.up, this.sunDir).normalize();
-    this.shadowUp = new THREE.Vector3().crossVectors(this.sunDir, this.shadowRight);
+    this.shadowRight = new THREE.Vector3();
+    this.shadowUp = new THREE.Vector3();
     this.setQuality('medium');
-    this.sun.position.copy(this.sunDir).multiplyScalar(96);
     this.sun.layers.enable(1);
     this.sun.layers.enable(2);
     scene.add(this.sun);
     scene.add(this.sun.target);
-    this.fog = new THREE.Fog(this.colors.horizon.clone(), 52, 460);
+    this.fog = new THREE.Fog(0xffffff);
     scene.fog = this.fog;
-
-    this.refreshEnvironment(scene, renderer);
+    this.setLook(LOOKS[0]);
     if ('environmentIntensity' in scene) scene.environmentIntensity = 0.6;
+  }
+
+  // Light, sky and haze of one of the LOOKS.
+  setLook(look) {
+    const { sky, sun, hemi, haze } = look;
+    this.sunDir.fromArray(look.sunDir).normalize();
+    for (const k in this.colors) this.colors[k].setHex(sky[k]);
+    this.uniforms.uClouds.value = sky.clouds;
+    this.sun.color.setHex(sun.color);
+    this.sun.intensity = sun.intensity;
+    this.sun.position.copy(this.sunDir).multiplyScalar(96);
+    this.shadowRight.crossVectors(this.sun.up, this.sunDir).normalize();
+    this.shadowUp.crossVectors(this.sunDir, this.shadowRight);
+    this.hemi.color.setHex(hemi.sky);
+    this.hemi.groundColor.setHex(hemi.ground);
+    this.hemi.intensity = hemi.intensity;
+    this.fog.color.copy(this.colors.horizon);
+    this.fog.near = haze.near;
+    this.fog.far = haze.far;
   }
 
   refreshEnvironment(scene, renderer) {
