@@ -146,7 +146,7 @@ export class Tutorial {
       swing: cycle(t('Swinging to the truck…'), 0.75),
       dump: dumping, rest: dumping,
     };
-    return [
+    const steps = [
       {
         id: 'look', ph: 0, title: t('Look around'),
         kb: () => mouse('drag'), pad: () => pad('RS'), touch: () => tStick('any', t('swipe')),
@@ -276,7 +276,11 @@ export class Tutorial {
         id: 'finishdig', ph: 2, title: t('Finish the pit'), pays: base(PRICES.pitDone),
         kb: () => keys(I, 'Digit1') + keys(I, 'Digit2'), pad: () => pad('Y'), touch: () => tBtn('dig', t('Machines')),
         text: { kb: t('Dig out the whole orange area and haul the spoil. <b>1</b> and <b>2</b> swap machines in a blink.'), pad: t('Dig out the whole orange area and haul the spoil away.') + ' ' + shortcut, touch: t('Dig out the whole orange area and haul the spoil. The buttons at the bottom swap machines.') },
-        progress: () => { const p = plot(); return p ? Math.min(1, Math.min(1, p.dug / p.digTarget) * 0.5 + Math.min(1, p.spoil / p.spoilTarget) * 0.5) : 1; },
+        phase: () => pitPrompt(),
+        progress: () => {
+          const p = plot();
+          return Math.min(0.99, (Math.min(1, p.dug / p.digTarget) + 1 - g.jobs.spoilNeeded(p) / p.spoilTarget) / 2);
+        },
         done: () => st() !== 'dig',
       },
       {
@@ -362,6 +366,43 @@ export class Tutorial {
         done: (m) => g.jobs.stats.lifted > (m.n ?? 1e9),
       },
     ];
+    const cards = Object.fromEntries(steps.map(s => [s.id, s]));
+    const enter = {
+      kb: () => keys(I, 'Digit1'), pad: () => pad('Y'), touch: () => tBtn('dig', t('Excavator')),
+      pre: () => false, alt: back('excavator', '1'),
+    };
+    let lastAction, lastVolume, lastDig, cached;
+    function pitPrompt() {
+      const p = plot();
+      const digging = p.dug < p.digTarget;
+      const spoil = g.jobs.spoilNeeded(p);
+      if (digging === (spoil > 0)) return null;
+      const tipping = tr().tip > 0 || tr().autoTip;
+      let action;
+      if (!digging && (tr().load() > 0.35 || tipping)) {
+        if (g.active !== tr()) action = cards.totruck;
+        else action = tipping || tr().canTip() ? cards.tip : cards.haul;
+      } else if (g.active !== ex()) action = enter;
+      else if (ex().mode !== 'dig') action = cards.digmode;
+      else action = assist() ? cards.auto : cards.fill;
+
+      // Round up so even the last fraction shows a positive goal.
+      const n = Math.max(1, Math.ceil((digging ? p.digTarget - p.dug : spoil) * 10 - 1e-9)) / 10;
+      if (action !== lastAction || n !== lastVolume || digging !== lastDig) {
+        lastAction = action;
+        lastVolume = n;
+        lastDig = digging;
+        const title = digging ? t('Dig {n} m³ of ground', { n }) : t('Haul {n} m³ of spoil', { n });
+        cached = { ...action, title, progress: cards.finishdig.progress };
+        if (action === cards.tip) cached.pre = null;
+        if (action === cards.auto || action === cards.fill) {
+          cached.text = { kb: digging ? t('Dig the pit (orange area)') : t('Fill the truck') };
+          cached.target = digging ? pitTarget : bedWorld;
+        }
+      }
+      return cached;
+    }
+    return steps;
   }
 
   // ---------- ui ----------

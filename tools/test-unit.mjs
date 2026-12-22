@@ -1136,6 +1136,56 @@ test('result card: a clear photo of the whole house, stars and money end on what
 test('machine sound: silent on every pause, back without a restart, digging rhythm independent of FPS', async () => {
   await import('./audio-test.mjs');
 });
+test('finishdig restores either quota and Jobs pays once at the slack boundary', () => {
+  const previous = globalThis.document;
+  const classList = { add() {}, remove() {}, toggle() {} };
+  globalThis.document = { body: { classList } };
+  try {
+    for (const digging of [true, false]) {
+      let load = 0, payments = 0;
+      const plot = { state: 'dig', digTarget: 20, dug: digging ? 18.75 : 20,
+        spoilTarget: 10, spoil: digging ? 9.8 : 7.5, startPour() { this.state = 'pour'; }, updatePour() {} };
+      const ex = { mode: 'dig', controlScheme: 'assist' };
+      const game = { active: ex, excavator: ex, scene: { add() {} }, clearExcavation() {},
+        input: { keyLabel: k => k }, truck: { load: () => load, canTip: () => false } };
+      game.jobs = { game, plot, stats: {}, _measureT: 1, payMultiplier: () => 1,
+        spoilNeeded: Jobs.prototype.spoilNeeded, pay: () => payments++ };
+      let save, tut;
+      for (let pass = 0; pass < 2; pass++) {
+        tut = new Tutorial(game);
+        tut.steps = tut.steps.filter(s => s.id === 'finishdig');
+        tut.restore(save);
+        tut.el = { classList, querySelectorAll: () => [] };
+        tut.q = () => ({ style: {} });
+        tut.sync.scan = () => {};
+        tut.tick();
+        assert.equal(tut.prompt.title, digging ? 'Dig 1.3 m³ of ground' : 'Haul 2.3 m³ of spoil');
+        assert.equal(tut.prompt.text.kb, digging ? 'Dig the pit (orange area)' : 'Fill the truck');
+        save = tut.serialize();
+      }
+      load = 2.3;
+      tut.tick();
+      if (digging) assert.match(tut.prompt.title, /^Dig/);
+      else {
+        assert.equal(tut.prompt.id, 'totruck');
+        game.active = game.truck;
+        tut.tick();
+        assert.equal(tut.prompt.id, 'haul');
+      }
+      Jobs.prototype.update.call(game.jobs, 0.01);
+      assert.equal(payments, 0);
+      plot.dug = 20;
+      plot.spoil = 9.8;
+      Jobs.prototype.update.call(game.jobs, 0.01);
+      Jobs.prototype.update.call(game.jobs, 0.01);
+      tut.steps.push({ id: 'next', ph: 3, done: () => false, kb: () => '', text: { kb: '' } });
+      tut.tick();
+      assert.equal(tut.cur.id, 'next');
+      assert.equal(payments, 1);
+    }
+  } finally { globalThis.document = previous; }
+});
+
 test('first haul follows rear readiness and keeps unloading through the last trickle', () => {
   const previous = globalThis.document;
   const classList = { add() {}, remove() {}, toggle() {} };
@@ -1143,7 +1193,7 @@ test('first haul follows rear readiness and keeps unloading through the last tri
   try {
     const run = (initial, remainder, device, drive, tip) => {
       const plot = { state: 'dig', spoil: 0 };
-      const game = { jobs: { plot, inSpoilYard: Jobs.prototype.inSpoilYard }, scene: { add() {} },
+      const game = { jobs: { plot, spoilNeeded: Jobs.prototype.spoilNeeded, inSpoilYard: Jobs.prototype.inSpoilYard }, scene: { add() {} },
         playTime: 10, input: { keyLabel: k => k, lastDevice: device === 'pad' ? 'gamepad' : 'keyboard' }, touch: device === 'touch' };
       const yard = ZONES.spoil;
       let load = initial;
