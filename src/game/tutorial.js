@@ -265,8 +265,8 @@ export class Tutorial {
         id: 'upgrade', ph: 3, title: t('Your first upgrade'),
         when: () => st() === 'pour' && nextGoal(g).ready,
         skipIf: () => st() === 'pour' && (g.active === mx() || plot().poured > 0.3 || (this.cur?.id === 'upgrade' && this.stepTime > 30)),
-        kb: () => keys(I, 'KeyO'), pad: () => tBtn('wrench', t('Upgrades')), touch: () => tBtn('wrench', t('Upgrades')),
-        text: { kb: t('You earned faster engines. Press <b>O</b> or click the green button by your cash to buy them.'), pad: t('You earned faster engines. Tap the green button by your cash and buy them.'), touch: t('You earned faster engines. Tap the green button by your cash and buy them.') },
+        kb: () => keys(I, 'KeyO'), pad: () => pad('Start'), touch: () => tBtn('wrench', t('Upgrades')),
+        text: { kb: t('You earned faster engines. Press <b>O</b> or click the green button by your cash to buy them.'), pad: t('You earned faster engines. Press <b>Start</b> and open <b>Upgrades</b> to buy them.'), touch: t('You earned faster engines. Tap the green button by your cash and buy them.') },
         done: () => Object.values(g.upgrades || {}).some((n) => n > 0),
       },
       {

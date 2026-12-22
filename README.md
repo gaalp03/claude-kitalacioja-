@@ -64,7 +64,7 @@ plot, until the whole valley is built.
   controls, an arrow in the world, a progress bar and a check mark when it's done. Do things in any
   order, skip it, or replay it from the pause menu.
 - **Keyboard, gamepad and touch**: the controls card shows real keycaps that light up while held (or
-  gamepad glyphs, as soon as you touch a pad); on phones and tablets there are two sticks and icon
+  gamepad glyphs, as soon as you touch a pad, which also works every menu); on phones and tablets there are two sticks and icon
   buttons that change with the machine. One tap on SCOOP digs and loads (hold it to lock it on until
   the truck has its load), one tap on TIP empties the truck in the Spoil Yard.
 - Every sound is a real recording (CC0 / CC BY, see [CREDITS.md](CREDITS.md)). The engines are layered

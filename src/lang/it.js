@@ -518,6 +518,7 @@ export default {
   "Your first upgrade": "Il tuo primo potenziamento",
   "You earned faster engines. Press <b>O</b> or click the green button by your cash to buy them.": "Ti sei guadagnato motori più veloci. Premi <b>O</b> o clicca sul pulsante verde vicino ai tuoi soldi.",
   "You earned faster engines. Tap the green button by your cash and buy them.": "Ti sei guadagnato motori più veloci. Tocca il pulsante verde vicino ai tuoi soldi e comprali.",
+  "You earned faster engines. Press <b>Start</b> and open <b>Upgrades</b> to buy them.": "Ti sei guadagnato motori più veloci. Premi <b>Start</b> e apri <b>Potenziamenti</b> per comprarli.",
   "Tip": "Scarica",
   "Stop and tap <b>TIP</b>. The bed empties and lowers itself.": "Fermati e tocca <b>SCARICA</b>. Il cassone si svuota e si abbassa da solo.",
   "The truck is full - take it to the Spoil Yard.": "Il camion è pieno: portalo alla discarica.",
