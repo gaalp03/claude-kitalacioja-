@@ -28,6 +28,7 @@ import { paintNextSurface } from '../world/textures.js';
 import { Player } from './player.js';
 import { DirtSystem } from './dirt.js';
 import { Jobs } from './jobs.js';
+import { digStand, soilInReach } from './parking.js';
 import { Tutorial } from './tutorial.js';
 import { Meta } from './meta.js';
 import { takePhoto } from './photo.js';
@@ -204,6 +205,7 @@ export class Game {
     const data = this.save.load();
     if (data) this.restore(data);
     if (!data || this.jobs.plots.every((p) => p.state === 'locked')) this.jobs.start();
+    this.bringMachines(); // the page was closed before the result card opened
     this.finds = new FindShow(this);
     if (this.jobs.plot) this.finds.prepare(this.jobs.findIn(this.jobs.plot));
     this.uploads = new Uploads(this.scene); // from here on: what was restored is drawn behind the loading screen
@@ -252,12 +254,10 @@ export class Game {
     this.updatePause();
     // inside the portal's frame the keys go to the page around it until the game has the focus
     window.focus();
-    // a brand-new player starts in the excavator's seat, arm ready over the pit
-    if (!data) {
-      this.enterVehicle(this.excavator);
-      this.excavator.setMode('dig');
-      this.rig.snap && this.rig.snap();
-    } else this.resumeSeat(this.restoredSeat);
+    // a new pit (the first one of a valley, or after a handover) starts in the excavator's seat, arm
+    // ready; a running one goes on where the player left it
+    if (this.jobs.upNext) this.startDigging();
+    else this.resumeSeat(this.restoredSeat);
     if (data) {
       if (this.jobs.cycle && this.jobs.plots.every((p) => p.state !== 'done') && this.jobs.current === 0) this.hud.banner(t('A new valley'), t(this.look.title) + ' · ' + t('Contracts pay {p}% now. Your machines and upgrades came along.', { p: Math.round(this.jobs.payMultiplier() * 100) }), 5);
       else this.hud.banner(this.sdk.username() ? t('Welcome back, {name}', { name: this.sdk.username() }) : t('Welcome back'), this.jobs.objectives().title, 3.5);
@@ -662,8 +662,36 @@ export class Game {
     if (cue.elapsed >= 2.2) {
       this.handovers.shift();
       if (this.active && Math.abs(this.active.speed) > 1) this.active.speed = 0;
+      this.bringMachines();
       this.menus.openResult(cue.plot, cue.pay, cue.bonus);
     }
+  }
+
+  // While the result card is up, the crew brings excavator and truck (with its load) to the next pit.
+  // A machine there is no room for stays where it is.
+  bringMachines() {
+    const { jobs, excavator, truck } = this;
+    if (jobs?.upNext !== 'bring' || !excavator || !truck) return;
+    jobs.upNext = 'seat';
+    const stand = digStand(jobs.plot, excavator, truck);
+    for (const v of [excavator, truck]) {
+      if (!stand?.[v.type]) continue;
+      this.park(v, stand[v.type]);
+      if (v === this.active) this.rig.snap();
+    }
+    this.save?.mark(true);
+  }
+
+  // A pit begins: the player sits in the excavator, ready to dig if it stands within reach.
+  startDigging() {
+    const { jobs, excavator: ex } = this;
+    if (jobs.upNext !== 'seat' || !ex) return;
+    jobs.upNext = null;
+    if (this.switching) this.switching = ex; // a change of machine still fading in
+    this.resumeSeat(ex);
+    ex.setMode(soilInReach(jobs.plot, ex) > 0 ? 'dig' : 'drive');
+    this.rig.snap();
+    this.save?.mark(true);
   }
 
   confetti(plot) {
@@ -1084,10 +1112,15 @@ export class Game {
   moveAside(v, origin = v.pos, clearance = 6) {
     const spot = this.findSafeSpot(v, origin, clearance);
     if (!spot) return false;
+    this.park(v, spot);
+    return true;
+  }
+
+  // Put a machine down at { x, z, heading }, at rest and with its tools folded.
+  park(v, spot) {
     v.accel = v.steer = v.yawRate = 0;
     v.place(spot.x, spot.z, spot.heading);
     v.resetTools();
-    return true;
   }
 
   // a flat, free spot near the machine, facing the same way
@@ -1152,11 +1185,8 @@ export class Game {
     }
     // Move and reset in the same simulation tick so held controls, switching
     // seats or a valley reset cannot race a delayed teleport.
-    if (v) {
-      v.accel = v.steer = v.yawRate = 0;
-      v.place(spot.x, spot.z, spot.heading);
-      v.resetTools();
-    } else {
+    if (v) this.park(v, spot);
+    else {
       player.setPosition(spot.x, spot.z, spot.heading);
       player.speed = 0;
       player.onGround = true;

@@ -1,3 +1,5 @@
+import { wrapAngle } from '../core/util.js';
+import { segDist } from '../world/world.js';
 import { ROADS } from '../world/layout.js';
 
 function lug(p, yaw, lift) {
@@ -64,4 +66,149 @@ export function craneParking(plot, crane) {
     }
   }
   return null;
+}
+
+// ---------- the dig stand ----------
+const DIG_NEAR = 3.8, DIG_FAR = 7.0; // m from the boom foot in which the assist digs
+const BED_NEAR = 3.2, BED_FAR = 7.9; // m from the boom foot to the truck body, inside the assist's 2.6 to 8.4
+const FOOT = 0.95, BED = -1.2; // boom foot ahead of the slewing centre, body centre behind the truck's
+const TAIL = 3.1; // m around the slewing centre that the house needs to turn
+const CELL = 0.6; // m between the samples of a pit
+const VIEW = 18; // m behind the excavator where no tree may hide it from the chase camera
+const GAP = 0.8; // m of firm ground between the pit and the machines
+
+// What is left to dig in the pit, as [x, z, m of soil].
+function soilLeft(plot) {
+  const T = plot.game.world.terrain, floor = plot.lotLevel - plot.pitDepth, { x, z } = plot.def, { hx, hz } = plot.pit;
+  const out = [];
+  for (let i = x - hx + CELL / 2; i < x + hx; i += CELL) for (let j = z - hz + CELL / 2; j < z + hz; j += CELL) {
+    const left = T.heightAt(i, j) - floor;
+    if (left > 0.06) out.push([i, j, left]);
+  }
+  return out;
+}
+
+function inReach(soil, x, z, heading) {
+  const px = x + FOOT * Math.sin(heading), pz = z + FOOT * Math.cos(heading);
+  let sum = 0;
+  for (const [i, j, left] of soil) {
+    const d2 = (i - px) ** 2 + (j - pz) ** 2;
+    if (d2 > DIG_NEAR * DIG_NEAR && d2 < DIG_FAR * DIG_FAR) sum += left;
+  }
+  return sum * CELL * CELL;
+}
+
+// m³ the excavator can dig from where it stands.
+export function soilInReach(plot, ex) {
+  return inReach(soilLeft(plot), ex.pos.x, ex.pos.z, ex.heading);
+}
+
+// Where the crew parks the excavator and the truck for a new pit: the free stand with the most soil in
+// reach, preferably with no tree in the player's view, that also has room for the truck body beside it.
+// Returns { excavator, truck } as { x, z, heading }; truck is null if only the excavator fits, and the
+// whole answer is null if that does not either.
+export function digStand(plot, ex, truck) {
+  const { game, def, pit, design } = plot, { world, jobs } = game, T = world.terrain;
+  const near = (c, r) => Math.abs(c.x - def.x) < plot.lot.hx + r && Math.abs(c.z - def.z) < plot.lot.hz + r;
+  // only what stands around this lot
+  const site = Object.assign(Object.create(world), { colliders: world.colliders.filter((c) => near(c, 14 + (c.r || Math.hypot(c.hx, c.hz)))) });
+  const loose = (world.loose || []).filter((p) => near(p.pos, 14));
+  const roads = [...ROADS, ...(world.drives || [])];
+  const lots = jobs.plots.filter((p) => p !== plot && p.lot);
+  // the strip beside the house where the prefab parts are laid down
+  const strip = { x0: -def.lotW / 2, x1: -design.W / 2 - 1, hz: Math.max(design.W, design.D) / 2 };
+  const q = { x: 0, z: 0 }, out = {};
+
+  // Does machine `v` fit at x, z? `parked`: other machines in the way.
+  const fits = (v, x, z, heading, parked, onRoad = false) => {
+    const c = Math.cos(heading), s = Math.sin(heading);
+    for (const col of v.colliders) {
+      const px = x + col.x * c + col.z * s, pz = z - col.x * s + col.z * c, { r } = col;
+      if (plot.inPit(px, pz, r + GAP)) return false;
+      if (!onRoad) {
+        const l = plot.toLocal(px, pz);
+        if (l.x > strip.x0 - r && l.x < strip.x1 + r && Math.abs(l.z) < strip.hz + r) return false;
+        for (const road of roads) if (segDist(px, pz, road).d < road.w / 2 + r + 0.2) return false;
+      }
+      for (const p of lots) if (p.inLot(px, pz, r)) return false;
+      // batter boards at the ends of the string lines
+      for (const [bx, bz] of [[pit.hx, pit.hz + 1.6], [pit.hx + 1.6, pit.hz]]) {
+        if (Math.hypot(Math.abs(px - def.x) - bx, Math.abs(pz - def.z) - bz) < r + 0.4) return false;
+      }
+      for (const p of loose) if (Math.hypot(px - p.pos.x, pz - p.pos.z) < r + p.def.r) return false;
+      q.x = px; q.z = pz;
+      if (site.collide(q, r + 0.4, out)) return false;
+      for (const other of parked) {
+        q.x = px; q.z = pz;
+        if (other.collideCircle?.(q, r + 0.5)) return false;
+      }
+    }
+    // flat enough under every wheel
+    let lo = Infinity, hi = -Infinity;
+    for (const ct of v.contacts) {
+      const h = T.heightAt(x + ct.x * c + ct.z * s, z - ct.x * s + ct.z * c);
+      lo = Math.min(lo, h);
+      hi = Math.max(hi, h);
+    }
+    return hi - lo <= 0.45;
+  };
+
+  // The truck's body within reach, a short swing from the pit, and free to drive off towards the road.
+  const truckBeside = (at, parked) => {
+    let best = null;
+    const fx = at.x + FOOT * Math.sin(at.heading), fz = at.z + FOOT * Math.cos(at.heading);
+    for (let i = 0; i < 24; i++) {
+      const swing = (i - 11.5) * Math.PI / 12, dir = at.heading + swing;
+      for (let d = 5.4; d <= 8; d += 0.4) {
+        const bx = at.x + d * Math.sin(dir), bz = at.z + d * Math.cos(dir);
+        const reach = Math.hypot(bx - fx, bz - fz);
+        if (reach < BED_NEAR || reach > BED_FAR || plot.inPit(bx, bz, 1)) continue;
+        for (let k = 0; k < 24; k++) {
+          const heading = k * Math.PI / 12, s = Math.sin(heading), c = Math.cos(heading);
+          const x = bx - BED * s, z = bz - BED * c;
+          const away = Math.abs(wrapAngle(heading - Math.atan2(def.access.x - x, def.access.z - z)));
+          const cost = Math.abs(swing) + away * 0.4 + Math.abs(d - 6.4) * 0.15;
+          if (best && cost >= best.cost) continue;
+          if (truck.colliders.some((col) => Math.hypot(x + col.z * s - at.x, z + col.z * c - at.z) < TAIL + col.r)) continue;
+          if (!fits(truck, x, z, heading, parked)) continue;
+          if (![2.5, 5].every((m) => fits(truck, x + m * s, z + m * c, heading, parked, true))) continue;
+          best = { x, z, heading, cost };
+        }
+      }
+    }
+    return best;
+  };
+
+  const trees = world.colliders.filter((c) => c.tree && near(c, VIEW + 12));
+  const hidden = (x, z, heading) => {
+    const s = Math.sin(heading), c = Math.cos(heading);
+    return trees.some((t) => {
+      const back = (x - t.x) * s + (z - t.z) * c;
+      return back > 0 && back < VIEW && Math.abs((t.x - x) * c - (t.z - z) * s) < 4;
+    });
+  };
+
+  const soil = soilLeft(plot), stands = [];
+  const total = soil.reduce((sum, s) => sum + s[2], 0) * CELL * CELL;
+  if (!total) return null;
+  const road = Math.hypot(def.access.x - def.x, def.access.z - def.z);
+  for (let i = -pit.hx - 7; i <= pit.hx + 7; i += 0.5) for (let j = -pit.hz - 7; j <= pit.hz + 7; j += 0.5) {
+    const x = def.x + i, z = def.z + j;
+    if (plot.inPit(x, z, 2)) continue;
+    const heading = Math.atan2(-i, -j), sum = inReach(soil, x, z, heading);
+    if (!sum) continue;
+    // a clear view is worth a tenth of the pit; of two equal ones, the side towards the road
+    const rank = sum / total - (hidden(x, z, heading) ? 0.1 : 0) - 0.03 * Math.hypot(def.access.x - x, def.access.z - z) / road;
+    stands.push({ x, z, heading, rank });
+  }
+  stands.sort((a, b) => b.rank - a.rank);
+  const others = game.vehicles.filter((v) => v !== ex && v !== truck), withTruck = [...others, truck];
+  let alone = null;
+  for (const { x, z, heading } of stands) {
+    if (!fits(ex, x, z, heading, others)) continue;
+    const at = { x, z, heading }, beside = truckBeside(at, others);
+    if (beside) return { excavator: at, truck: { x: beside.x, z: beside.z, heading: beside.heading } };
+    if (!alone && fits(ex, x, z, heading, withTruck)) alone = at;
+  }
+  return alone && { excavator: alone, truck: null };
 }

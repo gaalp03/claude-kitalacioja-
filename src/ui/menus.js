@@ -533,6 +533,7 @@ export class Menus {
     if (R.photo) this.box.querySelector('.ph').append(R.photo);
     if (!back) this.celebrate(0, pay, [...this.box.querySelectorAll('.star')]);
     this.bind('#m-next', async () => {
+      g.startDigging();
       this.close();
       if (!this.watchedReward) await g.showMidgameAd();
       this.watchedReward = false;

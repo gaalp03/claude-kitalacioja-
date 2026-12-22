@@ -1103,6 +1103,9 @@ test('flatbed: gives way to machines and to the player, and still delivers once'
 test('next delivery: waits down the road for the crane, 7 s at most, one load per phase, kept on reload', async () => {
   await import('./ahead-test.mjs');
 });
+test('next pit: crew parks excavator and truck in reach, first scoop lands without driving, kept on reload', async () => {
+  await import('./stand-test.mjs');
+});
 test('finds: one in every pit, all twelve in two valleys, paid once and kept', async () => {
   await import('./finds-test.mjs');
 });

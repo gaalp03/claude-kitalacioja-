@@ -65,6 +65,8 @@ export class Jobs {
     this.stats = { dug: 0, hauled: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, bestValleyStars: 0, built: 0 };
     this.perfectRun = 0; // perfect fits in a row, across phases, plots and valleys
     this.cycle = 0;
+    // a new pit: 'bring' until the crew has brought the machines, 'seat' until the player sits in the excavator
+    this.upNext = null;
     this.pendingSpoil = null;
     this.notifiedWaste = false;
     this._measureT = 0;
@@ -79,7 +81,9 @@ export class Jobs {
 
   start() {
     const p = this.plot;
-    if (p && p.state === 'locked') p.startDig();
+    if (!p || p.state !== 'locked') return;
+    p.startDig();
+    this.upNext = 'seat';
   }
 
   plotNear(x, z) {
@@ -453,6 +457,7 @@ export class Jobs {
       this.current = this.plots.length; // valley complete
     } else {
       this.plot.startDig();
+      this.upNext = 'bring';
     }
     this.game.save?.mark(true);
   }
@@ -551,7 +556,7 @@ export class Jobs {
   }
 
   serialize() {
-    return { cur: this.current, money: this.money, earned: this.earned, stats: this.stats, cycle: this.cycle, st: this.starters, pr: this.perfectRun, fi: this.finds,
+    return { cur: this.current, money: this.money, earned: this.earned, stats: this.stats, cycle: this.cycle, next: (this.plot?.state === 'dig' && this.upNext) || undefined, st: this.starters, pr: this.perfectRun, fi: this.finds,
       priorBest: this.priorBest ?? 0,
       pendingSpoil: this.pendingSpoil && { ...this.pendingSpoil },
       delivery: this.plot?.state === 'delivery' || this.plot?.shipment ? this.game.delivery?.serialize?.() : undefined,
@@ -609,6 +614,7 @@ export class Jobs {
         else if (truck?.early && this.game.delivery && p.phases[p.phaseIndex + 1]) this.sendAhead(p, p.phaseIndex + 1, truck);
       }
     });
+    this.upNext = ['bring', 'seat'].includes(s.next) && this.plot?.state === 'dig' ? s.next : null;
     this.updateValleyRecord(); // include completed valleys from older saves
   }
 
