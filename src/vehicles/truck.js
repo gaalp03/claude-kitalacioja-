@@ -232,6 +232,33 @@ export class DumpTruck extends Vehicle {
 
   resetTools() {
     this.tip = this.tipVel = this.outRate = 0;
+    this.autoTip = '';
+  }
+
+  // Tipping by itself pays here: a load on, and the back of the body inside the Spoil Yard.
+  canTip() {
+    const back = this.toWorld(0, -4.6);
+    return this.load() > 0.35 && !!this.game.jobs?.inSpoilYard(back.x, back.z, 2);
+  }
+
+  // One tap on TIP: brake to a stop, raise the body, wait until it is empty, bring it down again.
+  // The right stick or driving off takes over. Returns the stick value for the body.
+  stepAutoTip(dt, thr, tipIn, load) {
+    if (tipIn) {
+      this.autoTip = '';
+      return tipIn;
+    }
+    if (Math.abs(thr) < 0.1) this.tipHands = true; // the stick held while tapping TIP does not count
+    else if (this.tipHands && Math.abs(thr) > 0.3) this.autoTip = 'down';
+    if (this.autoTip === 'up') {
+      if (Math.abs(this.speed) > 0.2) return 0;
+      // fully up with only crumbs left: they trickle for seconds and are not worth the wait
+      if (this.tip > 0.88) this.tipT += dt;
+      if (load > 0.05 && (this.tip < 0.88 || (load > 0.25 && this.tipT < 5))) return 1;
+      this.autoTip = 'down';
+    }
+    if (this.tip === 0) this.autoTip = '';
+    return this.autoTip ? -1 : 0;
   }
 
   update(dt, input) {
@@ -243,8 +270,22 @@ export class DumpTruck extends Vehicle {
       st = mv.x;
       brake = input.down('action');
       tipIn = tl.y || aux.x;
-    }
+    } else this.autoTip = '';
     const loadV = this.heap.volume();
+    if (input?.consume('tip')) {
+      this.autoTip = this.autoTip === 'up' ? 'down' : 'up'; // tapped again: down with it
+      this.tipHands = false;
+      this.tipT = 0;
+    }
+    if (this.autoTip) {
+      tipIn = this.stepAutoTip(dt, thr, tipIn, loadV);
+      if (this.autoTip === 'up') {
+        thr = st = 0;
+        brake = true;
+      }
+    } else if (this.tip > 0 && !tipIn && Math.abs(thr) > 0.2 && this.game.settings.scheme !== 'pro' && (loadV < 0.2 || Math.abs(this.speed) > 1.6)) {
+      tipIn = -1; // driving off with the body still up: it comes down by itself, or the truck would crawl
+    }
     const eb = this.engineBoost || 1;
     this.drive.accel = (2.5 * eb * eb) / (1 + loadV / 14); // drag grows with speed²: so does the pull
     this.drive.maxSpeed = this.tip > 0.06 ? 2.2 : 15 * eb;

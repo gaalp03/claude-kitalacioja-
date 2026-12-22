@@ -141,8 +141,8 @@ export class Input {
   }
 
   // A press on the open screen ended: count it as a tap when it was short and stayed put.
-  tap(movedPx, ms) {
-    if (this.enabled && movedPx <= TAP_PX && ms <= TAP_MS) this.pressedSet.add('tap');
+  tap(movedPx, ms, slop = TAP_PX) {
+    if (this.enabled && movedPx <= slop && ms <= TAP_MS) this.pressedSet.add('tap');
   }
 
   // Touch UI calls these.

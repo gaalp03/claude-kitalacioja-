@@ -140,7 +140,7 @@ body.is-touch .hud-tr { gap: 6px; }
 body.is-touch .tr-buttons { transform: scale(.85); transform-origin: top right; }
 body.is-touch .banner .b-title { font-size: 34px; }
 body.is-touch .banner .b-text { font-size: 16px; max-width: 60vw; margin: 4px auto 0; }
-body.is-touch .prompt { bottom: calc(var(--floor) + var(--button) + 66px); font-size: 16px; }
+body.is-touch .prompt { bottom: calc(var(--floor) + 58px); font-size: 16px; }
 body.is-touch .waypoint .wp-label { font-size: 13px; }
 @media (max-height: 560px) {
   .hud-tl { transform: scale(.82); transform-origin: top left; }
@@ -275,6 +275,7 @@ body.is-touch .waypoint .wp-label { font-size: 13px; }
 .tut-tag { display: inline-flex; align-items: center; gap: 5px; color: var(--acc); } .tut-tag svg { width: 17px; height: 17px; }
 .tut-ph { color: #e6ebf0; } .tut-n { margin-left: auto; }
 .tut-skip { pointer-events: auto; cursor: pointer; padding: 3px 11px; border-radius: 20px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.07); color: #dfe5ec; font: 700 12px/1.3 'Barlow Condensed', Arial, sans-serif; letter-spacing: .9px; text-transform: uppercase; }
+.tut:not(.show) .tut-skip { pointer-events: none; } /* the card only fades out: nothing to press there */
 .tut-skip:hover { border-color: rgba(255,255,255,.4); }
 .tut-skip.sure { background: #b3261e; border-color: #ff6b5a; color: #fff; }
 .tut-seg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 8px 0 10px; }
@@ -488,7 +489,7 @@ body.is-touch .rescue { font-size: 16px; padding: 8px 14px; }
 .modal-wrap, .modal { touch-action: pan-y; overscroll-behavior: contain; }
 
 /* medals */
-.medal-pop { position: absolute; right: max(14px, env(safe-area-inset-right)); top: 250px; display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; width: 330px; box-sizing: border-box; border-radius: 14px; background: linear-gradient(135deg, rgba(70,52,8,.95), rgba(24,20,12,.95)); border: 1px solid rgba(255,214,90,.75); box-shadow: 0 0 30px rgba(255,194,26,.35), 0 12px 30px rgba(0,0,0,.4); transform: translateX(120%); transition: transform .45s cubic-bezier(.2,1.2,.3,1); z-index: 35; }
+.medal-pop { position: absolute; right: max(14px, env(safe-area-inset-right)); top: var(--medal-top, 250px); display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; width: 330px; box-sizing: border-box; border-radius: 14px; background: linear-gradient(135deg, rgba(70,52,8,.95), rgba(24,20,12,.95)); border: 1px solid rgba(255,214,90,.75); box-shadow: 0 0 30px rgba(255,194,26,.35), 0 12px 30px rgba(0,0,0,.4); transform: translateX(120%); transition: transform .45s cubic-bezier(.2,1.2,.3,1); z-index: 35; }
 .medal-pop.in { transform: none; }
 .mp-ic { flex: none; width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; color: #3a2a00; background: radial-gradient(circle at 38% 32%, #fff3b0, #ffc21a 55%, #b07a00); box-shadow: 0 0 16px rgba(255,194,26,.7), inset 0 -3px 6px rgba(0,0,0,.25); }
 .mp-ic svg { width: 28px; height: 28px; }
@@ -497,7 +498,7 @@ body.is-touch .rescue { font-size: 16px; padding: 8px 14px; }
 .mp-tx b { font-size: 20px; color: #fff; }
 .mp-tx em { font-style: normal; font-size: 13px; color: #d9cfae; }
 .mp-r { flex: none; font-size: 18px; font-weight: 800; color: #8dff9f; }
-body.is-touch .medal-pop { top: 120px; width: 270px; transform-origin: top right; }
+body.is-touch .medal-pop { width: 270px; transform-origin: top right; }
 .medal-link { pointer-events: auto; display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 10px; padding: 10px 12px; border-radius: 12px; cursor: pointer; border: 1px solid rgba(255,214,90,.35); background: rgba(255,194,26,.08); color: #fff; font: 600 17px 'Barlow Condensed', Arial, sans-serif; text-align: left; }
 .medal-link svg { width: 22px; height: 22px; color: var(--acc); }
 .medal-link span { flex: 1; } .medal-link b { color: var(--acc2); } .medal-link i { font-style: normal; font-size: 22px; color: var(--mute); }
@@ -547,13 +548,13 @@ body.portrait .g-v { font-size: 14px; }
 body.portrait .g-ic { width: 22px; height: 22px; }
 body.portrait .goal .bar { height: 5px; margin-top: 4px; }
 body.portrait .contract { margin-top: 8px; padding: 6px 10px 7px; max-width: calc(100vw - 16px); box-sizing: border-box; }
-body.portrait .contract .c-sub, body.portrait .contract .c-pay, body.portrait .contract .c-item:not(:first-child) { display: none; }
+body.portrait .contract .c-sub, body.portrait .contract .c-pay { display: none; }
+/* one line is enough there: the first thing still to do */
+body.portrait .c-item.done:not(:last-child), body.portrait .c-item:not(.done) ~ .c-item { display: none; }
 body.portrait .contract .c-title { font-size: 15px; }
 body.portrait .hud-tr { right: 8px; top: max(8px, env(safe-area-inset-top)); }
 body.portrait #minimap { display: none; }
-body.portrait .tr-buttons { transform: none; gap: 5px; }
-body.portrait .ibtn { width: 34px; height: 40px; border-radius: 10px; }
-body.portrait .ibtn svg { width: 18px; height: 18px; }
+body.portrait .tr-buttons { transform: none; gap: 4px; }
 body.portrait .tut { top: var(--header-end); width: calc(100vw - 16px); max-width: none; }
 body.portrait .tut-g { min-width: 70px; }
 body.portrait.is-touch .hud-br { top: var(--header-end); }
@@ -573,52 +574,76 @@ body:not(.is-touch) .tut { max-width: calc(100vw - 660px); }
 .tut-top, .tut-body { overflow-wrap: anywhere; }
 body.is-touch {
   --floor: max(5px, env(safe-area-inset-bottom));
+  --edge-l: max(16px, env(safe-area-inset-left));
+  --edge-r: max(16px, env(safe-area-inset-right));
+  --gap: 10px;
   --stick: clamp(94px, min(16vw, 29vh), 140px);
   --button: clamp(44px, min(7vw, 14vh), 64px);
+  --primary: clamp(60px, min(10vw, 19vh), 88px); /* SCOOP, TIP, HOOK, BRAKE */
+  --stick-y: calc(var(--floor) + 30px);
 }
-body.is-touch:not(.portrait) .tr-buttons { transform: none; gap: 5px; }
-body.is-touch:not(.portrait) .ibtn { width: 40px; height: 40px; }
+/* four thumb-sized buttons: the controls card stays one tap away in the pause menu */
+body.is-touch #btn-help { display: none; }
+body.is-touch .tr-buttons { transform: none; gap: 6px; }
+body.is-touch .ibtn { width: 44px; height: 44px; }
+/* small buttons take presses from a little around them */
+body.is-touch .rank::after, body.is-touch .tut-skip::after { content: ''; position: absolute; inset: -12px -9px; }
+body.is-touch .tut-skip { position: relative; }
 body.is-touch:not(.portrait) .tut {
   top: max(6px, env(safe-area-inset-top));
-  max-width: calc(100vw - 456px - 2 * max(14px, env(safe-area-inset-left), env(safe-area-inset-right)));
+  max-width: calc(100vw - 430px - 2 * max(14px, env(safe-area-inset-left), env(safe-area-inset-right)));
 }
 body.is-touch .fleet-btn .fk { display: none; }
 body.is-touch .fleet-btn .fn { font-size: 12px; }
-.touch .stick { width: var(--stick); height: var(--stick); box-sizing: border-box; bottom: calc(var(--floor) + 30px); }
-.stick.left { left: max(16px, env(safe-area-inset-left)); }
-.stick.right { right: max(16px, env(safe-area-inset-right)); }
+.touch .stick { width: var(--stick); height: var(--stick); box-sizing: border-box; bottom: var(--stick-y); }
+.stick.left { left: var(--edge-l); }
+.stick.right { right: var(--edge-r); }
+/* a thumb that lands beside a stick still gets it (the buttons lie on top of this) */
+.stick::before { content: ''; position: absolute; inset: -20px -20px -32px; border-radius: 36px; }
 .stick .nub { width: 44%; height: 44%; margin: -22% 0 0 -22%; }
 .stick .lbl { font-size: 10px; letter-spacing: 0; padding: 3px 5px; }
 .chev.u { top: 0; transform: translateX(-50%); }
 .chev.d { top: auto; bottom: 0; transform: translateX(-50%); }
 .chev.l { left: 0; transform: translateY(-50%); }
 .chev.r { left: auto; right: 0; transform: translateY(-50%); }
-/* Stable slots even when a vehicle hides some actions. */
-.touch-actions {
-  position: absolute; bottom: calc(var(--floor) + 56px); left: 50%; transform: translateX(-50%);
-  display: grid; grid-template-columns: repeat(6, var(--button)); gap: clamp(4px, 1vw, 12px);
-}
-.touch-actions .tbtn {
-  grid-row: 1; width: var(--button); height: var(--button); padding: 0;
-}
-.tbtn[data-btn="camera"] { grid-column: 1; }
-.tbtn[data-btn="interact"] { grid-column: 2; }
-.tbtn[data-aux="-1"] { grid-column: 3; }
-.tbtn[data-aux="1"] { grid-column: 4; }
-.tbtn[data-btn="action"] { grid-column: 5; }
-.tbtn[data-btn="mode"] { grid-column: 6; }
-.touch-actions span { max-width: 100%; overflow-wrap: anywhere; letter-spacing: 0; font-size: 10px; text-transform: none; }
-body.portrait { --button: clamp(44px, 14vw, 60px); --stick: min(32vw, 16vh, 132px); }
-body.portrait .touch .stick { bottom: calc(var(--floor) + 82px); }
-body.portrait .touch-actions { bottom: calc(var(--floor) + var(--stick) + 92px); }
+/* Every button has a fixed place, also when a machine hides some of them. Held sideways, each thumb has
+   its buttons right beside its stick, the one that does the work the biggest and closest. */
+.touch .tbtn { position: absolute; bottom: var(--stick-y); width: var(--button); height: var(--button); padding: 0; }
+.tbtn[data-btn="interact"], .tbtn[data-btn="camera"] { left: calc(var(--edge-l) + var(--stick) + var(--gap)); }
+.touch .tbtn[data-btn="camera"] { bottom: calc(var(--stick-y) + var(--button) + var(--gap)); }
+.touch .tbtn[data-btn="action"] { right: calc(var(--edge-r) + var(--stick) + var(--gap)); width: var(--primary); height: var(--primary); }
+.touch .tbtn[data-btn="mode"] { right: calc(var(--edge-r) + var(--stick) + var(--gap) + (var(--primary) - var(--button)) / 2); bottom: calc(var(--stick-y) + var(--primary) + var(--gap)); }
+.touch .tbtn[data-aux] { right: var(--edge-r); bottom: calc(var(--stick-y) + var(--stick) + var(--gap)); }
+.touch .tbtn[data-aux="-1"] { right: calc(var(--edge-r) + var(--button) + var(--gap)); }
+.tbtn[data-btn="action"] i, .tbtn[data-btn="action"] i svg { width: 32px; height: 32px; }
+/* locked on: the machine carries on by itself, the next tap stops it */
+.tbtn.lock { border-color: #8dff9f; color: #8dff9f; box-shadow: 0 0 0 4px rgba(95,224,138,.3), 0 0 22px rgba(95,224,138,.5); }
+.tbtn.lock.on { color: #1b1b1b; }
+.touch .tbtn span { max-width: 100%; overflow-wrap: anywhere; letter-spacing: 0; font-size: 10px; text-transform: none; }
+.touch .tbtn[data-btn="action"] span { font-size: 13px; }
+/* Held upright: the work button sits between the sticks, in reach of either thumb; the rest above them. */
+body.portrait { --gap: 8px; --button: clamp(44px, 14vw, 60px); --stick: min(32vw, 16vh, 132px); --primary: clamp(64px, 22vw, 92px); --stick-y: calc(var(--floor) + 82px); --row: calc(var(--stick-y) + var(--stick) + 10px); }
+body.portrait .stick::before { inset: -10px -9px -26px; }
+body.portrait .touch .tbtn { bottom: var(--row); }
+body.portrait .touch .tbtn[data-btn="camera"] { left: var(--edge-l); }
+body.portrait .touch .tbtn[data-btn="interact"] { left: calc(var(--edge-l) + var(--button) + var(--gap)); }
+body.portrait .touch .tbtn[data-btn="mode"] { right: var(--edge-r); }
+body.portrait .touch .tbtn[data-aux="1"] { right: calc(var(--edge-r) + var(--button) + var(--gap)); }
+body.portrait .touch .tbtn[data-aux="-1"] { right: calc(var(--edge-r) + 2 * (var(--button) + var(--gap))); }
+body.portrait .touch .tbtn[data-btn="action"] { right: auto; left: calc(50% - var(--primary) / 2); bottom: calc(var(--stick-y) + (var(--stick) - var(--primary)) / 2); }
 body.portrait .prompt { max-width: 92vw; }
 @media (max-width: 370px) {
   body.portrait .money .coin { display: none; }
   body.portrait .tr-buttons { gap: 2px; }
+  body.portrait { --edge-l: 12px; --edge-r: 12px; --gap: 6px; }
   body.portrait .tl-row { width: calc(100% - 182px); }
 }
 
 @media (max-height: 430px) {
+  body.is-touch .medal-pop { gap: 8px; padding: 4px 9px 4px 5px; }
+  body.is-touch .mp-ic { width: 32px; height: 32px; }
+  body.is-touch .mp-tx b { font-size: 16px; }
+  body.is-touch .mp-tx em { display: none; }
   body.is-touch .c-pay, body.is-touch .rent-line { display: none; }
   body.is-touch .tut-top { letter-spacing: .4px; }
   body.is-touch .tut-skip { min-height: 32px; }
@@ -632,19 +657,35 @@ body.portrait .prompt { max-width: 92vw; }
   body.is-touch:not(.portrait).tut-on .hud-tl { display: flex; align-items: center; gap: 8px; width: calc((100vw - 262px) / .74); }
   body.is-touch:not(.portrait).tut-on #ui .goal { flex: 0 1 300px; width: auto; min-width: 0; margin-top: 0; }
   body.is-touch:not(.portrait).tut-on .g-tx em { display: none; }
-  body.is-touch:not(.portrait) .medal-pop { width: calc(50vw - 110px); gap: 8px; padding: 7px 10px 7px 7px; }
-  body.is-touch:not(.portrait) .mp-ic { width: 34px; height: 34px; }
-  body.is-touch:not(.portrait) .mp-tx b { font-size: 16px; }
-  body.is-touch:not(.portrait) .mp-tx em { display: none; }
+  body.is-touch:not(.portrait) .medal-pop { width: calc(50vw - 136px); }
   body.is-touch:not(.portrait) .tut {
     top: calc(max(12px, env(safe-area-inset-top)) + 46px);
-    width: min(440px, 94vw);
+    width: min(440px, 100vw - 250px);
     max-width: none;
   }
-  body.is-touch:not(.portrait) {
-    --stick: clamp(72px, calc(50vw - 164px), 94px);
-    --button: clamp(44px, min(7vw, 14vh), 52px);
-  }
+  body.is-touch:not(.portrait) { --stick: 94px; }
+}
+@media (max-width: 759px) {
+  body.is-touch:not(.portrait):not(.tut-on) .hint { left: calc(50% + 50px); max-width: calc(100vw - 320px); box-sizing: border-box; font-size: 16px; }
+}
+/* the smallest phones, sideways: smaller sticks and machine bar, one panel at the top left */
+@media (max-width: 659px) {
+  body.is-touch:not(.portrait) { --stick: 80px; --gap: 8px; --edge-l: max(12px, env(safe-area-inset-left)); --edge-r: max(12px, env(safe-area-inset-right)); }
+  body.is-touch:not(.portrait) .fleet { transform: translateX(-50%) scale(.66); }
+  /* camera and drive / dig move in above the machine bar, clear of the training card */
+  body.is-touch:not(.portrait) .touch .tbtn[data-btn="camera"] { left: calc(var(--edge-l) + var(--stick) + var(--button) + 2 * var(--gap)); bottom: calc(var(--floor) + 50px); }
+  body.is-touch:not(.portrait) .touch .tbtn[data-btn="mode"] { right: calc(var(--edge-r) + var(--stick) + var(--primary) + 2 * var(--gap)); bottom: calc(var(--floor) + 50px); }
+  body.is-touch:not(.portrait) .prompt { bottom: calc(var(--floor) + 50px); padding: 5px 10px; font-size: 13px; max-width: calc(100vw - 2 * (var(--edge-l) + var(--stick) + 2 * var(--button) + 3 * var(--gap))); }
+  body.is-touch:not(.portrait) .prompt.has-btn { padding: 0; }
+  body.is-touch:not(.portrait) .rescue { font-size: 13px; padding: 5px 8px; }
+}
+@media (max-height: 380px) {
+  body.is-touch:not(.portrait) .c-item.done:not(:last-child), body.is-touch:not(.portrait) .c-item:not(.done) ~ .c-item { display: none; }
+}
+@media (max-height: 345px) {
+  body.is-touch:not(.portrait) #minimap, body.is-touch:not(.portrait) .tut-seg { display: none; }
+  body.is-touch:not(.portrait) .tut-body { margin-top: 3px; }
+  body.is-touch:not(.portrait) .tut-g { min-width: 62px; min-height: 44px; padding: 2px 6px; }
 }
 
 /* Keep dismissal reachable while the dialog body scrolls. */

@@ -6,6 +6,25 @@ import { t, tk } from '../core/i18n.js';
 
 const ring = '<div class="ring"><i class="chev u"></i><i class="chev d"></i><i class="chev l"></i><i class="chev r"></i></div>';
 
+const DEAD = 0.14, FULL = 0.92; // share of the travel that counts as neutral / as a full push
+const LEAN = 0.2; // sideways drift that still counts as straight, per unit of push
+const TAP_PX = 14; // a fingertip rolls further than a mouse
+
+// Thumb offset -> stick axes. A thumb never pushes exactly straight and has nothing to feel for:
+// small drifts off an axis are ignored (the truck keeps its lane, the arm lifts without swinging),
+// and both axes reach full in the corners, so steering never costs throttle.
+export function stickAxes(dx, dy, R, out = {}) {
+  out.x = out.y = 0;
+  const d = Math.hypot(dx, dy) / R;
+  if (d <= DEAD) return out;
+  const push = Math.min(1, (d - DEAD) / (FULL - DEAD));
+  const ax = Math.abs(dx), ay = Math.abs(dy), major = Math.max(ax, ay);
+  const share = (a) => Math.max(0, (a / major - LEAN) / (1 - LEAN)) * push;
+  out.x = share(ax) * Math.sign(dx);
+  out.y = -share(ay) * Math.sign(dy);
+  return out;
+}
+
 export class TouchControls {
   constructor(game) {
     this.game = game;
@@ -15,14 +34,12 @@ export class TouchControls {
     root.innerHTML = `
       <div class="stick left" data-axis="move">${ring}<div class="nub"></div><div class="lbl" id="t-lbl-l"></div></div>
       <div class="stick right" data-axis="tool">${ring}<div class="nub"></div><div class="lbl" id="t-lbl-r"></div></div>
-      <div class="touch-actions">
-        <button class="tbtn" data-btn="camera"></button>
-        <button class="tbtn big" data-btn="interact"></button>
-        <button class="tbtn" data-aux="-1"><i>${ICON.rotL}</i><span>${t('Turn')}</span></button>
-        <button class="tbtn" data-aux="1"><i>${ICON.rotR}</i><span>${t('Turn')}</span></button>
-        <button class="tbtn" data-btn="action"></button>
-        <button class="tbtn" data-btn="mode"></button>
-      </div>
+      <button class="tbtn" data-btn="camera"></button>
+      <button class="tbtn" data-btn="interact"></button>
+      <button class="tbtn" data-aux="-1"><i>${ICON.rotL}</i><span>${t('Turn')}</span></button>
+      <button class="tbtn" data-aux="1"><i>${ICON.rotR}</i><span>${t('Turn')}</span></button>
+      <button class="tbtn" data-btn="mode"></button>
+      <button class="tbtn" data-btn="action"></button>
     `;
     document.body.appendChild(root);
     this.root = root;
@@ -60,19 +77,32 @@ export class TouchControls {
       el.style.display = value;
     };
     // sticks
+    const v = { x: 0, y: 0 };
     for (const st of root.querySelectorAll('.stick')) {
       const nub = st.querySelector('.nub');
       const axis = st.dataset.axis;
-      let id = null, cx = 0, cy = 0;
-      let R;
+      let id = null, R = 1;
+      let hx = 0, hy = 0; // where the stick stands on the screen
+      let cx = 0, cy = 0; // the neutral point under this thumb
       const move = (e) => {
         let dx = e.clientX - cx, dy = e.clientY - cy;
         const d = Math.hypot(dx, dy);
-        if (d > R) { dx *= R / d; dy *= R / d; }
-        nub.style.transform = `translate(${dx}px, ${dy}px)`;
-        st.classList.toggle('on', d > 8);
-        const nx = dx / R, ny = -dy / R;
-        input.setTouchAxis(axis, Math.abs(nx) < 0.12 ? 0 : nx, Math.abs(ny) < 0.12 ? 0 : ny);
+        // the base trails a thumb that slides off it, so turning back answers at once
+        const over = d - R * 1.2;
+        if (over > 0) {
+          cx += dx / d * over;
+          cy += dy / d * over;
+          const off = Math.hypot(cx - hx, cy - hy), most = Math.max(R, st._float || 0);
+          if (off > most) { cx = hx + (cx - hx) / off * most; cy = hy + (cy - hy) / off * most; }
+          dx = e.clientX - cx;
+          dy = e.clientY - cy;
+        }
+        const k = Math.min(1, R / (Math.hypot(dx, dy) || 1));
+        st.style.transform = `translate(${cx - hx}px, ${cy - hy}px)`;
+        nub.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+        stickAxes(dx, dy, R, v);
+        st.classList.toggle('on', !!(v.x || v.y));
+        input.setTouchAxis(axis, v.x, v.y);
       };
       st.setAttribute('role', 'group');
       st.setAttribute('aria-labelledby', st.querySelector('.lbl').id);
@@ -80,23 +110,31 @@ export class TouchControls {
         id = e.pointerId;
         const r = st.getBoundingClientRect();
         R = r.width * 0.4;
-        cx = r.left + r.width / 2;
-        cy = r.top + r.height / 2;
+        cx = hx = r.left + r.width / 2;
+        cy = hy = r.top + r.height / 2;
+        // A thumb that lands near the middle, or beside the stick, starts from neutral right there.
+        // On the ring it presses the arrow it can see.
+        const d = Math.hypot(e.clientX - hx, e.clientY - hy);
+        const float = d < R * 0.45 || d > r.width / 2 + 10;
+        st._float = float ? d : 0;
+        if (float) { cx = e.clientX; cy = e.clientY; }
         move(e);
       }, () => {
         id = null;
-        nub.style.transform = '';
+        st.style.transform = nub.style.transform = '';
         st.classList.remove('on');
         input.setTouchAxis(axis, 0, 0);
       });
       listen(st, 'pointermove', (e) => { if (e.pointerId === id) move(e); });
     }
     for (const [name, b] of Object.entries(this.btn)) {
+      let as = name; // the button can change its job while it is held
       bind(b, () => {
-        input.touchPress(name);
+        as = b._as || name;
+        input.touchPress(as);
         b.classList.add('on');
       }, (_, cancelled) => {
-        input.touchRelease(name, cancelled);
+        input.touchRelease(as, cancelled);
         b.classList.remove('on');
       });
     }
@@ -115,11 +153,11 @@ export class TouchControls {
     let lastPinch = 0;
     const canvas = game.renderer.domElement;
     bind(canvas, (e) => {
-      pts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), moved: pts.size ? Infinity : 0 });
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: pts.size ? Infinity : 0 });
       lastPinch = 0;
     }, (id, cancelled) => {
       const p = pts.get(id);
-      if (p && !cancelled) input.tap(p.moved, performance.now() - p.t);
+      if (p && !cancelled) input.tap(p.moved, performance.now() - p.t, TAP_PX);
       pts.delete(id);
       lastPinch = 0;
     }, true);
@@ -127,7 +165,7 @@ export class TouchControls {
       if (e.pointerType !== 'touch' || !pts.has(e.pointerId)) return;
       const p = pts.get(e.pointerId);
       if (pts.size === 1) input.touchLook((e.clientX - p.x) * 1.3, (e.clientY - p.y) * 1.3);
-      p.moved += Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y);
+      p.moved = Math.max(p.moved, Math.hypot(e.clientX - p.x0, e.clientY - p.y0));
       p.x = e.clientX;
       p.y = e.clientY;
       if (pts.size === 2) {
@@ -136,6 +174,35 @@ export class TouchControls {
         if (lastPinch) input.touchZoom((lastPinch - d) * 0.02);
         lastPinch = d;
       }
+    });
+    // Browsers turn only a lone finger into a click. With a thumb on a stick, taps on the machine bar
+    // and the other HUD buttons were lost, and so were taps that slid a little: press those here.
+    const last = { t: -Infinity, x: 0, y: 0 };
+    listen(document, 'click', (e) => { // the browser's own click for a press handled below
+      if (!e.isTrusted || performance.now() - last.t > 500 || Math.hypot(e.clientX - last.x, e.clientY - last.y) > 4) return;
+      e.stopPropagation();
+      e.preventDefault();
+    }, true);
+    listen(document, 'touchend', (e) => {
+      const b = e.target?.closest?.('button'), p = e.changedTouches?.[0];
+      if (!b || !p) return;
+      const hud = b.closest('#ui');
+      if (!hud && !(e.touches.length && b.closest('.modal'))) return; // menus scroll: leave them to the browser
+      // no second, late click: it would land on the menu that just opened
+      if (e.cancelable) e.preventDefault();
+      last.t = performance.now();
+      last.x = p.clientX;
+      last.y = p.clientY;
+      const r = b.getBoundingClientRect(), slack = 16;
+      if (p.clientX > r.left - slack && p.clientX < r.right + slack && p.clientY > r.top - slack && p.clientY < r.bottom + slack) b.click();
+    }, { passive: false });
+    // a long press (SCOOP is held for a whole load) must not open the browser's menu
+    for (const el of [root, document.getElementById?.('ui')]) if (el) listen(el, 'contextmenu', (e) => e.preventDefault());
+    // turning the phone moves every control: let go of the ones held in the old place
+    let upright = window.innerHeight > window.innerWidth;
+    listen(window, 'resize', () => {
+      if (upright === (upright = window.innerHeight > window.innerWidth)) return;
+      for (const reset of releases.values()) reset();
     });
   }
 
@@ -154,16 +221,23 @@ export class TouchControls {
       this.display(b, vis ? 'flex' : 'none');
       b.classList.toggle('hot', hot);
     };
+    const wants = (btn) => !!g.tutorial?.wants?.(btn);
     const near = !a && g.nearestVehicle();
+    this.btn.action._as = '';
     set(this.btn.interact, a ? 'exit' : 'enter', a ? tk('Get out') : tk('Get in'), !!a || !!near, !!near);
-    if (a && a.type === 'excavator') set(this.btn.mode, a.mode === 'dig' ? 'drive' : 'dig', a.mode === 'dig' ? tk('Drive') : tk('Dig'), true, a.mode !== 'dig' && g.tutorial?.wants?.('mode'));
-    else if (a && a.type === 'crane') set(this.btn.mode, a.mode === 'work' ? 'stow' : 'setup', a.mode === 'work' ? tk('Stow') : tk('Set up'), true, a.mode !== 'work' && g.tutorial?.wants?.('mode'));
+    if (a && a.type === 'excavator') set(this.btn.mode, a.mode === 'dig' ? 'drive' : 'dig', a.mode === 'dig' ? tk('Drive') : tk('Dig'), true, a.mode !== 'dig' && wants('mode'));
+    else if (a && a.type === 'crane') set(this.btn.mode, a.mode === 'work' ? 'stow' : 'setup', a.mode === 'work' ? tk('Stow') : tk('Set up'), true, a.mode !== 'work' && wants('mode'));
     else set(this.btn.mode, 'dig', tk('Mode'), false);
-    if (a && a.type === 'crane' && a.mode === 'work') set(this.btn.action, 'hook', a.load ? tk('Release') : tk('Hook'), true, g.tutorial?.wants?.('action'));
-    else if (a && a.type === 'excavator' && a.mode === 'dig' && a.controlScheme === 'assist') set(this.btn.action, 'dig', tk('Scoop'), true, !a.assist?.active && (g.tutorial?.wants?.('action') || a.fill < 0.05));
+    if (a && a.type === 'crane' && a.mode === 'work') set(this.btn.action, 'hook', a.load ? tk('Release') : tk('Hook'), true, wants('action'));
+    else if (a && a.type === 'excavator' && a.mode === 'dig' && a.controlScheme === 'assist') set(this.btn.action, 'dig', a.assist?.auto ? tk('Auto') : tk('Scoop'), true, !a.assist?.active && (wants('action') || a.fill < 0.05));
+    else if (a && a.type === 'truck' && (a.autoTip || a.canTip())) {
+      this.btn.action._as = 'tip';
+      set(this.btn.action, 'tip', tk('Tip'), true, !a.autoTip);
+    }
     else if (a) set(this.btn.action, 'brake', tk('Brake'), a.type !== 'excavator');
     else set(this.btn.action, 'jump', tk('Jump'));
     set(this.btn.camera, 'camera', tk('Camera'), !!a);
+    this.btn.action.classList.toggle('lock', !!(a && (a.assist?.auto || a.autoTip)));
     const showAux = !!a && a.type === 'crane' && a.mode === 'work';
     for (const b of this.aux) {
       this.display(b, showAux ? 'flex' : 'none');

@@ -111,6 +111,7 @@ export class Hud {
       syncMute();
     };
     syncMute();
+    listen(window, 'resize', () => { this._stackT = 0; this._pr = null; }); // turned: lay out on the next frame
     for (const b of root.querySelectorAll('button')) listen(b, 'pointerdown', (e) => e.stopPropagation());
     this.drawMapBase();
   }
@@ -252,7 +253,6 @@ export class Hud {
   medal(a, amount) {
     const el = document.createElement('div');
     el.className = 'medal-pop';
-    if (this.medalTop) el.style.top = this.medalTop + 'px';
     el.innerHTML = `<div class="mp-ic">${ICON[a.icon] || ICON.star}</div><div class="mp-tx"><span>${t('Medal unlocked')}</span><b>${a.title}</b><em>${a.desc}</em></div><div class="mp-r">+${formatMoney(amount)}</div>`;
     this.root.appendChild(el);
     requestAnimationFrame(() => el.classList.add('in'));
@@ -572,13 +572,25 @@ export class Hud {
     yy = clamp(yy, m + 60, bottom);
     // never on top of a HUD panel: slide the chip above or below whatever it would cover
     const rects = this.panelRects();
-    for (let pass = 0; pass < 3; pass++) {
+    let sunk = false; // once below a panel, keep going down instead of back onto it
+    for (let pass = 0; pass < 4; pass++) {
       const box = { l: x - hw, r: x + hw, t: yy - 30, b: yy + 42 };
       const hit = rects.find((r) => box.l < r.right && box.r > r.left && box.t < r.bottom && box.b > r.top);
       if (!hit) break;
       const up = hit.top - 46, down = hit.bottom + 32;
-      yy = up > m + 60 && (yy < (hit.top + hit.bottom) / 2 || down > bottom) ? up : down;
+      const rise = !sunk && up > m + 60 && (yy < (hit.top + hit.bottom) / 2 || down > bottom);
+      sunk = !rise;
+      yy = rise ? up : down;
       if (yy > H - 40) { yy = up; break; }
+    }
+    // phones: above the prompt, and between the two thumbs' buttons (or above them when there is no room)
+    const lane = g.touch && this.lane;
+    if (lane) {
+      yy = Math.min(yy, lane.floor - 42);
+      if (yy + 38 > lane.top) {
+        if (lane.r - lane.l > hw * 2) x = clamp(x, lane.l + hw, lane.r - hw);
+        else yy = lane.top - 42;
+      }
     }
     this.wpShow(true);
     // whole pixels: no style write (and no restyle) while the chip stands still
@@ -612,7 +624,8 @@ export class Hud {
       ['machine', !!this.game.active],
       ['keys', !!(this.keysEl && this.keysEl.classList.contains('show'))],
     ].filter((w) => w[1]).map((w) => w[0]);
-    const keep = portrait ? (tut ? ['tut'] : want.slice(0, 2)) : small ? want.slice(0, 2) : want;
+    const tiny = !!this.game.touch && window.innerWidth < 660;
+    const keep = portrait ? (tut ? ['tut'] : want.slice(0, 2)) : small ? want.slice(0, tiny ? 1 : 2) : want;
     for (const n of ['contract', 'machine', 'keys']) document.body.classList.toggle('np-' + n, small && want.includes(n) && !keep.includes(n));
 
     // Measure after panel visibility changes, including rotation and tutorial dismissal.
@@ -642,12 +655,32 @@ export class Hud {
     if (tight || (this._tight && kc && kc.top < cc.bottom + 90)) { if (!this._tight) { this._tight = true; document.body.classList.add('hud-tight'); } }
     else if (this._tight) { this._tight = false; document.body.classList.remove('hud-tight'); }
     this.trackControlsUse();
+    if (this.game.touch) this.lane = this.touchLane();
     // medal cards slide in under the top-right buttons, wherever those ended up
     const btns = box(this.root.querySelector('.tr-buttons'));
     this.medalTop = btns ? Math.round(btns.bottom + 10) : null;
     // on phones the training card reaches under them: go below it (and, upright, below the toasts)
     const card = box(tut);
-    if (card && card.right > window.innerWidth - 300 && this.medalTop < card.bottom) this.medalTop = Math.round(card.bottom + (portrait ? 78 : 8));
+    if (portrait && panel) this.medalTop = Math.round(Math.max(panel.bottom + 8, Math.min(panel.bottom + 78, (this.lane?.top ?? Infinity) - 72)));
+    else if (card && card.right > window.innerWidth - 300 && this.medalTop < card.bottom) this.medalTop = Math.round(card.bottom + 8);
+    if (this.medalTop !== this._medalTop) {
+      this._medalTop = this.medalTop;
+      this.root.style.setProperty('--medal-top', this.medalTop + 'px');
+    }
+  }
+
+  // the free strip between the left and the right thumb's buttons, and where those begin
+  touchLane() {
+    const W = window.innerWidth, H = window.innerHeight, lane = { l: 0, r: W, top: H, floor: H };
+    if (this._prompt) lane.floor = this.promptEl.getBoundingClientRect().top;
+    for (const el of document.querySelectorAll('.touch.show .stick, .touch.show .tbtn')) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 4) continue;
+      if (r.left + r.width / 2 < W / 2 - 2) lane.l = Math.max(lane.l, r.right + 4);
+      else lane.r = Math.min(lane.r, r.left - 4);
+      lane.top = Math.min(lane.top, r.top);
+    }
+    return lane;
   }
 
   // first successful use of each machine (and of walking) retires its controls card

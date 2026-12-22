@@ -510,4 +510,7 @@ export default {
   "Your first upgrade": "Tu primera mejora",
   "You earned faster engines. Press <b>O</b> or click the green button by your cash to buy them.": "Te has ganado motores más rápidos. Pulsa <b>O</b> o haz clic en el botón verde junto a tu dinero.",
   "You earned faster engines. Tap the green button by your cash and buy them.": "Te has ganado motores más rápidos. Toca el botón verde junto a tu dinero y cómpralos.",
+  "Tip": "Volcar",
+  "Drive into the yard and tap <b>TIP</b>: the body empties and comes down by itself.": "Entra en la escombrera y toca <b>VOLCAR</b>: la caja se vacía y baja sola.",
+  "The truck is full - take it to the Spoil Yard.": "El volquete está lleno: llévalo a la escombrera.",
 };

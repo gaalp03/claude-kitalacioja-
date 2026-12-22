@@ -1,8 +1,9 @@
 // Auto-assist for the excavator (the default for new players): one press of DIG runs a whole
 // cycle - aim at the part of the pit still to dig, cut, curl, lift, swing over the truck body and
 // dump. It drives the same arm targets a player would, so digging, spilling and loading all go
-// through the normal physics. Any stick input takes over at once. Pressing again during a cycle
-// (or holding the button) runs the next one straight after it, without a pause in between.
+// through the normal physics. A deliberate push on a stick takes over; a brush against one does not.
+// Pressing again during a cycle (or holding the button) runs the next one straight after it, without
+// a pause in between. On a touchscreen a long press locks the button until the truck has its load.
 // Also owns the truck-body marker (shown while the bucket is loaded, green when over the body),
 // the forgiving auto-aim while dumping, and the "soil spilled" nudge, in every control scheme.
 import * as THREE from 'three';
@@ -12,6 +13,8 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const PHI_CUT = -1.85, PHI_HOLD = -3.2, PHI_DUMP = 0.2, PHI_REST = -2.6;
 const TEETH_BELOW_PIVOT = 1.4; // bucket pivot to teeth with the bucket at the cutting angle
+const TAKEOVER_S = 0.2; // a stick has to be pushed for this long to end a running cycle
+const LOCK_S = 0.7; // holding the touch button this long locks it
 
 export class DigAssist {
   constructor(ex) {
@@ -21,6 +24,9 @@ export class DigAssist {
     this.t = 0;
     this.queued = false; // pressed again mid-cycle
     this.holding = false; // the button is held down
+    this.auto = false; // locked on: keeps going without a finger on the button
+    this.holdT = this.pushT = this.retryT = 0;
+    this.sticksOff = false; // a stick already pushed when the button was pressed: ignored until let go
     this._v = new THREE.Vector3();
     this._d = new THREE.Vector3();
     // marker over the truck body
@@ -40,7 +46,47 @@ export class DigAssist {
 
   cancel() {
     this.state = 'idle';
-    this.queued = false;
+    this.queued = this.auto = false;
+  }
+
+  // Once per step while the player digs with the assist on: pressed = the button (or a tap on the open
+  // screen), push = how far the sticks are pushed together. Returns true while the assist moves the arm.
+  drive(dt, pressed, held, push, touch) {
+    if (push < 0.1) this.sticksOff = false;
+    if (pressed) {
+      this.sticksOff = push > 0.25; // the button wins over a thumb resting on a stick
+      this.pushT = 0;
+      if (this.auto) { // pressed again: this cycle is the last one
+        this.auto = this.queued = false;
+        this.holdT = -Infinity;
+      } else {
+        this.holdT = 0;
+        this.start();
+      }
+    }
+    const manual = push > 0.25 && !this.sticksOff;
+    this.pushT = manual ? this.pushT + dt : 0;
+    if (this.active ? this.pushT > TAKEOVER_S : manual) {
+      this.cancel();
+      this.holdT = 0;
+      return false;
+    }
+    this.holding = held;
+    this.holdT = held ? this.holdT + dt : 0;
+    if (touch && this.holdT > LOCK_S && this.active) this.auto = true;
+    // still held after a stick or a mode change ended the cycle: carry on where the arm is
+    this.retryT -= dt;
+    if (held && !this.active && this.holdT > 0.3 && this.retryT <= 0) {
+      this.retryT = 0.5;
+      this.start();
+    }
+    return this.active;
+  }
+
+  // Soil the truck can still take before it runs over the boards.
+  room() {
+    const tr = this.game.truck;
+    return tr ? tr.capacity * 1.1 - tr.load() : Infinity;
   }
 
   // ---------- geometry ----------
@@ -103,12 +149,17 @@ export class DigAssist {
       return;
     }
     this.queued = false;
+    if (this.room() < 0.2) {
+      this.cancel();
+      this.hint(tk('The truck is full - take it to the Spoil Yard.'));
+      return;
+    }
     if (ex.fill > ex.capacity * 0.35) {
       this.state = 'lift';
     } else {
       const s = this.pickDigSpot();
       if (!s) {
-        this.state = 'idle';
+        this.cancel();
         this.hint(tk('Nothing left to dig within reach - drive closer to the orange area.'));
         return;
       }
@@ -203,7 +254,9 @@ export class DigAssist {
         o.curl = Math.max(o.curl, 0.6);
         if ((ex.fill < 0.01 && this.t > 0.5) || this.t > 3.5) {
           next('rest');
-          if (this.queued || this.holding) this.start();
+          // locked on: the truck has what this trip needs, so the player is up again
+          if (this.auto && g.truck && g.jobs?.loadTarget && g.truck.load() >= g.jobs.loadTarget()) this.auto = false;
+          else if (this.queued || this.holding || this.auto) this.start();
         }
         return o;
       }

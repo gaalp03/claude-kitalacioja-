@@ -510,4 +510,7 @@ export default {
   "Your first upgrade": "Dein erstes Upgrade",
   "You earned faster engines. Press <b>O</b> or click the green button by your cash to buy them.": "Du hast dir schnellere Motoren verdient. Drück <b>O</b> oder klick auf die grüne Taste bei deinem Geld.",
   "You earned faster engines. Tap the green button by your cash and buy them.": "Du hast dir schnellere Motoren verdient. Tipp auf die grüne Taste bei deinem Geld und kauf sie.",
+  "Tip": "Kippen",
+  "Drive into the yard and tap <b>TIP</b>: the body empties and comes down by itself.": "Fahr in die Deponie und tipp auf <b>KIPPEN</b>: Die Mulde leert sich und kommt von selbst wieder runter.",
+  "The truck is full - take it to the Spoil Yard.": "Der Kipper ist voll – bring ihn zur Deponie.",
 };

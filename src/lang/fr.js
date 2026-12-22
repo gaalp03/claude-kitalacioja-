@@ -510,4 +510,7 @@ export default {
   "Your first upgrade": "Ta première amélioration",
   "You earned faster engines. Press <b>O</b> or click the green button by your cash to buy them.": "Tu as gagné de quoi t'offrir des moteurs plus rapides. Appuie sur <b>O</b> ou clique sur le bouton vert près de ton argent.",
   "You earned faster engines. Tap the green button by your cash and buy them.": "Tu as gagné de quoi t'offrir des moteurs plus rapides. Touche le bouton vert près de ton argent et achète-les.",
+  "Tip": "Vider",
+  "Drive into the yard and tap <b>TIP</b>: the body empties and comes down by itself.": "Entre dans la décharge et touche <b>VIDER</b> : la benne se vide et redescend toute seule.",
+  "The truck is full - take it to the Spoil Yard.": "Le camion est plein : emmène-le à la décharge.",
 };

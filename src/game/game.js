@@ -478,17 +478,20 @@ export class Game {
   // Jump straight into a machine (with a quick fade).
   callMachine(v) {
     this.input.hasPlayed = true; // also when clicked or tapped in the fleet bar
-    if (this.active === v || this.switching) return;
-    this.switching = true;
+    if (this.switching) { this.switching = v; return; } // another one during the fade: the last tap counts
+    if (this.active === v) return;
+    this.switching = v;
     this.hud.fade(true);
     later(() => {
-      if (this.active) this.exitVehicle(true);
-      const d = v.doorWorld();
-      this.player.setPosition(d.x, d.z, v.heading);
-      this.enterVehicle(v);
-      this.rig.snap();
+      const next = this.switching;
+      this.switching = null;
       this.hud.fade(false);
-      this.switching = false;
+      if (next === this.active) return;
+      if (this.active) this.exitVehicle(true);
+      const d = next.doorWorld();
+      this.player.setPosition(d.x, d.z, next.heading);
+      this.enterVehicle(next);
+      this.rig.snap();
     }, 280);
   }
 

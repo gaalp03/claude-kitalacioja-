@@ -548,5 +548,8 @@ test('career: plot progression and pay, save round-trip, upgrades and shop, stre
 test('upgrades: felt on the machines, the first one affordable when the first pit is done', async () => {
   await import('./upgrade-test.mjs');
 });
+test('phone controls: thumb sticks, forgiving and lockable SCOOP, one-tap TIP, quick machine switches', async () => {
+  await import('./touch-test.mjs');
+});
 await queue;
 console.log(`\n${passed} passed`);

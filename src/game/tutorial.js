@@ -238,9 +238,9 @@ export class Tutorial {
         done: () => Math.hypot(tr().pos.x - spoil.x, tr().pos.z - spoil.z) < 24 || (plot() && plot().spoil > 0.5) || st() !== 'dig',
       },
       {
-        id: 'tip', ph: 2, title: t('Tip the load'),
-        kb: () => keys(I, 'ArrowUp'), pad: () => pad('RS'), touch: () => tStick('up', t('right stick')),
-        text: { kb: t('Back up to the edge of the pit, stop, and hold <b>↑</b> to raise the body. <b>↓</b> lowers it.'), pad: t('Back up to the pit edge and push the <b>right stick up</b> to tip.'), touch: t('Back up to the pit edge and push the <b>right stick up</b> to tip.') },
+        id: 'tip', ph: 2, title: t('Tip the load'), wants: 'tip',
+        kb: () => keys(I, 'ArrowUp'), pad: () => pad('RS'), touch: () => tBtn('tip', t('Tip')),
+        text: { kb: t('Back up to the edge of the pit, stop, and hold <b>↑</b> to raise the body. <b>↓</b> lowers it.'), pad: t('Back up to the pit edge and push the <b>right stick up</b> to tip.'), touch: t('Drive into the yard and tap <b>TIP</b>: the body empties and comes down by itself.') },
         target: () => ({ x: spoil.x, z: spoil.z + 9, r: 5 }),
         start: () => ({ s0: plot() ? plot().spoil : 0 }),
         pre: () => g.active === tr() && tr().load() > 0.2,
