@@ -200,6 +200,7 @@ export class Game {
     this.applyLook();
     this.meta.start(!data);
     this.applyUpgrades();
+    this.truck.updateSuspension(this.truck.load()); // snap before the first frame with restored capacity
     this.applyPaint(this.paint);
     // grass blades (built after the restore so they see the saved ground)
     this.grass = new GrassField(this.world, this.scene);

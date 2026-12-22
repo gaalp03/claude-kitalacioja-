@@ -176,6 +176,8 @@ export class DumpTruck extends Vehicle {
   build() {
     const M = mats();
     buildTruckBase(this, M.paintOrange, { brand: 'HARDHAT', rimMat: M.rim });
+    // Wheel travel follows terrain independently of payload compression.
+    for (const w of this.wheels) this.root.add(w.pivot);
     // tipper body, hinged at the rear
     const bed = new THREE.Group();
     bed.position.set(0, 1.32, -3.78);
@@ -296,6 +298,14 @@ export class DumpTruck extends Vehicle {
     this.autoTip = '';
   }
 
+  updateSuspension(volume, dt) {
+    // Rotate about the front axle line for ~17 cm of travel at the last axle.
+    const target = -0.032 * clamp(volume / this.capacity, 0, 1);
+    const angle = dt === undefined ? target : damp(this.body.rotation.x, target, 8, dt);
+    this.body.rotation.x = angle;
+    this.body.position.y = TRUCK.axles[0] * Math.sin(angle);
+  }
+
   // Tipping by itself pays here: a load on, and the back of the body inside the Spoil Yard.
   canTip() {
     const back = this.toWorld(0, -4.6);
@@ -361,6 +371,7 @@ export class DumpTruck extends Vehicle {
     this.gate.rotation.x = Math.min(this.tip * 1.15, 1.1);
     this._settle(dt);
     this.applyTransform();
+    this.updateSuspension(loadV, dt);
     this.updateWheels(dt);
     this.root.updateMatrixWorld(true);
     // ram between chassis and body front
