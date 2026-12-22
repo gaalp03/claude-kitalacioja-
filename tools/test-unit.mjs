@@ -668,12 +668,12 @@ test('first haul follows rear readiness and keeps unloading through the last tri
   const classList = { add() {}, remove() {}, toggle() {} };
   globalThis.document = { body: { classList } };
   try {
-    for (const [device, drive, tip] of [['kb', /KeyS/, /ArrowUp/], ['pad', /LT/, /RS/], ['touch', /d-down/, /TIP/i]]) {
+    const run = (initial, remainder, device, drive, tip) => {
       const plot = { state: 'dig', spoil: 0 };
       const game = { jobs: { plot, inSpoilYard: Jobs.prototype.inSpoilYard }, scene: { add() {} },
         playTime: 10, input: { keyLabel: k => k, lastDevice: device === 'pad' ? 'gamepad' : 'keyboard' }, touch: device === 'touch' };
       const yard = ZONES.spoil;
-      let load = 8;
+      let load = initial;
       const truck = game.active = game.truck = Object.assign(Object.create(DumpTruck.prototype), {
         game, pos: { x: yard.x, z: yard.z + 23 }, heading: Math.PI, load: () => load,
       });
@@ -702,11 +702,15 @@ test('first haul follows rear readiness and keeps unloading through the last tri
       check(true);
       if (game.touch) truck.autoTip = 'up';
       else truck.tip = 0.9;
-      plot.spoil = 7.67;
+      plot.spoil = initial - 0.33;
       load = 0.33;
       check(true);
-      load = 0;
-      plot.spoil = 8;
+      load = remainder;
+      if (remainder) {
+        truck.tip = 0;
+        truck.autoTip = '';
+      }
+      plot.spoil = initial - remainder;
       tut.tick();
       assert.ok(tut.done.has('tip') && tut.done.has('haul'));
       tut.okTimer = 0;
@@ -715,6 +719,11 @@ test('first haul follows rear readiness and keeps unloading through the last tri
       game.jobs.payMultiplier = () => 1;
       tut.tick();
       assert.equal(tut.cur.id, 'finishdig');
+    };
+    for (const device of [['kb', /KeyS/, /ArrowUp/], ['pad', /LT/, /RS/], ['touch', /d-down/, /TIP/i]]) {
+      run(8, 0, ...device);
+      run(8, 0.33, ...device);
+      run(0.45, 0, ...device);
     }
   } finally {
     if (previous === undefined) delete globalThis.document;

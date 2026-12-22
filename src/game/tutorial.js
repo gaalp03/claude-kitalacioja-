@@ -108,8 +108,13 @@ export class Tutorial {
     const spoil = ZONES.spoil;
     // Both cards describe one delivery. Let the driver reposition until unloading starts.
     const unloading = () => this.cur?.id === 'tip' && (tr().tip > 0 || !!tr().autoTip);
-    const delivered = () => st() !== 'dig' || (tr().load() < 0.3 &&
-      plot().spoil > (this.cur?.id === 'tip' ? this.mem.s0 : 0) + 0.5);
+    const delivered = () => {
+      if (st() !== 'dig') return true;
+      // While tipping, allow the last trickle. Once lowered, TIP is unavailable at ≤0.35 m³.
+      const load = tr().load();
+      if (load > 0.35 || (load >= 0.3 && unloading())) return false;
+      return plot().spoil > (this.cur?.id === 'tip' ? this.mem.creditTarget : 0);
+    };
     const loaded = () => g.active === tr() && (tr().load() > 0.35 || unloading());
     const reload = (dev) => g.active !== tr() ? back('dump truck', '2')(dev) : t('The truck is empty — head back and load it up again.');
     const assist = () => ex().controlScheme === 'assist';
@@ -248,7 +253,7 @@ export class Tutorial {
         id: 'tip', ph: 2, title: t('Tip the load'), wants: 'tip',
         kb: () => keys(I, 'ArrowUp'), pad: () => pad('RS'), touch: () => tBtn('tip', t('Tip')),
         text: { kb: t('Stop. Hold <b>↑</b> to unload, then <b>↓</b> to lower the bed.'), pad: t('Stop. Hold the <b>right stick up</b> to unload.'), touch: t('Stop and tap <b>TIP</b>. The bed empties and lowers itself.') },
-        start: () => ({ s0: plot().spoil }),
+        start: () => ({ creditTarget: plot().spoil + Math.min(0.5, tr().load() / 2) }),
         pre: loaded, alt: reload,
         done: delivered,
       },
