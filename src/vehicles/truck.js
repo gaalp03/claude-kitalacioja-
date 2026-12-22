@@ -259,6 +259,7 @@ export class DumpTruck extends Vehicle {
     const lp = this._lp;
     const hz = (lp.z - this.bedDim.L / 2) / this.heap.mesh.scale.z;
     this.heap.addAt(lp.x, hz, p.vol);
+    this.game.jobs?.payStarters?.(true);
     if (p.mat !== MAT.DIRT && p.mat !== MAT.GRASS) this.heap.mat = p.mat;
     else if (this.heap.volume() < 0.3) this.heap.mat = MAT.DIRT;
     const { time, settings, dirt, audio } = this.game;

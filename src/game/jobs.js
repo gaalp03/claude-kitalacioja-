@@ -99,11 +99,12 @@ export class Jobs {
     return this.starters.includes(id) ? 0 : Math.round(STARTERS[id] * this.payMultiplier());
   }
 
-  payStarters() {
+  payStarters(bucketOnly = false) {
     const tr = this.game.truck;
     if (!tr || this.starters.length >= 2) return;
+    if (bucketOnly && (this.starters.includes('bucket') || this.plot?.state !== 'dig')) return;
     const load = tr.load();
-    const id = load > 0.3 && !this.starters.includes('bucket') ? 'bucket' : load >= this.loadTarget() && !this.starters.includes('load') ? 'load' : null;
+    const id = load > 0.3 && !this.starters.includes('bucket') ? 'bucket' : !bucketOnly && load >= this.loadTarget() && !this.starters.includes('load') ? 'load' : null;
     if (!id) return;
     this.starters.push(id);
     const w = tr.toWorld(0, -1.2);

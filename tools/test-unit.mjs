@@ -288,6 +288,40 @@ test('legacy saves and new valleys clear unpaid spoil without paying hauled volu
   }
 });
 
+for (const fps of [30, 60]) {
+  test('bucket pays on contact once across measurements and reload at ' + fps + ' FPS', () => {
+    const jobs = spoilJobs({});
+    const game = jobs.game, cues = [];
+    let volume = 0;
+    game.jobs = jobs;
+    game.audio = { play: name => cues.push(name) };
+    game.truck = Object.assign(Object.create(DumpTruck.prototype), {
+      game, capacity: 10, y: 0, toWorld: () => ({ x: 0, z: 0 }),
+      pos: new Vector3(), bed: { matrixWorld: new Matrix4() },
+      bedDim: { W: 2, L: 5, floor: 0 }, _lp: new Vector3(), _inv: new Matrix4(),
+      heapHeight: () => 0, heap: { mesh: { scale: { z: 1 } },
+        volume: () => volume, addAt(x, z, v) { volume += v; } },
+    });
+    const drop = (vol, x = 0) => game.truck.catchPacket({ x, y: 0, z: 2, mat: MAT.DIRT, vol });
+    jobs.update(1 / fps);
+    assert.ok(drop(.3));
+    jobs.update(1 / fps);
+    assert.equal(drop(.1, 8), false);
+    assert.deepEqual([jobs.money, cues.length], [0, 0]);
+    assert.ok(drop(.01));
+    assert.deepEqual([jobs.money, cues], [250, ['cash', 'cashBig']]);
+    for (let pass = 0; pass < 2; pass++) {
+      if (pass) jobs.restore(JSON.parse(JSON.stringify(jobs.serialize())));
+      assert.ok(drop(.1));
+      for (let i = 0; i < fps; i++) jobs.update(1 / fps);
+      assert.deepEqual([jobs.money, cues.length, jobs.starters], [250, 2, ['bucket']]);
+    }
+    assert.ok(drop(9));
+    for (let i = 0; i < fps; i++) jobs.update(1 / fps);
+    assert.deepEqual([jobs.money, jobs.starters], [500, ['bucket', 'load']]);
+  });
+}
+
 test('truck impacts use heap contact and group sustained catches by gameplay time', () => {
   for (const fps of [30, 60]) {
     const sounds = [], puffs = [];
