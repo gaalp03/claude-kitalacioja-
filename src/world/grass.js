@@ -211,6 +211,8 @@ float gAng = aRand.y;
 vec2 gFace = vec2(cos(gAng), sin(gAng));
 vec2 gSide = vec2(-gFace.y, gFace.x);
 float gWind = sin(uTime * 1.5 + gRoot.x * 0.31 + gRoot.y * 0.19) * 0.55 + sin(uTime * 2.9 + gRoot.x * 0.83 - gRoot.y * 0.57) * 0.25;
+float gGust = sin(uTime * 0.84 + dot(gRoot, vec2(0.18, 0.11)));
+gWind += 0.52 * gGust;
 vec2 gLean = gFace * (aRand.w - 0.5) * 0.7 + vec2(0.82, 0.3) * (0.18 + 0.32 * gWind);
 float gT = aShape.y;
 vec3 objectNormal = normalize(vec3(gFace.x * 0.35, 1.0, gFace.y * 0.35));
@@ -218,7 +220,7 @@ vec3 objectNormal = normalize(vec3(gFace.x * 0.35, 1.0, gFace.y * 0.35));
 vec3 gCol = textureLod(tGrass, gRoot * 0.34, 3.0).rgb;
 gCol *= mix(vec3(0.76, 0.88, 0.66), vec3(1.22, 1.08, 0.74), gDry);
 gCol *= 0.8 + 0.34 * gMac2.b + 0.12 * gMac.g;
-vGrassCol = gCol * mix(0.62, 1.2, gT) * (0.9 + 0.2 * aRand.z) + vec3(0.03, 0.025, 0.0) * gT * gDry;
+vGrassCol = gCol * mix(0.56, 1.24 + 0.14 * gWind, gT) * (0.9 + 0.2 * aRand.z) + vec3(0.03, 0.025, 0.0) * gT * gDry;
 #ifdef USE_TANGENT
 vec3 objectTangent = vec3(1.0, 0.0, 0.0);
 #endif`,

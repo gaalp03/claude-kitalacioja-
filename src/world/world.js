@@ -46,7 +46,7 @@ export class World {
     const ramp = smoothstep(95, 170, edge);
     // A second ridgeline beyond the wooded slopes, baked into the existing hill mesh.
     const ridge = edge > 190 ? smoothstep(190, 350, edge) *
-      (24 + 32 * this.noise.fbm(x * 0.012, z * 0.012, 3)) : 0;
+      (36 + 22 * (1 - Math.abs(this.noise.fbm(x * 0.026, z * 0.026, 3))) + 44 * this.noise.fbm(x * 0.012, z * 0.012, 3)) : 0;
     return ridge + ramp * (8 + this.noise.fbm(x * 0.006 + 20, z * 0.006 - 8, 4) * 16 + Math.max(0, edge - 150) * 0.08);
   }
 
@@ -458,6 +458,7 @@ export class World {
 
   buildPlotDecor() {
     this.plotDecor = {};
+    const warning = P.signBoard([t('HARD HAT AREA')], { width: 2, height: 0.65, post: 1.1, h: 168 });
     for (const p of L.PLOTS) {
       const g = new THREE.Group();
       const lh = lotHalf(p);
@@ -475,6 +476,9 @@ export class World {
       sign.position.set(sx, T.heightAt(sx, sz), sz);
       sign.rotation.y = Math.atan2(p.access.x - p.x, p.access.z - p.z);
       g.add(sign);
+      // Keep the west driveway of the villa clear by staging on its east side.
+      const side = d.x0 < d.x1 ? -1 : 1;
+      P.siteStores(g, T, p.x - side * (lh.hx + 1), p.z, side, warning);
       this.props.add(g);
       this.plotDecor[p.id] = { group: g, sign };
     }

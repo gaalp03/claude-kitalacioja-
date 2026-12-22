@@ -1,5 +1,6 @@
 // Portuguese (Brazil) translations: English source text -> translation. Checked by tools/i18n-check.mjs.
 export default {
+  "HARD HAT AREA": "CAPACETE OBRIGATÓRIO",
   "First scoop": "Primeira escavada",
   "Dig your first cubic metre": "Escave seu primeiro metro cúbico",
   "Full load": "Carga cheia",

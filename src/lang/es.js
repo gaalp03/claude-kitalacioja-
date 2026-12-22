@@ -1,5 +1,6 @@
 // Spanish translations: English source text -> translation. Checked by tools/i18n-check.mjs.
 export default {
+  "HARD HAT AREA": "CASCO OBLIGATORIO",
   "First scoop": "Primera palada",
   "Dig your first cubic metre": "Excava tu primer metro cúbico",
   "Full load": "Carga completa",

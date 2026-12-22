@@ -156,7 +156,11 @@ export function foliageMaterial() {
   ip = instanceMatrix[3].xyz;
   #endif
   float ph = uTime * 1.05 + ip.x * 0.13 + ip.z * 0.09;
-  float bend = transformed.y * transformed.y * 0.0014;
+  float gust = sin(uTime * 0.84 + dot(ip.xz, vec2(0.18, 0.11)));
+  float bend = transformed.y * transformed.y * (0.0019 + 0.0007 * gust);
+  #ifdef USE_COLOR
+    vColor.rgb *= 1.0 + aSway * 0.07 * gust;
+  #endif
   transformed.x += (sin(ph) + 0.35 * sin(uTime * 2.3 + ip.z)) * bend;
   transformed.z += cos(ph * 0.87 + 0.6) * bend * 0.8;
   transformed += vec3(sin(uTime * 5.3 + transformed.y * 2.1 + ip.x), sin(uTime * 4.1 + transformed.x * 2.7), cos(uTime * 4.7 + transformed.z * 2.3)) * aSway * 0.03;

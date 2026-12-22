@@ -1,5 +1,6 @@
 // German translations: English source text -> translation. Checked by tools/i18n-check.mjs.
 export default {
+  "HARD HAT AREA": "HELMPFLICHT",
   "First scoop": "Erste Schaufel",
   "Dig your first cubic metre": "Grab deinen ersten Kubikmeter aus",
   "Full load": "Volle Ladung",

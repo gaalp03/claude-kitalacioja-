@@ -1,3 +1,4 @@
+import { FOLIAGE_TIME } from './foliage.js';
 // Deformable height-field terrain: the ground you dig, pile, haul and level.
 // One grid of heights (0.5 m cells) drawn as chunk meshes that are rebuilt only where they change.
 import * as THREE from 'three';
@@ -468,11 +469,13 @@ export function makeTerrainMaterial(tex) {
   });
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, U);
+    shader.uniforms.uCloudTime = FOLIAGE_TIME;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 splat;\nvarying vec4 vSplat;\nvarying vec3 vTPos;\nvarying vec3 vTNor;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSplat = splat;\nvTPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTNor = normal;');
+      .replace('#include <common>', '#include <common>\nuniform float uCloudTime; varying float vCloudShade;\nattribute vec4 splat;\nvarying vec4 vSplat;\nvarying vec3 vTPos;\nvarying vec3 vTNor;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSplat = splat;\nvTPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTNor = normal;\nvec2 drift = vTPos.xz + uCloudTime * vec2(1.35, 0.52);\nvCloudShade = smoothstep(0.15, 1.8, sin(dot(drift, vec2(0.095, 0.041))) + sin(dot(drift, vec2(-0.044, 0.13))));');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
+varying float vCloudShade;
 uniform sampler2D tGrass; uniform sampler2D tDirt; uniform sampler2D tGravel; uniform sampler2D tMacro;
 uniform vec4 uPit; uniform float uPitY; uniform float uPitOn; uniform vec4 uLot; uniform float uLotOn;
 varying vec4 vSplat; varying vec3 vTPos; varying vec3 vTNor;
@@ -565,7 +568,7 @@ if (uLotOn > 0.5 && vTPos.x > uLot.x && vTPos.x < uLot.z && vTPos.z > uLot.y && 
   float hatch2 = step(0.5, fract((vTPos.x - vTPos.z) * 1.1));
   groundCol = mix(groundCol, mix(vec3(0.95, 0.2, 0.15), vec3(1.0, 0.45, 0.3), hatch2), raised * 0.3);
 }
-diffuseColor.rgb *= groundCol;
+diffuseColor.rgb *= groundCol * mix(vec3(1.0), vec3(0.81, 0.85, 0.91), vCloudShade);
 `)
       .replace('#include <roughnessmap_fragment>', `#ifdef GROUND_DETAIL
 float roughnessFactor = tRough;

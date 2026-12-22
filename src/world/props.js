@@ -503,3 +503,48 @@ export function simpleHouse(rng, style = 0) {
   bake(g);
   return { group: g, w, d };
 }
+
+// Inward-facing storage strip. Sample each base separately along the verge.
+export function siteStores(parent, terrain, x, z, side, warning) {
+  const M = mats();
+  function put(g, offset) {
+    const pz = z - side * offset;
+    g.position.set(x, terrain.heightAt(x, pz), pz);
+    g.rotation.y = side * Math.PI / 2;
+    parent.add(g);
+    return g;
+  }
+  const rail = put(warning.clone(), -2);
+  for (const dx of [-0.85, 0.85]) {
+    box(0.26, 0.1, 0.72, M.black, rail, dx, 0.05, 0);
+    box(0.09, 1, 0.09, M.steel, rail, dx, 0.55, 0);
+  }
+  for (const y of [0.42, 0.88]) {
+    box(2.6, 0.24, 0.09, M.white, rail, 0, y, 0.09);
+    for (let i = -3; i <= 3; i++)
+      box(0.16, 0.2, 0.012, M.cone, rail, i * 0.36, y, 0.14).rotation.z = -0.36;
+  }
+  for (const offset of [-3.7, -0.3]) put(cone(parent, 0, 0, 0), offset);
+
+  const stack = put(pallet(), 1.4);
+  for (let i = 0; i < 4; i++) {
+    for (const dz of [-0.32, 0, 0.32])
+      box(2.24 - i * 0.035, 0.14, 0.3, M.wood, stack, 0, 0.2 + i * 0.15, dz);
+  }
+  for (const dx of [-0.72, 0.72]) box(0.05, 0.61, 0.96, M.steelDark, stack, dx, 0.43, 0);
+  for (let i = -3; i <= 3; i++)
+    cylX(0.043, 2.45, 7, M.steelWorn, stack, 0, 0.78, i * 0.09);
+
+  const reel = put(new THREE.Group(), 3.45);
+  for (const dz of [-0.38, 0.38]) {
+    cylZ(0.57, 0.08, 20, M.wood, reel, 0, 0.57, dz);
+    cylZ(0.15, 0.11, 12, M.steelDark, reel, 0, 0.57, dz);
+  }
+  for (let i = -4; i <= 4; i++)
+    cylZ(0.45, 0.073, 16, M.black, reel, 0, 0.57, i * 0.076);
+
+  const chest = put(new THREE.Group(), -4.7);
+  box(1.05, 0.54, 0.56, M.cone, chest, 0, 0.27, 0);
+  box(1.1, 0.09, 0.6, M.steelDark, chest, 0, 0.58, 0);
+  for (const dx of [-0.32, 0.32]) box(0.09, 0.17, 0.05, M.steel, chest, dx, 0.51, 0.3);
+}
