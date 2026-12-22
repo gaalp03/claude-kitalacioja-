@@ -1044,6 +1044,9 @@ test('surfaces: seamless PBR maps at real size, colour only on low, right shader
 test('career: plot progression and pay, save round-trip, perfect fits in a row, upgrades and shop, streak/rent/rank, ad pausing', async () => {
   await import('./progress-test.mjs');
 });
+test('daily card: nothing but the ad while it is pending, then exactly the shown amount, once', async () => {
+  await import('./daily-ad-test.mjs');
+});
 test('upgrades: felt on the machines, the first one affordable when the first pit is done', async () => {
   await import('./upgrade-test.mjs');
 });

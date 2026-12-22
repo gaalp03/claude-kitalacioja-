@@ -137,6 +137,27 @@ export class Menus {
     if (el) el.onclick = (e) => { this.game.audio?.play('uiClick'); fn(e); };
   }
 
+  // Plays the rewarded ad that the button offers; true when its reward is due. Until the ad is over
+  // nothing in the menu can be pressed or closed, afterwards everything but this button works again.
+  async watchAd(btn) {
+    if (btn.disabled || this.payoutPending) return false;
+    this.payoutPending = true;
+    const controls = [this.dismissButton, ...this.box.querySelectorAll('button:enabled')];
+    for (const control of controls) control.disabled = true;
+    btn.textContent = t('Loading ad…');
+    let ok = false;
+    try {
+      ok = await this.game.showRewardedAd();
+    } catch {
+      // Treat a rejected request like an unavailable ad.
+    } finally {
+      this.payoutPending = false;
+      for (const control of controls) if (control !== btn) control.disabled = false;
+    }
+    if (!ok) btn.textContent = t('No ad available right now');
+    return ok;
+  }
+
   // The action needs a page reload, which would lose the progress that could not be saved: say why
   // nothing happened, right above the control.
   saveFailed(el) {
@@ -394,7 +415,7 @@ export class Menus {
     const ms = M.msToMidnight();
     const hh = Math.floor(ms / 3.6e6), mm = Math.floor(ms / 6e4) % 60;
     const r = M.rank();
-    const claimNow = M.dailyBonus();
+    const offer = M.dailyOffer(), claimNow = offer.amount;
     const rentNow = welcome || M.pendingRent ? Math.floor(M.rent.bank) : 0;
     const total = claimNow + rentNow, kept = claimNow && M.daily.kept;
     const rph = M.rentPerHour();
@@ -415,9 +436,10 @@ export class Menus {
       <button class="medal-link" id="d-medals">${ICON.star}<span>${t('Medals')} <b>${M.ach.length} / ${M.achievementList().length}</b></span><i>›</i></button>
       <div class="rent-info">${ICON.house}<span>${rph > 0 ? t('Your houses pay <b>{v}/h</b> in rent, even while you are away (up to 10 hours).', { v: formatMoney(rph) }) : t('Every house you hand over pays rent from then on — even while you are away.')}</span></div>
       <div class="mbtns${total > 0 ? '' : ' foot'}"><button class="mbtn" id="d-close">${total > 0 ? t('Later') : t('Back to work')}</button></div>`);
+    // pays what the buttons show, whatever came in since the card was drawn
     const collect = (times) => {
-      M.claimDaily(times);
-      if (rentNow > 0) M.collectRent(times, t('Rent while you were away'));
+      M.claimDaily(times, offer);
+      if (rentNow > 0) M.collectRent(times, t('Rent while you were away'), rentNow);
       g.audio?.play('cashBig', { volume: 0.7 });
       this.close();
       g.hud?.refreshMeta();
@@ -426,12 +448,7 @@ export class Menus {
     this.bind('#d-medals', () => this.openMedals());
     this.bind('#d-close', () => this.close());
     this.bind('#d-double', async () => {
-      const btn = this.box.querySelector('#d-double');
-      btn.disabled = true;
-      btn.textContent = t('Loading ad…');
-      const ok = await g.showRewardedAd();
-      if (ok) collect(2);
-      else btn.textContent = t('No ad available right now');
+      if (await this.watchAd(this.box.querySelector('#d-double'))) collect(2);
     });
   }
 
@@ -471,30 +488,12 @@ export class Menus {
     this.wireStrip();
     this.bind('#m-double', async () => {
       const btn = this.box.querySelector('#m-double');
-      if (btn.disabled) return;
-      this.payoutPending = true;
-      const controls = [this.dismissButton, ...this.box.querySelectorAll('button:enabled')];
-      for (const control of controls) control.disabled = true;
-      btn.textContent = t('Loading ad…');
-      let ok = false;
-      try {
-        ok = await g.showRewardedAd();
-      } catch {
-        // Treat a rejected request like an unavailable ad.
-      } finally {
-        this.payoutPending = false;
-        for (const control of controls) if (control !== btn) control.disabled = false;
-      }
-      this.adUsedFor = this.adUsedFor || new Set();
-      if (ok) {
-        this.adUsedFor.add(plot.id);
-        this.watchedReward = true;
-        g.jobs.credit(pay, t('Bonus from the happy owners')); // pay is already scaled
-        g.audio?.play('cashBig');
-        btn.textContent = t('Payout doubled!');
-      } else {
-        btn.textContent = t('No ad available right now');
-      }
+      if (!await this.watchAd(btn)) return;
+      (this.adUsedFor ??= new Set()).add(plot.id);
+      this.watchedReward = true;
+      g.jobs.credit(pay, t('Bonus from the happy owners')); // pay is already scaled
+      g.audio?.play('cashBig');
+      btn.textContent = t('Payout doubled!');
     });
   }
 }

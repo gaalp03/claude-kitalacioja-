@@ -133,15 +133,27 @@ export class Meta {
     return this.dailyBonus() + (this.pendingRent ? Math.floor(this.rent.bank) : 0);
   }
 
-  claimDaily(times = 1) {
-    if (this.daily.claimed) return 0;
-    const amount = this.dailyBonus() * times;
-    this.daily.claimed = true;
-    const paintStreak = Math.max(this.daily.streak, this.daily.keptPaintStreak || 0);
-    delete this.daily.kept;
-    delete this.daily.keptPaintStreak;
-    this.give(amount, t('Day {d} streak bonus', { d: this.daily.streak }));
-    this.unlockStreakPaints(paintStreak);
+  // That bonus with its day and paints, so a card can pay what it shows even after midnight.
+  dailyOffer() {
+    const { last, streak, keptPaintStreak = 0 } = this.daily;
+    return { day: last, streak, amount: this.dailyBonus(), paintStreak: Math.max(streak, keptPaintStreak) };
+  }
+
+  claimDaily(times = 1, offer = this.dailyOffer()) {
+    const D = this.daily;
+    if (D.claimed || !offer.amount) return 0;
+    const amount = offer.amount * times;
+    if (offer.day === D.last) {
+      D.claimed = true;
+      delete D.kept;
+      delete D.keptPaintStreak;
+    } else {
+      // A new day began meanwhile and moved this bonus to the kept ones: the new day's own stays.
+      D.kept = Math.max(0, (D.kept || 0) - offer.amount);
+      if (D.keptPaintStreak <= offer.paintStreak) delete D.keptPaintStreak;
+    }
+    this.give(amount, t('Day {d} streak bonus', { d: offer.streak }));
+    this.unlockStreakPaints(offer.paintStreak);
     this.game.save?.mark(true);
     return amount;
   }
@@ -269,10 +281,11 @@ export class Meta {
     this.rent.last = now;
     this.rent.bank = Math.min(this.rentCap(), this.rent.bank + this.rentPerHour() * h);
   }
-  collectRent(times = 1, reason = t('Rent from your houses')) {
+  // most: pay no more than this, what came in on top stays in the box
+  collectRent(times = 1, reason = t('Rent from your houses'), most = Infinity) {
     this.accrueRent();
-    const amount = Math.floor(this.rent.bank) * times;
-    this.rent.bank -= Math.floor(this.rent.bank);
+    const due = Math.min(most, Math.floor(this.rent.bank)), amount = due * times;
+    this.rent.bank -= due;
     this.pendingRent = false;
     if (amount > 0) {
       this.rent.paid += amount;
