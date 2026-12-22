@@ -193,11 +193,15 @@ export class Plot {
     this.game.dirt.receivers.add(this);
   }
 
-  catchPacket(p) {
+  canCatchPacket(p) {
     if (this.state !== 'pour' || p.mat !== 'concrete') return false;
     if (!this.inPit(p.x, p.z, -0.05)) return false;
+    return p.y <= this.concreteSurface() + 0.2;
+  }
+
+  catchPacket(p) {
+    if (!this.canCatchPacket(p)) return false;
     const surf = this.concreteSurface();
-    if (p.y > surf + 0.2) return false;
     this.poured += p.vol;
     this.game.onPoured?.(this, p.vol);
     if (Math.random() < 0.3) this.game.dirt.puff(p.x, surf, p.z, 3, 0.9, dustColor('concrete'), 0.25, 0.2);

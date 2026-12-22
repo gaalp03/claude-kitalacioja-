@@ -8,6 +8,36 @@ import { box, cyl, cylZ, mesh, bake, keep, Ram } from '../world/geo.js';
 import { clamp, damp, approach } from '../core/util.js';
 import { PLANT_BAY } from '../world/layout.js';
 
+function aimMarker(hit) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const c = canvas.getContext('2d');
+  c.fillStyle = '#10212b';
+  c.beginPath();
+  c.arc(64, 64, 62, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = hit ? '#52ffac' : '#ff8158';
+  c.lineWidth = 10;
+  c.beginPath();
+  c.arc(64, 64, 52, 0, Math.PI * 2);
+  c.stroke();
+  c.beginPath();
+  c.lineWidth = 14;
+  c.lineCap = c.lineJoin = 'round';
+  if (hit) {
+    c.moveTo(38, 64); c.lineTo(56, 82); c.lineTo(89, 46);
+  } else {
+    c.moveTo(45, 45); c.lineTo(83, 83);
+    c.moveTo(83, 45); c.lineTo(45, 83);
+  }
+  c.stroke();
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, depthWrite: false, toneMapped: false, sizeAttenuation: false }));
+  marker.renderOrder = 100;
+  return marker;
+}
+
 function drumTexture() {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -128,8 +158,11 @@ export class Mixer extends Vehicle {
     this.chuteEnd.position.set(0, -0.05, -2.6);
     chute.add(this.chuteEnd);
     // aiming ring shown where the concrete will land
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.5, 24), new THREE.MeshBasicMaterial({ color: 0x9be7ff, transparent: true, opacity: 0.8, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2;
+    const ring = new THREE.Group();
+    this.hitMarker = aimMarker(true);
+    this.missMarker = aimMarker(false);
+    ring.add(this.hitMarker, this.missMarker);
+    this._landing = { mat: 'concrete' };
     ring.visible = false;
     this.game.scene.add(ring);
     this.aimRing = ring;
@@ -191,15 +224,6 @@ export class Mixer extends Vehicle {
       const dv = Math.min(this.load, this.pour * 0.95 * dt);
       this.load -= dv;
       this.pourAcc += dv;
-      if (this.pourAcc > 0.03 || this.load === 0) {
-        this.root.updateMatrixWorld(true);
-        const p = this.chuteEnd.getWorldPosition(this._v);
-        const dir = this._v2.set(0, -0.35, -1).transformDirection(this.chuteEnd.matrixWorld);
-        const vx = Math.sin(this.heading) * this.speed, vz = Math.cos(this.heading) * this.speed;
-        if (Math.random() < 0.18) this.game.dirt.puff(p.x, p.y, p.z, 2, 0.52, dustColor('concrete'), 0.16, 0.18);
-        this.game.dirt.emit(p.x, p.y, p.z, vx + dir.x * 1.6, dir.y * 1.6, vz + dir.z * 1.6, this.pourAcc, 'concrete', this);
-        this.pourAcc = 0;
-      }
     }
     // drum: slow mixing, fast reverse when discharging
     const target = this.pour > 0.05 ? -2.6 : this.engineOn ? (this.load > 0 ? 0.9 : 0.45) : 0;
@@ -210,30 +234,32 @@ export class Mixer extends Vehicle {
     this.applyTransform();
     this.updateWheels(dt);
     // aiming ring (predicted landing point of the stream)
-    if (this.occupied && this.load > 0) {
-      this.root.updateMatrixWorld(true);
-      const p = this.chuteEnd.getWorldPosition(this._v);
-      const dir = this._v2.set(0, -0.35, -1).transformDirection(this.chuteEnd.matrixWorld);
-      const land = this.predictLanding(p, dir);
-      this.aimRing.visible = true;
-      this.aimRing.scale.setScalar(1 + this.pour * (0.18 + 0.1 * Math.sin(this.game.time * 9)));
-      this.aimRing.position.set(land.x, land.y + 0.05, land.z);
-    } else this.aimRing.visible = false;
+    const emit = this.pourAcc > 0.03 || (this.load === 0 && this.pourAcc > 0);
+    this.aimRing.visible = this.occupied && this.load > 0;
+    if (!emit && !this.aimRing.visible) return;
+    this.root.updateMatrixWorld(true);
+    const p = this.chuteEnd.getWorldPosition(this._v);
+    const dir = this._v2.set(0, -0.35, -1).transformDirection(this.chuteEnd.matrixWorld);
+    const shot = this._landing;
+    shot.x = p.x; shot.y = p.y; shot.z = p.z;
+    shot.vx = Math.sin(this.heading) * this.speed + dir.x * 1.6;
+    shot.vy = dir.y * 1.6;
+    shot.vz = Math.cos(this.heading) * this.speed + dir.z * 1.6;
+    shot.age = 0;
+    if (emit) {
+      if (Math.random() < 0.18) this.game.dirt.puff(p.x, p.y, p.z, 2, 0.52, dustColor('concrete'), 0.16, 0.18);
+      this.game.dirt.emit(p.x, p.y, p.z, shot.vx, shot.vy, shot.vz, this.pourAcc, shot.mat, this);
+      this.pourAcc = 0;
+    }
+    if (this.aimRing.visible) this.predictLanding(shot);
   }
 
-  predictLanding(p, dir) {
-    let x = p.x, y = p.y, z = p.z;
-    let vx = dir.x * 1.6 + Math.sin(this.heading) * this.speed, vy = dir.y * 1.6, vz = dir.z * 1.6 + Math.cos(this.heading) * this.speed;
-    const step = 1 / 30;
-    for (let i = 0; i < 90; i++) {
-      vy -= 9.81 * step;
-      x += vx * step;
-      y += vy * step;
-      z += vz * step;
-      const g = this.game.groundAt ? this.game.groundAt(x, z) : this.game.world.terrain.heightAt(x, z);
-      if (y <= g) return { x, y: g, z };
-    }
-    return { x, y, z };
+  predictLanding(shot) {
+    const land = this.game.dirt.previewPour(shot);
+    this.hitMarker.visible = land.hit;
+    this.missMarker.visible = !land.hit;
+    this.aimRing.scale.setScalar(0.055 * (1 + this.pour * 0.08 * Math.sin(this.game.time * 9)));
+    this.aimRing.position.set(land.x, land.y + 0.05, land.z);
   }
 
   hud() {

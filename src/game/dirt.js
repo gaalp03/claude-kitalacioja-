@@ -25,6 +25,8 @@ export const MAT_COLORS = {
   concrete: [0x9a9a96, 0x8c8c88, 0xa8a8a2],
 };
 
+const POUR_STEP = 1 / 60;
+
 export class DirtSystem {
   constructor(game) {
     this.game = game;
@@ -102,7 +104,7 @@ export class DirtSystem {
     const p = this.packets[this.packetCount];
     p.x = x; p.y = y; p.z = z;
     p.vx = vx; p.vy = vy; p.vz = vz;
-    p.vol = vol; p.mat = mat; p.age = 0; p.source = source;
+    p.vol = vol; p.mat = mat; p.age = p.pending = 0; p.source = source;
     if (this.packetCount === CAPACITY) {
       if (!this._catch(p)) this._land(p, true);
       p.source = null;
@@ -208,26 +210,46 @@ export class DirtSystem {
     this.paper.instanceMatrix.needsUpdate = true;
   }
 
+  previewPour(p) {
+    p.hit = false;
+    while (!this._stepPacket(p, POUR_STEP, true)) { /* advance to first contact */ }
+    return p;
+  }
+
+  _stepPacket(p, dt, preview = false) {
+    p.age += dt;
+    p.vy -= 9.81 * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.z += p.vz * dt;
+    if (preview) {
+      const plot = this.game.jobs.plot;
+      if (plot?.canCatchPacket(p)) {
+        p.hit = true;
+        p.y = plot.concreteSurface();
+        return true;
+      }
+    } else if (this._catch(p)) return true;
+    const g = this.game.world.terrain.heightAt(p.x, p.z);
+    if (p.y > g + 0.05 && p.age <= 6) return false;
+    p.y = g;
+    if (!preview) this._land(p);
+    return true;
+  }
+
   update(dt) {
     if (this.paper.visible) this.updatePaper(dt);
-    const T = this.game.world.terrain;
     const list = this.packets;
     for (let i = this.packetCount - 1; i >= 0; i--) {
       const p = list[i];
-      p.age += dt;
-      p.vy -= 9.81 * dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.z += p.vz * dt;
-      let landed = this._catch(p);
-      if (!landed) {
-        const g = T.heightAt(p.x, p.z);
-        if (p.y <= g + 0.05 || p.age > 6) {
-          p.y = g;
-          this._land(p);
-          landed = true;
+      let landed = false;
+      if (p.mat === 'concrete') {
+        p.pending += dt;
+        while (!landed && p.pending >= POUR_STEP) {
+          p.pending -= POUR_STEP;
+          landed = this._stepPacket(p, POUR_STEP);
         }
-      }
+      } else landed = this._stepPacket(p, dt);
       if (landed) {
         list[i] = list[this.packetCount - 1];
         p.source = null;

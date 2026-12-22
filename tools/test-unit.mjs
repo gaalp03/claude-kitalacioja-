@@ -770,5 +770,47 @@ test('first haul follows rear readiness and keeps unloading through the last tri
   }
 });
 
+import { DirtSystem } from '../src/game/dirt.js';
+import { Plot } from '../src/game/plot.js';
+import { Mixer } from '../src/vehicles/mixer.js';
+
+test('mixer preview matches concrete catches across all four edges and slab heights', () => {
+  const game = { world: { terrain: { heightAt: () => 0 } } };
+  const plot = Object.assign(Object.create(Plot.prototype), {
+    game, state: 'pour', def: { x: 0, z: 0 }, pit: { hx: 4, hz: 3 },
+    floorY: 0, slabTop: 1, pourTarget: 10,
+  });
+  game.jobs = { plot };
+  const dirt = game.dirt = Object.assign(Object.create(DirtSystem.prototype), {
+    game, paper: {}, packets: [{ off: new Float32Array(35) }], packetCount: 0,
+    dustCount: 0, puff() {}, _catch: p => plot.catchPacket(p),
+  });
+  const mixer = { game, hitMarker: {}, missMarker: {}, pour: 0,
+    aimRing: { scale: new Vector3(), position: new Vector3() } };
+  for (const fps of [30, 60]) for (const fill of [0, 5]) {
+    plot.poured = fill;
+    const surface = plot.concreteSurface();
+    let ticks = 0, y = 2;
+    while (y > surface + 0.2) y -= (1 + 9.81 * ++ticks / 60) / 60;
+    for (const axis of ['x', 'z']) for (const sign of [-1, 1])
+      for (const speed of [0, 3]) for (const inside of [true, false]) {
+        plot.poured = fill;
+        const shot = { x: 0, y: 2, z: 0, vx: 0, vy: -1, vz: 0, age: 0, mat: 'concrete' };
+        shot[axis] = sign * (plot.pit['h' + axis] - 0.05 + (inside ? -0.01 : 0.01) - speed * ticks / 60);
+        shot['v' + axis] = sign * speed;
+        dirt.emit(shot.x, shot.y, shot.z, shot.vx, shot.vy, shot.vz, 0.04, shot.mat);
+        Mixer.prototype.predictLanding.call(mixer, shot);
+        assert.equal(plot.poured, fill);
+        assert.equal(mixer.hitMarker.visible, inside);
+        assert.equal(mixer.missMarker.visible, !inside);
+        assert.equal(shot.y, inside ? surface : 0);
+        for (let i = 0; i < fps && dirt.packetCount; i++) dirt.update(1 / fps);
+        assert.equal(dirt.packetCount, 0);
+        assert.equal(plot.poured > fill, inside);
+        assert.equal(dirt.packets[0][axis], shot[axis]);
+      }
+  }
+});
+
 await queue;
 console.log(`\n${passed} passed`);
