@@ -169,14 +169,15 @@ export class Hud {
     if (key === this._goalKey) return;
     this._goalKey = key;
     if (!was || was.kind !== o.kind || was.id !== o.id || was.ready !== o.ready || was.need !== o.need) {
-      E.ic.innerHTML = o.kind === 'level' ? ICON.star : ICON.wrench;
+      const name = o.kind === 'level' ? t('level {n}', { n: o.id }) : o.place ? `${t(o.title)} · ${t(o.place)}` : t(o.title);
+      E.ic.innerHTML = o.kind === 'level' ? ICON.star : o.kind === 'extra' ? ICON.house : ICON.wrench;
       E.label.textContent = o.ready ? t('Ready to buy!') : o.kind === 'upgrade' ? t('Next upgrade') : t('Next goal');
-      E.name.textContent = o.kind === 'level' ? t('level {n}', { n: o.id }) : t(o.title);
+      E.name.textContent = name;
       E.box.classList.toggle('ready', o.ready);
       // only when it was just earned, not when a save with enough money loads
       if (was && o.ready && !was.ready) {
         // for the very first one the training card says it, between the pay, a medal and a banner
-        if (!g.tutorial?.awaits('upgrade')) this.toast(t(o.title), t('Ready to buy!'), 'money');
+        if (!g.tutorial?.awaits('upgrade')) this.toast(name, t('Ready to buy!'), 'money');
         g.audio?.play('uiConfirm', { volume: 0.7 });
       }
     }

@@ -5,6 +5,7 @@ import { later } from '../core/session.js';
 import { makeRng, formatMoney } from '../core/util.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { PAINTS } from '../ui/menus.js';
+import { EXTRA_RENT } from './extras.js';
 import { t, tk } from '../core/i18n.js';
 
 // day 1..7 (7 repeats). Day 2 makes the big jump, enough for a machine upgrade: it pays for the
@@ -278,6 +279,16 @@ export class Meta {
     this.portfolio += pay;
     this.houses++;
     this.game.save?.mark(true);
+  }
+
+  // An extra makes a house worth more. The portfolio keeps that when the company moves on.
+  onExtraBuilt(plot) {
+    this.accrueRent(); // up to now at the old rent
+    this.portfolio += this.game.jobs.contractPay(plot) * EXTRA_RENT;
+  }
+  // rent per hour of a finished house with this many extras
+  houseRent(plot, extras = plot.extras) {
+    return Math.round(this.game.jobs.contractPay(plot) * RENT_RATE * (1 + EXTRA_RENT * extras));
   }
 
   // ---------- money that is not wages ----------

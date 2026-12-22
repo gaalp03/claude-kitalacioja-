@@ -437,6 +437,20 @@ export class Game {
     this.audio.play('engineStart', { pos: v.pos, volume: 0.8 });
   }
 
+  // The next extra for the finished house on plot `id`: it stands there at once.
+  buyExtra(id) {
+    const p = this.jobs.plots.find((x) => x.id === id), price = p ? this.jobs.extraPrice(p) : 0;
+    if (!price || this.jobs.money < price) return false;
+    this.jobs.money -= price;
+    this.meta.onExtraBuilt(p);
+    p.addExtra();
+    this.audio.play('cashBig');
+    this.audio.play('placed', { volume: 0.8 });
+    this.hud?.refreshMeta?.();
+    this.save.mark(true);
+    return true;
+  }
+
   buyPaint(id) {
     const p = PAINTS.find((x) => x.id === id);
     if (!p) return false;

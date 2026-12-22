@@ -858,6 +858,9 @@ test('valley looks: today\'s light first, a new one each valley, kept on reload,
 test('next valley: offered once all plots are done, right look, pay and colours, asked once, on every device', async () => {
   await import('./valley-test.mjs');
 });
+test('extras: garden, terrace and solar in order, right price and rent, kept on reload and in the next valley', async () => {
+  await import('./extras-test.mjs');
+});
 test('machine sound: silent on every pause, back without a restart, digging rhythm independent of FPS', async () => {
   await import('./audio-test.mjs');
 });

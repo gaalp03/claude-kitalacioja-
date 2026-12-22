@@ -29,6 +29,12 @@ export function frontDoor(plot) {
   return { x: 0, w: 0 };
 }
 
+// Where the resident waits, in building coordinates: beside the door, off the garden path.
+export function doorstep(plot) {
+  const door = frontDoor(plot);
+  return { x: door.w ? door.x + (door.x < 0 ? -1 : 1) * (door.w / 2 + 0.55) : 0, z: plot.design.D / 2 + 0.75 };
+}
+
 export class Home {
   constructor(game, plot) {
     this.game = game;
@@ -42,10 +48,9 @@ export class Home {
     person.armL.rotation.z = 0.11;
     bake(g);
     bake(this.arm);
-    const door = frontDoor(plot), D = plot.design.D / 2;
-    const side = door.x < 0 ? -1 : 1; // off the garden path
-    this.door = plot.toWorld(door.x, D - 0.25);
-    this.spot = plot.toWorld(door.w ? door.x + side * (door.w / 2 + 0.55) : 0, D + 0.75);
+    const step = doorstep(plot);
+    this.door = plot.toWorld(frontDoor(plot).x, plot.design.D / 2 - 0.25);
+    this.spot = plot.toWorld(step.x, step.z);
     this.out = 1; // 1 = at the spot, 0 = indoors
     this.waveT = this.raise = 0;
     this.time = plot.index * 1.7;

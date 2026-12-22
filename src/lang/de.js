@@ -530,4 +530,13 @@ export default {
   "Collect it from the calendar whenever you like.": "Hol sie dir aus dem Kalender, wann immer du willst.",
   "Contract": "Auftrag",
   "Star bonus": "Sternebonus",
+  "Garden": "Garten",
+  "Flower beds, small trees and a fence": "Blumenbeete, kleine Bäume und ein Zaun",
+  "Terrace": "Terrasse",
+  "A wooden deck with a table, chairs and a parasol": "Ein Holzdeck mit Tisch, Stühlen und Sonnenschirm",
+  "Solar panels": "Solaranlage",
+  "Clean power from the roof": "Sauberer Strom vom Dach",
+  "{v}/h rent": "{v}/h Miete",
+  "Built: {name}": "Fertig: {name}",
+  "Your houses": "Deine Häuser",
 };

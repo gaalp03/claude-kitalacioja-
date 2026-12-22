@@ -2,6 +2,7 @@ import { placementScore, starBonus } from './placement-score.js';
 // Contracts: which plot is being built, what has to be done next, and the money.
 import * as THREE from 'three';
 import { Plot } from './plot.js';
+import { EXTRAS } from './extras.js';
 import { PLOTS, ZONES, PLANT_BAY } from '../world/layout.js';
 import { clamp, formatMoney } from '../core/util.js';
 import { t, tk } from '../core/i18n.js';
@@ -183,6 +184,12 @@ export class Jobs {
   // What a plot's contract pays in this valley, before the star bonus.
   contractPay(p) {
     return Math.round(p.design.pay * this.payMultiplier());
+  }
+
+  // What the next extra of a finished house costs (0 = nothing left to add).
+  extraPrice(p) {
+    const step = p.state === 'done' && EXTRAS[p.extras];
+    return step ? Math.round(this.contractPay(p) * step.share) : 0;
   }
 
   // Pay a base amount scaled by the valley multiplier; returns what was credited.
@@ -461,6 +468,7 @@ export class Jobs {
       p.updateFinish(0);
       p.state = 'done';
       p.moveIn();
+      p.setExtras(ps.x);
     }
   }
 }

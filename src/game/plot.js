@@ -13,6 +13,7 @@ import { clamp, makeRng, angleDiff } from '../core/util.js';
 import * as P from '../world/props.js';
 import { lotHalf } from '../world/world.js';
 import { Home } from './home.js';
+import { EXTRAS, buildExtras, extraSpots, terraceArea } from './extras.js';
 
 export const PHASE_TITLES = {
   dig: 'Dig the foundation pit',
@@ -59,6 +60,7 @@ export class Plot {
     this.cureTimer = 0;
     this.finishTimer = 0;
     this._tmp = new THREE.Vector3();
+    this.extras = 0; // steps of EXTRAS bought for the finished house
   }
 
   // building coordinates -> world
@@ -455,13 +457,15 @@ export class Plot {
     }
     // hedges and shrubs along the lot edges
     const hedgeMat = M.leafDark;
+    const deck = terraceArea(this); // stays free for a terrace
     for (let i = 0; i < 14; i++) {
       const side = rng() < 0.5 ? -1 : 1;
       const lz = (rng() - 0.5) * (this.design.D + 4);
       const lx = side * (this.design.W / 2 + 1.5 + rng() * 2);
       const w = this.toWorld(lx, lz);
-      const s = 0.5 + rng() * 0.5;
-      const bush = mesh(new THREE.IcosahedronGeometry(s, 1), rng() < 0.5 ? M.leaf : hedgeMat, g, w.x, T.heightAt(w.x, w.z) + s * 0.6, w.z);
+      const s = 0.5 + rng() * 0.5, leaf = rng() < 0.5 ? M.leaf : hedgeMat;
+      if (lx > deck.x0 - s && lx < deck.x1 + s && lz > deck.z0 - s && lz < deck.z1 + s) continue;
+      const bush = mesh(new THREE.IcosahedronGeometry(s, 1), leaf, g, w.x, T.heightAt(w.x, w.z) + s * 0.6, w.z);
       bush.scale.y = 0.8;
     }
     // mailbox
@@ -517,6 +521,23 @@ export class Plot {
     this.house = house;
   }
 
+  // ---------- extras for the finished house ----------
+  // The first n steps of EXTRAS, all in one group: a new step replaces it.
+  setExtras(n) {
+    this.extras = Math.min(EXTRAS.length, Math.max(0, Math.floor(n) || 0));
+    if (this.extraParts) disposeTree(this.extraParts, { geometryOnly: true });
+    this.extraParts = this.extras ? buildExtras(this, this.extras) : null;
+    if (this.extraParts) this.group.add(this.extraParts);
+  }
+
+  addExtra() {
+    this.setExtras(this.extras + 1);
+    for (const [x, y, z] of extraSpots(this, this.extras - 1)) {
+      const w = this.toWorld(x, z);
+      this.game.dirt.puff(w.x, this.lotLevel + y, w.z, 8, 2.2, [0.85, 0.85, 0.8], 0.4, 0.8);
+    }
+  }
+
   // ---------- persistence ----------
   serialize() {
     return {
@@ -527,6 +548,7 @@ export class Plot {
       po: +this.poured.toFixed(2),
       el: this.elements.map((el) => (el.state === 'placed' ? 1 : 0)),
       pf: this.elements.map((el) => (el.perfect ? 1 : 0)),
+      ...(this.extras && { x: this.extras }),
     };
   }
 }

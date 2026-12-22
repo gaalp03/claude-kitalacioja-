@@ -1,28 +1,23 @@
 // The one thing to save up for next, for the HUD's goal chip: the cheapest upgrade that is left,
-// then the cheapest paint job, then the next builder level - so there is always a goal on screen.
+// then the cheapest paint job or extra for a finished house, then the next builder level - so there is
+// always a goal on screen.
 import { UPGRADES, PAINTS } from '../ui/menus.js';
+import { EXTRAS } from './extras.js';
 
-const cheapest = (list, price) => {
-  let best = null;
-  for (const it of list) {
-    const need = price(it);
-    if (need > 0 && (!best || need < best.need)) best = { id: it.id, title: it.title, need };
-  }
-  return best;
-};
+// a need of 0 (or none) means there is nothing to buy
+const cheapest = (list) => list.reduce((best, it) => (it.need > 0 && !(best?.need <= it.need) ? it : best), null);
 
-// -> { kind: 'upgrade' | 'paint' | 'level', id, title (English key), have, need, progress 0..1, ready }
+// -> { kind: 'upgrade' | 'paint' | 'extra' | 'level', id (of the plot for an extra), title (English key),
+//      place (extra: the plot's name, English key), have, need, progress 0..1, ready }
 export function nextGoal(game) {
   const money = game.jobs.money, up = game.upgrades || {}, owned = game.ownedPaints || [];
-  let kind = 'upgrade';
-  let goal = cheapest(UPGRADES, (u) => u.prices[up[u.id] || 0]);
-  if (!goal) {
-    kind = 'paint';
-    goal = cheapest(PAINTS, (p) => (owned.includes(p.id) ? 0 : p.price));
-  }
+  const goal = cheapest(UPGRADES.map((u) => ({ kind: 'upgrade', id: u.id, title: u.title, need: u.prices[up[u.id] || 0] }))) || cheapest([
+    ...PAINTS.map((p) => ({ kind: 'paint', id: p.id, title: p.title, need: owned.includes(p.id) ? 0 : p.price })),
+    ...game.jobs.plots.map((p) => ({ kind: 'extra', id: p.id, title: EXTRAS[p.extras]?.title, place: p.def.name, need: game.jobs.extraPrice(p) })),
+  ]);
   if (goal) {
     const ready = money >= goal.need;
-    return { kind, ...goal, have: ready ? goal.need : money, progress: Math.min(1, money / goal.need), ready };
+    return { ...goal, have: ready ? goal.need : money, progress: Math.min(1, money / goal.need), ready };
   }
   const r = game.meta.rank();
   return { kind: 'level', id: r.level + 1, title: r.name, have: game.jobs.earned, need: Math.ceil(r.next), progress: r.progress, ready: false };

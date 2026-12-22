@@ -6,6 +6,7 @@ import { ICON, pad } from './glyphs.js';
 import { houseSketch } from './blueprint.js';
 import { nextValley, valleyCard } from './valley-card.js';
 import { STREAK } from '../game/meta.js';
+import { EXTRAS } from '../game/extras.js';
 import { t, tk, LANGS, lang } from '../core/i18n.js';
 
 // Attribution for every third-party asset (CC BY 4.0 requires it to be shown in the game); mirrors
@@ -274,8 +275,8 @@ export class Menus {
     this.bind('#m-train2', () => { this.game.tutorial.restart(); this.close(); });
   }
 
-  // goal: id of the upgrade or paint the HUD's goal chip points at, brought into view
-  // bought: id of the upgrade that was just paid for
+  // goal: id of the upgrade, paint or plot the HUD's goal chip points at, brought into view
+  // bought: id of the upgrade, or of the plot whose extra was just paid for
   openShop(goal, bought) {
     if (this.payoutPending) return;
     const g = this.game;
@@ -289,6 +290,16 @@ export class Menus {
       return `<div class="shop-item${u.id === bought ? ' bought' : ''}"><div><div class="si-t">${t(u.title)}</div><div class="si-d">${t(u.desc)}</div><div class="si-lv">${t('Level {a} / {b}', { a: lv, b: u.prices.length })}${gain}</div>${u.id === bought ? `<div class="si-ok">${ICON.check}${t('Upgrade installed')}</div>` : ''}</div>
         <button class="mbtn ${can ? 'primary' : ''}" data-up="${u.id}" ${can ? '' : 'disabled'}>${max ? t('Maxed') : formatMoney(price)}</button></div>`;
     }).join('');
+    // the finished houses of this valley, each with its next extra
+    const houses = g.jobs.plots.filter((p) => p.state === 'done').map((p) => {
+      const step = EXTRAS[p.extras], price = g.jobs.extraPrice(p), can = !!step && g.jobs.money >= price;
+      const rent = (n) => t('{v}/h rent', { v: formatMoney(g.meta.houseRent(p, n)) });
+      const gain = `<span class="si-st">${step ? `${formatMoney(g.meta.houseRent(p))} → <b>${rent(p.extras + 1)}</b>` : rent(p.extras)}</span>`;
+      const text = step ? `<b>${t(step.title)}</b> · ${t(step.desc)}` : EXTRAS.map((x) => t(x.title)).join(' · ');
+      return `<div class="shop-item${p.id === bought ? ' bought' : ''}"><div><div class="si-t">${t(p.def.name)}</div><div class="si-d">${text}</div><div class="si-lv">${t('Level {a} / {b}', { a: p.extras, b: EXTRAS.length })}${gain}</div>${p.id === bought ? `<div class="si-ok">${ICON.check}${t('Built: {name}', { name: t(EXTRAS[p.extras - 1].title) })}</div>` : ''}</div>
+        <button class="mbtn ${can ? 'primary' : ''}" data-extra="${p.id}" ${can ? '' : 'disabled'}>${step ? formatMoney(price) : t('Maxed')}</button></div>`;
+    }).join('');
+    const heading = (text) => `<h2 style="font-size:26px;margin-top:16px">${text}</h2>`;
     const paints = PAINTS.map((p) => {
       const owned = (g.ownedPaints || []).includes(p.id) || p.price === 0;
       const on = g.paint === p.id;
@@ -297,14 +308,13 @@ export class Menus {
       return `<div class="shop-item"><div style="display:flex;gap:10px;align-items:center">${swatch(p)}<div><div class="si-t">${t(p.title)}</div>${p.streak && !owned ? `<div class="si-d">${t('Log in {n} days in a row to unlock', { n: p.streak })}</div>` : ''}</div></div>
         <button class="mbtn ${on ? '' : can ? 'primary' : ''}" data-paint="${p.id}" ${on || !can ? 'disabled' : ''}>${label}</button></div>`;
     }).join('');
-    this.show('shop', `<h2>${t('Upgrades')}</h2><div class="money-line">${t('Cash: {v}', { v: formatMoney(g.jobs.money) })}</div>${items}<h2 style="font-size:26px;margin-top:16px">${t('Fleet paint')}</h2>${paints}
+    this.show('shop', `<h2>${t('Upgrades')}</h2><div class="money-line">${t('Cash: {v}', { v: formatMoney(g.jobs.money) })}</div>${items}${houses && heading(t('Your houses')) + houses}${heading(t('Fleet paint'))}${paints}
       <div class="mbtns"><button class="mbtn" id="m-back">${t('Close')}</button></div>`);
-    const aim = goal && this.box.querySelector(`[data-up="${goal}"], [data-paint="${goal}"]`)?.closest('.shop-item');
-    if (aim) {
-      aim.classList.add('aim');
-      aim.scrollIntoView({ block: 'nearest' });
-    }
+    const aim = goal && this.box.querySelector(`[data-up="${goal}"], [data-extra="${goal}"], [data-paint="${goal}"]`)?.closest('.shop-item');
+    aim?.classList.add('aim');
+    (aim || this.box.querySelector('.bought'))?.scrollIntoView({ block: 'nearest' });
     for (const b of this.box.querySelectorAll('[data-up]')) b.onclick = () => { if (g.buyUpgrade(b.dataset.up)) this.openShop(null, b.dataset.up); };
+    for (const b of this.box.querySelectorAll('[data-extra]')) b.onclick = () => { if (g.buyExtra(b.dataset.extra)) this.openShop(null, b.dataset.extra); };
     for (const b of this.box.querySelectorAll('[data-paint]')) b.onclick = () => { if (g.buyPaint(b.dataset.paint)) this.openShop(); };
     this.bind('#m-back', () => this.close());
   }
