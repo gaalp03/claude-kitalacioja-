@@ -1,3 +1,4 @@
+import { Meta } from '../src/game/meta.js';
 import { LoadingStream } from '../src/game/loading-stream.js';
 import { SaveSystem } from '../src/core/save.js';
 import { TrackMarks } from '../src/game/track-marks.js';
@@ -36,6 +37,58 @@ const test = (name, fn) => {
     fail(e);
   }
 };
+
+for (const [method, reward, delay] of [
+  ['checkRank', 1000, 600],
+  ['checkAchievements', 200, 500],
+  ['checkJobs', 3000, 900],
+]) {
+  test(method + ' saves the bonus once before celebration', () => {
+    const original = globalThis.setTimeout;
+    const pending = [];
+    globalThis.setTimeout = (run, ms) => pending.push({ run, ms });
+    try {
+      let saved;
+      function load(state) {
+        const jobs = { money: 70, earned: 4000, stats: { dug: 1 }, payMultiplier: () => 1.25, ...state?.jobs };
+        const meta = new Meta({ jobs, save: { mark() {
+          saved = JSON.parse(JSON.stringify({ jobs, meta: meta.serialize() }));
+        } } });
+        meta.jobs = { list: [{ done: true }, { done: true }, { done: true }], all: false };
+        meta.restore(state?.meta);
+        return meta;
+      }
+      const live = load();
+      live[method]();
+      const total = 70 + reward * 1.25;
+      assert.equal(saved.jobs.money, total);
+      assert.equal(saved.jobs.earned, 4000);
+      for (let i = 0; i < 2; i++) {
+        const restored = load(saved);
+        restored[method]();
+        assert.equal(restored.game.jobs.money, total);
+        assert.equal(restored.game.jobs.earned, 4000);
+        restored.game.save.mark();
+      }
+      assert.deepEqual(pending.map(p => p.ms), [delay]);
+      pending[0].run();
+      assert.equal(live.game.jobs.money, total);
+      assert.equal(live.game.jobs.earned, 4000);
+    } finally {
+      globalThis.setTimeout = original;
+    }
+  });
+}
+
+test('silent medal reconciliation stays unpaid', () => {
+  const jobs = { money: 70, earned: 0, stats: { dug: 1 }, payMultiplier: () => 1.25 };
+  const meta = new Meta({ jobs });
+  meta.checkAchievementsAll();
+  assert.ok(meta.ach.includes('scoop'));
+  meta.checkAchievements();
+  assert.equal(jobs.money, 70);
+  assert.equal(jobs.earned, 0);
+});
 
 const flat = () => {
   const T = new Terrain(40, 0.5);

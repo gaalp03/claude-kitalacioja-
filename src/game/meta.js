@@ -226,8 +226,10 @@ export class Meta {
     if (!this.jobs.all && this.jobs.list.every((j) => j.done)) {
       this.jobs.all = true;
       changed = true;
+      const bonus = this.allBonus();
+      this.credit(bonus);
       later(() => {
-        this.give(this.allBonus(), t('All three daily jobs done!'));
+        this.celebratePayment(bonus, t('All three daily jobs done!'));
         this.game.audio?.play('cashBig', { volume: 0.8 });
       }, 900);
     }
@@ -292,15 +294,25 @@ export class Meta {
   }
 
   // ---------- money that is not wages ----------
+  // Unlocks save the balance with their flags. Only feedback may run later.
+  credit(amount) {
+    const J = this.game.jobs;
+    if (!J || amount <= 0) return false;
+    J.money += amount;
+    return true;
+  }
+
   // reason: what the toast says; none when a card on screen already shows the amount
   give(amount, reason) {
-    const J = this.game.jobs;
-    if (!J || amount <= 0) return;
-    J.money += amount;
+    if (!this.credit(amount)) return;
+    this.game.save?.mark();
+    this.celebratePayment(amount, reason);
+  }
+
+  celebratePayment(amount, reason) {
     if (reason) this.game.hud?.toast('+' + formatMoney(amount), reason, 'money');
     this.game.hud?.coinBurst?.(amount);
     this.game.audio?.play('cash', { volume: 0.6 });
-    this.game.save?.mark();
   }
 
   // ---------- rank ----------
@@ -315,10 +327,11 @@ export class Meta {
       let bonus = 0;
       for (let L = from + 1; L <= r.level; L++) bonus += L * 500;
       bonus = Math.round(bonus * this.mult);
+      this.credit(bonus);
       this.game.hud?.banner(t('Level {n}!', { n: r.level }), t('You are now a {rank}. Bonus: {v}', { rank: t(r.name), v: formatMoney(bonus) }), 3.5);
       this.game.audio?.play('fanfare', { volume: 0.6 });
       this.game.sdk?.happytime();
-      later(() => this.give(bonus, t('Level {n} bonus', { n: r.level })), 600);
+      later(() => this.celebratePayment(bonus, t('Level {n} bonus', { n: r.level })), 600);
       this.game.hud?.refreshMeta?.();
       this.game.save?.mark(true);
     }
@@ -346,9 +359,10 @@ export class Meta {
       this.ach.push(a.id);
       if (silent) continue;
       const amount = Math.round(a.reward * this.mult);
+      this.credit(amount);
       this.game.hud?.medal?.({ ...a, title: t(a.title), desc: t(a.desc) }, amount);
       this.game.audio?.play('perfect', { volume: 0.7 });
-      later(() => this.give(amount), 500); // the medal card names it
+      later(() => this.celebratePayment(amount), 500); // the medal card names it
       this.game.save?.mark(true);
       break; // one at a time
     }
