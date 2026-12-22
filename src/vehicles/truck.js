@@ -166,7 +166,7 @@ export class DumpTruck extends Vehicle {
     this.tip = 0;
     this.tipVel = 0;
     this.capacity = 10;
-    this.flowOut = [];
+    this.initOutflow();
     this.outRate = 0;
     this.build();
     game.dirt.receivers.add(this);
@@ -267,7 +267,15 @@ export class DumpTruck extends Vehicle {
     return this.heap.volume();
   }
 
+  initOutflow() {
+    this.flowOut = [];
+    this.spills = Array.from({ length: 3 }, () => ({
+      pos: new THREE.Vector3(), vol: 0, vx: 0, vz: 0, mat: MAT.DIRT,
+    }));
+  }
+
   resetTools() {
+    for (const spill of this.spills) spill.vol = 0;
     this.tip = this.tipVel = this.outRate = 0;
     this.autoTip = '';
   }
@@ -344,38 +352,44 @@ export class DumpTruck extends Vehicle {
     this._ramB.set(0, -0.05, 3.9).applyMatrix4(this.bed.matrix);
     this.ram.set(this._ramA, this._ramB, 0.9);
     // material sliding out of the raised body
-    this.heap.tip(dt, this.tip, this.flowOut);
-    let out = 0;
-    if (this.flowOut.length) {
-      const m = this.bed.matrixWorld;
-      const vx = Math.sin(this.heading) * this.speed, vz = Math.cos(this.heading) * this.speed;
-      // group the outflow into a few packets across the width
-      this._acc = this._acc || new Float32Array(3);
-      for (const f of this.flowOut) {
-        const slot = clamp(Math.floor((f.x / (this.bedDim.W)) * 3 + 1.5), 0, 2);
-        this._acc[slot] += f.vol;
-        out += f.vol;
-      }
-      for (let s = 0; s < 3; s++) {
-        if (this._acc[s] > 0.035) {
-          const lx = (s - 1) * 0.7;
-          const p = this._lp.set(lx, 0.35, -0.25).applyMatrix4(m);
-          const back = this._lp2 || (this._lp2 = new THREE.Vector3());
-          back.set(0, 0, -1).transformDirection(m);
-          this.game.dirt.emit(p.x, p.y, p.z, vx + back.x * 1.1, -0.2, vz + back.z * 1.1, this._acc[s], this.heap.mat, this);
-          if (this.game.time >= (this.nextSpill || 0)) {
-            this.game.dirt.puff(p.x, p.y, p.z, 6, 1.15, dustColor(this.heap.mat));
-            this.game.audio?.play('dirtThud', { pos: p, volume: 0.5 });
-            this.nextSpill = this.game.time + 0.55;
-          }
-          this._acc[s] = 0;
-        }
-      }
-    }
-    this.outRate = damp(this.outRate, out / dt, 6, dt);
+    this.updateOutflow(dt);
     this.heap.syncMesh(0);
     const M = mats();
     this.heap.mesh.material = this.heap.mat === MAT.GRAVEL ? M.gravel : this.heap.mat === MAT.SAND ? M.sand : M.dirt;
+  }
+
+  updateOutflow(dt) {
+    this.heap.tip(dt, this.tip, this.flowOut);
+    let out = 0, flowing = 0;
+    for (const f of this.flowOut) {
+      const slot = clamp(Math.floor(f.x / this.bedDim.W * 3 + 1.5), 0, 2);
+      flowing |= 1 << slot;
+      this.spills[slot].vol += f.vol;
+      out += f.vol;
+    }
+    const m = this.bed.matrixWorld;
+    for (let s = 0; s < 3; s++) {
+      const spill = this.spills[s];
+      if (!spill.vol) continue;
+      const p = spill.pos;
+      // On the first dry frame flush from the last wet frame's pose and velocity.
+      if (flowing & (1 << s)) {
+        p.set((s - 1) * 0.7, 0.35, -0.25).applyMatrix4(m);
+        const back = this._lp.set(0, 0, -1).transformDirection(m);
+        spill.vx = Math.sin(this.heading) * this.speed + back.x * 1.1;
+        spill.vz = Math.cos(this.heading) * this.speed + back.z * 1.1;
+        spill.mat = this.heap.mat;
+        if (spill.vol <= 0.035) continue;
+      }
+      this.game.dirt.emit(p.x, p.y, p.z, spill.vx, -0.2, spill.vz, spill.vol, spill.mat, this);
+      spill.vol = 0;
+      if (this.game.time >= (this.nextSpill || 0)) {
+        this.game.dirt.puff(p.x, p.y, p.z, 6, 1.15, dustColor(spill.mat));
+        this.game.audio?.play('dirtThud', { pos: p, volume: 0.5 });
+        this.nextSpill = this.game.time + 0.55;
+      }
+    }
+    this.outRate = damp(this.outRate, out / dt, 6, dt);
   }
 
   hud() {

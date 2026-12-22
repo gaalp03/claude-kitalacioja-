@@ -1,3 +1,4 @@
+import { Matrix4, Vector3 } from 'three';
 import { Tutorial } from '../src/game/tutorial.js';
 import { Jobs } from '../src/game/jobs.js';
 import { DumpTruck } from '../src/vehicles/truck.js';
@@ -94,6 +95,44 @@ test('terrain save round-trip', () => {
   for (let i = 0; i < T.h.length; i++) maxErr = Math.max(maxErr, Math.abs(T.h[i] - T2.h[i]));
   assert.ok(maxErr <= 0.0051, 'heights within 1 cm rounding, got ' + maxErr);
   for (let i = 0; i < T.mat.length; i++) assert.equal(T2.mat[i], T.mat[i]);
+});
+
+test('dump slots flush once at discharge and reset discards pending soil', () => {
+  const heap = new Heap(9, 21, 0.25, null);
+  const packets = [];
+  const truck = Object.assign(Object.create(DumpTruck.prototype), {
+    heap, bedDim: { W: 2.25 }, bed: { matrixWorld: new Matrix4() },
+    _lp: new Vector3(), heading: 0, speed: 0, outRate: 0,
+    game: { time: 0, dirt: { emit: (...args) => packets.push(args), puff() {} } },
+  });
+  truck.initOutflow();
+  function discharge(height) {
+    heap.h.fill(0);
+    heap.h.fill(height, 0, 9);
+    const before = heap.volume();
+    truck.tip = 0.8;
+    truck.updateOutflow(1 / 60);
+    truck.tip = 0;
+    assert.ok(truck.spills.every(s => s.vol > 0 && s.vol < 0.035));
+    return before - heap.volume();
+  }
+  const loss = discharge(0.5);
+  assert.equal(packets.length, 0);
+  truck.bed.matrixWorld.makeTranslation(10, 0, 5);
+  truck.speed = 4;
+  for (let i = 0; i < 10; i++) truck.updateOutflow(1 / 60);
+  assert.deepEqual(packets.map(p => [p[0], p[2], p[5]]),
+    [-0.7, 0, 0.7].map(x => [x, -0.25, -1.1]));
+  const total = () => packets.reduce((sum, p) => sum + p[6], 0);
+  assert.ok(Math.abs(total() - loss) < 0.0001);
+  packets.length = 0;
+  discharge(0.4);
+  truck.resetTools();
+  truck.updateOutflow(1 / 60);
+  assert.equal(packets.length, 0);
+  const next = discharge(0.2);
+  truck.updateOutflow(1 / 60);
+  assert.ok(Math.abs(total() - next) < 0.0001);
 });
 
 test('truck body heap: loads and tipping conserve volume', () => {
