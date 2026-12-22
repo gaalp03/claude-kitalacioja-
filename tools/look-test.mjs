@@ -27,7 +27,7 @@ function boot(store) {
   const g = Object.assign(Object.create(Game.prototype), {
     scene: new Scene(), renderer: {}, baked: 0,
     world: { terrain, colliders: [], terrainMaterial: { userData: { uPit: { value: new Vector4() }, uPitY: { value: 0 }, uPitOn: { value: 0 } } } },
-    dirt: { receivers: new Set(), puff() {}, impact() {}, clearConfetti() {} },
+    dirt: { receivers: new Set(), puff() {}, impact() {}, goldSparks() {}, clearConfetti() {} },
     audio: { play() {} }, rig: { shake: 0 }, hint() {}, onPlotComplete() {}, tutorial: { serialize: () => ({ d: [] }), restore() {} },
     meta: { serialize: () => null }, upgrades: {}, paint: 'yellow', ownedPaints: ['yellow'], vehicles: [], player: { pos: { x: 0, z: 0 }, setPosition() {} },
     sdk: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) },

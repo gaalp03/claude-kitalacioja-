@@ -735,7 +735,7 @@ export class Game {
     const data = {
       v: 1,
       t: Date.now(),
-      jobs: { cur: 0, money: j.money, earned: j.earned, stats: j.stats, cycle: (j.cycle || 0) + 1, plots: [] },
+      jobs: { cur: 0, money: j.money, earned: j.earned, stats: j.stats, pr: j.perfectRun, cycle: (j.cycle || 0) + 1, plots: [] },
       upgrades: this.upgrades,
       paint: this.paint,
       ownedPaints: this.ownedPaints,

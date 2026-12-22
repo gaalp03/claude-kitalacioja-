@@ -8,7 +8,8 @@ import { clamp, makeRng } from '../core/util.js';
 const CAPACITY = 350;
 const MAX_CHUNKS = CAPACITY * 7;
 const EARTH = [0.55, 0.46, 0.36], SAND = [0.74, 0.65, 0.5], STONE = [0.62, 0.62, 0.6];
-const EMBER = [2, 0.91, 0.33], CHIP = [0.32, 0.28, 0.24];
+const EMBER = [2, 0.91, 0.33], GOLD = [2.4, 1.15, 0.08], GOLD_LOW = [1, 0.7, 0.1]; // Low has no tone mapping: anything above 1 turns lemon
+const CHIP = [0.32, 0.28, 0.24];
 export function dustColor(mat) {
   return mat === MAT.SAND ? SAND : mat === MAT.GRAVEL || mat === 'concrete' ? STONE : EARTH;
 }
@@ -130,11 +131,16 @@ export class DirtSystem {
     return this._caught;
   }
 
-  puff(x, y, z, n = 3, size = 1.4, color = EARTH, alpha = 0.45, rise = 0.6, ballistic = false, lifeScale = 1) {
+  // How many of n wanted particles the graphics preset and the pool have room for.
+  _room(n) {
     const q = this.game.settings.quality;
     const limit = q === 'low' ? 160 : q === 'medium' ? 320 : MAX_DUST;
-    n = Math.ceil(n * (q === 'low' ? 0.45 : q === 'medium' ? 0.75 : 1));
-    for (let i = 0; i < n && this.dustCount < limit; i++) {
+    return Math.min(limit - this.dustCount, Math.ceil(n * (q === 'low' ? 0.45 : q === 'medium' ? 0.75 : 1)));
+  }
+
+  puff(x, y, z, n = 3, size = 1.4, color = EARTH, alpha = 0.45, rise = 0.6, ballistic = false, lifeScale = 1) {
+    n = this._room(n);
+    for (let i = 0; i < n; i++) {
       const d = this.dustList[this.dustCount++];
       const fine = i % 2 === 1;
       const spread = ballistic ? 0.1 : Math.min(size * 0.45, 0.6);
@@ -151,6 +157,32 @@ export class DirtSystem {
       d.max = ballistic ? 0.19 + rng() * 0.18 : lifeScale * ((fine ? 0.85 : 1.6) + rng() * 0.8);
       const tint = ballistic && fine ? CHIP : color;
       d.r = tint[0]; d.g = tint[1]; d.b = tint[2];
+    }
+  }
+
+  // A perfect fit: gold sparks fly off the edges of the element, more and higher with every one
+  // in a row (up to the eighth).
+  goldSparks(el, run) {
+    const step = Math.min(run, 8), [hx, hz] = el.built.half;
+    const c = Math.cos(el.yaw), s = Math.sin(el.yaw), gold = this.game.settings.quality === 'low' ? GOLD_LOW : GOLD;
+    for (let i = this._room(6 + step * 8); i > 0; i--) {
+      // a random spot on the outline, thrown outward
+      const long = rng() * (hx + hz) < hx, side = rng() < 0.5 ? -1 : 1, along = rng() * 2 - 1;
+      const x = long ? along * hx : side * hx, z = long ? side * hz : along * hz;
+      const out = side * (0.5 + rng() * 1.6), drift = rng() - 0.5;
+      const vx = long ? drift : out, vz = long ? out : drift;
+      const d = this.dustList[this.dustCount++];
+      d.x = el.pos.x + x * c + z * s;
+      d.y = el.pos.y + rng() * el.built.top;
+      d.z = el.pos.z - x * s + z * c;
+      d.vx = vx * c + vz * s;
+      d.vz = vz * c - vx * s;
+      d.vy = (2 + rng() * 2.5) * (1 + step * 0.08);
+      d.size = 0.28 + rng() * 0.2;
+      d.grow = 0;
+      d.a = 1; d.life = 0; d.ballistic = true;
+      d.max = 0.8 + rng() * 0.5;
+      d.r = gold[0]; d.g = gold[1]; d.b = gold[2];
     }
   }
 

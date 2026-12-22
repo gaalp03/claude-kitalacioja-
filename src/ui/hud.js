@@ -36,7 +36,7 @@ export class Hud {
         <div class="contract" id="contract">
           <div class="c-title" id="c-title"></div>
           <div class="c-sub" id="c-sub"></div>
-          <div class="c-rating" id="c-rating"></div>
+          <div class="c-rate"><span class="c-rating" id="c-rating"></span><b class="c-streak" id="c-streak"></b></div>
           <div class="c-items" id="c-items"></div>
           <div class="c-pay" id="c-pay"></div>
         </div>
@@ -68,6 +68,7 @@ export class Hud {
     this.titleEl = this.el('c-title');
     this.subEl = this.el('c-sub');
     this.ratingEl = this.el('c-rating');
+    this.streakEl = this.el('c-streak');
     this.itemsEl = this.el('c-items');
     this.payEl = this.el('c-pay');
     this.contractEl = this.el('contract');
@@ -225,9 +226,9 @@ export class Hud {
     }
   }
 
-  // "+$300" rising from where the money was earned
-  floatMoney(amount, pos) {
-    this.floatText('+' + formatMoney(amount), pos, 'float-money' + (amount >= 1000 ? ' big' : ''));
+  // "+$300" rising from where the money was earned, under a label if there is one
+  floatMoney(amount, pos, label = '') {
+    this.floatText((label && label + '\n') + '+' + formatMoney(amount), pos, 'float-money' + (amount >= 1000 ? ' big' : '') + (label ? ' streak' : ''));
   }
 
   // any short label rising from a point in the world (e.g. "+0.8 m³" from the bucket)
@@ -354,6 +355,7 @@ export class Hud {
       this.titleEl.textContent = o.title;
       this.subEl.textContent = o.sub;
       this.ratingEl.textContent = o.rating || '';
+      this.streakEl.textContent = o.streak || '';
       // same rows as before: update them in place so the bars animate (and visibly tick) instead
       // of being rebuilt at their new width every time a number changes
       const shape = o.title + '|' + o.items.map((it) => it.text).join('|');

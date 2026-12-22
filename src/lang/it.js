@@ -96,6 +96,7 @@ export default {
   "The upper walls have arrived. Set them with the crane.": "Le pareti del piano superiore sono arrivate. Posale con la gru.",
   "Concrete is landing outside the formwork - aim the chute with Q / E.": "Il calcestruzzo cade fuori dalla cassaforma: orienta la canala con Q / E.",
   "Perfect fit!": "Incastro perfetto!",
+  "Perfect x{n}": "Perfetto x{n}",
   "Element set": "Elemento posato",
   "Not quite - turn the load with Q / E to match the blue outline.": "Quasi: ruota il carico con Q / E per farlo combaciare con il contorno blu.",
   "Not quite - line it up with the blue outline.": "Quasi: allinealo con il contorno blu.",

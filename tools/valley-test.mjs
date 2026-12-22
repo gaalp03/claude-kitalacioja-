@@ -27,7 +27,7 @@ function makeGame(cycle) {
   terrain.generate((x, z, o) => { o.h = 0; o.mat = MAT.GRASS; });
   const g = Object.assign(Object.create(Game.prototype), {
     scene: new Scene(), world: { terrain, colliders: [], terrainMaterial: { userData: { uPit: { value: new Vector4() }, uPitY: { value: 0 }, uPitOn: { value: 0 } } } },
-    dirt: { receivers: new Set(), puff() {}, impact() {}, burst() {}, clearConfetti() {} },
+    dirt: { receivers: new Set(), puff() {}, impact() {}, goldSparks() {}, burst() {}, clearConfetti() {} },
     audio: { play() {} }, rig: { shake: 0 }, sdk: { active: false, happytime() {} }, hint() {}, setPaused() {},
     upgrades: {}, paint: 'yellow', ownedPaints: ['yellow'], vehicles: [], active: null, player: { pos: { x: 0, z: 0 } },
     recovered: 0, recoverVehicle() { this.recovered++; }, tried: 0, saves: true, newValley() { this.tried++; return this.saves; },

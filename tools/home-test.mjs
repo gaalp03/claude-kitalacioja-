@@ -26,7 +26,7 @@ function makeGame() {
     scene: new Scene(), world, puffs: 0, vehicles: [], active: null, settings: { quality: 'high' },
     camera: { position: { x: 0, y: 8, z: 0 } }, audio: { play() {} }, rig: { shake: 0 }, hint() {}, onPlotComplete() {},
   });
-  game.dirt = { receivers: new Set(), dustCount: 0, impact() {}, puff() { game.puffs++; } };
+  game.dirt = { receivers: new Set(), dustCount: 0, impact() {}, goldSparks() {}, puff() { game.puffs++; } };
   game.jobs = new Jobs(game);
   return game;
 }

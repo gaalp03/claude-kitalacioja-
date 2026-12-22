@@ -837,7 +837,7 @@ test('per-frame work: pooled scratch, skipped uploads, one realloc per quality s
 test('surfaces: seamless PBR maps at real size, colour only on low, right shaders precompiled', async () => {
   await import('./surface-test.mjs');
 });
-test('career: plot progression and pay, save round-trip, upgrades and shop, streak/rent/rank, ad pausing', async () => {
+test('career: plot progression and pay, save round-trip, perfect fits in a row, upgrades and shop, streak/rent/rank, ad pausing', async () => {
   await import('./progress-test.mjs');
 });
 test('upgrades: felt on the machines, the first one affordable when the first pit is done', async () => {
@@ -1107,10 +1107,10 @@ test('crane cues, missed releases and perfect payout share the slot tolerance', 
     for (const [lang] of LANGS) for (const device of ['keyboard', 'gamepad', 'touch']) {
       setLang(lang);
       const payments = [], hints = [];
-      const game = { hint: msg => hints.push(msg), dirt: { impact() {} }, touch: device === 'touch',
+      const game = { hint: msg => hints.push(msg), dirt: { impact() {}, goldSparks() {} }, touch: device === 'touch',
         input: { lastDevice: device, keyLabel: () => 'Space' } };
       game.jobs = Object.assign(Object.create(Jobs.prototype), {
-        game, stats: { lifted: 0, perfect: 0 }, pay: amount => payments.push(amount), pickupCandidate: () => null,
+        game, perfectRun: 0, stats: { lifted: 0, perfect: 0 }, pay: amount => payments.push(amount), pickupCandidate: () => null,
       });
       const plot = { checkSlot: Plot.prototype.checkSlot, addCollider() {}, place(el) { el.state = 'placed'; } };
       const el = { plot, pos: new Vector3(), slot: { x: 0, y: 0, z: 0, yaw: 0 }, yaw: 0, e: {} };

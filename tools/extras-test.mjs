@@ -32,7 +32,7 @@ function boot(store) {
     upgrades: {}, newKit: {}, paint: 'yellow', ownedPaints: ['yellow'], playTime: 0,
     sdk: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => !!store.set(k, v) },
   });
-  g.dirt = { receivers: new Set(), impact() {}, clearConfetti() {}, puff() { g.puffs++; } };
+  g.dirt = { receivers: new Set(), impact() {}, goldSparks() {}, clearConfetti() {}, puff() { g.puffs++; } };
   g.jobs = new Jobs(g);
   g.meta = new Meta(g);
   g.save = new SaveSystem(g);

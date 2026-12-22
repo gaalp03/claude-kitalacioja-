@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Scene, Vector4 } from 'three';
 import { Game } from '../src/game/game.js';
 import { placementScore } from '../src/game/placement-score.js';
-import { Jobs, PRICES, STARTERS } from '../src/game/jobs.js';
+import { Jobs, PRICES, STARTERS, streakBonus, streakRate } from '../src/game/jobs.js';
 import { nextGoal } from '../src/game/goals.js';
 import { DigAssist } from '../src/vehicles/dig-assist.js';
 import { Meta, STREAK, rankFor, dayKey, daysBetween } from '../src/game/meta.js';
@@ -37,7 +37,7 @@ function makeGame() {
       terrain: flatTerrain(), colliders: [],
       terrainMaterial: { userData: { uPit: { value: new Vector4() }, uPitY: { value: 0 }, uPitOn: { value: 0 } } },
     },
-    dirt: { receivers: new Set(), puff() {}, impact() {}, clearConfetti() { this.cleared = true; } },
+    dirt: { receivers: new Set(), puff() {}, impact() {}, goldSparks() {}, clearConfetti() { this.cleared = true; } },
     audio: { play() {} },
     rig: { shake: 0 },
     hint() {},
@@ -141,10 +141,11 @@ function finishPlot(J, p, how) {
   assert.equal(J.stats.lifted, first.length);
   assert.equal(J.stats.perfect, 1);
   J.update(0);
+  let run = 0; // the plain ones above ended the streak
   while (p.state !== 'finish') {
     const n = p.activeElements().length;
     setElements(J, p);
-    expected += n * (PRICES.element + PRICES.perfect);
+    for (let i = 0; i < n; i++) expected += PRICES.element + PRICES.perfect + streakBonus(++run);
     J.update(0);
   }
   assert.equal(J.money, expected);
@@ -175,10 +176,9 @@ function finishPlot(J, p, how) {
   assert.equal(J.payMultiplier(), 1.5);
   const p = J.plot;
   finishPlot(J, p);
-  const els = p.elements.length;
   const m = 1.5;
   const expected = Math.round(p.spoilTarget * PRICES.spoilPerM3 * m) + Math.round(PRICES.pitDone * m) + Math.round(PRICES.slabDone * m)
-    + els * Math.round((PRICES.element + PRICES.perfect) * m) + Math.round(p.design.pay * m) + Math.round(p.design.pay * m * 0.25);
+    + p.elements.reduce((sum, _, i) => sum + Math.round((PRICES.element + PRICES.perfect + streakBonus(i + 1)) * m), 0) + Math.round(p.design.pay * m) + Math.round(p.design.pay * m * 0.25);
   assert.equal(J.money, expected);
   assert.equal(g.meta.portfolio, Math.round(p.design.pay * m));
 }
@@ -236,6 +236,89 @@ for (const cycle of [0, 2]) for (const [stars, share] of [[1, 0], [2, 0.1], [3, 
   await handlers['#m-double']();
   assert.equal(J.money - beforeAd, credited, 'the rewarded bonus pays the shown figure once, not re-multiplied');
   assert.equal(btn.textContent, 'Payout doubled!');
+}
+
+// perfect fits in a row pay more each, sound higher and are saved, in the first and the third valley
+for (const [cycle, m] of [[0, 1], [2, 1.5]]) {
+  const g = makeGame();
+  let J = g.jobs;
+  J.cycle = cycle;
+  digPlot(J, J.plot);
+  pourPlot(J, J.plot);
+  const sounds = [], toasts = [], floats = [], sparks = [];
+  const watch = (game) => {
+    game.audio = { play: (name, o) => { if (name === 'perfect' || name === 'placed') sounds.push([name, o.rate, o.vary]); } };
+    game.hud = { toast: (text, sub) => toasts.push([text, sub]), floatMoney: (amount, _, label) => floats.push([amount, label]), coinBurst() {}, banner() {} };
+    game.dirt.goldSparks = (el, run) => sparks.push(run);
+  };
+  watch(g);
+  // Set the next element of the valley, playing on through phases and plots; returns what it paid.
+  const set = (mode) => {
+    while (!J.plot.activeElements?.().some((e) => e.state !== 'placed') || J.plot.state === 'finish') {
+      const p = J.plot;
+      if (p.state === 'dig') { digPlot(J, p); pourPlot(J, p); } else J.update(p.state === 'finish' ? 2.5 : 0);
+    }
+    const p = J.plot, el = p.activeElements().find((e) => e.state !== 'placed');
+    el.plot = p;
+    el.pos.set(el.slot.x + { perfect: 0, plain: 0.3, miss: 2 }[mode], el.slot.y, el.slot.z);
+    el.yaw = el.slot.yaw;
+    const before = [J.money, J.earned];
+    J.onRelease(el);
+    assert.equal(J.money - before[0], J.earned - before[1]);
+    return J.money - before[0];
+  };
+
+  assert.deepEqual(['perfect', 'perfect', 'plain', 'perfect'].map(set), [500 * m, 550 * m, 300 * m, 500 * m]);
+  assert.equal(J.perfectRun, 1);
+  assert.equal(J.objectives().streak, '', 'one perfect fit is no streak yet');
+  assert.deepEqual(sounds.map((s) => s[0]), ['perfect', 'perfect', 'placed', 'perfect']);
+  assert.deepEqual(toasts.slice(-4).map((x) => x[1]), ['Perfect fit!', 'Perfect x2', 'Element set', 'Perfect fit!']);
+
+  // a normal one, then seven in a row, across the phases of plot A into plot B
+  set('plain');
+  assert.equal(J.perfectRun, 0);
+  sounds.length = floats.length = sparks.length = 0;
+  const plot = J.plot, paid = [];
+  for (let n = 1; n <= 7; n++) {
+    if (n === 4) {
+      assert.equal(set('miss'), 0);
+      assert.equal(J.perfectRun, 3, 'an element set down beside its slot keeps the streak');
+    }
+    paid.push(set('perfect'));
+    assert.equal(J.perfectRun, n);
+    if (J.plot.remaining()) assert.equal(J.objectives().streak, n > 1 ? 'Perfect x' + n : '');
+    if (n === 5) {
+      // a reload in the middle of it
+      g.save.write();
+      const again = makeGame();
+      assert.deepEqual(again.restore(JSON.parse(JSON.stringify(g.save.load()))), []);
+      assert.equal(again.jobs.money, J.money, 'nothing is paid again');
+      assert.equal(again.jobs.perfectRun, 5);
+      J = again.jobs;
+      watch(again);
+    }
+  }
+  assert.notEqual(J.plot.id, plot.id, 'the streak went on into the next plot');
+  assert.deepEqual(paid, [500, 550, 600, 650, 700, 750, 750].map((v) => v * m));
+  assert.deepEqual(floats.filter((f) => paid.includes(f[0]) && f[1] !== undefined && f[1] !== '').map((f) => f[1]), [2, 3, 4, 5, 6, 7].map((n) => 'Perfect x' + n));
+  assert.deepEqual(sparks, [1, 2, 3, 4, 5, 6, 7]);
+  const rates = sounds.map((s) => s[1]);
+  assert.equal(rates[0], 1);
+  for (let i = 1; i < 6; i++) assert.ok(rates[i] > rates[i - 1] && rates[i] < rates[i - 1] * 1.07, 'a small step up');
+  assert.equal(rates[6], rates[5], 'up to the limit');
+  assert.ok(streakRate(500) === rates[5] && rates[5] < 1.4);
+  assert.ok(sounds.every((s) => s[2] === false), 'no random pitch on top');
+
+  // the next valley goes on with it; older and damaged saves start at 0
+  let next;
+  J.game.save.store = (data) => { next = data; return false; };
+  J.game.tutorial = { serialize: () => ({ d: 1 }) };
+  J.game.newValley();
+  for (const [jobs, run] of [[next.jobs, 7], [{ stats: { perfect: 9 }, plots: [] }, 0], [{ pr: 'x' }, 0], [{ pr: -2 }, 0], [{ pr: 1.5 }, 0]]) {
+    const r = makeGame();
+    r.jobs.restore(jobs);
+    assert.equal(r.jobs.perfectRun, run);
+  }
 }
 
 // the last plot completes the valley
@@ -363,7 +446,7 @@ for (const cycle of [0, 2]) for (const [stars, share] of [[1, 0], [2, 0.1], [3, 
     elements.length = 0;
     for (let i = 0; i < placed; i++) elements.push({ state: 'placed', perfect: i < perfect });
     assert.deepEqual(placementScore(plot), { total: 7, perfect, stars, next });
-    const { rating } = Jobs.prototype.objectives.call({ plot, contractPay: () => 15000 });
+    const { rating } = Jobs.prototype.objectives.call({ plot, contractPay: () => 15000, streakText: () => '' });
     assert.ok(rating.startsWith('★'.repeat(stars) + '☆'.repeat(3 - stars)));
     assert.ok(rating.endsWith(next ? perfect + '/' + next + ' → ' + (stars + 1) + '★ +' + (stars === 1 ? '$1,500' : '$2,250') : String(perfect)));
   }

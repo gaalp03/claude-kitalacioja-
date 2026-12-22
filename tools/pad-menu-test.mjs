@@ -20,7 +20,7 @@ function makeGame() {
   terrain.generate((x, z, o) => { o.h = 0; o.mat = MAT.GRASS; });
   const g = Object.assign(Object.create(Game.prototype), {
     scene: new Scene(), world: { terrain, colliders: [], terrainMaterial: { userData: { uPit: { value: new Vector4() }, uPitY: { value: 0 }, uPitOn: { value: 0 } } } },
-    dirt: { receivers: new Set(), puff() {}, impact() {}, burst() {}, clearConfetti() {} }, rig: { shake: 0, mode: 'orbit', snap() {} },
+    dirt: { receivers: new Set(), puff() {}, impact() {}, goldSparks() {}, burst() {}, clearConfetti() {} }, rig: { shake: 0, mode: 'orbit', snap() {} },
     audio: { settings: {}, musicStarted: true, play() {}, applyVolumes() {}, setWorldPaused() {}, resume() {} },
     sdk: { active: false, happytime() {}, gameplayStart() {}, gameplayStop() {}, requestAd: () => new Promise((r) => { g.adDone = r; }) },
     hud: { toast() {}, refreshMeta() {}, banner() {}, floatMoney() {}, coinBurst() {}, glowMachine() {} }, hint() {}, resetFps() {}, focusNextPlot() { this.wentOn = true; },

@@ -165,6 +165,21 @@ for (const quality of ['high', 'medium', 'low']) {
   d.burst(0, 5, 0);
   d.clearConfetti();
   assert.equal(d.paper.count, 0);
+  // gold sparks grow with the streak up to a limit, come from the dust pool and start at the element
+  const fit = { pos: { x: 5, y: 1, z: -4 }, yaw: Math.PI / 2, built: { half: [3, 0.1], top: 2.6 } }, objects = scene.children.length;
+  const sparks = [1, 2, 5, 8, 30].map((run) => {
+    d.goldSparks(fit, run);
+    const n = d.dustCount;
+    for (const s of d.dustList.slice(0, n)) {
+      assert.ok(Math.abs(s.x - 5) < 0.101 && Math.abs(s.z + 4) < 3.001 && s.y >= 1 && s.y <= 3.6, 'on the turned element');
+      assert.ok(s.r > s.b && s.max <= 1.3);
+    }
+    for (let i = 0; i < 70; i++) d.update(0.02);
+    assert.equal(d.dustCount, 0, 'gone within 1.4 s');
+    return n;
+  });
+  assert.deepEqual(sparks, { high: [14, 22, 46, 70, 70], medium: [11, 17, 35, 53, 53], low: [7, 10, 21, 32, 32] }[quality]);
+  assert.equal(scene.children.length, objects, 'nothing new to draw');
   const alpha = d.dust.geometry.attributes.alpha;
   const matrix = d.chunks.instanceMatrix;
   d.sync();

@@ -22,7 +22,10 @@ body { -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;
 .contract { margin-top: 10px; background: rgba(16,20,26,.74); border-left: 5px solid #f2b705; border-radius: 4px 10px 10px 4px; padding: 10px 14px 12px; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
 .c-title { font-size: 21px; font-weight: 800; color: #ffd23f; text-transform: uppercase; letter-spacing: .5px; }
 .c-sub { font-size: 15px; opacity: .85; margin: 2px 0 8px; }
-.c-rating:not(:empty) { color: #ffd23f; font-size: 15px; font-weight: 700; margin: 3px 0; }
+.c-rate { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: #ffd23f; font-size: 15px; font-weight: 700; }
+.c-rating:not(:empty) { margin: 3px 0; }
+.c-streak { padding: 0 8px; border-radius: 9px; background: #ffd23f; color: #2a2005; font-size: 14px; line-height: 19px; white-space: nowrap; }
+.c-streak:empty { display: none; }
 .c-item { margin-top: 7px; font-size: 16px; }
 .c-row { display: flex; justify-content: space-between; gap: 10px; }
 .c-val { color: #ffd23f; white-space: nowrap; }
@@ -482,6 +485,7 @@ body.is-touch .c-pay { font-size: 12px; }
 .mini-claim { pointer-events: auto; flex: none; cursor: pointer; padding: 6px 12px; border: 0; border-radius: 10px; background: var(--acc); color: #1d1d1d; font: 800 15px 'Barlow Condensed', Arial, sans-serif; letter-spacing: .4px; text-transform: uppercase; box-shadow: 0 0 14px rgba(255,194,26,.45); animation: ctaGlow 1.6s infinite; }
 .float-money { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 30; font-size: 30px; font-weight: 800; color: #7dff9a; letter-spacing: .5px; text-shadow: 0 3px 0 #0d3b1c, 0 0 16px rgba(80,255,130,.55), 0 6px 18px rgba(0,0,0,.55); white-space: nowrap; will-change: transform, opacity; }
 .float-money.big { font-size: 40px; color: #ffe066; text-shadow: 0 3px 0 #5a4300, 0 0 18px rgba(255,214,80,.6), 0 6px 18px rgba(0,0,0,.55); }
+.float-money.streak { white-space: pre; text-align: center; line-height: 1.05; color: #ffe066; text-shadow: 0 3px 0 #5a4300, 0 0 18px rgba(255,214,80,.6), 0 6px 18px rgba(0,0,0,.55); }
 .float-dirt { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 30; font-size: 26px; font-weight: 800; color: #ffd27a; letter-spacing: .5px; text-shadow: 0 3px 0 #4a2e10, 0 0 14px rgba(255,190,90,.5), 0 6px 18px rgba(0,0,0,.55); white-space: nowrap; will-change: transform, opacity; }
 .float-dirt.big { font-size: 34px; }
 .c-item.tick .bar i { animation: barTick .55s ease-out; }

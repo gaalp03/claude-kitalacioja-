@@ -24,7 +24,16 @@ export const PRICES = {
   slabDone: 1800,
   element: 300,
   perfect: 200,
+  streakStep: 50, // on top for every perfect fit in a row, from the second one on
+  streakMax: 250,
 };
+
+// What the nth perfect fit in a row adds (before the valley multiplier), and how high it sounds:
+// a semitone per step, as long as the money grows too.
+const STREAK_STEPS = PRICES.streakMax / PRICES.streakStep;
+const streakStep = (run) => Math.min(run - 1, STREAK_STEPS);
+export const streakBonus = (run) => PRICES.streakStep * streakStep(run);
+export const streakRate = (run) => 2 ** (streakStep(run) / 12);
 
 // Paid once in a career, on the spot: the first bucket in the truck and the first full load. The
 // money starts moving seconds into the first job, long before the first trip to the yard.
@@ -45,6 +54,7 @@ export class Jobs {
     this.money = 0;
     this.earned = 0;
     this.stats = { dug: 0, hauled: 0, poured: 0, lifted: 0, perfect: 0, built: 0 };
+    this.perfectRun = 0; // perfect fits in a row, across phases, plots and valleys
     this.cycle = 0;
     this.pendingSpoil = null;
     this.notifiedWaste = false;
@@ -162,10 +172,19 @@ export class Jobs {
     if (chk.ok) {
       p.place(el, chk.perfect);
       this.stats.lifted++;
-      let amount = PRICES.element;
-      if (chk.perfect) { amount += PRICES.perfect; this.stats.perfect++; }
-      this.pay(amount, chk.perfect ? t('Perfect fit!') : t('Element set'), el.pos);
-      this.game.audio?.play(chk.perfect ? 'perfect' : 'placed', { volume: 0.8 });
+      if (chk.perfect) {
+        const run = ++this.perfectRun;
+        this.stats.perfect++;
+        const streak = this.streakText();
+        this.pay(PRICES.element + PRICES.perfect + streakBonus(run), streak || t('Perfect fit!'), el.pos, streak);
+        // no random pitch here, it would drown the steps
+        this.game.audio?.play('perfect', { volume: 0.8, rate: streakRate(run), vary: false });
+        this.game.dirt.goldSparks(el, run);
+      } else {
+        this.perfectRun = 0;
+        this.pay(PRICES.element, t('Element set'), el.pos);
+        this.game.audio?.play('placed', { volume: 0.8 });
+      }
       this.game.audio?.play('panelDown', { pos: el.pos, volume: 0.9 });
       this.game.dirt.impact(el.pos);
     } else {
@@ -175,6 +194,11 @@ export class Jobs {
       if (chk.heightHint) this.game.hint(chk.heightHint);
       else if (chk.dist < 2.5) this.game.hint(chk.dyaw > 0.22 ? t('Not quite - turn the load with Q / E to match the blue outline.') : t('Not quite - line it up with the blue outline.'));
     }
+  }
+
+  // "Perfect x3", once there is a streak to speak of.
+  streakText() {
+    return this.perfectRun >= 2 ? t('Perfect x{n}', { n: this.perfectRun }) : '';
   }
 
   payMultiplier(cycle = this.cycle) {
@@ -193,16 +217,17 @@ export class Jobs {
   }
 
   // Pay a base amount scaled by the valley multiplier; returns what was credited.
-  pay(amount, reason, pos = null) {
-    return this.credit(Math.round(amount * this.payMultiplier()), reason, pos);
+  // `label` goes above the amount rising at `pos`.
+  pay(amount, reason, pos = null, label = '') {
+    return this.credit(Math.round(amount * this.payMultiplier()), reason, pos, label);
   }
 
   // Credit an exact, already-scaled amount (e.g. the rewarded-ad payout bonus).
-  credit(amount, reason, pos = null) {
+  credit(amount, reason, pos = null, label = '') {
     this.money += amount;
     this.earned += amount;
     if (reason) this.game.hud?.toast('+' + formatMoney(amount), reason, 'money');
-    if (pos) this.game.hud?.floatMoney(amount, pos);
+    if (pos) this.game.hud?.floatMoney(amount, pos, label);
     if (amount >= 250) this.game.hud?.coinBurst(amount);
     this.game.audio?.play('cash', { volume: 0.6 });
     this.game.save?.mark();
@@ -330,7 +355,7 @@ export class Jobs {
     const p = this.plot;
     if (!p) return { title: t('Valley complete!'), sub: t('Every plot is built. Thanks for the hard work!'), items: [] };
     const items = [];
-    let rating = '';
+    let rating = '', streak = '';
     let title = t('Plot {id} · {name}', { id: p.id, name: t(p.def.name) }), sub = '';
     switch (p.state) {
       case 'dig':
@@ -363,6 +388,7 @@ export class Jobs {
             const contract = this.contractPay(p);
             rating += '/' + next + ' → ' + (stars + 1) + '★ +' + formatMoney(starBonus(contract, stars + 1) - starBonus(contract, stars));
           }
+          streak = this.streakText();
           sub = t('Lift them into place with the crane');
           const act = p.activeElements();
           const done = act.filter((e) => e.state === 'placed').length;
@@ -370,7 +396,7 @@ export class Jobs {
         }
       }
     }
-    return { title, sub, items, rating };
+    return { title, sub, items, rating, streak };
   }
 
   // Where the player should go next (for the waypoint arrow).
@@ -401,7 +427,7 @@ export class Jobs {
   }
 
   serialize() {
-    return { cur: this.current, money: this.money, earned: this.earned, stats: this.stats, cycle: this.cycle, st: this.starters,
+    return { cur: this.current, money: this.money, earned: this.earned, stats: this.stats, cycle: this.cycle, st: this.starters, pr: this.perfectRun,
       pendingSpoil: this.pendingSpoil && { ...this.pendingSpoil },
       plots: this.plots.map((p) => p.serialize()) };
   }
@@ -419,6 +445,7 @@ export class Jobs {
     this.stats = Object.assign(this.stats, s.stats || {});
     this.current = s.cur || 0;
     this.cycle = s.cycle || 0;
+    this.perfectRun = Number.isInteger(s.pr) && s.pr > 0 ? s.pr : 0;
     // careers from before the starter bonuses (or a new valley) are past their first job
     this.starters = Array.isArray(s.st) ? s.st : this.stats.hauled > 0 || this.current || this.cycle ? Object.keys(STARTERS) : [];
     (s.plots || []).forEach((ps, i) => {
