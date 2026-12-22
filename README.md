@@ -82,7 +82,7 @@ plot, until the whole valley is built.
 | Get in / out | `F` | Y |
 | Call a machine | `1` – `4` or the buttons at the bottom | |
 | Camera | mouse drag, wheel; `C` cycles orbit / cab / hook camera | right stick (on foot), B |
-| Excavator | `Tab` drive / dig mode · `W` `S` arm up/down · `A` `D` swing · `↑` `↓` reach · `←` scoop · `→` dump | sticks, X = mode |
+| Excavator | `Tab` drive / dig mode · `W` `S` arm up/down · `A` `D` swing · `↑` `↓` reach · `←` scoop · `→` dump · `T` Auto / Manual digging | sticks, X = mode, L3 = Auto / Manual |
 | Dump truck | `↑` `↓` tip the body · `Space` brake · `H` horn | |
 | Mixer | stop under the plant chute to load · hold `↑` to pour · `Q` `E` swing the chute | |
 | Crane | `Tab` outriggers · Easy: `W` `S` move the hook along the boom, `A` `D` around the crane, whatever the camera shows · `↑` `↓` hoist · `Q` `E` turn the load · `Space` hook / release | A = hook |

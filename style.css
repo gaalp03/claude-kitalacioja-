@@ -875,3 +875,58 @@ body.portrait .valley-card > b { font-size: 18px; }
   .modal .res .mbtns { margin-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .stars .pop, .ph canvas { animation: none; } }
+
+/* ---------- Auto / Manual digging: the switch and the legend for digging by hand ---------- */
+#ui .digsw { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 3px; height: 46px; padding: 4px; box-sizing: border-box; border-radius: 14px; border: 1px solid rgba(255,194,26,.55); background: var(--glass); box-shadow: 0 8px 22px rgba(0,0,0,.32); color: #dfe5ec; cursor: pointer; }
+#ui .digsw[hidden] { display: none; }
+#ui .digsw:hover { border-color: var(--acc); }
+.ds-k { display: inline-flex; padding: 0 5px 0 4px; } .ds-k:empty { display: none; }
+.ds-o { flex: 1 1 0; display: grid; place-items: center; align-self: stretch; min-width: 62px; padding: 0 9px; box-sizing: border-box; border-radius: 10px; font-size: 16px; font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
+.ds-o.on { background: linear-gradient(180deg, #ffd84a, #ffb800); color: #1b1b1b; box-shadow: 0 0 12px rgba(255,194,26,.4); }
+.legend .lg-r { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 10px; padding: 3px 0; border-top: 1px solid rgba(255,255,255,.07); }
+.lg-k { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; }
+.lg-a { display: inline-flex; color: var(--acc); } .lg-a svg { width: 15px; height: 15px; display: block; }
+.legend .lg-r b { font-size: 17px; font-weight: 700; color: #fff; }
+body.is-touch #ui .digsw { right: var(--edge-r); bottom: calc(var(--stick-y) + var(--stick) + var(--gap)); width: calc(2 * var(--button) + var(--gap)); min-width: 118px; height: 44px; padding: 3px; }
+body.is-touch .ds-o { min-width: 0; padding: 0 2px; font-size: 14px; letter-spacing: 0; }
+/* phones: between the thumbs, above the machine buttons (upright: above the row of buttons) */
+body.is-touch .hud-bl.ctl.legend { left: 50%; bottom: calc(var(--floor) + 52px); width: max-content; transform: translateX(-50%); transform-origin: bottom center; padding: 5px 10px 6px; border-radius: 11px; animation: none; }
+body.is-touch .legend .ch { display: none; }
+body.is-touch .lgs { display: flex; gap: 14px; }
+body.is-touch .lg-g em { display: block; font-style: normal; font-size: 11px; line-height: 13px; letter-spacing: .5px; text-transform: uppercase; color: var(--mute); }
+body.is-touch .legend .lg-r { grid-template-columns: 26px auto; justify-content: start; gap: 5px; padding: 0; border: 0; }
+body.is-touch .lg-k { min-height: 17px; gap: 0; } body.is-touch .lg-a svg { width: 13px; height: 13px; }
+body.is-touch .legend .lg-r b { font-size: 14px; line-height: 17px; white-space: nowrap; }
+body.is-touch .prompt { margin-bottom: var(--legend, 0px); }
+body.portrait #ui .digsw { right: calc(var(--edge-r) + var(--button) + var(--gap)); bottom: calc(var(--row) + (var(--button) - 44px) / 2); min-width: 0; }
+body.portrait .hud-bl.ctl.legend { bottom: calc(var(--row) + var(--button) + 8px); }
+@media (max-width: 370px), (max-width: 759px) and (orientation: landscape) {
+  body.is-touch .legend .lg-r b { font-size: 12px; line-height: 15px; }
+  body.is-touch .lg-k { min-height: 15px; }
+  body.is-touch .lgs { gap: 8px; }
+  body.is-touch .legend .lg-r { gap: 3px; }
+  body.is-touch .hud-bl.ctl.legend { padding: 4px 7px 5px; }
+  body.is-touch:not(.portrait) #ui .digsw { min-width: 104px; }
+}
+@media (max-width: 659px) and (orientation: landscape) {
+  /* over the buttons in the middle; the training card explains every movement itself */
+  body.is-touch:not(.portrait) .hud-bl.ctl.legend { bottom: calc(var(--floor) + 102px); }
+  body.is-touch.tut-on .hud-bl.ctl.legend { display: none; }
+  body.is-touch:not(.portrait) .prompt { margin-bottom: 0; left: calc(50% - 8px); }
+  body.is-touch:not(.portrait) #ui .digsw { min-width: 98px; }
+}
+body.hud-tight #keys.legend .ch { display: none; }
+body.hud-tight #keys.legend { padding: 5px 12px; }
+body.hud-tight #keys .lg-r { padding: 1px 0; }
+body.hud-tight #keys .lg-k { min-height: 27px; }
+@media (max-height: 600px) and (orientation: portrait) { body.is-touch.tut-on .hud-bl.ctl.legend { display: none; } }
+@media (min-width: 660px) and (max-width: 759px) and (orientation: landscape) { body.is-touch .prompt { max-width: 35vw; } }
+/* short phones: the plot's name on one line keeps the contract clear of the thumb's buttons */
+@media (max-height: 400px) { body.is-touch:not(.portrait) .contract .c-title { font-size: 15px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+/* gamepad: the stick's name sits on it, the rows are too close for a caption */
+.legend .lg-k .pst { width: 26px; height: 26px; margin: 0; }
+.legend .lg-k .pst em { inset: 0; display: grid; place-items: center; transform: none; margin: 0; font-size: 10px; line-height: 1; letter-spacing: 0; color: #14181e; }
+.legend .lg-k .pst i { width: 18px; height: 18px; margin: 0; inset: 0; margin: auto; }
+/* messages stay beside the legend */
+@media (max-width: 1240px) { body:not(.is-touch) #ui:has(#keys.legend) .hint { max-width: calc(100vw - 690px); box-sizing: border-box; } }
+@media (max-width: 1000px) { body:not(.is-touch) #ui:has(#keys.legend) .hint { max-width: calc(100vw - 500px); } }

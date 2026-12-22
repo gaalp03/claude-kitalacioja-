@@ -55,6 +55,7 @@ export class Hud {
       </div>
       <div class="hud-bl ctl" id="keys"></div>
       <div class="hud-br" id="machine"></div>
+      <button class="digsw" id="digsw" role="switch" hidden><span class="ds-k"></span><span class="ds-o">${t('Auto')}</span><span class="ds-o">${t('Manual')}</span></button>
       <div class="prompt" id="prompt"></div>
       <div class="hint" id="hint"></div>
       <div class="toasts" id="toasts"></div>
@@ -89,6 +90,10 @@ export class Hud {
     this.toastsEl = this.el('toasts');
     this.bannerEl = this.el('banner');
     this.wpEl = this.el('waypoint');
+    this.digEl = this.el('digsw');
+    this.digEl.title = t('Digging: Auto or Manual');
+    this.digEl.setAttribute('aria-keyshortcuts', 'T');
+    this.digEl.onclick = () => game.toggleAutoDig();
     this.fleetEl = this.el('fleet');
     this.fadeEl = this.el('fade');
     this.map = this.el('minimap');
@@ -431,6 +436,7 @@ export class Hud {
     this.updateFloaters(dt);
     this._wp = this.currentWaypoint(); // shared by the chip and the minimap this frame
     this.updatePrompt();
+    this.updateDigSwitch();
     this.updateKeys();
     this.updateMachine();
     this.updateWaypoint();
@@ -489,6 +495,25 @@ export class Hud {
 
   updateKeys() {
     this.controls.update();
+  }
+
+  // Auto / Manual: there whenever the player digs, whatever else is on the screen
+  updateDigSwitch() {
+    const g = this.game, a = g.active;
+    const on = a?.type === 'excavator' && a.mode === 'dig';
+    const key = on ? `${a.manual ? 'manual' : 'auto'} ${g.touch ? '' : g.input.lastDevice === 'gamepad' ? 'pad' : g.input.keyLabel('KeyT')}` : '';
+    if (key === this._digKey) return;
+    this._digKey = key;
+    this._stackT = 0; // the legend comes or goes with it
+    const el = this.digEl;
+    el.hidden = !on;
+    if (!on) return;
+    const [k, auto, manual] = el.children;
+    k.innerHTML = g.touch ? '' : g.input.lastDevice === 'gamepad' ? pad('L3') : keycap(g.input, 'KeyT');
+    auto.classList.toggle('on', !a.manual);
+    manual.classList.toggle('on', a.manual);
+    el.setAttribute('aria-checked', String(!a.manual));
+    el.setAttribute('aria-label', `${t('Digging: Auto or Manual')}: ${a.manual ? t('Manual') : t('Auto')}`);
   }
 
   updateMachine() {
@@ -691,15 +716,20 @@ export class Hud {
     const portrait = !!this.game.touch && window.innerHeight > window.innerWidth && window.innerWidth < 760;
     if (portrait !== this._portrait) { this._portrait = portrait; document.body.classList.toggle('portrait', portrait); }
     // small screens: at most two panels at once (training > contract > machine > controls)
+    // the legend of manual digging was asked for: it stays (on touch it has a place of its own)
     const small = window.innerWidth < 1000;
+    const legend = !!this.keysEl?.classList.contains('legend'), touch = !!this.game.touch;
     const want = [
       ['tut', !!tut],
+      ['keys', legend && !touch],
       ['contract', true],
       ['machine', !!this.game.active],
-      ['keys', !!(this.keysEl && this.keysEl.classList.contains('show'))],
+      ['keys', !legend && !!this.keysEl?.classList.contains('show')],
     ].filter((w) => w[1]).map((w) => w[0]);
     const tiny = !!this.game.touch && window.innerWidth < 660;
-    const keep = portrait ? (tut ? ['tut'] : want.slice(0, 2)) : small ? want.slice(0, tiny ? 1 : 2) : want;
+    // the legend takes the room of the machine card on a short upright phone, of the contract on a tiny one
+    const short = legend && portrait && window.innerHeight < 700;
+    const keep = tiny && !portrait && legend ? (tut ? ['tut'] : []) : portrait ? (tut ? ['tut'] : want.slice(0, short ? 1 : 2)) : small ? want.slice(0, tiny ? 1 : legend && !touch && !tut ? 3 : 2) : want;
     for (const n of ['contract', 'machine', 'keys']) document.body.classList.toggle('np-' + n, small && want.includes(n) && !keep.includes(n));
 
     // Measure after panel visibility changes, including rotation and tutorial dismissal.
@@ -725,10 +755,23 @@ export class Hud {
     if (this.hintEl.style.top !== hv) this.hintEl.style.top = hv;
     // short screens: if the controls card reaches up into the contract card, drop its small print
     const cc = header, kc = box(this.root.querySelector('#keys'));
-    const tight = !!(cc && kc && kc.height > 4 && kc.top < cc.bottom + 6);
-    if (tight || (this._tight && kc && kc.top < cc.bottom + 90)) { if (!this._tight) { this._tight = true; document.body.classList.add('hud-tight'); } }
-    else if (this._tight) { this._tight = false; document.body.classList.remove('hud-tight'); }
+    const tight = !touch && !!(cc && kc && kc.height > 4 && kc.top < cc.bottom + 6);
+    // tightened for this card at this window size: it stays so while its full height would not fit
+    const tightFor = `${this.controls.key} ${window.innerWidth} ${window.innerHeight}`;
+    const stay = this._tight === tightFor && !!kc && kc.bottom - this._fullH < cc.bottom + 6;
+    if (!this._tight && tight) {
+      this._tight = tightFor;
+      this._fullH = kc.height;
+      document.body.classList.add('hud-tight');
+    } else if (this._tight && !stay) {
+      this._tight = '';
+      this._stackT = 0; // measured again at its full height on the next frame
+      document.body.classList.remove('hud-tight');
+    }
     this.trackControlsUse();
+    // on touch the prompt moves up over the legend
+    const lift = touch && legend ? Math.ceil(kc?.height || 0) + 6 + 'px' : '0px';
+    if (lift !== this._lift) { this._lift = lift; this.root.style.setProperty('--legend', lift); }
     if (this.game.touch) this.lane = this.touchLane();
     // medal cards slide in under the top-right buttons, wherever those ended up
     const btns = box(this.root.querySelector('.tr-buttons'));
@@ -750,8 +793,10 @@ export class Hud {
   // the free strip between the left and the right thumb's buttons, and where those begin
   touchLane() {
     const W = window.innerWidth, H = window.innerHeight, lane = { l: 0, r: W, top: H, floor: H };
-    if (this._prompt) lane.floor = this.promptEl.getBoundingClientRect().top;
-    for (const el of document.querySelectorAll('.touch.show .stick, .touch.show .tbtn')) {
+    const legend = this.keysEl.classList.contains('legend') && this.keysEl.getBoundingClientRect();
+    if (legend?.height) lane.floor = legend.top;
+    if (this._prompt) lane.floor = Math.min(lane.floor, this.promptEl.getBoundingClientRect().top);
+    for (const el of document.querySelectorAll('.touch.show .stick, .touch.show .tbtn, #digsw')) {
       const r = el.getBoundingClientRect();
       if (r.width < 4) continue;
       if (r.left + r.width / 2 < W / 2 - 2) lane.l = Math.max(lane.l, r.right + 4);
@@ -788,7 +833,7 @@ export class Hud {
     const now = performance.now();
     if (this._pr && now - this._prT < 500) return this._pr;
     this._prT = now;
-    const sel = ['.hud-tl', '.hud-tr', '#keys', '#machine', '#fleet', '.tut.show', '#toasts', '#banner.show', '.touch.show .stick', '.touch.show .tbtn'];
+    const sel = ['.hud-tl', '.hud-tr', '#keys', '#machine', '#digsw', '#fleet', '.tut.show', '#toasts', '#banner.show', '.touch.show .stick', '.touch.show .tbtn'];
     const out = [];
     for (const q of sel) for (const el of document.querySelectorAll(q)) {
       if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;

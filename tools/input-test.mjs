@@ -70,6 +70,19 @@ try {
   for (const code of ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
     assert.equal(send(window, 'keydown', { code }), false);
   }
+  // Auto / Manual digging: T, or a click on the left stick, once per press
+  send(window, 'keydown', { code: 'KeyT' });
+  assert.ok(input.consume('autodig'), 'T');
+  send(window, 'keyup', { code: 'KeyT' });
+  const before = pad.buttons;
+  pad.buttons = Array.from({ length: 16 }, (_, i) => ({ pressed: i === 10, value: i === 10 ? 1 : 0 }));
+  input.update();
+  assert.ok(input.consume('autodig'), 'L3');
+  input.update();
+  assert.ok(!input.consume('autodig'), 'held: no second switch');
+  pad.buttons = before;
+  input.update();
+  input.endFrame();
   // a short click or tap on the open screen counts as one; a camera drag or another button does not
   const tapped = (type, moves, button = 0) => {
     const at = { pointerType: type, pointerId: 20, button, clientX: 50, clientY: 50 };

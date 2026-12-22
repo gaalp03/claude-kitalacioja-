@@ -574,6 +574,15 @@ export class Tutorial {
     return false;
   }
 
+  // Auto <-> Manual in the middle of the digging lessons: the other way of digging gets its own cards,
+  // as far as the bucket and the truck load they teach are still to come.
+  digSchemeChanged(auto) {
+    const open = (id) => !this.done.has(id);
+    const bucket = open('auto') || open('dump'), load = open('fillauto') || open('fill');
+    if (bucket) for (const id of auto ? ['auto'] : ['lower', 'scoop', 'swing', 'dump']) this.done.delete(id);
+    if (load) this.done.delete(auto ? 'fillauto' : 'fill');
+  }
+
   tick() {
     const g = this.game;
     // Show the first control on the first playable frame, even when shader warmup is slow.

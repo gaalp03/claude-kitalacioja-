@@ -27,12 +27,7 @@ export function controlRows(g) {
       out.rows.push(R(keys(I, 'Space'), pad('A'), tk('Scoop & load'), tk('digs, swings and dumps by itself')), R(wasd(I), pad('LS'), tk('Arm · Swing'), tk('optional: take over by hand')));
       out.extra.push(R(keys(I, 'Tab'), pad('X'), tk('Drive mode')));
     } else {
-      out.mode = 'dig';
-      const pro = a.controlScheme === 'pro';
-      out.rows.push(
-        R(wasd(I), pad('LS'), pro ? tk('Boom · Swing') : tk('Arm · Swing'), tk('W S raise / lower · A D swing')),
-        R(arrows(I), pad('RS'), pro ? tk('Stick · Bucket') : tk('Reach · Bucket'), tk('↑ ↓ reach · ← scoop · → dump')),
-      );
+      out.mode = 'dig'; // the legend below has the arm
       out.extra.push(R(keys(I, 'Tab'), pad('X'), tk('Drive mode')));
     }
   } else if (a.type === 'truck') {
@@ -60,6 +55,24 @@ export function controlRows(g) {
   return out;
 }
 
+// Digging by hand, one row per movement, grouped by the stick that does it. arrows = for the touch sticks.
+function manualRows(I) {
+  const R = (kb, gp, arrows, label) => ({ kb, gp, arrows, t: label });
+  return [
+    { stick: tk('left stick'), rows: [
+      R(keys(I, 'KeyA', 'KeyD'), pad('LS'), ['left', 'right'], tk('Swing left / right')),
+      R(keys(I, 'KeyW', 'KeyS'), pad('LS'), ['up', 'down'], tk('Boom up / down')),
+    ] },
+    { stick: tk('right stick'), rows: [
+      R(keys(I, 'ArrowUp', 'ArrowDown'), pad('RS'), ['up', 'down'], tk('Stick out / in')),
+      R(keys(I, 'ArrowLeft'), pad('RS'), ['left'], tk('Bucket: scoop')),
+      R(keys(I, 'ArrowRight'), pad('RS'), ['right'], tk('Bucket: dump')),
+    ] },
+  ];
+}
+
+const digsByHand = (a) => !!a && a.type === 'excavator' && a.mode === 'dig' && a.controlScheme !== 'assist';
+
 export class ControlsPanel {
   constructor(game, el) {
     this.game = game;
@@ -71,17 +84,19 @@ export class ControlsPanel {
     const g = this.game;
     // once a machine has been used successfully its card steps aside (F1 still shows every key)
     const used = (g.settings.ctlSeen || {})[g.active ? g.active.type : 'foot'];
-    if (g.touch || !g.settings.hints || used) {
+    // digging by hand is worth a legend every time, also on a phone
+    const manual = digsByHand(g.active);
+    if (!g.settings.hints || (!manual && (g.touch || used))) {
       if (this.key) {
         this.el.innerHTML = '';
-        this.el.classList.remove('show');
+        this.el.classList.remove('show', 'legend');
         this.key = '';
       }
       return;
     }
     const gp = g.input.lastDevice === 'gamepad';
     const a = g.active;
-    const key = [a ? a.type : 'foot', a ? a.mode : '', a ? a.controlScheme : '', gp ? 'gp' : 'kb', g.input.layoutMap ? 1 : 0].join('|');
+    const key = [a ? a.type : 'foot', a ? a.mode : '', a ? a.controlScheme : '', g.touch ? 'touch' : gp ? 'gp' : 'kb', used ? 1 : 0, g.input.layoutMap ? 1 : 0].join('|');
     if (key !== this.key) {
       this.key = key;
       const c = controlRows(g);
@@ -90,7 +105,14 @@ export class ControlsPanel {
         if (!glyph) return '';
         return `<div class="${small ? 'cx' : 'cr'}"><div class="cg">${glyph}</div><div class="ct"><b>${t(r.t)}</b>${r.s && !small && !gp ? `<span>${t(r.s)}</span>` : ''}</div></div>`;
       };
-      this.el.innerHTML = `
+      this.el.classList.toggle('legend', manual);
+      const arrow = (names) => names.map((n) => ICON[n]).join('');
+      const legend = () => manualRows(g.input).map(({ stick, rows }) => `<div class="lg-g">${g.touch ? `<em>${t(stick)}</em>` : ''}${rows.map((r) =>
+        `<div class="lg-r"><span class="lg-k">${g.touch ? '' : gp ? r.gp : r.kb}${gp || g.touch ? `<i class="lg-a">${arrow(r.arrows)}</i>` : ''}</span><b>${t(r.t)}</b></div>`).join('')}</div>`).join('');
+      this.el.innerHTML = manual ? `
+        <div class="ch"><span class="ch-t">${t('Manual digging')}</span></div>
+        <div class="lgs">${legend()}</div>
+        ${used || g.touch ? '' : `<div class="cxs">${c.extra.map((r) => row(r, true)).join('')}</div>`}` : `
         <div class="ch"><span class="ch-t">${c.icon ? `<i class="ch-ic">${c.icon}</i>` : ''}${t(c.title)}</span>${c.mode ? `<span class="ch-m ${c.mode}">${c.mode === 'dig' ? t('Dig') : c.mode === 'work' ? t('Crane') : t('Drive')}</span>` : ''}</div>
         <div class="crs">${c.rows.map((r) => row(r)).join('')}</div>
         <div class="cxs">${c.extra.map((r) => row(r, true)).join('')}</div>`;

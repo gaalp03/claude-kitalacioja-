@@ -355,18 +355,39 @@ export class Excavator extends Vehicle {
 
   enter() {
     super.enter();
+    this._syncTarget();
+  }
+
+  // the targets of the easy controls start from where the arm is
+  _syncTarget() {
     const f = this.fk();
     this.target.r = f.r;
     this.target.y = f.y;
     this.target.phi = f.phi;
   }
 
+  // the player works the arm: no automatic scoops
+  get manual() {
+    return this.controlScheme !== 'assist';
+  }
+
+  // 'assist' digs by itself, 'simple' and 'pro' are worked by hand
+  setScheme(scheme) {
+    if (scheme === this.controlScheme) return;
+    const joints = scheme === 'pro' || this.controlScheme === 'pro';
+    this.controlScheme = scheme;
+    this.assist?.cancel();
+    if (!joints) return;
+    // the other kind of control moved the arm: neither its speeds nor the old target count any more
+    const { swing } = this.vel;
+    for (const key in this.vel) this.vel[key] = 0;
+    this.vel.swing = swing;
+    this._syncTarget();
+  }
+
   setMode(m) {
     this.mode = m;
-    const f = this.fk();
-    this.target.r = f.r;
-    this.target.y = f.y;
-    this.target.phi = f.phi;
+    this._syncTarget();
     this.game.audio?.play('lever', { volume: 0.6 });
   }
 
@@ -398,6 +419,7 @@ export class Excavator extends Vehicle {
     let armInput = { up: 0, reach: 0, curl: 0, swing: 0 };
     if (input) {
       if (input.consume('mode')) this.setMode(this.mode === 'drive' ? 'dig' : 'drive');
+      if (input.consume('autodig') && this.mode === 'dig') this.game.toggleAutoDig?.();
       const mv = input.axis('move'), tl = input.axis('tool');
       if (this.mode === 'drive') {
         fwd = mv.y;
@@ -414,7 +436,10 @@ export class Excavator extends Vehicle {
       const push = Math.abs(armInput.up) + Math.abs(armInput.reach) + Math.abs(armInput.curl) + Math.abs(armInput.swing);
       // a click or tap on the open screen scoops as well: it is the first thing many players try
       const press = input.consume('action'), tap = input.consume('tap');
-      if (this.controlScheme !== 'assist') this.assist.cancel();
+      if (this.manual) {
+        this.assist.cancel();
+        if (press) this.assist.tellManual();
+      }
       else if (this.assist.drive(dt, press || tap, input.down('action'), push, input.lastDevice === 'touch')) armInput = this.assist.step(dt);
     }
     this.assist.update(dt, this.mode === 'dig' ? armInput : null);

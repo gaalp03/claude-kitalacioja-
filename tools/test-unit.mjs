@@ -1088,6 +1088,9 @@ test('upgrades: felt on the machines, the first one affordable when the first pi
 test('phone controls: thumb sticks, forgiving and lockable SCOOP, one-tap TIP, quick machine switches', async () => {
   await import('./touch-test.mjs');
 });
+test('Auto / Manual digging: the switch, no automatic scoop by hand, a full cycle on Auto, legend and training', async () => {
+  await import('./manual-test.mjs');
+});
 test('chase camera: gives way to finished, half-built and neighbouring houses, unchanged in the open', async () => {
   await import('./camera-test.mjs');
 });

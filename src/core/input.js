@@ -5,6 +5,7 @@ import { listen, later } from './session.js';
 // Axes:    move (WASD / left stick)  tool (arrows / right stick)  aux (Q/E / bumpers)
 // Buttons: action (Space)  interact (F)  mode (Tab)  camera (C)  horn (H)  run (Shift)
 //          pause (P / Esc)  map (M)  help (F1 / ?)  tap (click / tap on the open screen)
+//          autodig (T / left stick click: Auto or Manual digging)
 //          valley (N)  view (the gamepad's Back button, which is also reset)
 // While a menu is open only pause gets through, and from a gamepad confirm (A) and back (B); the menus
 // read its D-pad and left stick from `pad` (src/ui/pad-nav.js).
@@ -19,7 +20,7 @@ const KEY_BUTTONS = {
   Space: 'action', KeyF: 'interact', Enter: 'interact', Tab: 'mode', KeyG: 'mode', KeyC: 'camera', KeyV: 'camera',
   KeyH: 'horn', ShiftLeft: 'run', ShiftRight: 'run', KeyP: 'pause', Escape: 'pause', KeyM: 'map',
   F1: 'help', Slash: 'help', KeyR: 'reset', KeyB: 'beacon', Digit1: 'v1', Digit2: 'v2', Digit3: 'v3', Digit4: 'v4',
-  Digit5: 'v5', KeyO: 'shop', KeyN: 'valley', Digit0: 'shop', // the letter O reads like a zero next to the machines' 1 - 4
+  Digit5: 'v5', KeyO: 'shop', KeyN: 'valley', KeyT: 'autodig', Digit0: 'shop', // the letter O reads like a zero next to the machines' 1 - 4
 };
 const MENU_PAD = { 0: 'confirm', 1: 'back', 9: 'pause' };
 const MENU_HELD = [0, 1, 9, 12, 13, 14, 15]; // still down when a menu closes, these do nothing until let go
@@ -294,6 +295,7 @@ export class Input {
         if (!this.gamepadPrev[i]) { this.pressedSet.add(map[i]); this.lastDevice = 'gamepad'; }
       }
       if (+i === 8 && p && !this.gamepadPrev[i]) this.pressedSet.add('view');
+      if (+i === 10 && p && !this.gamepadPrev[i]) this.pressedSet.add('autodig'); // nobody runs in a machine
     }
     for (let i = 0; i < 16; i++) this.gamepadPrev[i] = this.pad.buttons[i];
     // Bumpers = aux axis, triggers scale throttle on the move axis when sticks are idle.

@@ -1,4 +1,5 @@
-// Auto-assist for the excavator (the default for new players): one press of DIG runs a whole
+// Auto-assist for the excavator (the default for new players, "Auto" on the switch beside the machine
+// card; on "Manual" it never moves the arm by itself): one press of DIG runs a whole
 // cycle - aim at the part of the pit still to dig, cut, curl, lift, swing over the truck body and
 // dump. It drives the same arm targets a player would, so digging, spilling and loading all go
 // through the normal physics. A deliberate push on a stick takes over; a brush against one does not.
@@ -182,6 +183,11 @@ export class DigAssist {
     g.hint?.(t(key));
   }
 
+  // the scoop button was pressed while the player digs by hand
+  tellManual() {
+    this.hint(tk('You are digging by hand. Switch to Auto to scoop with one button.'));
+  }
+
   // SCOOP would move the machines to the next stand now
   get movesOn() {
     const { ex, game: g } = this;
@@ -192,7 +198,7 @@ export class DigAssist {
   // pressed: a new press of the button, not one held down or repeated by the assist
   start(pressed = false) {
     const ex = this.ex, g = this.game;
-    if (g.moving) return;
+    if (g.moving || ex.manual) return;
     if (this.active && this.state !== 'rest') {
       this.queued = true;
       return;

@@ -228,7 +228,8 @@ export class Game {
     this.touchUi.show(this.touch);
     this.applyQuality(this.settings.quality);
     this.excavator.controlScheme = ['pro', 'assist'].includes(this.settings.scheme) ? this.settings.scheme : 'simple';
-    this.crane.controlScheme = this.settings.scheme === 'pro' ? 'pro' : 'simple';
+    if (this.settings.scheme !== 'assist') this.settings.byHand = this.settings.scheme;
+    this.crane.controlScheme = this.settings.byHand === 'pro' ? 'pro' : 'simple';
     this.bindContextEvents();
     this.bindGlobalEvents();
     this.onResize();
@@ -386,10 +387,27 @@ export class Game {
       this.applyQuality(value);
     }
     if (key === 'scheme') {
-      this.excavator.controlScheme = ['pro', 'assist'].includes(value) ? value : 'simple';
-      this.crane.controlScheme = value === 'pro' ? 'pro' : 'simple';
+      this.settings.byHand = value === 'pro' ? 'pro' : 'simple';
+      this.crane.controlScheme = this.settings.byHand;
+      this.setDigScheme(['pro', 'assist'].includes(value) ? value : 'simple');
     }
     this.save.saveSettings({ ...this.settings, quality: this.preferredQuality });
+  }
+
+  setDigScheme(scheme) {
+    const was = this.excavator.manual;
+    this.excavator.setScheme(scheme);
+    if (this.excavator.manual !== was) this.tutorial?.digSchemeChanged(was);
+  }
+
+  // The Auto / Manual switch. Manual brings back the player's own kind of controls (Simple or Pro), and
+  // the crane keeps the ones it has.
+  toggleAutoDig() {
+    const s = this.settings;
+    s.scheme = s.scheme !== 'assist' ? 'assist' : s.byHand === 'pro' ? 'pro' : 'simple';
+    this.setDigScheme(s.scheme);
+    this.audio?.play('uiClick');
+    this.save?.saveSettings({ ...s, quality: this.preferredQuality });
   }
 
   applyQuality(q) {
