@@ -186,8 +186,14 @@ test('ads preserve menu, focus and mute state on success and error', () => {
       g.sdk._wantGameplay = on => { g.playing = on; };
       g.menus = { open: menu, openPause() { this.open = 'pause'; g.setPaused(true); } };
       g.bindGlobalEvents();
-      g.showRewardedAd();
+      if (menu) g.showRewardedAd();
+      else g.showMidgameAd();
       callbacks.adStarted();
+      let drained = 0;
+      g.input = { update() {}, pressed: () => true, endFrame() { drained++; }, setPaused() {} };
+      g.frame(100);
+      assert.equal(drained, 1);
+      assert.equal(g.menus.open, menu);
       assert.equal(g.paused, true);
       assert.equal(g.playing, false);
       assert.equal(volume, 0);

@@ -484,7 +484,6 @@ export default {
   "GRAVEL PIT": "CAVA DI GHIAIA",
   "Gravel & sand": "Ghiaia e sabbia",
   "PLOT {id}": "LOTTO {id}",
-  "Your first job: the {name}. Time to dig!": "Il tuo primo lavoro: {name}. Si scava!",
   "Scoop and load": "Scava e carica",
   "Scoop": "Scava",
   "Scoop & load": "Scava e carica",

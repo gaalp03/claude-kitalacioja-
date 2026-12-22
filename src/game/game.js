@@ -232,9 +232,10 @@ export class Game {
       this.excavator.setMode('dig');
       this.rig.snap && this.rig.snap();
     } else this.resumeSeat(this.restoredSeat);
-    if (!data) this.hud.banner('Hardhat Valley', t('Your first job: the {name}. Time to dig!', { name: t(this.jobs.plot.def.name) }), 5);
-    else if (this.jobs.cycle && this.jobs.plots.every((p) => p.state !== 'done') && this.jobs.current === 0) this.hud.banner(t('A new valley'), t('Contracts pay {p}% now. Your machines and upgrades came along.', { p: Math.round(this.jobs.payMultiplier() * 100) }), 5);
-    else this.hud.banner(this.sdk.username() ? t('Welcome back, {name}', { name: this.sdk.username() }) : t('Welcome back'), this.jobs.objectives().title, 3.5);
+    if (data) {
+      if (this.jobs.cycle && this.jobs.plots.every((p) => p.state !== 'done') && this.jobs.current === 0) this.hud.banner(t('A new valley'), t('Contracts pay {p}% now. Your machines and upgrades came along.', { p: Math.round(this.jobs.payMultiplier() * 100) }), 5);
+      else this.hud.banner(this.sdk.username() ? t('Welcome back, {name}', { name: this.sdk.username() }) : t('Welcome back'), this.jobs.objectives().title, 3.5);
+    }
     // returning players: streak bonus and the rent that came in while they were away
     this.scheduleWelcome();
   }
@@ -683,6 +684,11 @@ export class Game {
     if (this.debugFixedDt) dt = this.debugFixedDt;
     this.trackFps(elapsed);
     this.input.update();
+    // Drain pause presses without dismissing the underlying menu or rendering behind an ad.
+    if (this.adPaused || this.inactive) {
+      this.input.endFrame();
+      return;
+    }
     if (!this.paused) this.handleGlobalInput();
     else if (this.input.pressed('pause') && this.menus.open) this.menus.dismiss();
     const steps = Math.max(1, Math.ceil(dt / (1 / 60) - 0.01));

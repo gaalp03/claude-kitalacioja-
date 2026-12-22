@@ -507,10 +507,9 @@ export class Tutorial {
 
   tick() {
     const g = this.game;
-    // let the title banner breathe - but a new player who starts in the seat, arm over the pit,
-    // gets the first instruction almost at once (the banner makes way for it)
+    // Show the first control on the first playable frame, even when shader warmup is slow.
     const seated = g.active === g.excavator && g.excavator.mode === 'dig';
-    if (!this.cur && this.done.size === 0 && (g.playTime || 0) < (seated ? 0.35 : 3.5)) return;
+    if (!seated && !this.cur && this.done.size === 0 && (g.playTime || 0) < 3.5) return;
     // everything already done (in any order) counts
     let next = null;
     for (const s of this.steps) {

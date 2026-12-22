@@ -484,7 +484,6 @@ export default {
   "GRAVEL PIT": "GRAVIÈRE",
   "Gravel & sand": "Gravier et sable",
   "PLOT {id}": "PARCELLE {id}",
-  "Your first job: the {name}. Time to dig!": "Ton premier chantier : {name}. Au boulot !",
   "Scoop and load": "Creuser et charger",
   "Scoop": "Creuser",
   "Scoop & load": "Creuser et charger",
