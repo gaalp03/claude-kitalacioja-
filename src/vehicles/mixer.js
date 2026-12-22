@@ -99,10 +99,13 @@ export class Mixer extends Vehicle {
     b.add(cp);
     this.chutePivot = cp;
     this.swingRam = new Ram(b, M, 0.065, 0.038, M.paintBlue);
-    this.ramBase = new THREE.Vector3(0.82, 2.05, -3.88);
+    this.ramBase = new THREE.Vector3(0.75, 1.65, -3.27);
     this.ramPin = new THREE.Vector3();
-    cyl(0.06, 0.06, 0.44, 8, M.steel, cp, 0, -0.39, -0.8);
-    box(0.18, 0.19, 0.9, M.steel, b, 0.82, 2.05, -3.5);
+    // Anchor on the rear upright and keep the pin close to the pivot so
+    // the full swing fits the fixed barrel and a single rod stroke.
+    this.chutePin = new THREE.Vector3(0, -0.61, -0.38);
+    cyl(0.06, 0.06, 0.5, 8, M.steel, cp, 0, -0.36, this.chutePin.z);
+    this.poseChute();
     const chute = new THREE.Group();
     chute.rotation.x = -0.42; // tilted down toward the rear
     cp.add(chute);
@@ -132,8 +135,15 @@ export class Mixer extends Vehicle {
     return this.toWorld(0, -3.55, {});
   }
 
+  poseChute() {
+    this.chutePivot.rotation.y = this.chuteYaw;
+    this.ramPin.copy(this.chutePin).applyQuaternion(this.chutePivot.quaternion).add(this.chutePivot.position);
+    this.swingRam.set(this.ramBase, this.ramPin, 0.82);
+  }
+
   resetTools() {
     this.chuteVel = this.chuteYaw = this.pour = this.bayTimer = 0;
+    this.poseChute();
     this.loading = false;
   }
 
@@ -155,9 +165,7 @@ export class Mixer extends Vehicle {
     // chute swing
     this.chuteVel = approach(this.chuteVel, swing * 0.9, 3 * dt);
     this.chuteYaw = clamp(this.chuteYaw + this.chuteVel * dt, -1.45, 1.45);
-    this.chutePivot.rotation.y = this.chuteYaw;
-    this.ramPin.set(0, -0.61, -0.8).applyQuaternion(this.chutePivot.quaternion).add(this.chutePivot.position);
-    this.swingRam.set(this.ramBase, this.ramPin, 0.58);
+    this.poseChute();
     // loading at the plant
     const hp = this.hopperWorld();
     const inBay = Math.hypot(hp.x - PLANT_BAY.x, hp.z - PLANT_BAY.z) < 3.2;

@@ -233,6 +233,17 @@ try {
         run(60, 0, 1);
         if (!(v.tip > 0.1)) throw Error('bed lift');
       } else if (v === g.mixer) {
+        const { barrel, rod } = v.swingRam;
+        const fixedLength = barrel.scale.z;
+        for (const direction of [1, -1]) {
+          for (let i = 0; i < 220; i++) {
+            run(1, 0, 0, direction);
+            if (barrel.scale.z !== fixedLength || rod.position.z <= fixedLength ||
+                rod.scale.z > fixedLength) throw Error('mixer cylinder outside stroke');
+          }
+          if (v.chuteYaw * direction > -1.44) throw Error('incomplete chute swing');
+        }
+        v.resetTools();
         v.load = 2;
         run(45, 0, 1, 1);
         if (!(v.load < 2 && v.chuteYaw < -0.3)) throw Error('pour');
