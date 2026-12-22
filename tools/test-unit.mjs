@@ -1071,6 +1071,9 @@ test('finds: one in every pit, all twelve in two valleys, paid once and kept', a
 test('crew: cheers at the finished house until the card closes, then stands at the next plot', async () => {
   await import('./crew-test.mjs');
 });
+test('birds: two flocks clear of houses and boom, roof birds go up once per horn or arrival, one mesh', async () => {
+  await import('./birds-test.mjs');
+});
 test('valley looks: today\'s light first, a new one each valley, kept on reload, drawings match the houses', async () => {
   await import('./look-test.mjs');
 });

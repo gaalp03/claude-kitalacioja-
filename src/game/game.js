@@ -19,6 +19,7 @@ import { World } from '../world/world.js';
 import { Sky } from '../world/sky.js';
 import { initMaterials, mats, setHouseColors, setSurfaceDetail } from '../world/materials.js';
 import { lookFor } from '../world/looks.js';
+import { Birds } from '../world/birds.js';
 import { FindShow } from './finds.js';
 import { nextValley } from '../ui/valley-card.js';
 import { paintNextSurface } from '../world/textures.js';
@@ -200,6 +201,7 @@ export class Game {
     this.finds = new FindShow(this);
     if (this.jobs.plot) this.finds.prepare(this.jobs.findIn(this.jobs.plot));
     this.uploads = new Uploads(this.scene); // from here on: what was restored is drawn behind the loading screen
+    this.birds = new Birds(this);
     this.applyLook();
     this.meta.start(!data);
     this.applyUpgrades();
@@ -260,7 +262,7 @@ export class Game {
 
   // One frame behind the loading screen. What first shows later on (lit windows and confetti at a
   // handover, the arrow and the beam to a far destination) is drawn along with it: the driver finishes a shader on its
-  // first draw, which would stall the party.
+  // first draw, which would stall the party. (The birds are in every frame, so in this one too.)
   warmUp() {
     const pane = this.world.litPane, find = this.finds.mesh, { paper } = this.dirt, { arrow, beam } = this.guide;
     find.visible = pane.visible = paper.visible = arrow.visible = beam.visible = true;
@@ -395,6 +397,7 @@ export class Game {
     this.world?.setQuality(q);
     this.grass?.setQuality(q);
     this.trackMarks?.setQuality(q);
+    this.birds?.setQuality(q);
     this.camera.far = q === 'low' ? 700 : 1800;
     this.camera.updateProjectionMatrix();
     this.onResize();
@@ -407,6 +410,7 @@ export class Game {
     setHouseColors(this.look.house);
     this.sky.setLook(this.look);
     this.post.setLook(this.look);
+    this.birds?.setLook(this.look);
     this.sky.refreshEnvironment(this.scene, this.renderer);
   }
 
@@ -844,6 +848,7 @@ export class Game {
       this.playTime += dt;
       this.jobs.update(dt);
       this.trackMarks?.update(dt, this.excavator, this.truck, this.mixer);
+      this.birds?.update(dt);
       this.tutorial.update(dt, mouse);
       this.meta.update(dt);
       this.showNewKit();
@@ -987,6 +992,7 @@ export class Game {
   soundHorn(pos) {
     this.audio.play('horn', { pos, volume: 0.9, vary: false });
     for (const p of this.jobs.plots) p.home?.hearHorn(pos);
+    this.birds?.hearHorn(pos);
   }
 
   // ---------- cab view ----------
