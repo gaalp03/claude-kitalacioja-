@@ -128,6 +128,11 @@ export class Tutorial {
     const back = (name, key) => (dev) => t(BACK[name][dev === 'touch' ? 0 : dev === 'pad' ? 1 : 2], { key }) + (dev === 'pad' ? ' ' + shortcut : '');
     const base = (amount) => () => Math.round(amount * g.jobs.payMultiplier());
     const modeKey = (dev, kb, padBtn, touchBtn) => (dev === 'kb' ? `<b>${kb}</b>` : dev === 'pad' ? `<b>${padBtn}</b>` : `<b>${t(touchBtn)}</b>`);
+    const requiresDig = {
+      pre: () => g.active === ex() && ex().mode === 'dig',
+      alt: dev => g.active !== ex() ? back('excavator', '1')(dev)
+        : t('Switch to dig mode with {key}.', { key: modeKey(dev, 'Tab', 'X', tk('DIG')) }),
+    };
     return [
       {
         id: 'look', ph: 0, title: t('Look around'),
@@ -167,14 +172,14 @@ export class Tutorial {
         kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
         text: { kb: t('Press <b>Space</b> or click: the arm digs, swings and loads by itself.'), pad: t('Press <b>A</b>: the arm digs, swings and loads by itself.'), touch: t('Tap <b>SCOOP</b>: the arm digs, swings and loads by itself.') },
         target: pitTarget,
-        pre: () => g.active === ex() && ex().mode === 'dig',
-        alt: (dev) => (g.active !== ex() ? back('excavator', '1')(dev) : t('Switch to dig mode with {key}.', { key: modeKey(dev, 'Tab', 'X', tk('DIG')) })),
+        ...requiresDig,
         done: () => tr().load() > 0.3,
       },
       {
         id: 'fillauto', ph: 1, title: t('Fill the truck'), wants: 'action', skipIf: () => !assist(), pays: () => g.jobs.starterPay('load'),
         kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
         text: { kb: t('Hold <b>Space</b> to keep digging until the bar is full.'), pad: t('Hold <b>A</b> to keep digging until the bar is full.'), touch: t('Hold <b>SCOOP</b> to keep digging until the bar is full.') },
+        ...requiresDig,
         progress: () => tr().load() / g.jobs.loadTarget(),
         done: () => tr().load() >= g.jobs.loadTarget() || g.active === tr() || st() !== 'dig',
       },
@@ -183,8 +188,7 @@ export class Tutorial {
         kb: () => keys(I, 'KeyS') + plus + keys(I, 'ArrowUp'), pad: () => pad('LS') + plus + pad('RS'), touch: () => tStick('down', t('left')) + plus + tStick('up', t('right')),
         text: { kb: t('Hold <b>S</b> to lower the arm and <b>↑</b> to reach out, until the bucket bites into the <b>orange</b> area.'), pad: t('Left stick <b>down</b> lowers the arm, right stick <b>up</b> reaches out. Dig into the <b>orange</b> area.'), touch: t('Left stick <b>down</b> lowers the arm, right stick <b>up</b> reaches out. Dig into the <b>orange</b> area.') },
         target: pitTarget,
-        pre: () => g.active === ex() && ex().mode === 'dig',
-        alt: (dev) => (g.active !== ex() ? back('excavator', '1')(dev) : t('Switch to dig mode with {key}.', { key: modeKey(dev, 'Tab', 'X', tk('DIG')) })),
+        ...requiresDig,
         done: () => (g.active === ex() && ex().mode === 'dig' && ex()._before && ex()._before.want > 0.02) || ex().fill > 0.05 || tr().load() > 0.3,
       },
       {

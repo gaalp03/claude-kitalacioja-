@@ -1550,6 +1550,59 @@ test('pour recovery keeps the slab and routes controls and guide through mixer a
   } finally { globalThis.document = previous; }
 });
 
+test('assisted fill recovers across devices without losing progress or duplicating pay', () => {
+  const previous = globalThis.document;
+  const classList = { add() {}, remove() {}, toggle() {} };
+  globalThis.document = { body: { classList } };
+  try {
+    for (const dev of ['kb', 'pad', 'touch']) {
+      let load = 2, paid = 0;
+      const ex = { mode: 'dig', controlScheme: 'assist' };
+      const game = { active: ex, mixer: {}, excavator: ex, scene: { add() {} }, touch: dev === 'touch',
+        input: { keyLabel: k => k, lastDevice: dev === 'pad' ? 'gamepad' : 'keyboard' },
+        truck: { load: () => load, toWorld: () => ({ x: 8, z: 0 }), y: 0 } };
+      game.jobs = { starterPay: Jobs.prototype.starterPay, payStarters: Jobs.prototype.payStarters, game, starters: [],
+        plot: { state: 'dig', def: { x: 2, z: 0 } }, payMultiplier: () => 1,
+        loadTarget: () => 8, pay: amount => { paid += amount; } };
+      const tut = new Tutorial(game);
+      tut.steps = tut.steps.filter(s => ['auto', 'fillauto'].includes(s.id));
+      tut.el = { classList, querySelectorAll: () => [] };
+      const nodes = {};
+      tut.q = selector => nodes[selector] ||= { style: {} };
+      tut.sync.scan = () => {};
+      game.jobs.payStarters();
+      const check = pattern => {
+        tut.tick();
+        assert.equal(tut.cur.id, 'fillauto');
+        assert.match(nodes['.tut-te'].innerHTML, pattern);
+        assert.equal(nodes['.tut-pr i'].style.width, '25%');
+        assert.match(nodes['.tut-pay'].textContent, /250/);
+        assert.equal(paid, 250);
+      };
+      check(/Hold/);
+      ex.mode = 'drive';
+      check({ kb: /Tab/, pad: />X</, touch: /DIG/ }[dev]);
+      game.active = game.mixer;
+      check({ kb: />1</, pad: />Y</, touch: /button at the bottom/ }[dev]);
+      game.active = ex;
+      ex.mode = 'dig';
+      check(/Hold/);
+      game.active = game.truck;
+      tut.tick();
+      assert.ok(tut.done.has('fillauto'));
+      game.jobs.payStarters();
+      assert.equal(paid, 250);
+      load = 8;
+      game.jobs.payStarters();
+      game.jobs.payStarters();
+      assert.equal(paid, 500);
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});
+
 test('manual dump retries keep course progress and first bucket pay across devices', () => {
   const previous = globalThis.document;
   const classList = { add() {}, remove() {}, toggle() {} };
