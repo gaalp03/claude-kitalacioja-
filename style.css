@@ -374,6 +374,9 @@ body.is-touch.tut-on .hud-br { opacity: 0; pointer-events: none; }
 .g-tx b { display: block; font-size: 17px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g-tx b::first-letter { text-transform: uppercase; }
 .g-v { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; color: var(--acc2); white-space: nowrap; }
+.g-v:has(.g-route) { flex-direction: column; align-items: flex-end; gap: 2px; }
+.g-route { font-size: 12px; }
+body.portrait .goal:has(.g-route) .g-tx { display: block; }
 .goal .bar { grid-column: 1 / -1; height: 6px; margin-top: 6px; }
 .goal .bar i { transition: width .6s cubic-bezier(.2,.8,.3,1); }
 .goal.ready { border-color: #5fe08a; animation: goalReady 1.4s infinite; }

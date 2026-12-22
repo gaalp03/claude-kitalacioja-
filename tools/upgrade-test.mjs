@@ -2,6 +2,8 @@
 // machines, soil, pay and medals on flat ground, without a renderer. Run from tools/test-unit.mjs.
 import assert from 'node:assert/strict';
 import { Scene, Vector4 } from 'three';
+import { Hud } from '../src/ui/hud.js';
+import { Input } from '../src/core/input.js';
 import { Game } from '../src/game/game.js';
 import { Jobs, PRICES } from '../src/game/jobs.js';
 import { Meta } from '../src/game/meta.js';
@@ -187,4 +189,27 @@ for (const body of [1, 2]) {
   for (let i = 0; i < 1500; i++) truck.update(DT, input);
   assert.ok(truck.gate.rotation.x > 0.9);
   assert.ok(truck.load() < 0.05);
+}
+
+// A hint change at constant cash must never replay the affordability celebration.
+{
+  const input = Object.assign(Object.create(Input.prototype), { lastDevice: 'keyboard' });
+  let chimes = 0;
+  const game = { input, meta: {}, jobs: { money: 0 }, audio: { play() { chimes++; } } };
+  const goalEl = { box: { classList: { toggle() {} }, setAttribute() {} }, ic: {}, label: {}, name: {}, val: {}, bar: { style: {} } };
+  const hud = Object.assign(Object.create(Hud.prototype), { game, goalEl, toast() {} });
+  hud.refreshGoal();
+  game.jobs.money = hud.goal.need;
+  const hint = () => { hud.refreshGoal(); return goalEl.val.innerHTML; };
+  const keyboard = hint();
+  assert.match(keyboard, />O<\/span>/);
+  input.lastDevice = 'gamepad';
+  assert.match(hint(), /data-pad="9">Start<\/span> → Upgrades/);
+  input.lastDevice = 'keyboard';
+  assert.equal(hint(), keyboard);
+  input.layoutMap = new Map([['KeyO', 'p']]);
+  assert.match(hint(), />P<\/span>/);
+  input.lastDevice = 'touch';
+  assert.equal(hint(), keyboard.split(' <span')[0]);
+  assert.equal(chimes, 1);
 }

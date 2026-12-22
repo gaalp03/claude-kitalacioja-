@@ -167,7 +167,10 @@ export class Hud {
     if (!g.meta || !E) return;
     const o = nextGoal(g), was = this.goal;
     this.goal = o;
-    const key = `${o.kind} ${o.id} ${o.have} ${o.need}`;
+    const device = g.input.lastDevice;
+    const controller = o.ready && device === 'gamepad';
+    const binding = o.ready && !controller && !g.touch && device !== 'touch' ? g.input.keyLabel('KeyO') : '';
+    const key = `${o.kind} ${o.id} ${o.have} ${o.need} ${controller} ${binding}`;
     if (key === this._goalKey) return;
     this._goalKey = key;
     if (!was || was.kind !== o.kind || was.id !== o.id || was.ready !== o.ready || was.need !== o.need) {
@@ -184,9 +187,11 @@ export class Hud {
       }
     }
     const val = o.ready ? formatMoney(o.need) : `${formatMoney(o.have)} / ${formatMoney(o.need)}`;
-    E.val.innerHTML = o.ready && !g.touch ? `${val} ${keycap(g.input, 'KeyO')}` : val;
+    const route = controller ? `Start → ${t('Upgrades')}` : binding;
+    E.val.innerHTML = controller ? `${val}<span class="g-route">${pad('Start')} → ${t('Upgrades')}</span>`
+      : binding ? `${val} ${keycap(g.input, 'KeyO', { label: binding })}` : val;
     E.bar.style.width = Math.round(o.progress * 100) + '%';
-    E.box.setAttribute('aria-label', `${E.label.textContent} ${E.name.textContent} ${val}`);
+    E.box.setAttribute('aria-label', `${E.label.textContent} ${E.name.textContent} ${val} ${route}`.trim());
   }
 
   // all plots done: the next valley's card takes the place of the contract
@@ -398,7 +403,7 @@ export class Hud {
       if (this.bannerTimer <= 0) this.bannerEl.classList.remove('show');
     }
     this._metaT = (this._metaT || 0) - dt;
-    if (this._metaT <= 0) { this._metaT = 0.5; this.refreshMeta(); this.refreshGoal(); }
+    if (this._metaT <= 0) { this._metaT = 0.4; this.refreshMeta(); this.refreshGoal(); }
     this._stackT = (this._stackT || 0) - dt;
     if (this._stackT <= 0) { this._stackT = 0.2; this.stackLayout(); }
     this.updateFloaters(dt);
