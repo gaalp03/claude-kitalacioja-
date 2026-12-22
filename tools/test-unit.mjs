@@ -1,4 +1,5 @@
 import { LoadingStream } from '../src/game/loading-stream.js';
+import { SaveSystem } from '../src/core/save.js';
 import { TrackMarks } from '../src/game/track-marks.js';
 import { Vehicle } from '../src/vehicles/vehicle.js';
 import { Excavator } from '../src/vehicles/excavator.js';
@@ -269,6 +270,57 @@ test('truck impacts use heap contact and group sustained catches by gameplay tim
     assert.ok(truck.catchPacket(hit));
     assert.deepEqual([sounds.length, puffs.length], [frames.length + 1, frames.length]);
   }
+});
+
+test('mid-tip save restores only pending and airborne truck soil once', () => {
+  let json;
+  function boot(data) {
+    const jobs = spoilJobs(data?.jobs);
+    const game = jobs.game;
+    const truck = Object.assign(Object.create(DumpTruck.prototype), {
+      game, type: 'truck', heap: new Heap(9, 21, 0.25, null), tip: 0, outRate: 0,
+      bed: { matrixWorld: new Matrix4() }, serialize: () => ({}),
+    });
+    truck.initOutflow();
+    Object.assign(game, { jobs, truck, active: truck, vehicles: [truck], time: 0,
+      sdk: { setItem(k, v) { json = v; return true; }, getItem: () => json },
+      onDeposit: (...args) => jobs.onDeposit(...args),
+    });
+    Object.assign(game.world.terrain, { deposit() {}, serialize: () => '' });
+    game.dirt = Object.assign(Object.create(DirtSystem.prototype), {
+      game, paper: {}, packets: Array.from({ length: 10 }, () => ({ off: new Float32Array(35) })),
+      packetCount: 0, dustCount: 0, puff() {}, _catch: () => false,
+    });
+    game.save = new SaveSystem(game);
+    game.save.restoreTruckSoil(data?.truckSoil);
+    return game;
+  }
+  function settle(g) {
+    for (let i = 0; i < 120; i++) {
+      g.truck.updateOutflow(1 / 60);
+      g.dirt.update(1 / 60);
+      g.jobs.update(1 / 60);
+    }
+    assert.equal(g.save.truckSoil(), undefined);
+    return spoilTotals(g.jobs);
+  }
+  const g = boot({ v: 1 });
+  const { x, z } = ZONES.spoil;
+  g.jobs.onDeposit(x, z, 0.25);
+  for (const slot of g.truck.spills) {
+    slot.pos.set(x, 5, z);
+    Object.assign(slot, { vol: 0.025, vx: 1, vz: -1 });
+  }
+  for (const vol of [0.2, 0.35]) g.dirt.emit(x, 5, z, 1, -1, 0, vol, MAT.SAND, g.truck);
+  g.dirt.update(0.1);
+  g.save.write();
+  const resumed = boot(g.save.load());
+  assert.deepEqual(resumed.save.truckSoil(), g.save.truckSoil());
+  const expected = settle(g);
+  assert.ok(Math.abs(expected[3] - 0.875) < 0.001);
+  assert.deepEqual(settle(resumed), expected);
+  resumed.save.write();
+  assert.deepEqual(settle(boot(resumed.save.load())), expected);
 });
 
 test('dump slots flush once at discharge and reset discards pending soil', () => {

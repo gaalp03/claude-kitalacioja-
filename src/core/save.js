@@ -74,6 +74,47 @@ export class SaveSystem {
     else this.game.hud?.toast(t('Progress saved again'), '', 'money');
   }
 
+  truckSoil() {
+    const { truck, dirt } = this.game;
+    if (!truck?.spills || !dirt) return;
+    const packets = [];
+    for (let i = 0; i < dirt.packetCount; i++) {
+      const p = dirt.packets[i];
+      if (p.source !== truck || p.mat === 'concrete') continue;
+      const { x, y, z, vx, vy, vz, vol, mat, age } = p;
+      packets.push({ x, y, z, vx, vy, vz, vol, mat, age });
+    }
+    if (!packets.length && !truck.spills.some(s => s.vol)) return;
+    const spills = truck.spills.map(({ pos, vx, vz, vol, mat }) =>
+      vol ? { x: pos.x, y: pos.y, z: pos.z, vx, vz, vol, mat } : null);
+    return { spills, packets };
+  }
+
+  // Called at boot after machine restore, with an empty packet pool.
+  restoreTruckSoil(saved) {
+    if (!saved) return;
+    const { truck, dirt } = this.game;
+    const valid = p => p && p.vol > 0 &&
+      [p.x, p.y, p.z, p.vx, p.vz, p.vol, p.mat].every(Number.isFinite);
+    truck.spills.forEach((slot, i) => {
+      const p = saved.spills?.[i];
+      if (!valid(p)) return;
+      slot.pos.set(p.x, p.y, p.z);
+      slot.vx = p.vx;
+      slot.vz = p.vz;
+      slot.vol = p.vol;
+      slot.mat = p.mat;
+    });
+    if (!Array.isArray(saved.packets)) return;
+    for (const p of saved.packets) {
+      // The final pool entry is reserved for immediate overflow deposits.
+      if (dirt.packetCount >= dirt.packets.length - 1) break;
+      if (!valid(p) || !Number.isFinite(p.vy) || !Number.isFinite(p.age)) continue;
+      dirt.emit(p.x, p.y, p.z, p.vx, p.vy, p.vz, p.vol, p.mat, truck);
+      dirt.packets[dirt.packetCount - 1].age = p.age;
+    }
+  }
+
   write() {
     const g = this.game;
     if (!g.jobs) return;
@@ -83,6 +124,7 @@ export class SaveSystem {
       v: 1,
       t: Date.now(),
       jobs: g.jobs.serialize(),
+      truckSoil: this.truckSoil(),
       upgrades: g.upgrades,
       paint: g.paint,
       ownedPaints: g.ownedPaints,

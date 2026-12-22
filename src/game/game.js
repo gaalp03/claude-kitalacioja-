@@ -792,6 +792,7 @@ export class Game {
     part('terrain', () => this.world.terrain.deserialize(data.terrain));
     part('jobs', () => this.jobs.restore(data.jobs));
     for (const v of this.vehicles) if (data.machines && data.machines[v.type]) part(v.type, () => v.restore(data.machines[v.type]));
+    if (data.truckSoil) part('truck soil', () => this.save.restoreTruckSoil(data.truckSoil));
     if (data.player) part('player', () => this.player.setPosition(data.player.x, data.player.z, 0));
     // the machine being driven at save time; boot seats the operator once the UI is up
     this.restoredSeat = (data.active && this.vehicles.find((v) => v.type === data.active)) || null;
