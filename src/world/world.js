@@ -22,6 +22,10 @@ export function segDist(x, z, s) {
   return { d: Math.hypot(x - (s.x0 + vx * t), z - (s.z0 + vz * t)), t };
 }
 
+// Farther than `reach` from the segment's bounding box, so from the segment too: cheap to test first.
+const farFrom = (x, z, s, reach) => x < Math.min(s.x0, s.x1) - reach || x > Math.max(s.x0, s.x1) + reach ||
+  z < Math.min(s.z0, s.z1) - reach || z > Math.max(s.z0, s.z1) + reach;
+
 export class World {
   constructor(scene) {
     this.scene = scene;
@@ -34,6 +38,7 @@ export class World {
     this.colliders = []; // {x,z,r} circles or {box:true,x,z,hx,hz,yaw}
     this.noise = new Noise2D(2024);
     this.signs = {};
+    this.drives = [...L.DRIVES, ...L.PLOTS.map((p) => this.plotDrive(p))]; // the ground asks 200,000 times
   }
 
   lowFreq(x, z) {
@@ -44,6 +49,7 @@ export class World {
   hillHeight(x, z) {
     const edge = Math.max(Math.abs(x), Math.abs(z));
     const ramp = smoothstep(95, 170, edge);
+    if (!ramp) return 0; // the valley floor
     // A second ridgeline beyond the wooded slopes, baked into the existing hill mesh.
     const ridge = edge > 190 ? smoothstep(190, 350, edge) *
       (36 + 22 * (1 - Math.abs(this.noise.fbm(x * 0.026, z * 0.026, 3))) + 44 * this.noise.fbm(x * 0.012, z * 0.012, 3)) : 0;
@@ -67,6 +73,7 @@ export class World {
     // zones
     for (const k in L.ZONES) {
       const zn = L.ZONES[k];
+      if (Math.abs(x - zn.x) > zn.w / 2 + 9 || Math.abs(z - zn.z) > zn.d / 2 + 9) continue;
       const d = rectDist(x, z, zn.x, zn.z, zn.w, zn.d);
       if (d > 9) continue;
       const lvl = this.lowFreq(zn.x, zn.z);
@@ -85,6 +92,7 @@ export class World {
     // plots: flat lots
     for (const p of L.PLOTS) {
       const lh = lotHalf(p);
+      if (Math.abs(x - p.x) > lh.hx + 10 || Math.abs(z - p.z) > lh.hz + 10) continue;
       const d = rectDist(x, z, p.x, p.z, lh.hx * 2 + 4, lh.hz * 2 + 4);
       if (d > 8) continue;
       const lvl = this.lowFreq(p.x, p.z);
@@ -104,10 +112,10 @@ export class World {
       }
     }
     // driveways
-    const drives = [...L.DRIVES, ...L.PLOTS.map((p) => this.plotDrive(p))];
-    for (const s of drives) {
-      const { d, t } = segDist(x, z, s);
+    for (const s of this.drives) {
       const hw = s.w / 2;
+      if (farFrom(x, z, s, hw + 6)) continue;
+      const { d, t } = segDist(x, z, s);
       if (d > hw + 6) continue;
       const a = this.roadLevelAt(s.x0, s.z0), b = this.lowFreq(s.x1 + (s.x1 - s.x0) * 0.01, s.z1 + (s.z1 - s.z0) * 0.01);
       const lvl = lerp(a, b, smoothstep(0, 1, t));
@@ -120,8 +128,9 @@ export class World {
     }
     // roads last
     for (const r of L.ROADS) {
-      const { d } = segDist(x, z, r);
       const hw = r.w / 2;
+      if (farFrom(x, z, r, hw + 7)) continue;
+      const { d } = segDist(x, z, r);
       if (d > hw + 7) continue;
       const lvl = this.roadLevelAt(x, z, r);
       h = lerp(h, lvl, 1 - smoothstep(hw + 0.6, hw + 7, d));
@@ -505,7 +514,7 @@ export class World {
     const T = this.terrain;
     const blocked = (x, z, m = 0) => {
       for (const r of L.ROADS) if (segDist(x, z, r).d < r.w / 2 + 3 + m) return true;
-      for (const s of [...L.DRIVES, ...L.PLOTS.map((p) => this.plotDrive(p))]) if (segDist(x, z, s).d < s.w / 2 + 3 + m) return true;
+      for (const s of this.drives) if (segDist(x, z, s).d < s.w / 2 + 3 + m) return true;
       for (const k in L.ZONES) {
         const zn = L.ZONES[k];
         if (rectDist(x, z, zn.x, zn.z, zn.w, zn.d) < 3 + m) return true;
