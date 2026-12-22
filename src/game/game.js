@@ -626,6 +626,11 @@ export class Game {
     this.hud.banner(t('Handed over!'), t('{name} is finished.', { name: t(plot.def.name) }), 3);
   }
 
+  // The first moments of a handover: the picture must not stop now, so whatever can wait does.
+  partyStarts() {
+    return this.handovers?.at(-1)?.elapsed < 0.5;
+  }
+
   updateHandover(dt) {
     const cue = this.handovers?.[0];
     if (!cue || this.paused || this.menus.open) return;
@@ -842,7 +847,9 @@ export class Game {
       this.grass.setFlatteners(this.grassFlatteners());
       this.grass.update(dt, this.camera);
     }
-    this.world.terrain.flush(this.jobs.plot?.state === 'finish' ? 1 : 10); // see Plot.updateFinish
+    // during the finishing touches ground, grass and new meshes take turns: together they stop the picture
+    const finishing = this.jobs.plot?.state === 'finish';
+    const groundSent = this.world.terrain.flush(finishing ? 1 : 10);
     if ((this._lodT = (this._lodT || 0) + 1) % 10 === 0) this.world.terrain.updateLod(this.camera.position, this.settings.quality === 'low' ? 40 : this.settings.quality === 'medium' ? 55 : 72);
     this.audio.update(this.camera);
     this.renderDt = dt;
@@ -853,7 +860,7 @@ export class Game {
     this.hud.update(dt);
     if (this.touch) this.touchUi.update();
     this.dirt.sync();
-    this.uploads.update();
+    this.uploads.update(this.partyStarts() || (finishing && (groundSent || this.grass?.sent)));
     this.post.render(this.scene, this.camera, dt, this.sky.sunDir);
     this.input.endFrame();
   }

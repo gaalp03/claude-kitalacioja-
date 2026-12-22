@@ -260,6 +260,7 @@ transformed.y = gG.x + gH * gT * (1.0 - 0.22 * gT * dot(gLean, gLean)) - 0.02;`,
   }
 
   update(dt, camera) {
+    this.sent = false; // = edited ground went to the GPU in this frame
     if (!this.enabled) return;
     const T = this.terrain;
     // refresh edited ground a few times a second
@@ -273,7 +274,7 @@ transformed.y = gG.x + gH * gT * (1.0 - 0.22 * gT * dot(gLean, gLean)) - 0.02;`,
       const l = Math.max(0, i0 - 2), r = Math.min(this.N - 1, i1 + 2);
       this.fillRect(l, a, r, b);
       for (let j = a; j <= b; j++) this.tex.addUpdateRange((j * this.N + l) * 4, (r - l + 1) * 4);
-      this.tex.needsUpdate = true;
+      this.tex.needsUpdate = this.sent = true;
     }
     const cam = camera.position;
     this.uniforms.uCam.value.copy(cam);

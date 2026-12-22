@@ -544,8 +544,8 @@ export class Plot {
       el.obj.removeFromParent();
       el.obj = el.ghost = null;
     }
-    for (const geometry of parts) geometry.dispose();
     this.group.add(this.house);
+    this.upload(new THREE.Group(), () => { for (const geometry of parts) geometry.dispose(); }); // when it is quiet again
   }
 
   // ---------- extras for the finished house ----------

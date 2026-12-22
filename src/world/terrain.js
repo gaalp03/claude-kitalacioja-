@@ -7,6 +7,7 @@ import { clamp } from '../core/util.js';
 export const MAT = { GRASS: 0, DIRT: 1, GRAVEL: 2, BASE: 3, SAND: 4 };
 
 const CHUNK = 64; // cells per chunk side
+const STRIDE = 10; // floats per vertex: position 3, normal 3, splat 4
 
 export class Terrain {
   constructor(size = 224, cell = 0.5) {
@@ -119,12 +120,11 @@ export class Terrain {
     for (let cj = 0; cj < this.cps; cj++) {
       for (let ci = 0; ci < this.cps; ci++) {
         const g = new THREE.BufferGeometry();
-        const pos = new Float32Array(verts * verts * 3);
-        const nor = new Float32Array(verts * verts * 3);
-        const spl = new Float32Array(verts * verts * 4);
-        g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-        g.setAttribute('splat', new THREE.BufferAttribute(spl, 4));
+        // one buffer for all: every buffer that changes can make the GPU queue wait
+        const data = new THREE.InterleavedBuffer(new Float32Array(verts * verts * STRIDE), STRIDE);
+        g.setAttribute('position', new THREE.InterleavedBufferAttribute(data, 3, 0));
+        g.setAttribute('normal', new THREE.InterleavedBufferAttribute(data, 3, 3));
+        g.setAttribute('splat', new THREE.InterleavedBufferAttribute(data, 4, 6));
         g.setIndex(index);
         const mesh = new THREE.Mesh(g, material);
         mesh.receiveShadow = true;
@@ -143,7 +143,7 @@ export class Terrain {
     const { ci, cj } = mesh.userData;
     const N = this.N, verts = CHUNK + 1, cell = this.cell;
     const g = mesh.geometry;
-    const pos = g.attributes.position.array, nor = g.attributes.normal.array, spl = g.attributes.splat.array;
+    const data = g.attributes.position.data, d = data.array;
     const h = this.h, h0 = this.h0, mat = this.mat;
     const i0 = ci * CHUNK, j0 = cj * CHUNK;
     let minY = Infinity, maxY = -Infinity;
@@ -152,22 +152,22 @@ export class Terrain {
       for (let vi = 0; vi < verts; vi++) {
         const i = Math.min(i0 + vi, N - 1);
         const k = j * N + i;
-        const v = vj * verts + vi;
+        const v = (vj * verts + vi) * STRIDE;
         const y = h[k];
         if (y < minY) minY = y;
         if (y > maxY) maxY = y;
         if (full) {
-          pos[v * 3] = i * cell - this.half;
-          pos[v * 3 + 2] = j * cell - this.half;
+          d[v] = i * cell - this.half;
+          d[v + 2] = j * cell - this.half;
         }
-        pos[v * 3 + 1] = y;
+        d[v + 1] = y;
         const il = i > 0 ? k - 1 : k, ir = i < N - 1 ? k + 1 : k;
         const jd = j > 0 ? k - N : k, ju = j < N - 1 ? k + N : k;
         let nx = h[il] - h[ir], ny = 2 * cell, nz = h[jd] - h[ju];
         const l = 1 / Math.hypot(nx, ny, nz);
-        nor[v * 3] = nx * l;
-        nor[v * 3 + 1] = ny * l;
-        nor[v * 3 + 2] = nz * l;
+        d[v + 3] = nx * l;
+        d[v + 4] = ny * l;
+        d[v + 5] = nz * l;
         // material weights blurred over the 3x3 neighbourhood
         let wg = 0, wd = 0, wv = 0;
         for (let dj = -1; dj <= 1; dj++) {
@@ -185,16 +185,14 @@ export class Terrain {
           }
         }
         const sum = wg + wd + wv || 1;
-        spl[v * 4] = wg / sum;
-        spl[v * 4 + 1] = wd / sum;
+        d[v + 6] = wg / sum;
+        d[v + 7] = wd / sum;
         const moved = y - h0[k];
-        spl[v * 4 + 2] = moved > 0 ? Math.min(1, moved) : 0; // raised (spoil heaps)
-        spl[v * 4 + 3] = moved < 0 ? Math.min(1, -moved) : 0; // lowered (fresh cut)
+        d[v + 8] = moved > 0 ? Math.min(1, moved) : 0; // raised (spoil heaps)
+        d[v + 9] = moved < 0 ? Math.min(1, -moved) : 0; // lowered (fresh cut)
       }
     }
-    g.attributes.position.needsUpdate = true;
-    g.attributes.normal.needsUpdate = true;
-    g.attributes.splat.needsUpdate = true;
+    data.needsUpdate = true;
     const x0 = i0 * cell - this.half, z0 = j0 * cell - this.half, s = CHUNK * cell;
     if (!g.boundingBox) g.boundingBox = new THREE.Box3();
     g.boundingBox.min.set(x0, minY - 0.1, z0);
@@ -223,14 +221,16 @@ export class Terrain {
     this.version++;
   }
 
+  // true = there was something to send to the GPU
   flush(max = 8) {
-    if (!this.dirty.size) return;
+    if (!this.dirty.size) return false;
     let n = 0;
     for (const key of this.dirty) {
       this._fillChunk(this.chunks[key], false);
       this.dirty.delete(key);
       if (++n >= max) break;
     }
+    return true;
   }
 
   // ---------- editing ----------

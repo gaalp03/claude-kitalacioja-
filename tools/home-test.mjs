@@ -2,7 +2,7 @@
 // and the house gets lit windows, chimney smoke and a resident who waves but never stands in the way.
 // Run from tools/test-unit.mjs (plain Node, no renderer).
 import assert from 'node:assert/strict';
-import { Box3, Scene, Vector4 } from 'three';
+import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Scene, Vector4 } from 'three';
 import { Game } from '../src/game/game.js';
 import { Jobs } from '../src/game/jobs.js';
 import { placementScore } from '../src/game/placement-score.js';
@@ -201,18 +201,18 @@ for (const live of [true, false]) {
   }
 }
 
-// ---------- the new meshes reach the GPU one buffer per frame, before the handover shows them ----------
+// ---------- the new meshes reach the GPU one mesh per frame, before the handover shows them ----------
 for (const fps of [30, 60]) {
   const g = makeGame();
   g.jobs.start();
   const [p, next] = g.jobs.plots;
   g.jobs.fastForward(p, { ph: p.phases.length - 1, el: p.phases.flatMap((x) => x.elements).map(() => 1) }, false);
   const { loader } = g.uploads = new Uploads(g.scene);
-  const sent = new Set(), buffers = (root) => meshes(root).flatMap((m) => Object.values(m.geometry.attributes));
+  const sent = new Set(), buffers = (root) => meshes(root).flatMap((m) => Object.values(m.geometry.attributes)).map((a) => a.data);
   const frame = () => {
     g.jobs.update(1 / fps);
     g.uploads.update();
-    if (loader.visible) sent.add(loader.geometry.attributes.position);
+    if (loader.visible) sent.add(loader.geometry.attributes.position.data);
   };
   assert.equal(loader.material.visible, false, 'uploads, but draws nothing');
   p.startFinish();
@@ -223,6 +223,7 @@ for (const fps of [30, 60]) {
   }
   for (const root of [p.house, p.garden, p.home.resident]) {
     assert.ok(root.parent && buffers(root).every((a) => sent.has(a)), `${fps} FPS: all there in time`);
+    assert.equal(new Set(buffers(root)).size, meshes(root).length, 'one buffer per mesh');
   }
   assert.ok(!next.strings.parent);
   for (let i = 0; i < 30; i++) frame();
@@ -233,4 +234,39 @@ for (const fps of [30, 60]) {
   g.jobs.plots[2].startPour();
   for (let i = 0; i < 30; i++) g.uploads.update();
   assert.equal(strings.parent, null);
+}
+
+// ---------- packed into one buffer the vertices stay the same, and the queue waits its turn ----------
+{
+  const uploads = new Uploads(new Scene()), root = new Group();
+  const box = new BoxGeometry(1, 2, 3).toNonIndexed(), was = box.clone();
+  root.add(new Mesh(box));
+  let done = 0;
+  uploads.add(root, () => done++);
+  for (const [name, a] of Object.entries(was.attributes)) {
+    const b = box.attributes[name];
+    assert.deepEqual([b.count, b.itemSize], [a.count, a.itemSize]);
+    for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) assert.equal(b.getComponent(i, c), a.getComponent(i, c), name);
+  }
+  uploads.update(true);
+  assert.ok(!uploads.loader.visible && uploads.queue.length === 2, 'waits while the ground is sent');
+  uploads.update();
+  assert.ok(uploads.loader.visible && !done);
+  uploads.update();
+  assert.ok(!uploads.loader.visible && done === 1);
+
+  // a changed piece of ground is one buffer too, with the right heights, normals and layers in it
+  const T = new Terrain(32, 0.5);
+  T.generate((x, z, out) => { out.h = x * 0.1; });
+  T.buildMeshes(new MeshBasicMaterial(), new Group());
+  const { position, normal, splat } = T.chunks[0].geometry.attributes, { version } = position.data;
+  assert.equal(T.flush(), false);
+  T.levelRect(-2, -2, 2, 2, (k) => { T.h[k] = 3; T.mat[k] = MAT.DIRT; });
+  assert.equal(T.flush(), true);
+  assert.ok(position.data === normal.data && normal.data === splat.data && position.data.version === version + 1);
+  const mid = 32 * 65 + 32, edge = 5 * 65 + 5;
+  assert.deepEqual([position.getX(mid), position.getY(mid), position.getZ(mid)], [0, 3, 0]);
+  assert.deepEqual([normal.getY(mid), splat.getX(mid), splat.getY(mid), splat.getZ(mid)], [1, 0, 1, 1]);
+  assert.deepEqual([splat.getX(edge), splat.getY(edge), splat.getW(edge)], [1, 0, 0]);
+  assert.ok(normal.getX(edge) < 0 && Math.abs(Math.hypot(normal.getX(edge), normal.getY(edge), normal.getZ(edge)) - 1) < 1e-6);
 }

@@ -66,7 +66,8 @@ export class SaveSystem {
   update(dt) {
     this.timer += dt;
     // while saves are rejected, milestones wait for the interval as well
-    if ((this.dirty && this.timer > AUTOSAVE_S) || (this.urgent && !this.failing)) this.write();
+    // and the start of a handover has enough to do (leaving the page saves at once)
+    if (!this.game.partyStarts?.() && ((this.dirty && this.timer > AUTOSAVE_S) || (this.urgent && !this.failing))) this.write();
     if (this.warned === this.failing) return;
     this.warned = this.failing;
     if (this.failing) this.game.hud?.toast(t('Could not save your progress'), t('keep the game open · it will try again by itself'), 'warn', 7);
