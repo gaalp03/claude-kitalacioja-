@@ -20,7 +20,10 @@ export class Sdk {
     try { this.sdk?.game.removeSettingsChangeListener?.(this.settingsHandler); } catch (_) { /* unavailable */ }
   }
 
-  async init(timeoutMs = 2500) {
+  // On CrazyGames (always in a frame) init() also fetches a signed-in player's cloud save. That can take
+  // seconds on a slow connection and starting without it shows a new career, so wait for it there; the
+  // SDK gives up by itself. A page of its own is not on CrazyGames and is not held up.
+  async init(timeoutMs = window.parent && window.parent !== window ? 20000 : 2500) {
     const cg = window.CrazyGames && window.CrazyGames.SDK;
     if (!cg) return this;
     let timer;

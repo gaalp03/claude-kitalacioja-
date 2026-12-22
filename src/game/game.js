@@ -86,7 +86,7 @@ export class Game {
     this.sdk = new Sdk();
     setLang(pickLang(navigator.language));
     bootProgress(0.05, t('Connecting…'));
-    await this.sdk.init(2500);
+    await this.sdk.init();
     this.sdk.loadingStart();
     // loadingStop() must reach the platform whatever happens below (it is sent only once)
     try {

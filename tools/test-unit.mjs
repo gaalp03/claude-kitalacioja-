@@ -354,6 +354,27 @@ test('sdk: rejected platform promises are handled and ad cleanup runs once', asy
   assert.equal(await result, false);
 });
 
+test('sdk: a slow start is waited for in the CrazyGames frame, but never holds up a page of its own', async () => {
+  const realST = globalThis.setTimeout;
+  globalThis.setTimeout = (f, ms) => realST(f, ms / 100); // the same order, a hundred times faster
+  try {
+    for (const [ms, framed, active] of [[200, false, true], [200, true, true], [9000, true, true], [9000, false, false], [30000, true, false]]) {
+      let ready = false; // like the real SDK: "uninitialized" until init() is done
+      const cg = {
+        init: () => new Promise((done) => setTimeout(() => { ready = true; done(); }, ms)),
+        get environment() { return ready ? 'crazygames' : 'uninitialized'; },
+        game: { addSettingsChangeListener() {} },
+      };
+      const window = globalThis.window = { CrazyGames: { SDK: cg } };
+      window.parent = framed ? {} : window;
+      assert.equal((await new Sdk().init()).active, active, `${ms} ms, ${framed ? 'framed' : 'a page of its own'}`);
+    }
+  } finally {
+    globalThis.setTimeout = realST;
+    delete globalThis.window;
+  }
+});
+
 test('sdk: ads stop gameplay at once and hold back starts until the ad ends', () => withFakeSdk(({ sdk, calls, advance, ad }) => {
   sdk.loadingStart();
   sdk.loadingStop();
