@@ -142,6 +142,65 @@ test('terrain save round-trip', () => {
   for (let i = 0; i < T.mat.length; i++) assert.equal(T2.mat[i], T.mat[i]);
 });
 
+function spoilJobs(save) {
+  const plot = { state: 'dig', spoil: 0, startDig() {}, measurePit() {},
+    serialize() { return { st: this.state, sp: this.spoil }; } };
+  const jobs = Object.assign(Object.create(Jobs.prototype), {
+    game: { world: { terrain: { heightAt: () => 3 } } }, plots: [plot], stats: { hauled: 0 }, _measureT: 0,
+  });
+  jobs.restore(save ?? { money: 10, earned: 100, cycle: 1 });
+  return jobs;
+}
+
+const spoilTotals = (j) => [j.money, j.earned, j.stats.hauled, j.plot.spoil];
+const reloadSpoil = (j) => spoilJobs(JSON.parse(JSON.stringify(j.serialize())));
+
+for (const contact of [1, 17]) {
+  test('spoil payment survives two reloads at yard deposit ' + contact, () => {
+    const uninterrupted = spoilJobs();
+    let resumed = spoilJobs();
+    const { x, z } = ZONES.spoil;
+    for (let i = 1; i <= contact; i++) {
+      for (const jobs of [uninterrupted, resumed]) {
+        jobs.onDeposit(x, z, 0.25);
+        if (i < contact) jobs.update(0.16);
+      }
+    }
+    resumed = reloadSpoil(resumed);
+    const step = (dt) => {
+      uninterrupted.update(dt);
+      resumed.update(dt);
+      assert.deepEqual(spoilTotals(resumed), spoilTotals(uninterrupted));
+    };
+    step(0.1);
+    resumed = reloadSpoil(resumed);
+    if (contact > 1) {
+      // Continuing the tip must still hit the original 1.4 s slice deadline.
+      for (const jobs of [uninterrupted, resumed]) jobs.onDeposit(x, z, 0.25);
+    }
+    step(contact === 1 ? 0.49 : 0.17);
+    assert.equal(resumed.money, contact === 1 ? 10 : 137);
+    step(0.02);
+    resumed = reloadSpoil(resumed);
+    step(2);
+    const pay = contact === 1 ? 14 : 127 + 127;
+    const volume = contact === 1 ? 0.25 : 4.5;
+    assert.deepEqual(spoilTotals(resumed), [10 + pay, 100 + pay, volume, volume]);
+  });
+}
+
+test('legacy saves and new valleys clear unpaid spoil without paying hauled volume again', () => {
+  for (const cycle of [0, 2]) {
+    const jobs = spoilJobs();
+    jobs.onDeposit(ZONES.spoil.x, ZONES.spoil.z, 1);
+    jobs.restore({ cycle, stats: { hauled: 8 }, plots: [] });
+    jobs.update(2);
+    assert.equal(jobs.money, 0);
+    assert.equal(jobs.earned, 0);
+    assert.equal(jobs.serialize().pendingSpoil, null);
+  }
+});
+
 test('truck impacts use heap contact and group sustained catches by gameplay time', () => {
   for (const fps of [30, 60]) {
     const sounds = [], puffs = [];

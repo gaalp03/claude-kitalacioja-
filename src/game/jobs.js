@@ -40,6 +40,7 @@ export class Jobs {
     this.earned = 0;
     this.stats = { dug: 0, hauled: 0, poured: 0, lifted: 0, perfect: 0, built: 0 };
     this.cycle = 0;
+    this.pendingSpoil = null;
     this.notifiedWaste = false;
     this._measureT = 0;
     this.starters = []; // starter bonuses already paid
@@ -94,10 +95,11 @@ export class Jobs {
       const p = this.plot;
       if (p && p.state === 'dig') p.spoil += vol;
       this.stats.hauled += vol;
-      this._spoilPay = (this._spoilPay || 0) + vol * PRICES.spoilPerM3;
-      this._spoilVol = (this._spoilVol || 0) + vol;
-      this._spoilT = Math.min(0.6, SPOIL_PAY_S - (this._spoilAge || 0));
-      this._spoilPos = { x, y: this.game.world.terrain.heightAt(x, z), z };
+      const slice = this.pendingSpoil ??= { base: 0, vol: 0, age: 0 };
+      slice.base += vol * PRICES.spoilPerM3;
+      slice.vol += vol;
+      slice.remaining = Math.min(0.6, SPOIL_PAY_S - slice.age);
+      slice.pos = { x, y: this.game.world.terrain.heightAt(x, z), z };
     }
   }
 
@@ -193,18 +195,17 @@ export class Jobs {
   // ---------- per-frame ----------
   update(dt) {
     const p = this.plot;
-    if (this._spoilPay > 0) {
-      this._spoilT -= dt;
-      this._spoilAge = (this._spoilAge || 0) + dt;
-      if (this._spoilT <= 0) {
-        // each slice floats up from the heap; one message with the total follows the last of it
+    const slice = this.pendingSpoil;
+    if (slice) {
+      slice.remaining -= dt;
+      slice.age += dt;
+      if (slice.remaining <= 0) {
+        // Clear before credit marks the save so a paid slice can never replay.
+        this.pendingSpoil = null;
         const tip = this._tip || (this._tip = { paid: 0, vol: 0, idle: 0 });
-        tip.paid += this.pay(this._spoilPay, '', this._spoilPos);
-        tip.vol += this._spoilVol;
+        tip.paid += this.pay(slice.base, '', slice.pos);
+        tip.vol += slice.vol;
         tip.idle = 0;
-        this._spoilPay = 0;
-        this._spoilVol = 0;
-        this._spoilAge = 0;
       }
     } else if (this._tip && (this._tip.idle += dt) > 0.6) {
       this.game.hud?.toast('+' + formatMoney(this._tip.paid), t('{v} m³ of spoil delivered', { v: this._tip.vol.toFixed(1) }), 'money');
@@ -378,11 +379,19 @@ export class Jobs {
   }
 
   serialize() {
-    return { cur: this.current, money: this.money, earned: this.earned, stats: this.stats, cycle: this.cycle, st: this.starters, plots: this.plots.map((p) => p.serialize()) };
+    return { cur: this.current, money: this.money, earned: this.earned, stats: this.stats, cycle: this.cycle, st: this.starters,
+      pendingSpoil: this.pendingSpoil && { ...this.pendingSpoil },
+      plots: this.plots.map((p) => p.serialize()) };
   }
 
   restore(s) {
     if (!s) return;
+    this._tip = null;
+    const slice = s.pendingSpoil;
+    this.pendingSpoil = slice && [slice.base, slice.vol, slice.age, slice.remaining,
+      slice.pos?.x, slice.pos?.y, slice.pos?.z].every(Number.isFinite) &&
+      slice.base > 0 && slice.vol > 0 && slice.age >= 0 && slice.age <= SPOIL_PAY_S &&
+      slice.remaining > 0 && slice.remaining <= 0.6 ? { ...slice } : null;
     this.money = s.money || 0;
     this.earned = s.earned || 0;
     this.stats = Object.assign(this.stats, s.stats || {});
