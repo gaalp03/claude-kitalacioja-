@@ -328,7 +328,7 @@ export class DumpTruck extends Vehicle {
       const mv = input.axis('move'), tl = input.axis('tool'), aux = input.axis('aux');
       thr = mv.y;
       st = mv.x;
-      brake = input.down('action');
+      brake = input.down('action') || input.fleetIndex != null;
       tipIn = tl.y || aux.x;
     } else this.autoTip = '';
     const loadV = this.heap.volume();

@@ -808,7 +808,7 @@ export class Game {
     this.last = t;
     if (this.debugFixedDt) dt = this.debugFixedDt;
     this.trackFps(elapsed);
-    this.input.update();
+    this.input.update(this.vehicles?.indexOf(this.switching || this.active));
     // Drain pause presses without dismissing the underlying menu or rendering behind an ad.
     if (this.adPaused || this.inactive) {
       this.input.endFrame();
@@ -1137,7 +1137,7 @@ export class Game {
   debugStep(seconds, dt = 1 / 60) {
     const n = Math.round(seconds / dt);
     for (let i = 0; i < n; i++) {
-      this.input.update();
+      this.input.update(this.vehicles?.indexOf(this.switching || this.active));
       this.handleGlobalInput();
       this.step(dt);
       this.jobs.update(dt);

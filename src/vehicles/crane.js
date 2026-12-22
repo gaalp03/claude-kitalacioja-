@@ -355,7 +355,7 @@ export class Crane extends Vehicle {
       if (this.mode === 'drive') {
         thr = mv.y;
         st = mv.x;
-        brake = input.down('action');
+        brake = input.down('action') || input.fleetIndex != null;
       } else {
         if (this.controlScheme === 'simple') {
           hookMove = { x: mv.x, y: mv.y };

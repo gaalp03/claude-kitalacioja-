@@ -136,6 +136,7 @@ export class Hud {
       listen(b, 'pointerdown', (e) => e.stopPropagation());
       this.fleetEl.appendChild(b);
       v._fleetBtn = b;
+      v._fleetKey = b.querySelector('.fk');
     });
   }
 
@@ -761,7 +762,16 @@ export class Hud {
   }
 
   updateFleet() {
-    for (const v of this.game.vehicles) v._fleetBtn && v._fleetBtn.classList.toggle('active', v === this.game.active);
+    const { vehicles, active, input } = this.game;
+    const onPad = input.lastDevice === 'gamepad';
+    this.fleetEl.classList.toggle('on-pad', onPad);
+    for (let i = 0; i < vehicles.length; i++) {
+      const v = vehicles[i];
+      v._fleetBtn.classList.toggle('active', v === active);
+      v._fleetBtn.classList.toggle('pad-focus', input.fleetIndex === i);
+      const label = onPad ? 'Y' : String(i + 1);
+      if (v._fleetKey.textContent !== label) v._fleetKey.textContent = label;
+    }
   }
 
   // ---------- minimap ----------

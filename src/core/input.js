@@ -43,6 +43,7 @@ export class Input {
     this.enabled = true;
     this.resetHandlers = [];
     this.layoutMap = null;
+    this.cancelFleet();
     this.gamepadPrev = {};
     this.padMuted = new Set();
     this.pad = { connected: false, buttons: [], axes: [0, 0, 0, 0] }; // raw state, for on-screen glyphs
@@ -59,7 +60,14 @@ export class Input {
     if (!paused) for (const i of MENU_HELD) if (this.pad.buttons[i]) this.padMuted.add(i);
   }
 
+  cancelFleet() {
+    this.ySince = null;
+    this.fleetIndex = null;
+    this.fleetDir = 0;
+  }
+
   reset() {
+    this.cancelFleet();
     for (const reset of this.resetHandlers) reset();
     this.keys.clear();
     this.touchButtons.clear();
@@ -188,7 +196,7 @@ export class Input {
     this.mouse.wheel += d;
   }
 
-  update() {
+  update(current = 0) {
     const ax = this.axes;
     for (const k in ax) { ax[k].x = 0; ax[k].y = 0; }
     this.held.clear();
@@ -207,10 +215,10 @@ export class Input {
       ax[k].y = Math.max(-1, Math.min(1, ax[k].y + this.touchAxes[k].y));
     }
     for (const b of this.touchButtons) this.held.add(b);
-    this._pollGamepad();
+    this._pollGamepad(current);
   }
 
-  _pollGamepad() {
+  _pollGamepad(current) {
     let pads;
     try { pads = this.padBlocked ? [] : navigator.getGamepads?.() || []; }
     catch { this.padBlocked = true; pads = []; } // Embedding policy may block gamepad access.
@@ -218,6 +226,7 @@ export class Input {
     for (const p of pads) if (p && p.connected) { gp = p; break; }
     this.pad.connected = !!gp;
     if (!gp) {
+      this.cancelFleet();
       if (this.pad.buttons.length) {
         this.pad.buttons.length = 0;
         this.pad.axes.fill(0);
@@ -248,12 +257,36 @@ export class Input {
       this.hasPlayed = true;
       this.lastDevice = 'gamepad';
     }
+    const buttons = this.pad.buttons;
+    if (buttons[3] && !this.gamepadPrev[3]) this.ySince = performance.now();
+    if (this.ySince !== null) {
+      if (this.fleetIndex === null && performance.now() - this.ySince >= 350) {
+        this.fleetIndex = Math.max(0, current);
+      }
+      if (this.fleetIndex !== null) {
+        const dir = buttons[14] ? -1 : buttons[15] ? 1 : Math.abs(lx) > .5 ? Math.sign(lx) : 0;
+        if (dir && dir !== this.fleetDir) this.fleetIndex = (this.fleetIndex + dir + 4) % 4;
+        this.fleetDir = dir;
+        if (buttons[9] && !this.gamepadPrev[9]) this.pressedSet.add('pause');
+        if (buttons[1] || !buttons[3]) {
+          if (!buttons[1]) this.pressedSet.add('v' + (this.fleetIndex + 1));
+          this.cancelFleet();
+        }
+        for (const k in ax) ax[k].x = ax[k].y = 0;
+        for (let i = 0; i < 16; i++) this.gamepadPrev[i] = buttons[i];
+        return;
+      }
+      if (!buttons[3]) {
+        this.pressedSet.add('interact');
+        this.cancelFleet();
+      }
+    }
     ax.move.x = clamp1(ax.move.x + lx);
     ax.move.y = clamp1(ax.move.y - ly);
     ax.tool.x = clamp1(ax.tool.x + rx);
     ax.tool.y = clamp1(ax.tool.y - ry);
     const btn = (i) => this.pad.buttons[i] && !this.padMuted.has(i);
-    const map = { 0: 'action', 3: 'interact', 2: 'mode', 1: 'camera', 9: 'pause', 8: 'reset', 10: 'run', 11: 'horn' };
+    const map = { 0: 'action', 2: 'mode', 1: 'camera', 9: 'pause', 8: 'reset', 10: 'run', 11: 'horn' };
     for (const i in map) {
       const p = btn(+i);
       if (p) {

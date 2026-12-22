@@ -810,7 +810,8 @@ body.portrait .prompt { max-width: 92vw; }
 .modal-wrap.pad .modal-close > b { display: none; }
 .modal-wrap.pad .modal-close .pb { display: inline-grid; }
 .modal-wrap.pad .mbtn:focus-visible:not(.pad-focus) { outline: none; }
-.modal-wrap.pad .pad-focus { position: relative; outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 7px rgba(255,194,26,.55), 0 0 22px rgba(255,194,26,.5); }
+.fleet.on-pad .fleet-btn .fk { display: inline-grid; border-radius: 50%; background: #ffd23f; box-shadow: none; }
+.fleet .fleet-btn.pad-focus, .modal-wrap.pad .pad-focus { position: relative; outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 7px rgba(255,194,26,.55), 0 0 22px rgba(255,194,26,.5); }
 .modal-wrap.pad .pad-focus:disabled { opacity: .7; }
 .modal-wrap.pad .setting.pad-focus { border-radius: 4px; outline-offset: 4px; background: rgba(255,194,26,.1); box-shadow: 0 0 18px rgba(255,194,26,.35); }
 .modal-wrap.pad button.pad-focus:not(:disabled):not(.modal-close)::after, .modal-wrap.pad .setting.pick > span:first-child::after {

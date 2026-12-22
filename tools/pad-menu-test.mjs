@@ -53,7 +53,7 @@ try {
   const frame = (n = 1) => {
     while (n--) {
       clock += 1000 / 60;
-      input.update();
+      input.update(g.vehicles.indexOf(g.switching || g.active));
       if (!g.adPaused) {
         if (!g.paused) { g.handleGlobalInput(); if (input.pressed('action') || input.down('action')) acted++; }
         else if (menus.open) g.handleMenuInput();
@@ -69,6 +69,70 @@ try {
   const rings = () => box.querySelectorAll('.pad-focus').length;
   const mouse = (type = 'pointermove', props = {}) => globalThis.window.dispatchEvent(Object.assign(new Event(type), { pointerType: 'mouse', movementX: 4, movementY: 0, ...props }));
   const visible = (el) => { const r = el.getBoundingClientRect(), v = box.getBoundingClientRect(); return r.top >= v.top && r.bottom <= v.bottom; };
+
+  // Fleet selection runs through Game.callMachine, including its real fade timer.
+  const Y = 3;
+  const fleet = ['excavator', 'truck', 'mixer', 'crane'].map(type => ({ type, doorWorld: () => ({ x: 0, z: 0 }) }));
+  let exits = 0;
+  g.vehicles = fleet;
+  g.active = fleet[0];
+  g.hud.fade = () => {};
+  g.player.setPosition = () => {};
+  g.nearestVehicle = () => fleet[0];
+  g.enterVehicle = v => { g.active = v; };
+  g.exitVehicle = switching => { if (!switching) exits++; g.active = null; };
+  const select = () => { hold(Y); frame(23); assert.equal(input.fleetIndex, fleet.indexOf(g.active)); };
+  const release = () => { free(Y); frame(); };
+  const finish = async i => {
+    assert.equal(g.switching, fleet[i]);
+    await new Promise(resolve => setTimeout(resolve, 300));
+    assert.equal(g.active, fleet[i]);
+  };
+  select();
+  press(RIGHT);
+  release();
+  await finish(1);
+  select();
+  pad.axes = [1, 1, 1, 1];
+  frame(8);
+  assert.equal(input.fleetIndex, 2);
+  assert.deepEqual(input.axis('move'), { x: 0, y: 0 });
+  assert.deepEqual(input.axis('tool'), { x: 0, y: 0 });
+  pad.axes.fill(0);
+  frame();
+  press(RIGHT);
+  g.callMachine(fleet[2]);
+  release();
+  await finish(3);
+  select();
+  press(RIGHT);
+  release();
+  await finish(0);
+  assert.equal(exits, 0);
+  press(Y);
+  assert.equal(g.active, null);
+  press(Y);
+  assert.equal(g.active, fleet[0]);
+  assert.equal(exits, 1);
+  select();
+  press(LEFT);
+  press(B);
+  release();
+  assert.equal(g.rig.mode, 'orbit');
+  assert.equal(g.switching, null);
+  select();
+  press(RIGHT);
+  press(START);
+  assert.equal(input.fleetIndex, null);
+  press(START);
+  release();
+  assert.equal(g.switching, null);
+  assert.equal(g.active, fleet[0]);
+  g.active = null;
+  g.vehicles = [];
+  delete g.enterVehicle;
+  delete g.exitVehicle;
+  g.nearestVehicle = () => null;
 
   // ---------- pause -> shop: buy with the pad, the ring stays on the row ----------
   frame(2);

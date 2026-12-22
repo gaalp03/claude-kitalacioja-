@@ -118,13 +118,14 @@ export class Tutorial {
     const reload = (dev) => g.active !== tr() ? back('dump truck', '2')(dev) : t('The truck is empty — head back and load it up again.');
     const assist = () => ex().controlScheme === 'assist';
     // "get back into X" in the words of the device in use
+    const shortcut = t('Hold <b>Y</b>, choose with ← →, then release <b>Y</b>.');
     const BACK = {
       excavator: [tk('Get back into the excavator — tap its button at the bottom.'), tk('Get back into the excavator.'), tk('Get back into the excavator (<b>{key}</b>).')],
       'dump truck': [tk('Get back into the dump truck — tap its button at the bottom.'), tk('Get back into the dump truck.'), tk('Get back into the dump truck (<b>{key}</b>).')],
       mixer: [tk('Get back into the mixer — tap its button at the bottom.'), tk('Get back into the mixer.'), tk('Get back into the mixer (<b>{key}</b>).')],
       crane: [tk('Get back into the crane — tap its button at the bottom.'), tk('Get back into the crane.'), tk('Get back into the crane (<b>{key}</b>).')],
     };
-    const back = (name, key) => (dev) => t(BACK[name][dev === 'touch' ? 0 : dev === 'pad' ? 1 : 2], { key });
+    const back = (name, key) => (dev) => t(BACK[name][dev === 'touch' ? 0 : dev === 'pad' ? 1 : 2], { key }) + (dev === 'pad' ? ' ' + shortcut : '');
     const base = (amount) => () => Math.round(amount * g.jobs.payMultiplier());
     const modeKey = (dev, kb, padBtn, touchBtn) => (dev === 'kb' ? `<b>${kb}</b>` : dev === 'pad' ? `<b>${padBtn}</b>` : `<b>${t(touchBtn)}</b>`);
     return [
@@ -149,7 +150,7 @@ export class Tutorial {
         target: () => vehTarget(ex()),
         pre: () => (!g.active && d2(g.player.pos, ex().pos) < 9) || g.active === ex(),
         alt: (dev) => (g.active && g.active !== ex()
-          ? (dev === 'touch' ? t('You are in another machine — tap the <b>Excavator</b> button.') : dev === 'pad' ? t('Get out with <b>Y</b> and walk to the excavator.') : t('You are in another machine — press <b>1</b> for the excavator.'))
+          ? (dev === 'touch' ? t('You are in another machine — tap the <b>Excavator</b> button.') : dev === 'pad' ? t('Excavator') + ' · ' + shortcut : t('You are in another machine — press <b>1</b> for the excavator.'))
           : t('Walk back to the excavator first.')),
         done: () => g.active === ex() || this.done.has('digmode'),
       },
@@ -229,7 +230,7 @@ export class Tutorial {
       {
         id: 'totruck', ph: 2, title: t('Take the truck'),
         kb: () => keys(I, 'Digit2'), pad: () => pad('Y'), touch: () => tBtn('truck', t('Truck')),
-        text: { kb: t('Press <b>2</b> to jump straight into the dump truck.'), pad: t('Press <b>Y</b> to get out, walk to the truck and press <b>Y</b> again.'), touch: t('Tap the <b>Dump Truck</b> button at the bottom.') },
+        text: { kb: t('Press <b>2</b> to jump straight into the dump truck.'), pad: t('Dump Truck') + ' · ' + shortcut, touch: t('Tap the <b>Dump Truck</b> button at the bottom.') },
         target: () => vehTarget(tr(), 4.6),
         done: () => g.active === tr() || st() !== 'dig',
       },
@@ -255,7 +256,7 @@ export class Tutorial {
       {
         id: 'finishdig', ph: 2, title: t('Finish the pit'), pays: base(PRICES.pitDone),
         kb: () => keys(I, 'Digit1') + keys(I, 'Digit2'), pad: () => pad('Y'), touch: () => tBtn('dig', t('Machines')),
-        text: { kb: t('Dig out the whole orange area and haul the spoil. <b>1</b> and <b>2</b> swap machines in a blink.'), pad: t('Dig out the whole orange area and haul the spoil away.'), touch: t('Dig out the whole orange area and haul the spoil. The buttons at the bottom swap machines.') },
+        text: { kb: t('Dig out the whole orange area and haul the spoil. <b>1</b> and <b>2</b> swap machines in a blink.'), pad: t('Dig out the whole orange area and haul the spoil away.') + ' ' + shortcut, touch: t('Dig out the whole orange area and haul the spoil. The buttons at the bottom swap machines.') },
         progress: () => { const p = plot(); return p ? Math.min(1, Math.min(1, p.dug / p.digTarget) * 0.5 + Math.min(1, p.spoil / p.spoilTarget) * 0.5) : 1; },
         done: () => st() !== 'dig',
       },
@@ -272,7 +273,7 @@ export class Tutorial {
       {
         id: 'mixer', ph: 3, title: t('Concrete time!'),
         kb: () => keys(I, 'Digit3'), pad: () => pad('Y'), touch: () => tBtn('pour', t('Mixer')),
-        text: { kb: t('The formwork is set. Press <b>3</b> to take the concrete mixer.'), pad: t('The formwork is set. Walk to the concrete mixer and get in.'), touch: t('The formwork is set. Tap the <b>Mixer</b> button.') },
+        text: { kb: t('The formwork is set. Press <b>3</b> to take the concrete mixer.'), pad: t('Mixer') + ' · ' + shortcut, touch: t('The formwork is set. Tap the <b>Mixer</b> button.') },
         target: () => vehTarget(mx(), 4.6),
         pre: () => st() === 'pour' || after('pour'), alt: t('Finish the pit first.'),
         done: () => g.active === mx() || after('pour'),
@@ -303,7 +304,7 @@ export class Tutorial {
       {
         id: 'crane', ph: 4, title: t('Take the crane'),
         kb: () => keys(I, 'Digit4'), pad: () => pad('Y'), touch: () => tBtn('hook', t('Crane')),
-        text: { kb: t('Press <b>4</b> to take the mobile crane.'), pad: t('Walk to the mobile crane and get in.'), touch: t('Tap the <b>Crane</b> button.') },
+        text: { kb: t('Press <b>4</b> to take the mobile crane.'), pad: t('Crane') + ' · ' + shortcut, touch: t('Tap the <b>Crane</b> button.') },
         target: () => vehTarget(cr(), 5),
         done: () => g.active === cr() || this.done.has('setup'),
       },

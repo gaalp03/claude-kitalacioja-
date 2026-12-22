@@ -266,13 +266,22 @@ export class Menus {
     const row = (a, b) => `<div class="krow"><span>${t(b)}</span><span>${a}</span></div>`;
     this.show('help', `<h2>${t('How to build')}</h2>
       <p>${t('1. Dig the pit with the <b>excavator</b> and load the <b>dump truck</b>. 2. Tip the spoil at the <b>Spoil Yard</b>. 3. Fetch concrete with the <b>mixer</b> and pour the slab. 4. Set the walls and roof with the <b>crane</b>.')}</p>
+      ${g.input.lastDevice === 'gamepad' ? `
+      <h3>${t('Call a machine')}</h3>
+      <p>${t('Hold <b>Y</b>, choose with ← →, then release <b>Y</b>.')} ${t('Use the D-pad or left stick. B cancels.')}</p>
+      <div class="help-grid">
+        ${row('LS', 'Walk')}${row('Y', 'Get in / out')}${row('RS', 'Camera')}${row('B', 'Chase / cab / hook camera')}${row('Back', 'Free a stuck machine')}${row('Start', 'Paused')}
+        <h3>${t('Excavator')}</h3>${row('X', 'Drive / Dig mode')}${row('A / RS ←', 'Scoop')}${row('LS ↕', 'Arm up / down')}${row('LS ↔', 'Swing')}${row('RS ↕', 'Reach out / in')}${row('RS →', 'Dump')}
+        <h3>${t('Trucks')}</h3>${row('LS / RT / LT', 'Drive')}${row('A', 'Brake')}${row('RS ↕', 'Tip body')}${row('RS ↑', 'Pour (mixer)')}${row('LB / RB', 'Swing chute')}${row('R3', 'Horn')}
+        <h3>${t('Crane')}</h3>${row('X', 'Outriggers')}${row('LS ↔', 'Slew')}${row('LS ↕', 'Boom up / down')}${row('RS ↔', 'Telescope')}${row('RS ↕', 'Hoist')}${row('LB / RB', 'Turn load')}${row('A', 'Hook / release')}${row('B', 'Hook camera')}
+      </div>` : `
       <div class="help-grid">
         <h3>${t('On foot')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Walk')}${row(k('KeyF'), 'Get in / out')}${row('1 – 4', 'Call a machine')}${row('Drag / wheel', 'Camera')}${row(k('KeyR'), 'Free a stuck machine')}${row(k('KeyC'), 'Chase / cab / hook camera')}
         <h3>${t('Excavator')}</h3>${row(k('Tab'), 'Drive / Dig mode')}${row(k('KeyW') + k('KeyS'), 'Arm up / down')}${row(k('KeyA') + k('KeyD'), 'Swing')}${row(k('ArrowUp') + k('ArrowDown'), 'Reach out / in')}${row(k('ArrowLeft'), 'Scoop')}${row(k('ArrowRight'), 'Dump')}
         <h3>${t('Trucks')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Drive')}${row(k('Space'), 'Brake')}${row(k('ArrowUp') + k('ArrowDown'), 'Tip body')}${row(k('ArrowUp'), 'Pour (mixer)')}${row(k('KeyQ') + k('KeyE'), 'Swing chute')}${row(k('KeyH'), 'Horn')}
         <h3>${t('Crane')}</h3>${row(k('Tab'), 'Outriggers')}${row(k('KeyA') + k('KeyD'), 'Slew')}${row(k('KeyW') + k('KeyS'), 'Boom up / down')}${row(k('ArrowLeft') + k('ArrowRight'), 'Telescope')}${row(k('ArrowUp') + k('ArrowDown'), 'Hoist')}${row(k('KeyQ') + k('KeyE'), 'Turn load')}${row(k('Space'), 'Hook / release')}${row(k('KeyC'), 'Hook camera')}
       </div>
-      <p class="small">${t('Gamepad: left stick drives, right stick works the tool, A = action, Y = get in/out, X = mode, B = camera.')}</p>
+      <p class="small">${t('Gamepad: left stick drives, right stick works the tool, A = action, Y = get in/out, X = mode, B = camera.')}</p>`}
       <div class="mbtns row2 foot"><button class="mbtn primary" id="m-back">${t('Got it')}</button><button class="mbtn" id="m-train2">${t('Replay training')}</button></div>`);
     this.bind('#m-back', () => this.close());
     this.bind('#m-train2', () => { this.game.tutorial.restart(); this.close(); });

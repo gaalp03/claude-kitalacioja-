@@ -201,7 +201,7 @@ export class Mixer extends Vehicle {
       const mv = input.axis('move'), tl = input.axis('tool'), aux = input.axis('aux');
       thr = mv.y;
       st = mv.x;
-      brake = input.down('action');
+      brake = input.down('action') || input.fleetIndex != null;
       pourIn = tl.y > 0.2 ? tl.y : 0;
       swing = -(aux.x || tl.x);
     }
