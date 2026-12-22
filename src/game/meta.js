@@ -71,6 +71,7 @@ export class Meta {
     this.ach = []; // unlocked medal ids
     this.today = null;
     this.away = { rent: 0, hours: 0 }; // what came in while the player was gone
+    this.pendingRent = false; // that rent still waits in the calendar
     this.payoutT = RENT_PAYOUT_S;
     this.tick = 0;
     this.fresh = true;

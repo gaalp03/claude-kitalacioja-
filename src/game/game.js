@@ -236,6 +236,8 @@ export class Game {
 
   scheduleWelcome() {
     if (!this.meta.wantsWelcome()) return;
+    // a key tapped on the loading screen is not playing yet; one still held drives off right away
+    this.input.hasPlayed = this.input.keys.size > 0;
     later(() => {
       if (!this.input.hasPlayed && !this.paused && !this.menus.open && !this.menus.dailySeen && this.meta.wantsWelcome()) {
         this.menus.openDaily(true);
@@ -454,6 +456,7 @@ export class Game {
 
   // Jump straight into a machine (with a quick fade).
   callMachine(v) {
+    this.input.hasPlayed = true; // also when clicked or tapped in the fleet bar
     if (this.active === v || this.switching) return;
     this.switching = true;
     this.hud.fade(true);

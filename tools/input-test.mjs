@@ -47,12 +47,22 @@ try {
   const touch = new Input(new Element());
   schedule(touch, "touch");
   touch.touchPress("action");
+  // a machine called from the fleet bar never passes through the key or touch handlers
+  const fleet = new Input(new Element());
+  schedule(fleet, "fleet");
+  Game.prototype.callMachine.call({ input: fleet, switching: true }, {});
+  // tapping a key on the loading screen is not playing, but one held into the game is
+  const held = new Input(new Element());
+  send(window, "keydown", { code: "KeyW" });
+  schedule(held, "held while loading");
+  send(window, "keyup", { code: "KeyW" });
   const idle = new Input(new Element());
+  send(window, "keydown", { code: "Space" });
+  send(window, "keyup", { code: "Space" });
   schedule(idle, "idle");
   await new Promise(resolve => setTimeout(resolve, 2100));
   assert.deepEqual(opens, ["idle"]);
-  touch.setPaused(true);
-  idle.setPaused(true);
+  for (const other of [touch, fleet, held, idle]) other.setPaused(true);
   new TouchControls({ input, renderer: { domElement: canvas } });
   for (const code of ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
     assert.equal(send(window, 'keydown', { code }), false);
