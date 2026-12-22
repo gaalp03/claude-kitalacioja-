@@ -435,6 +435,12 @@ body.is-touch .rent-line { font-size: 12px; }
 .sk-ok svg { width: 11px; height: 11px; }
 .sk-note { font-size: 15px; color: #cdd5dd; text-align: center; margin-bottom: 4px; }
 .sk-note b { color: var(--acc2); }
+.sk-rain, .sk-saved { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; line-height: 1.2; color: #cdd5dd; }
+.sk-rain svg, .sk-saved svg { flex: none; width: 18px; height: 18px; color: #8fdcff; }
+.sk-rain b, .sk-saved b { color: #8fdcff; }
+.sk-rain.used svg, .sk-rain.used b { color: var(--mute); }
+.sk-saved { margin: 6px 0 4px; padding: 7px 12px; border-radius: 12px; background: rgba(95,208,255,.1); border: 1px solid rgba(95,208,255,.35); font-size: 17px; }
+.sk-saved svg { width: 24px; height: 24px; }
 .dj-h { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0 6px; font-size: 21px; color: #ffd23f; text-transform: uppercase; letter-spacing: .5px; }
 .dj-time { font-size: 14px; color: var(--mute); text-transform: none; letter-spacing: 0; }
 .dj-row { padding: 8px 10px; margin: 6px 0; border-radius: 10px; background: rgba(255,255,255,.05); }

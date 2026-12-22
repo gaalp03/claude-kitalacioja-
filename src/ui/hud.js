@@ -342,7 +342,8 @@ export class Hud {
 
   // what the next visit brings, in passing
   tomorrow() {
-    this.toast(t('Tomorrow'), tomorrowItems(this.game.meta).map(([, text]) => `<span>${text}</span>`).join(' · '), 'soon', 6);
+    const items = tomorrowItems(this.game.meta);
+    if (items.length) this.toast(t('Tomorrow'), items.map(([, text]) => `<span>${text}</span>`).join(' · '), 'soon', 6);
   }
 
   banner(title, text, time = 4.5) {

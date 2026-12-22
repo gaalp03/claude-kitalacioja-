@@ -83,9 +83,9 @@ for (const [method, reward, delay] of [
 }
 
 for (const [streak, paint, payout] of [[2, 'copper', 3000], [7, 'gold', 10500]]) {
-  test(`unclaimed day ${streak} paint and cash survive a missed day and reload exactly once`, () => {
+  test(`unclaimed day ${streak} paint and cash survive a broken streak and reload exactly once`, () => {
     const last = new Date();
-    last.setDate(last.getDate() - 2);
+    last.setDate(last.getDate() - 3); // two days missed: more than the rain day forgives
     const owned = streak === 7 ? ['yellow', 'copper'] : ['yellow'];
     const game = { ownedPaints: [...owned], jobs: { money: 0, stats: {}, earned: 0, payMultiplier: () => 1 } };
     let meta = new Meta(game);
@@ -1081,6 +1081,10 @@ test('career: plot progression and pay, save round-trip, perfect fits in a row, 
 });
 test('daily card: nothing but the ad while it is pending, then exactly the shown amount, once', async () => {
   await import('./daily-ad-test.mjs');
+});
+
+test('login streak: one missed day forgiven, a clock set back keeps it, one bonus per calendar day, told on the card', async () => {
+  await import('./streak-test.mjs');
 });
 test('upgrades: felt on the machines, the first one affordable when the first pit is done', async () => {
   await import('./upgrade-test.mjs');

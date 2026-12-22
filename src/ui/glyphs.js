@@ -38,6 +38,7 @@ export const ICON = {
   truck: S('<path d="M2 7h12v9H2zM14 10h4l3 3.5V16h-7z" fill="currentColor"/><circle cx="6" cy="17.5" r="2" fill="currentColor"/><circle cx="17" cy="17.5" r="2" fill="currentColor"/>'),
   target: S(`<circle cx="12" cy="12" r="8" ${ST}/><circle cx="12" cy="12" r="3" fill="currentColor"/>`),
   star: S('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="currentColor"/>'),
+  umbrella: S(`<path d="M3 12.5a9 9 0 0 1 18 0z" ${ST}/><path d="M12 3.5V2M12 12.5v6.2a2.2 2.2 0 0 0 4.4 0" ${ST}/>`),
   calendar: S(`<rect x="3.5" y="5" width="17" height="15.5" rx="2" ${ST}/><path d="M3.5 10h17M8 3v4M16 3v4" ${ST}/><path d="M8.2 14.6l2.2 2.2 4.4-4.4" ${ST}/>`),
   house: S('<path d="M3 11.5L12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" fill="currentColor"/>'),
   gift: S(`<rect x="3.5" y="9" width="17" height="11.5" rx="1.5" ${ST}/><path d="M2.5 9h19M12 9v11.5M12 9c-1.5-4-6-4.5-6-1.5S10.5 9 12 9zm0 0c1.5-4 6-4.5 6-1.5S13.5 9 12 9z" ${ST}/>`),

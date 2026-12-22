@@ -36,7 +36,8 @@ plot, until the whole valley is built.
 - **Reasons to come back**: every house you hand over joins your rental portfolio and pays rent from
   then on, also while you are away (up to 10 hours, collected on the welcome-back card). A 7-day
   login streak pays a growing bonus (day 2 already buys an upgrade; a bonus left in the calendar is
-  added to the next one) and comes with a copper paint job on day 2 and a gold one on day 7. Three
+  added to the next one) and comes with a copper paint job on day 2 and a gold one on day 7. One missed day
+  is forgiven (the rain day, back after 7 claimed days). Three
   daily jobs (haul, pour, set panels, earn, hand over...) pay extra and reset at midnight. The pause
   menu, the result screen and the calendar show what tomorrow brings in exact numbers, next to a
   drawing of the house being built or up next; during play it is one line, once per visit, while the

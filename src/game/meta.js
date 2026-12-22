@@ -11,6 +11,7 @@ import { t, tk } from '../core/i18n.js';
 // day 1..7 (7 repeats). Day 2 makes the big jump, enough for a machine upgrade: it pays for the
 // first time somebody comes back. Paints with a `streak` (see PAINTS) are handed out on top.
 export const STREAK = [500, 2500, 3000, 3500, 4500, 6000, 10000];
+export const RAIN_DAYS = 7; // claimed days until a used rain day (one missed day forgiven) is back
 const RENT_RATE = 0.02; // of a house's price, per hour
 const RENT_CAP_H = 10; // the rent box holds this many hours
 const RENT_PAYOUT_S = 240; // while playing, rent is paid out this often
@@ -73,7 +74,7 @@ export function rankFor(earned) {
 export class Meta {
   constructor(game) {
     this.game = game;
-    this.daily = { last: null, streak: 0, claimed: true };
+    this.daily = { last: null, streak: 0, claimed: true }; // and rain: claims left until the rain day is back (none: ready)
     this.rent = { bank: 0, last: Date.now(), paid: 0 };
     this.portfolio = 0; // total price of every house the company owns
     this.houses = 0;
@@ -94,25 +95,30 @@ export class Meta {
   }
 
   // ---------- day handling ----------
+  // true when a new day has begun. A last visit in the future (time zone, corrected clock) is not one:
+  // streak and jobs wait until that date has passed.
   checkDay() {
-    const today = dayKey();
+    const today = dayKey(), D = this.daily;
     if (today === this.today) return false;
     this.today = today;
-    const last = this.daily.last;
-    if (last !== today) {
-      const gap = last ? daysBetween(last, today) : null;
+    const last = D.last, fresh = !last || last < today;
+    if (fresh) {
+      const gap = last ? daysBetween(last, today) : 0;
+      const rain = gap === 2 && !D.rain, goesOn = gap === 1 || rain;
       // a bonus left in the calendar is not lost: it is paid together with the next one
-      if (last && !this.daily.claimed) {
-        this.daily.kept = (this.daily.kept || 0) + this.streakReward();
+      if (last && !D.claimed) {
+        D.kept = (D.kept || 0) + this.streakReward();
         // Paint milestones are cumulative, even across multiple missed days.
-        if (gap !== 1) this.daily.keptPaintStreak = Math.max(this.daily.keptPaintStreak || 0, this.daily.streak);
+        if (!goesOn) D.keptPaintStreak = Math.max(D.keptPaintStreak || 0, D.streak);
       }
-      this.daily.streak = gap === 1 ? this.daily.streak + 1 : 1;
-      this.daily.claimed = false;
-      this.daily.last = today;
+      if (rain) D.rain = RAIN_DAYS;
+      D.saved = rain; // for the card, until this day's bonus is collected
+      D.streak = goesOn ? D.streak + 1 : 1;
+      D.claimed = false;
+      D.last = today;
     }
-    if (!this.jobs || this.jobs.day !== today) this.makeJobs(today);
-    return true;
+    if (!this.jobs || this.jobs.day < today) this.makeJobs(today);
+    return fresh;
   }
 
   streakReward(day = this.daily.streak) {
@@ -120,12 +126,12 @@ export class Meta {
   }
 
   canClaimDaily() {
-    return !this.daily.claimed;
+    return !this.daily.claimed && !(this.daily.last > dayKey());
   }
 
   // what the calendar pays right now: today's bonus and any that was left there
   dailyBonus() {
-    return this.daily.claimed ? 0 : this.streakReward() + (this.daily.kept || 0);
+    return !this.canClaimDaily() ? 0 : this.streakReward() + (this.daily.kept || 0);
   }
 
   // everything the calendar holds for a returning player
@@ -141,10 +147,13 @@ export class Meta {
 
   claimDaily(times = 1, offer = this.dailyOffer()) {
     const D = this.daily;
-    if (D.claimed || !offer.amount) return 0;
+    if (!this.canClaimDaily() || !offer.amount) return 0;
+    if (offer.day !== D.last && !(D.kept >= offer.amount)) return 0;
     const amount = offer.amount * times;
+    if (D.rain > 0) D.rain--;
     if (offer.day === D.last) {
       D.claimed = true;
+      D.saved = false;
       delete D.kept;
       delete D.keptPaintStreak;
     } else {
@@ -172,15 +181,19 @@ export class Meta {
   // ---------- the next visit ----------
   // What is waiting tomorrow: the next streak bonus (and the paint that comes with it), the rent of a
   // night away and what the next day's three jobs pay. day: the streak day it will be.
+  // Bonus and jobs are 0 while the last visit lies in the future.
   tomorrow() {
-    const n = new Date(), day = this.daily.streak + 1;
-    const jobs = drawJobs(dayKey(new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1)));
+    const n = new Date(), next = dayKey(new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1));
+    const { last, streak, claimed } = this.daily;
+    const day = last >= next ? streak : streak + 1;
+    const bonus = last > next || (last === next && claimed) ? 0 : this.streakReward(day);
+    const jobs = this.jobs?.day >= next ? [] : drawJobs(next);
     return {
       day,
-      bonus: this.streakReward(day),
-      paint: PAINTS.find((p) => p.streak === day && !this.game.ownedPaints?.includes(p.id)) || null,
+      bonus,
+      paint: bonus && PAINTS.find((p) => p.streak === day && !this.game.ownedPaints?.includes(p.id)) || null,
       rent: this.rentCap(),
-      jobs: jobs.reduce((sum, j) => sum + Math.round(j.def.reward * this.mult), this.allBonus()),
+      jobs: jobs.reduce((sum, j) => sum + Math.round(j.def.reward * this.mult), jobs.length && this.allBonus()),
     };
   }
 
@@ -280,10 +293,9 @@ export class Meta {
     }
   }
 
-  msToMidnight() {
-    const n = new Date();
-    const m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
-    return m - n;
+  msToNewJobs() {
+    const today = dayKey(), [y, m, d] = (this.jobs?.day > today ? this.jobs.day : today).split('-').map(Number);
+    return new Date(y, m - 1, d + 1) - new Date();
   }
 
   // ---------- rent ----------

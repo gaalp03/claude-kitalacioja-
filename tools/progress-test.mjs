@@ -850,7 +850,7 @@ const roundTrip = (g) => {
   g.save = { mark() {} };
   const DAY = 86400000;
   const key = (offset) => dayKey(new Date(Date.now() + offset * DAY));
-  // consecutive day: streak grows; missed day: it starts over; same day: unchanged
+  // consecutive day: streak grows; two missed days: it starts over (one: tools/streak-test.mjs); same day: unchanged
   M.daily = { last: key(-1), streak: 3, claimed: true };
   M.checkDay();
   assert.deepEqual([M.daily.streak, M.daily.claimed, M.daily.last], [4, false, key(0)]);
@@ -858,7 +858,7 @@ const roundTrip = (g) => {
   M.checkDay();
   assert.equal(M.daily.streak, 4, 'reopening the same day keeps the streak');
   M.today = null;
-  M.daily = { last: key(-2), streak: 6, claimed: true };
+  M.daily = { last: key(-3), streak: 6, claimed: true };
   M.checkDay();
   assert.equal(M.daily.streak, 1);
   assert.equal(M.jobs.day, key(0));

@@ -8,7 +8,7 @@ import { FINDS, FINDS_BONUS } from '../game/finds.js';
 import { nextValley, valleyCard } from './valley-card.js';
 import { PadNav } from './pad-nav.js';
 import { Reveal } from './reveal.js';
-import { STREAK } from '../game/meta.js';
+import { STREAK, RAIN_DAYS } from '../game/meta.js';
 import { EXTRAS } from '../game/extras.js';
 import { t, tk, LANGS, lang } from '../core/i18n.js';
 
@@ -67,10 +67,10 @@ const swatch = (p) => `<span class="swatch${p.metal ? ' metal' : ''}" style="bac
 export function tomorrowItems(meta) {
   const T = meta.tomorrow();
   return [
-    [ICON.gift, t('Day {d} bonus <b>{v}</b>', { d: T.day, v: formatMoney(T.bonus) })],
+    T.bonus > 0 && [ICON.gift, t('Day {d} bonus <b>{v}</b>', { d: T.day, v: formatMoney(T.bonus) })],
     T.paint && [swatch(T.paint), t(T.paint.title)],
     T.rent > 0 && [ICON.house, t('Rent up to <b>{v}</b>', { v: formatMoney(T.rent) })],
-    [ICON.calendar, t('3 new jobs <b>{v}</b>', { v: formatMoney(T.jobs) })],
+    T.jobs > 0 && [ICON.calendar, t('3 new jobs <b>{v}</b>', { v: formatMoney(T.jobs) })],
   ].filter(Boolean);
 }
 
@@ -384,7 +384,8 @@ export class Menus {
   }
 
   tomorrowHtml() {
-    return `<div class="tm"><b class="tm-h">${t('Tomorrow')}</b>${tomorrowItems(this.game.meta).map(([icon, text]) => `<span class="tm-i">${icon}<span>${text}</span></span>`).join('')}</div>`;
+    const items = tomorrowItems(this.game.meta);
+    return !items.length ? '' : `<div class="tm"><b class="tm-h">${t('Tomorrow')}</b>${items.map(([icon, text]) => `<span class="tm-i">${icon}<span>${text}</span></span>`).join('')}</div>`;
   }
 
   wireStrip() {
@@ -420,12 +421,12 @@ export class Menus {
     const g = this.game, M = g.meta;
     if (!M) return;
     M.accrueRent();
-    const day = Math.min(M.daily.streak, 7);
+    const day = Math.min(M.daily.streak, 7), ready = M.canClaimDaily(), rain = M.daily.rain || 0;
     const prize = (d) => { const p = PAINTS.find((x) => x.streak === d); return p ? `<i class="sk-gift" title="${t(p.title)}">${swatch(p)}</i>` : ''; };
     const cells = STREAK.map((amt, i) => {
       const d = i + 1;
       const got = d < day || (d === day && M.daily.claimed);
-      const cls = got ? 'got' : d === day ? 'now' : 'next';
+      const cls = got ? 'got' : d === day && ready ? 'now' : 'next';
       return `<div class="sk ${cls}${d === 7 ? ' seven' : ''}"><span>${t('Day {d}', { d })}</span>${prize(d)}<b>${formatMoney(Math.round(amt * M.mult))}</b>${got ? `<i class="sk-ok">${ICON.check}</i>` : ''}</div>`;
     }).join('');
     const swap = M.earthworksOffer();
@@ -435,7 +436,7 @@ export class Menus {
       const button = swap?.job === j ? `<button class="mbtn" id="d-swap">${t('Swap once for {job}', { job: swap.next.text(swap.target) })}</button>` : '';
       return `<div class="dj-row ${f.done ? 'done' : ''}"><div class="dj-t"><span>${f.text}</span><b>${f.done ? ICON.check : '+' + formatMoney(f.reward)}</b></div><div class="bar"><i style="width:${Math.round(f.progress * 100)}%"></i></div><div class="dj-n">${f.done ? t('Done') : jobCount(f)}</div>${button}</div>`;
     }).join('');
-    const ms = M.msToMidnight();
+    const ms = M.msToNewJobs();
     const hh = Math.floor(ms / 3.6e6), mm = Math.floor(ms / 6e4) % 60;
     const r = M.rank();
     const offer = M.dailyOffer(), claimNow = offer.amount;
@@ -448,8 +449,10 @@ export class Menus {
       </div>` : '';
     this.show('daily', `<h2>${welcome ? t('Welcome back!') : t('Daily')}</h2>
       ${rentNow > 0 ? `<div class="wb-rent">${ICON.house}<div>${M.houses === 1 ? t('Your house earned <b>{v}</b> in rent while you were away.', { v: formatMoney(rentNow) }) : t('Your {n} houses earned <b>{v}</b> in rent while you were away.', { n: M.houses, v: formatMoney(rentNow) })}</div></div>` : ''}
+      ${ready && M.daily.saved ? `<div class="sk-saved">${ICON.umbrella}<div>${t('Your <b>rain day</b> saved your streak: it goes on with <b>day {d}</b>!', { d: M.daily.streak })}</div></div>` : ''}
       <div class="sk-row">${cells}</div>
-      <div class="sk-note">${M.daily.claimed ? '' : t('Your <b>day {d}</b> bonus is ready!', { d: M.daily.streak }) + ' '}${kept ? t('Includes <b>{v}</b> from last time.', { v: formatMoney(kept) }) + ' ' : ''}${t('Day 2 and day 7 come with an exclusive <b>fleet paint</b>. Miss a day and the streak starts over.')}</div>
+      <div class="sk-note">${ready ? t('Your <b>day {d}</b> bonus is ready!', { d: M.daily.streak }) + ' ' : ''}${kept ? t('Includes <b>{v}</b> from last time.', { v: formatMoney(kept) }) + ' ' : ''}${t('Day 2 and day 7 come with an exclusive <b>fleet paint</b>.')}</div>
+      <div class="sk-rain${rain ? ' used' : ''}">${ICON.umbrella}<span>${rain ? t('<b>Rain day used:</b> miss a day and the streak starts over. Back after {n} claimed days: {a} / {n}', { a: RAIN_DAYS - rain, n: RAIN_DAYS }) : t('<b>Rain day ready:</b> miss one day and your streak goes on.')}</span></div>
       ${claimBtns}
       ${this.tomorrowHtml()}
       <h3 class="dj-h"><span>${t('Daily jobs')}</span><span class="dj-time">${t('new jobs in {h}h {m}m', { h: hh, m: mm })}</span></h3>
