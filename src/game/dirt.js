@@ -130,7 +130,7 @@ export class DirtSystem {
     return this._caught;
   }
 
-  puff(x, y, z, n = 3, size = 1.4, color = EARTH, alpha = 0.45, rise = 0.6, ballistic = false) {
+  puff(x, y, z, n = 3, size = 1.4, color = EARTH, alpha = 0.45, rise = 0.6, ballistic = false, lifeScale = 1) {
     const q = this.game.settings.quality;
     const limit = q === 'low' ? 160 : q === 'medium' ? 320 : MAX_DUST;
     n = Math.ceil(n * (q === 'low' ? 0.45 : q === 'medium' ? 0.75 : 1));
@@ -148,7 +148,7 @@ export class DirtSystem {
       d.size = size * (fine ? 0.42 : 0.8) * (0.8 + rng() * 0.5);
       d.grow = ballistic ? 0 : size * (fine ? 1.45 : 0.78);
       d.a = alpha; d.life = 0; d.ballistic = ballistic;
-      d.max = ballistic ? 0.19 + rng() * 0.18 : (fine ? 0.85 : 1.6) + rng() * 0.8;
+      d.max = ballistic ? 0.19 + rng() * 0.18 : lifeScale * ((fine ? 0.85 : 1.6) + rng() * 0.8);
       const tint = ballistic && fine ? CHIP : color;
       d.r = tint[0]; d.g = tint[1]; d.b = tint[2];
     }

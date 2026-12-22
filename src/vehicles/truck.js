@@ -166,6 +166,7 @@ export class DumpTruck extends Vehicle {
     this.tip = 0;
     this.tipVel = 0;
     this.capacity = 10;
+    this.nextImpact = 0;
     this.initOutflow();
     this.outRate = 0;
     this.build();
@@ -249,6 +250,7 @@ export class DumpTruck extends Vehicle {
     const hz = (lp.z - L / 2) / this.heap.mesh.scale.z;
     const surf = floor + this.heapHeight(lp.x, hz);
     if (lp.y > surf + 0.12 || lp.y < floor - 0.6) return false;
+    lp.y = surf; // Keep the pre-deposit contact for catchPacket.
     return this.heap.volume() <= this.capacity * 1.18;
   }
 
@@ -259,7 +261,13 @@ export class DumpTruck extends Vehicle {
     this.heap.addAt(lp.x, hz, p.vol);
     if (p.mat !== MAT.DIRT && p.mat !== MAT.GRASS) this.heap.mat = p.mat;
     else if (this.heap.volume() < 0.3) this.heap.mat = MAT.DIRT;
-    this.game.audio?.play('dirtThud', { pos: this.pos, volume: clamp(p.vol * 12, 0.2, 0.7) });
+    const { time, settings, dirt, audio } = this.game;
+    if (time >= this.nextImpact) {
+      this.nextImpact = time + 0.2;
+      lp.applyMatrix4(this.bed.matrixWorld);
+      if (settings.quality !== 'low') dirt.puff(lp.x, lp.y, lp.z, 5, 0.85, dustColor(p.mat), 0.42, 0.9, false, 0.3);
+      audio?.play('dirtThud', { pos: lp, volume: clamp(p.vol * 12, 0.2, 0.7) });
+    }
     return true;
   }
 
@@ -281,6 +289,7 @@ export class DumpTruck extends Vehicle {
   }
 
   resetTools() {
+    this.nextImpact = 0;
     for (const spill of this.spills) spill.vol = 0;
     this.tip = this.tipVel = this.outRate = 0;
     this.autoTip = '';

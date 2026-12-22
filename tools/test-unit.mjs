@@ -142,6 +142,44 @@ test('terrain save round-trip', () => {
   for (let i = 0; i < T.mat.length; i++) assert.equal(T2.mat[i], T.mat[i]);
 });
 
+test('truck impacts use heap contact and group sustained catches by gameplay time', () => {
+  for (const fps of [30, 60]) {
+    const sounds = [], puffs = [];
+    const game = { time: 0, settings: { quality: 'high' },
+      audio: { play(name, { pos }) { sounds.push([name, ...pos.toArray()]); } },
+      dirt: { puff(...args) { puffs.push(args); } } };
+    const truck = Object.assign(Object.create(DumpTruck.prototype), {
+      game, nextImpact: 0, spills: [], pos: new Vector3(3, 1, 2), capacity: 10,
+      bed: { matrixWorld: new Matrix4().makeTranslation(3, 1, 2) },
+      bedDim: { W: 2, L: 5, floor: .25 }, _lp: new Vector3(), _inv: new Matrix4(),
+      heap: { mesh: { scale: { z: 1 } }, nx: 1, nz: 1, cell: 1, h: [.5],
+        volume: () => 1, addAt() { this.h[0] += .001; } },
+    });
+    const hit = { x: 3.5, y: 1.7, z: 4, mat: MAT.SAND, vol: .001 };
+    assert.equal(truck.catchPacket({ ...hit, x: 6 }), false);
+    assert.deepEqual([sounds.length, puffs.length], [0, 0]);
+    const frames = [];
+    for (let frame = 0; frame < fps * 3; frame++) {
+      game.time = frame / fps;
+      const before = sounds.length;
+      assert.ok(truck.catchPacket(hit));
+      assert.ok(truck.catchPacket(hit));
+      assert.equal(sounds.length, puffs.length);
+      assert.ok(sounds.length <= before + 1);
+      if (sounds.length > before) frames.push(frame);
+      assert.ok(frames.filter(f => f > frame - fps).length <= 5);
+    }
+    assert.ok(frames.length >= 12);
+    assert.deepEqual(sounds[0], ['dirtThud', 3.5, 1.75, 4]);
+    assert.deepEqual(puffs[0].slice(0, 3), sounds[0].slice(1));
+    assert.equal(puffs[0][5], dustColor(MAT.SAND));
+    truck.resetTools();
+    game.settings.quality = 'low';
+    assert.ok(truck.catchPacket(hit));
+    assert.deepEqual([sounds.length, puffs.length], [frames.length + 1, frames.length]);
+  }
+});
+
 test('dump slots flush once at discharge and reset discards pending soil', () => {
   const heap = new Heap(9, 21, 0.25, null);
   const packets = [];
@@ -815,7 +853,7 @@ test('first haul follows rear readiness and keeps unloading through the last tri
   }
 });
 
-import { DirtSystem } from '../src/game/dirt.js';
+import { DirtSystem, dustColor } from '../src/game/dirt.js';
 import { Plot } from '../src/game/plot.js';
 import { Mixer } from '../src/vehicles/mixer.js';
 test('wet slab ripples sample accepted hits, freeze, recycle and clear', () => {
@@ -1035,9 +1073,9 @@ test('manual swing prediction matches soil catches on every bed edge without gam
         [6, .7, true], [6, .4, false], [6, .52, initial > 0]]) {
         let volume = initial, sounds = 0, rewards = 0;
         const game = { time: 0, world: { terrain: { heightAt: () => -1 } },
-          audio: { play() { sounds++; } }, onScoop() { rewards++; } };
+          settings: { quality: 'high' }, audio: { play() { sounds++; } }, onScoop() { rewards++; } };
         const truck = Object.assign(Object.create(DumpTruck.prototype), {
-          game, pos: new Vector3(), bed: { matrixWorld: new Matrix4() }, capacity: 10,
+          game, nextImpact: 0, pos: new Vector3(), bed: { matrixWorld: new Matrix4() }, capacity: 10,
           bedDim: { W: 2.38, L: 5.35, floor: .12 }, _lp: new Vector3(), _inv: new Matrix4(),
           heap: { mesh: { scale: { z: 1 } }, nx: 1, nz: 1, cell: 1, h: [initial ? .6 : 0],
             volume: () => volume, addAt(x, z, v) { volume += v; } },
