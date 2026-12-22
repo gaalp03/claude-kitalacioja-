@@ -276,13 +276,12 @@ export class Plot {
   }
 
   // ---------- element phases ----------
-  startElements(phaseIndex) {
-    this.phaseIndex = phaseIndex;
+  prepareElements(phaseIndex) {
+    if (this.shipment?.phaseIndex === phaseIndex) return this.shipment.parts;
+    const parts = [];
     const ph = this.phases[phaseIndex];
-    this.state = ph.id;
-    // delivery: elements appear on timber bearers at the laydown area beside the building
+    // Stage the bearers without exposing any parts to the crane or save system.
     const W = this.design.W;
-    const n = ph.elements.length;
     const rng = makeRng(this.index * 31 + phaseIndex);
     const M = mats();
     if (this.laydown) disposeTree(this.laydown, { geometryOnly: true });
@@ -293,7 +292,7 @@ export class Plot {
     const wallsN = ph.elements.filter((e) => e.kind === 'wall' || e.kind === 'wall2').length;
     const spacing = Math.min(0.85, (bx0 - bx1 - 0.5) / Math.max(1, wallsN - 1));
     let wi = 0, ri = 0;
-    ph.elements.forEach((e, i) => {
+    ph.elements.forEach((e) => {
       const built = buildElement(e, this.design);
       const el = { e, built, state: 'laydown', obj: built.group, yaw: 0, pos: new THREE.Vector3(), placedPos: null };
       // slot (target) in world space
@@ -319,9 +318,7 @@ export class Plot {
       el.pos.set(ld.x, ground + 0.16 + (isRoof ? el.stack * 0.45 + 0.3 : 0), ld.z);
       el.yaw = this.yaw + Math.PI / 2 + (rng() - 0.5) * 0.02;
       el.bearer = { pos: el.pos.clone(), yaw: el.yaw };
-      el.obj.position.copy(el.pos);
-      el.obj.rotation.y = el.yaw;
-      this.group.add(el.obj);
+      parts.push(el);
       // timber bearers under the element
       if (!isRoof || el.stack === 0) {
         // (gable halves each get their own bearers)
@@ -333,6 +330,23 @@ export class Plot {
           b.rotation.y = el.yaw;
         }
       }
+    });
+    this.laydownCentre = this.toWorld((bx0 + bx1) / 2, 0);
+    this.shipment = { phaseIndex, parts };
+    return parts;
+  }
+
+  startElements(phaseIndex) {
+    const parts = this.prepareElements(phaseIndex);
+    this.shipment = null;
+    this.phaseIndex = phaseIndex;
+    this.state = this.phases[phaseIndex].id;
+    const M = mats();
+    for (const el of parts) {
+      el.obj.scale.setScalar(1);
+      el.obj.position.copy(el.pos);
+      el.obj.rotation.set(0, el.yaw, 0);
+      this.group.add(el.obj);
       // ghost at the slot
       const ghost = el.obj.clone(true);
       ghost.traverse((o) => {
@@ -349,9 +363,8 @@ export class Plot {
       el.ghost = ghost;
       this.elements.push(el);
       this.addCollider(el);
-    });
-    const c = this.toWorld((bx0 + bx1) / 2, 0);
-    this.laydownCentre = c;
+    }
+    const c = this.laydownCentre;
     this.game.dirt.puff(c.x, this.lotLevel + 0.3, c.z, 8, 2.5, [0.6, 0.55, 0.48], 0.4, 0.5);
   }
 

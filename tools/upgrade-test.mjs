@@ -13,6 +13,7 @@ import { Excavator } from '../src/vehicles/excavator.js';
 import { DumpTruck } from '../src/vehicles/truck.js';
 import { Mixer } from '../src/vehicles/mixer.js';
 import { Terrain, MAT } from '../src/world/terrain.js';
+import { Plot } from '../src/game/plot.js';
 import { DeliveryTruck } from '../src/game/delivery.js';
 import { PLOTS, SPAWNS, ZONES } from '../src/world/layout.js';
 
@@ -220,7 +221,19 @@ for (const body of [1, 2]) {
   const truck = new DeliveryTruck(makeSite());
   for (const fps of [30, 60]) for (const def of [PLOTS[0], PLOTS[5]]) {
     let ready = false, unloading = false;
-    truck.dispatch({ def }, () => { ready = true; });
+    const plot = new Plot(truck.game, def, PLOTS.indexOf(def));
+    plot.pendingPhase = fps === 30 ? 0 : 1;
+    let sounds = 0;
+    truck.game.audio.play = name => { if (name === 'panelDown') sounds++; };
+    const arrive = () => { plot.startElements(plot.pendingPhase); ready = true; };
+    truck.dispatch(plot, arrive);
+    const load = truck.pack.map(item => item.el.obj);
+    const geometry = [];
+    truck.cargo.traverse(o => { if (o.isMesh) geometry.push(o.geometry); });
+    truck.dispatch(plot, arrive);
+    let mesh = 0;
+    truck.cargo.traverse(o => { if (o.isMesh) assert.equal(o.geometry, geometry[mesh++]); });
+    assert.equal(mesh, geometry.length);
     assert.equal(truck.progress(), 0);
     for (let frame = 0; frame < fps * 40 && !ready; frame++) {
       const before = truck.progress();
@@ -233,11 +246,22 @@ for (const body of [1, 2]) {
       assert.ok(value >= before);
       assert.equal(Math.round(value * 100) === 100, ready);
       if (truck.state === 'unloading' && !ready) {
+        assert.equal(plot.elements.length, 0);
+        assert.equal(sounds, 0);
         unloading ||= value > 0.9;
         // Paused HUD refreshes have no simulation step.
         assert.equal(truck.progress(), value);
       }
     }
     assert.ok(unloading && ready, def.id + ' at ' + fps);
+    for (let i = 0; i < fps * 3; i++) truck.update(1 / fps);
+    assert.equal(sounds, 1);
+    assert.equal(truck.state, 'leaving');
+    assert.equal(truck.cargo.visible, false);
+    assert.equal(plot.elements.length, load.length);
+    plot.elements.forEach((el, i) => {
+      assert.equal(el.obj, load[i]);
+      assert.ok(el.obj.position.equals(el.bearer.pos));
+    });
   }
 }

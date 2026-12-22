@@ -5,8 +5,9 @@ import { Vehicle } from '../vehicles/vehicle.js';
 import { buildTruckBase, truckContacts } from '../vehicles/truck.js';
 import { mats } from '../world/materials.js';
 import { box, bake } from '../world/geo.js';
-import { clamp, angleDiff } from '../core/util.js';
+import { clamp, angleDiff, smoothstep } from '../core/util.js';
 
+const UNIT = new THREE.Vector3(1, 1, 1);
 const UNLOAD_TIME = 1.2;
 const DRIVE_SHARE = 0.9;
 
@@ -15,19 +16,94 @@ export class DeliveryTruck extends Vehicle {
     super(game, { type: 'delivery', name: 'Delivery', colliders: [], contacts: truckContacts(), boundR: 0 });
     const M = mats();
     buildTruckBase(this, M.paintGreen, { brand: 'VALLEY PREFAB', brandColor: '#ffffff', rimMat: M.rim });
-    // flatbed with stakes and a stack of panels under a tarp
+    // Flatbed with fixed stakes and two retractable tie-downs.
     const b = this.body;
     box(2.45, 0.16, 6.4, M.wood, b, 0, 1.42, -1.0);
     for (const s of [1, -1]) for (let z = -4; z <= 2; z += 1.5) box(0.08, 0.9, 0.08, M.steelDark, b, s * 1.18, 1.95, z);
-    this.cargo = box(2.2, 1.4, 5.6, new THREE.MeshStandardMaterial({ color: 0x3b6e8f, roughness: 0.8 }), b, 0, 2.2, -1.1);
-    this.cargo.userData.keep = true;
     bake(b);
+    this.cargo = new THREE.Group();
+    this.cargo.position.set(0, 1.5, -1.1);
+    b.add(this.cargo);
+    this.straps = [];
+    for (const z of [-1.45, 1.45]) for (const side of [-1, 1]) {
+      const reel = new THREE.Group();
+      reel.position.set(side * 1.1, 0, z);
+      this.cargo.add(reel);
+      box(0.035, 1, 0.13, M.paintOrange, reel, 0, 0.5);
+      box(0.075, 0.13, 0.18, M.steelDark, reel, side * 0.02, 0.42);
+      const top = box(1.1, 0.025, 0.13, M.paintOrange, reel, 0, 1);
+      this.straps.push({ reel, top, side });
+    }
     this.springK = 120;
     this.springC = 14;
     this.root.visible = false;
     this.state = 'idle';
     this.path = [];
     this.target = 0;
+  }
+
+  // Pack the actual pickup meshes. Walls travel upright, slabs and roof halves
+  // lie one above another. Only their transport transforms differ from laydown.
+  loadCargo(plot) {
+    const parts = plot.prepareElements(plot.pendingPhase);
+    const first = parts[0].e;
+    const upright = first.kind === 'wall' || first.kind === 'wall2';
+    const across = upright || first.roof === 'gable';
+    const count = parts.length;
+    this.loadHeight = upright ? 2.45 : first.roof === 'gable' ? 2.1 : count * 0.42;
+    this.pack = parts.map((el, i) => {
+      const obj = el.obj;
+      obj.removeFromParent();
+      obj.position.set(0, 0, 0);
+      obj.rotation.set(0, 0, 0);
+      obj.scale.setScalar(1);
+      const local = new THREE.Box3().setFromObject(obj);
+      this.cargo.add(obj);
+      obj.rotation.y = across ? Math.PI / 2 : 0;
+      const size = local.getSize(new THREE.Vector3());
+      const width = upright ? 2.14 / count : 2.14;
+      const height = upright ? this.loadHeight : this.loadHeight / count;
+      obj.scale.set((across ? 5.65 : width) / size.x, height / size.y, (across ? width : 5.65) / size.z);
+      local.getCenter(obj.position).multiply(obj.scale).applyQuaternion(obj.quaternion).negate();
+      if (upright) obj.position.x -= (i - (count - 1) / 2) * width;
+      obj.position.y += height * (upright ? 0.5 : i + 0.5);
+      return { el, scale: obj.scale.clone() };
+    });
+    this.releaseStraps(0);
+  }
+
+  releaseStraps(t) {
+    for (const { reel, top, side } of this.straps) {
+      const span = 1 - smoothstep(0, 0.12, t);
+      top.scale.x = span;
+      top.position.x = -side * 0.55 * span;
+      reel.scale.y = this.loadHeight * (1 - smoothstep(0.12, 0.24, t));
+      reel.visible = t < 0.24;
+    }
+  }
+
+  transfer(t) {
+    this.releaseStraps(t);
+    if (t <= 0.2) return;
+    const travel = smoothstep(0.27, 0.94, t);
+    const expand = smoothstep(0.36, 0.92, t);
+    const lift = smoothstep(0.2, 0.39, t);
+    const lower = smoothstep(0.69, 1, t);
+    for (const item of this.pack) {
+      const { el, scale } = item;
+      const obj = el.obj;
+      if (!item.start) {
+        this.game.scene.attach(obj);
+        item.start = obj.position.clone();
+        item.rotation = obj.quaternion.clone();
+        item.end = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), el.yaw);
+      }
+      obj.position.lerpVectors(item.start, el.pos, travel);
+      const peak = Math.max(item.start.y, el.pos.y) + 3.5;
+      obj.position.y = item.start.y + (peak - item.start.y) * lift + (el.pos.y - peak) * lower;
+      obj.quaternion.slerpQuaternions(item.rotation, item.end, travel);
+      obj.scale.copy(scale).lerp(UNIT, expand);
+    }
   }
 
   dispatch(plot, onArrive) {
@@ -54,6 +130,7 @@ export class DeliveryTruck extends Vehicle {
     }
     this.place(this.path[0].x, this.path[0].z, Math.PI / 2);
     this.root.visible = true;
+    this.loadCargo(plot);
     this.cargo.visible = true;
     this.engineOn = true;
     this.rpm = 900;
@@ -103,9 +180,11 @@ export class DeliveryTruck extends Vehicle {
     } else if (this.state === 'unloading') {
       this.waitT += dt;
       thr = 0;
-      if (this.waitT > UNLOAD_TIME && this.cargo.visible) {
+      if (this.cargo.visible) this.transfer(Math.min(1, this.waitT / UNLOAD_TIME));
+      if (this.waitT >= UNLOAD_TIME && this.cargo.visible) {
         this.cargo.visible = false;
-        this.game.audio?.play('panelDown', { pos: this.pos, volume: 0.8 });
+        this.game.audio?.play('panelDown', { pos: this.pack[0].el.pos, volume: 0.8 });
+        this.pack = null;
         this.onArrive && this.onArrive();
       }
       if (this.waitT > 3) {
