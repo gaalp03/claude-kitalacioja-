@@ -1074,6 +1074,9 @@ test('crew: cheers at the finished house until the card closes, then stands at t
 test('cab view: outside parts leave the picture and come back, lamps follow the machine, dials on screen', async () => {
   await import('./cab-test.mjs');
 });
+test('loose pieces: cones, barriers and reels give way to every machine, come to rest and leave with the site', async () => {
+  await import('./loose-test.mjs');
+});
 test('birds: two flocks clear of houses and boom, roof birds go up once per horn or arrival, one mesh', async () => {
   await import('./birds-test.mjs');
 });

@@ -17,6 +17,7 @@ import { applyGrime, syncMachineColor, setCabGlass } from '../vehicles/grime.js'
 import { Cockpit } from '../core/cockpit.js';
 import { World } from '../world/world.js';
 import { showOutside } from '../world/geo.js';
+import { LooseStores } from '../world/loose.js';
 import { Sky } from '../world/sky.js';
 import { initMaterials, mats, setHouseColors, setSurfaceDetail } from '../world/materials.js';
 import { lookFor } from '../world/looks.js';
@@ -195,6 +196,7 @@ export class Game {
     this.meta = new Meta(this);
     this.guide = new Guide(this);
     this.crew = new Crew(this);
+    this.loose = new LooseStores(this);
     // restore progress
     const data = this.save.load();
     if (data) this.restore(data);
@@ -608,8 +610,14 @@ export class Game {
   }
 
   // ---------- events from systems ----------
-  onDeposit(x, z, vol, mat) { this.jobs.onDeposit(x, z, vol, mat); }
-  onDug(vol, at) { this.jobs.onDug(vol, at); }
+  onDeposit(x, z, vol, mat) {
+    this.jobs.onDeposit(x, z, vol, mat);
+    this.loose?.disturb(x, z);
+  }
+  onDug(vol, at) {
+    this.jobs.onDug(vol, at);
+    if (at) this.loose?.disturb(at.x, at.z);
+  }
   // a bucketful just came out of the ground: show what it was worth right where it happened
   onScoop(vol, at) {
     const first = !this._scooped;
@@ -884,6 +892,7 @@ export class Game {
     this.hud.update(dt);
     if (this.touch) this.touchUi.update();
     this.dirt.sync();
+    this.loose?.sync();
     this.uploads.update(this.partyStarts() || (finishing && (groundSent || this.grass?.sent)));
     this.post.render(this.scene, this.camera, dt, this.sky.sunDir);
     this.input.endFrame();
@@ -1153,6 +1162,7 @@ export class Game {
     if (!this.active) this.player.update(dt, this.input, this.rig.yaw);
     for (const v of this.vehicles) v.update(dt, v === this.active ? this.input : null);
     this.delivery.update(dt);
+    this.loose?.update(dt);
     this.crew.update(dt);
     for (const p of this.jobs.plots) p.home?.update(dt);
     this.dirt.update(dt);

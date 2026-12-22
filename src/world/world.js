@@ -9,6 +9,7 @@ import * as P from './props.js';
 import { Forest } from './foliage.js';
 import { houseSolids } from './sightline.js';
 import { box, mesh, bake, tint } from './geo.js';
+import { loosen } from './loose.js';
 import { disposeTree } from './dispose.js';
 import { t } from '../core/i18n.js';
 
@@ -37,6 +38,7 @@ export class World {
     this.group.add(this.props);
     this.houses = []; // the neighbours' houses as seen by the chase camera: {x,z,r,solids}
     this.colliders = []; // {x,z,r} circles or {box:true,x,z,hx,hz,yaw}
+    this.loose = []; // cones, barriers and reels that machines knock over (see loose.js)
     this.noise = new Noise2D(2024);
     this.signs = {};
     this.drives = [...L.DRIVES, ...L.PLOTS.map((p) => this.plotDrive(p))]; // the ground asks 200,000 times
@@ -453,7 +455,13 @@ export class World {
       this.place(m, x, zz, rng() * 6);
       this.colliders.push({ x, z: zz, r: s * 0.9 });
     }
-    for (let i = 0; i < 6; i++) P.cone(this.props, 63 + (i % 2) * 6, this.terrain.heightAt(63, -40 + i), -40 - Math.floor(i / 2) * 1.5);
+    // on their own, not part of the static props: they can be knocked over
+    const cones = new THREE.Group();
+    for (let i = 0; i < 6; i++) {
+      const x = 63 + (i % 2) * 6, zz = -40 - Math.floor(i / 2) * 1.5;
+      this.loose.push(loosen(P.cone(cones, x, this.terrain.heightAt(x, zz), zz), 'cone'));
+    }
+    this.group.add(bake(tint(cones, M.tinted, [])));
   }
 
   buildQuarry() {
@@ -498,10 +506,12 @@ export class World {
       const side = d.x0 < d.x1 ? -1 : 1;
       const rail = warning.clone();
       const face = P.shareFaces([sign.children[1], rail.children[1]]);
-      P.siteStores(g, T, p.x - side * (lh.hx + 1), p.z, side, rail);
+      const { barrier, cones, reel, solids } = P.siteStores(g, T, p.x - side * (lh.hx + 1), p.z, side, rail);
+      this.loose.push(loosen(barrier, 'barrier', p.id), ...cones.map((c) => loosen(c, 'cone', p.id)), loosen(reel, 'reel', p.id));
+      this.colliders.push(...solids);
       // its own few meshes rather than part of the static props: the site clears up at handover
       this.group.add(bake(tint(g, M.tinted, [M.wood, face])));
-      this.plotDecor[p.id] = { group: g, face };
+      this.plotDecor[p.id] = { group: g, face, solids };
     }
   }
 
@@ -510,6 +520,8 @@ export class World {
     const decor = this.plotDecor[id];
     if (!decor) return;
     disposeTree(decor.group, { geometryOnly: true });
+    for (let i = this.loose.length - 1; i >= 0; i--) if (this.loose[i].plot === id) this.loose.splice(i, 1);
+    for (const c of decor.solids) this.colliders.splice(this.colliders.indexOf(c), 1);
     decor.face.map.dispose();
     decor.face.dispose();
     delete this.plotDecor[id];
@@ -546,7 +558,7 @@ export class World {
         const lh = lotHalf(p);
         if (rectDist(x, z, p.x, p.z, lh.hx * 2, lh.hz * 2) < 4 + m) return true;
       }
-      for (const c of this.colliders) if (Math.hypot(c.x - x, c.z - z) < (c.r || Math.max(c.hx, c.hz)) + 2.5) return true;
+      for (const c of this.colliders) if (!c.store && Math.hypot(c.x - x, c.z - z) < (c.r || Math.max(c.hx, c.hz)) + 2.5) return true;
       return false;
     };
     // inside the valley: scattered groups

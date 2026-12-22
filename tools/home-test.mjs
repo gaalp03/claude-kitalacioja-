@@ -161,7 +161,7 @@ for (const live of [true, false]) {
     return { box: [...box.min, ...box.max], triangles };
   };
   const rules = (p) => structuredClone({
-    colliders: g.world.colliders, solids: p.building.solids, stars: placementScore(p), save: { ...p.serialize(), st: 'done' },
+    colliders: g.world.colliders.filter((c) => !c.store), solids: p.building.solids, stars: placementScore(p), save: { ...p.serialize(), st: 'done' },
     supports: p.placedSupports.map(({ el, ...s }) => ({ ...s, el: p.elements.indexOf(el) })),
   });
   for (const p of g.jobs.plots) {
@@ -189,6 +189,7 @@ for (const live of [true, false]) {
     assert.equal(freed, parts.size, `${label}: every single part is released`);
     after.box.forEach((v, i) => assert.ok(Math.abs(v - before.box[i]) < 1e-3, `${label}: same bounds`));
     assert.deepEqual(after.triangles, before.triangles, `${label}: same triangles in the same materials`);
+    assert.equal(g.world.colliders.filter((c) => c.store).length, 2 * Object.keys(g.world.plotDecor).length, `${label}: the solid stores leave with the rest`);
     assert.deepEqual(rules(p), kept, `${label}: colliders, camera solids, supports, stars and save`);
     p.group.traverse((o) => {
       assert.ok(![M.ghost, M.ghostOk, M.ghostGold].includes(o.material), `${label}: no ghosts`);

@@ -171,6 +171,7 @@ Ram.Z = new THREE.Vector3(0, 0, 1);
 // Merge all meshes under `root` that share a material into one mesh per material.
 // Keeps children that are flagged userData.keep (moving parts). Parts flagged outside() go to the end of
 // their mesh, so the view from the seat can leave them out without a mesh (and a draw call) of their own.
+// Loose pieces (see loose.js) are told which stretch of vertices is theirs.
 export function bake(root) {
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
@@ -188,27 +189,34 @@ export function bake(root) {
     const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
     g.applyMatrix4(m);
     const key = o.material;
-    if (!byMat.has(key)) byMat.set(key, { geos: [], outside: [], shadow: false });
+    if (!byMat.has(key)) byMat.set(key, { geos: [], outside: [], loose: [], shadow: false, count: 0 });
     const e = byMat.get(key);
     // normalise attributes so geometries merge
     for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv' && !(name === 'color' && key.vertexColors)) g.deleteAttribute(name);
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    (o.userData.outside ? e.outside : e.geos).push(g.index ? g.toNonIndexed() : g);
+    const flat = g.index ? g.toNonIndexed() : g;
+    (o.userData.outside ? e.outside : e.geos).push(flat);
+    if (!o.userData.outside) {
+      const { count } = flat.attributes.position, { loose } = o.userData, last = e.loose.at(-1);
+      if (loose && last?.piece === loose && last.start + last.count === e.count) last.count += count;
+      else if (loose) e.loose.push({ piece: loose, start: e.count, count });
+      e.count += count;
+    }
     e.shadow = e.shadow || o.castShadow;
     remove.push(o);
   });
   for (const o of remove) o.parent.remove(o);
   for (const [mat, e] of byMat) {
-    const inside = e.geos.reduce((n, g) => n + g.attributes.position.count, 0);
     e.geos.push(...e.outside);
     const merged = mergeGeometries(e.geos, false);
     if (!merged) continue;
     const m = new THREE.Mesh(merged, mat);
-    if (e.outside.length) m.userData.inside = inside; // vertices to draw from the seat
+    if (e.outside.length) m.userData.inside = e.count; // vertices to draw from the seat
     m.castShadow = e.shadow;
     m.receiveShadow = true;
     root.add(m);
     for (const g of e.geos) g.dispose();
+    for (const { piece, start, count } of e.loose) piece.parts.push({ geometry: merged, start, count, range: { start: 0, count: 0 }, normalRange: { start: 0, count: 0 } });
   }
   return root;
 }

@@ -539,7 +539,8 @@ export function simpleHouse(rng, style = 0) {
   return { group: g, w, d, h, rh, ov };
 }
 
-// Inward-facing storage strip. Sample each base separately along the verge.
+// Inward-facing storage strip. Sample each base separately along the verge. Returns the loose pieces, which
+// machines knock over, and the colliders of the solid ones.
 export function siteStores(parent, terrain, x, z, side, warning) {
   const M = mats();
   function put(g, offset) {
@@ -559,7 +560,7 @@ export function siteStores(parent, terrain, x, z, side, warning) {
     for (let i = -3; i <= 3; i++)
       box(0.16, 0.2, 0.012, M.cone, rail, i * 0.36, y, 0.14).rotation.z = -0.36;
   }
-  for (const offset of [-3.7, -0.3]) put(cone(parent, 0, 0, 0), offset);
+  const cones = [-3.7, -0.3].map((offset) => put(cone(parent, 0, 0, 0), offset));
 
   const stack = put(pallet(), 1.4);
   for (let i = 0; i < 4; i++) {
@@ -570,7 +571,7 @@ export function siteStores(parent, terrain, x, z, side, warning) {
   for (let i = -3; i <= 3; i++)
     cylX(0.043, 2.45, 7, M.steelWorn, stack, 0, 0.78, i * 0.09);
 
-  const reel = put(new THREE.Group(), 3.45);
+  const reel = put(new THREE.Group(), 4.65); // at the end, where a machine gets at it
   for (const dz of [-0.38, 0.38]) {
     cylZ(0.57, 0.08, 20, M.wood, reel, 0, 0.57, dz);
     cylZ(0.15, 0.11, 12, M.steelDark, reel, 0, 0.57, dz);
@@ -578,8 +579,11 @@ export function siteStores(parent, terrain, x, z, side, warning) {
   for (let i = -4; i <= 4; i++)
     cylZ(0.45, 0.073, 16, M.black, reel, 0, 0.57, i * 0.076);
 
-  const chest = put(new THREE.Group(), -4.7);
+  const chest = put(new THREE.Group(), 3.3); // beside the timber: one solid block, clear of the first drive
   box(1.05, 0.54, 0.56, M.cone, chest, 0, 0.27, 0);
   box(1.1, 0.09, 0.6, M.steelDark, chest, 0, 0.58, 0);
   for (const dx of [-0.32, 0.32]) box(0.09, 0.17, 0.05, M.steel, chest, dx, 0.51, 0.3);
+  // both stand across the strip, so their length runs along z
+  const solid = (g, hx, hz) => ({ box: true, x: g.position.x, z: g.position.z, hx, hz, yaw: 0, top: 1, store: true });
+  return { barrier: rail, cones, reel, solids: [solid(stack, 0.52, 1.23), solid(chest, 0.32, 0.56)] };
 }

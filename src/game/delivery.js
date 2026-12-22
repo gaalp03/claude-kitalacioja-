@@ -46,6 +46,7 @@ export const boxesTouch = (a, b) => !parted(a, b) && !parted(b, a);
 export class DeliveryTruck extends Vehicle {
   constructor(game) {
     super(game, { type: 'delivery', name: 'Delivery', colliders: [], contacts: truckContacts(), boundR: 0 });
+    Object.assign(this.plan, { x: HALF_W, z0: REAR, z1: FRONT }); // nothing stops it, but it knocks cones over
     const M = mats();
     buildTruckBase(this, M.paintGreen, { brand: 'VALLEY PREFAB', brandColor: '#ffffff', rimMat: M.rim });
     // Flatbed with fixed stakes and two retractable tie-downs.

@@ -248,6 +248,7 @@ export class Crew {
     if (p !== this.plot || (p && p.state !== this.state)) {
       this.plot = p;
       this.state = p ? p.state : '';
+      if (p) this.game.loose?.tidy(p);
       this.place(p);
     }
     // every so often: anyone whose spot now has a machine parked on it moves somewhere clear
