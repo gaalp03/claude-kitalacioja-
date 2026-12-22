@@ -214,6 +214,7 @@ export class Meta {
     this.accrueRent();
     const amount = Math.floor(this.rent.bank) * times;
     this.rent.bank -= Math.floor(this.rent.bank);
+    this.pendingRent = false;
     if (amount > 0) {
       this.rent.paid += amount;
       this.give(amount, reason);
@@ -301,6 +302,7 @@ export class Meta {
     this.accrueRent();
     this.away = { rent: Math.floor(this.rent.bank), hours: awayH };
     this.checkDay();
+    this.pendingRent = this.away.rent > 0 && this.wantsWelcome();
     this.rankShown = Math.max(this.rankShown, this.rank().level);
     if (!isNewPlayer && this.ach.length === 0 && this.game.jobs && this.game.jobs.stats.built > 0) this.checkAchievementsAll();
     // older saves: count the houses already standing

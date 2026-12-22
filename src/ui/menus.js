@@ -254,6 +254,7 @@ export class Menus {
 
   // daily streak, daily jobs, rank and rent — also the welcome-back card
   openDaily(welcome = false) {
+    this.dailySeen = true;
     const g = this.game, M = g.meta;
     if (!M) return;
     M.accrueRent();
@@ -275,7 +276,7 @@ export class Menus {
     const hh = Math.floor(ms / 3.6e6), mm = Math.floor(ms / 6e4) % 60;
     const r = M.rank();
     const claimNow = M.canClaimDaily() ? M.streakReward() : 0;
-    const rentNow = welcome ? Math.floor(M.rent.bank) : 0;
+    const rentNow = welcome || M.pendingRent ? Math.floor(M.rent.bank) : 0;
     const total = claimNow + rentNow;
     const rph = M.rentPerHour();
     const claimBtns = total > 0 ? `<div class="mbtns d-cta">
@@ -283,7 +284,7 @@ export class Menus {
         ${g.sdk.active ? `<button class="mbtn ad" id="d-double">${t('Collect {v} — watch an ad', { v: formatMoney(total * 2) })}</button>` : ''}
       </div>` : '';
     this.show('daily', `<h2>${welcome ? t('Welcome back!') : t('Daily')}</h2>
-      ${welcome && rentNow > 0 ? `<div class="wb-rent">${ICON.house}<div>${M.houses === 1 ? t('Your house earned <b>{v}</b> in rent while you were away.', { v: formatMoney(rentNow) }) : t('Your {n} houses earned <b>{v}</b> in rent while you were away.', { n: M.houses, v: formatMoney(rentNow) })}</div></div>` : ''}
+      ${rentNow > 0 ? `<div class="wb-rent">${ICON.house}<div>${M.houses === 1 ? t('Your house earned <b>{v}</b> in rent while you were away.', { v: formatMoney(rentNow) }) : t('Your {n} houses earned <b>{v}</b> in rent while you were away.', { n: M.houses, v: formatMoney(rentNow) })}</div></div>` : ''}
       <div class="sk-row">${cells}</div>
       <div class="sk-note">${M.daily.claimed ? t('Come back tomorrow for <b>{v}</b>.', { v: formatMoney(M.streakReward(M.daily.streak + 1)) }) : t('Your <b>day {d}</b> bonus is ready!', { d: M.daily.streak })} ${t('Day 7 unlocks the <b>gold paint</b>. Miss a day and the streak starts over.')}</div>
       ${claimBtns}
@@ -296,7 +297,7 @@ export class Menus {
       <div class="mbtns"><button class="mbtn" id="d-close">${total > 0 ? t('Later') : t('Back to work')}</button></div>`);
     const collect = (times) => {
       M.claimDaily(times);
-      if (welcome) M.collectRent(times, t('Rent while you were away'));
+      if (rentNow > 0) M.collectRent(times, t('Rent while you were away'));
       g.audio?.play('cashBig', { volume: 0.7 });
       this.close();
       g.hud?.refreshMeta();

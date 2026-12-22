@@ -36,6 +36,23 @@ try {
     Object.defineProperty(globalThis, name, { value, configurable: true });
   }
   const input = new Input(canvas);
+  const { Game } = await import("../src/game/game.js");
+  const opens = [];
+  const schedule = (input, name) => Game.prototype.scheduleWelcome.call({
+    input, meta: { wantsWelcome: () => true }, menus: { openDaily: () => opens.push(name) },
+  });
+  schedule(input, "keyboard");
+  send(window, "keydown", { code: "KeyW" });
+  send(window, "keyup", { code: "KeyW" });
+  const touch = new Input(new Element());
+  schedule(touch, "touch");
+  touch.touchPress("action");
+  const idle = new Input(new Element());
+  schedule(idle, "idle");
+  await new Promise(resolve => setTimeout(resolve, 2100));
+  assert.deepEqual(opens, ["idle"]);
+  touch.setPaused(true);
+  idle.setPaused(true);
   new TouchControls({ input, renderer: { domElement: canvas } });
   for (const code of ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
     assert.equal(send(window, 'keydown', { code }), false);

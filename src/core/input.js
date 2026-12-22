@@ -23,6 +23,7 @@ const PREVENT = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'A
 export class Input {
   constructor(dom) {
     this.dom = dom;
+    this.hasPlayed = false;
     this.keys = new Set();
     this.axes = { move: { x: 0, y: 0 }, tool: { x: 0, y: 0 }, aux: { x: 0, y: 0 } };
     this.touchAxes = { move: { x: 0, y: 0 }, tool: { x: 0, y: 0 }, aux: { x: 0, y: 0 } };
@@ -79,6 +80,7 @@ export class Input {
         const b = KEY_BUTTONS[e.code];
         if (b) this.pressedSet.add(b);
       }
+      if (KEY_AXES[e.code] || KEY_BUTTONS[e.code]) this.hasPlayed = true;
       this.keys.add(e.code);
     }, true);
     listen(window, 'keyup', (e) => {
@@ -102,6 +104,7 @@ export class Input {
       dragId = e.pointerId;
       lx = e.clientX;
       ly = e.clientY;
+      this.hasPlayed = true;
       this.mouse.dragging = true;
       this.lastDevice = 'keyboard';
     });
@@ -123,6 +126,7 @@ export class Input {
       // menus scroll normally (and the camera stays put behind them)
       if (e.target && e.target.closest && e.target.closest('.modal, .modal-wrap')) return;
       e.preventDefault();
+      this.hasPlayed = true;
       this.mouse.wheel += Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 60 + 0.5);
       this.mouse.lastWheel = performance.now();
     }, { passive: false });
@@ -131,11 +135,13 @@ export class Input {
 
   // Touch UI calls these.
   setTouchAxis(name, x, y) {
+    if (x || y) this.hasPlayed = true;
     this.touchAxes[name].x = x;
     this.touchAxes[name].y = y;
     this.lastDevice = 'touch';
   }
   touchPress(name) {
+    this.hasPlayed = true;
     this.touchPressed.add(name);
     this.touchButtons.add(name);
     this.lastDevice = 'touch';
@@ -146,11 +152,13 @@ export class Input {
   }
   // Camera drag from touch (one finger on empty screen area).
   touchLook(dx, dy) {
+    this.hasPlayed = true;
     this.mouse.dx += dx;
     this.mouse.dy += dy;
     this.mouse.lastMove = performance.now();
   }
   touchZoom(d) {
+    this.hasPlayed = true;
     this.mouse.wheel += d;
   }
 
@@ -203,7 +211,10 @@ export class Input {
     const dz = (v) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
     const lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
     const ax = this.axes;
-    if (lx || ly || rx || ry || this.pad.buttons.includes(true)) this.lastDevice = 'gamepad';
+    if (lx || ly || rx || ry || this.pad.buttons.includes(true)) {
+      this.hasPlayed = true;
+      this.lastDevice = 'gamepad';
+    }
     ax.move.x = clamp1(ax.move.x + lx);
     ax.move.y = clamp1(ax.move.y - ly);
     ax.tool.x = clamp1(ax.tool.x + rx);

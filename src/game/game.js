@@ -231,7 +231,16 @@ export class Game {
     else if (this.jobs.cycle && this.jobs.plots.every((p) => p.state !== 'done') && this.jobs.current === 0) this.hud.banner(t('A new valley'), t('Contracts pay {p}% now. Your machines and upgrades came along.', { p: Math.round(this.jobs.payMultiplier() * 100) }), 5);
     else this.hud.banner(this.sdk.username() ? t('Welcome back, {name}', { name: this.sdk.username() }) : t('Welcome back'), this.jobs.objectives().title, 3.5);
     // returning players: streak bonus and the rent that came in while they were away
-    if (this.meta.wantsWelcome()) later(() => { if (!this.menus.open) this.menus.openDaily(true); }, 1200);
+    this.scheduleWelcome();
+  }
+
+  scheduleWelcome() {
+    if (!this.meta.wantsWelcome()) return;
+    later(() => {
+      if (!this.input.hasPlayed && !this.paused && !this.menus.open && !this.menus.dailySeen && this.meta.wantsWelcome()) {
+        this.menus.openDaily(true);
+      }
+    }, 1200);
   }
 
   bindGlobalEvents() {

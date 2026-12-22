@@ -141,7 +141,7 @@ export class Hud {
     const rph = M.rentPerHour();
     const rent = rph > 0 ? `${ICON.house}<span>${M.houses === 1 ? t('Rent <b>+{v}</b>/h · 1 house', { v: formatMoney(rph) }) : t('Rent <b>+{v}</b>/h · {n} houses', { v: formatMoney(rph), n: M.houses })}</span>` : '';
     if (rent !== this._rent) { this._rent = rent; this.rentEl.innerHTML = rent; }
-    const claim = M.canClaimDaily();
+    const claim = M.canClaimDaily() || M.pendingRent;
     this.dailyBtn.classList.toggle('has', claim);
   }
 
