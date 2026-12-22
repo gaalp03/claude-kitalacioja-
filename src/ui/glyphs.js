@@ -43,6 +43,18 @@ export const ICON = {
   gift: S(`<rect x="3.5" y="9" width="17" height="11.5" rx="1.5" ${ST}/><path d="M2.5 9h19M12 9v11.5M12 9c-1.5-4-6-4.5-6-1.5S10.5 9 12 9zm0 0c1.5-4 6-4.5 6-1.5S13.5 9 12 9z" ${ST}/>`),
   coin: S('<circle cx="12" cy="12" r="9" fill="currentColor"/><path d="M12 6.5v11M14.8 8.8c-.6-.9-1.6-1.3-2.8-1.3-1.6 0-2.8.8-2.8 2.1 0 3 5.7 1.6 5.7 4.6 0 1.3-1.2 2.2-2.9 2.2-1.3 0-2.4-.5-3-1.5" fill="none" stroke="#5a3e00" stroke-width="1.8" stroke-linecap="round"/>'),
   school: S(`<path d="M2 9l10-5 10 5-10 5z" fill="currentColor"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5M21 9v6" ${ST}/>`),
+  // the finds, see src/game/finds.js
+  bone: S('<path d="M8 13.5l5.5-5.5a2.6 2.6 0 1 1 4.4-2 2.6 2.6 0 1 1-1.9 4.5L10.5 16a2.6 2.6 0 1 1-4.4 2 2.6 2.6 0 1 1 1.9-4.5z" fill="currentColor"/>'),
+  horseshoe: S(`<path d="M7.5 20C4.5 16.5 4 13 4.5 10a7.6 7.6 0 0 1 15 0c.5 3 0 6.5-3 10" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>`),
+  fossil: S(`<path d="M12.5 12.5a1.5 1.5 0 1 0-1.5-2 3.6 3.6 0 1 0 5.5 3.5A6 6 0 1 0 7 17.5a8.5 8.5 0 0 0 13.5-3" ${ST}/>`),
+  key: S(`<circle cx="7.5" cy="8" r="4" ${ST}/><path d="M10.5 11l9 9M16 16.5l2.5-2.5M18.5 19l2.2-2.2" ${ST}/>`),
+  chest: S(`<path d="M3.5 11V9.5A4.5 4.5 0 0 1 8 5h8a4.5 4.5 0 0 1 4.5 4.5V11zM3.5 12.8h6.2v2.4h4.6v-2.4h6.2V19h-17z" fill="currentColor"/>`),
+  boot: S('<path d="M7 3h7v9.5l5 2a3 3 0 0 1 2 3H7zM7 19h14v2H7z" fill="currentColor"/>'),
+  vase: S('<path d="M8.5 3h7l-1.5 3.5c3 1.5 4.5 4 4.5 6.5 0 3.5-2 6-3.5 8H9c-1.5-2-3.5-4.5-3.5-8 0-2.5 1.5-5 4.5-6.5z" fill="currentColor"/>'),
+  anchor: S(`<circle cx="12" cy="4.8" r="2.2" ${ST}/><path d="M12 7v13.5M8 10.5h8M4 13.5c.5 4.5 4 7 8 7s7.5-2.5 8-7" ${ST}/>`),
+  bell: S('<path d="M12 3a5.5 5.5 0 0 1 5.5 5.5c0 5 1.5 6.5 2.5 8.5H4c1-2 2.5-3.5 2.5-8.5A5.5 5.5 0 0 1 12 3zM9.5 18.5h5a2.5 2.5 0 0 1-5 0z" fill="currentColor"/>'),
+  crystal: S('<path d="M12 2l3.5 5v14h-7V7zM7 10.5V21H3.5v-7.5zM17 10.5V21h3.5v-7.5z" fill="currentColor"/>'),
+  crown: S('<path d="M3 7l4.8 4L12 4.5 16.2 11 21 7l-1.8 10H4.8zM4.8 18.5h14.4v2H4.8z" fill="currentColor"/>'),
 };
 
 const ARROWS = { ArrowUp: ICON.up, ArrowDown: ICON.down, ArrowLeft: ICON.left, ArrowRight: ICON.right };

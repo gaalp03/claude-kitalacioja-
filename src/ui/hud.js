@@ -5,6 +5,7 @@ import { formatMoney, clamp } from '../core/util.js';
 import { MAT } from '../world/terrain.js';
 import * as L from '../world/layout.js';
 import { ICON, keycap, pad } from './glyphs.js';
+import { FINDS, SHOW_S } from '../game/finds.js';
 import { nextValley, valleyText } from './valley-card.js';
 import { ControlsPanel } from './controls.js';
 import { t, tk } from '../core/i18n.js';
@@ -277,15 +278,36 @@ export class Hud {
     }
   }
 
-  // medal unlocked: a card slides in under the minimap
   medal(a, amount) {
+    this.card(a.icon, t('Medal unlocked'), a.title, a.desc, amount);
+  }
+
+  // something came up from the pit; have: how many of the finds the player owns now. The card waits
+  // until the find itself was on show: on a phone it would cover it.
+  find(f, amount, have) {
+    later(() => this.card(f.id, t('Found in the pit'), t(f.title), t('Collection: {a} / {b}', { a: have, b: FINDS.length }), amount), SHOW_S * 1000);
+  }
+
+  // A card slides in under the minimap. One at a time: the next one waits until it is gone.
+  card(icon, caption, title, desc, amount) {
     const el = document.createElement('div');
     el.className = 'medal-pop';
-    el.innerHTML = `<div class="mp-ic">${ICON[a.icon] || ICON.star}</div><div class="mp-tx"><span>${t('Medal unlocked')}</span><b>${a.title}</b><em>${a.desc}</em></div><div class="mp-r">+${formatMoney(amount)}</div>`;
+    el.innerHTML = `<div class="mp-ic">${ICON[icon] || ICON.star}</div><div class="mp-tx"><span>${caption}</span><b>${title}</b><em>${desc}</em></div><div class="mp-r">+${formatMoney(amount)}</div>`;
+    const list = this.cards ??= [];
+    if (list.push(el) === 1) this.nextCard();
+  }
+
+  nextCard() {
+    const el = this.cards[0];
+    if (!el) return;
     this.root.appendChild(el);
     requestAnimationFrame(() => el.classList.add('in'));
     later(() => el.classList.remove('in'), 3600);
-    later(() => el.remove(), 4200);
+    later(() => {
+      el.remove();
+      this.cards.shift();
+      this.nextCard();
+    }, 4200);
   }
 
   // the machine card lights up when an upgrade has just been fitted

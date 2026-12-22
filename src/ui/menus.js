@@ -4,6 +4,7 @@ import { listen, later } from '../core/session.js';
 import { formatMoney } from '../core/util.js';
 import { ICON, pad } from './glyphs.js';
 import { houseSketch } from './blueprint.js';
+import { FINDS, FINDS_BONUS } from '../game/finds.js';
 import { nextValley, valleyCard } from './valley-card.js';
 import { PadNav } from './pad-nav.js';
 import { STREAK } from '../game/meta.js';
@@ -457,8 +458,20 @@ export class Menus {
     const list = M.achievementList();
     const tiles = list.map((a) => `<div class="md ${a.got ? 'got' : ''}"><div class="md-ic">${ICON[a.icon] || ICON.star}</div><div class="md-tx"><b>${a.title}</b><span>${a.desc}</span>${a.got ? '' : `<div class="bar"><i style="width:${Math.round(a.progress * 100)}%"></i></div>`}</div><div class="md-r">${a.got ? ICON.check : '+' + formatMoney(a.reward)}</div></div>`).join('');
     this.show('medals', `<h2>${t('Medals')}</h2><p>${t('{a} of {b} unlocked. Each one pays once.', { a: M.ach.length, b: list.length })}</p><div class="md-list">${tiles}</div>
+      ${this.findsHtml()}
       <div class="mbtns foot"><button class="mbtn" id="m-back">${t('Back')}</button></div>`);
     this.bind('#m-back', () => this.openDaily());
+  }
+
+  // what came up from the pits so far
+  findsHtml() {
+    const J = this.game.jobs, all = J.finds.length === FINDS.length;
+    const tiles = FINDS.map((f) => J.finds.includes(f.id)
+      ? `<div class="fd got"><div class="md-ic">${ICON[f.id]}</div><b>${t(f.title)}</b></div>`
+      : '<div class="fd"><div class="md-ic">?</div></div>').join('');
+    return `<h3 class="dj-h"><span>${t('Finds')}</span><span class="dj-time">${J.finds.length} / ${FINDS.length}</span></h3>
+      <p>${all ? t('All {n} finds collected!', { n: FINDS.length }) : t('Every foundation pit hides one. Collect all {n} for <b>+{v}</b>.', { n: FINDS.length, v: formatMoney(Math.round(FINDS_BONUS * J.payMultiplier())) })}</p>
+      <div class="fd-list">${tiles}</div>`;
   }
 
   // pay: everything credited at the handover; bonus: the part of it that the stars earned

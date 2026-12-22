@@ -19,6 +19,7 @@ import { World } from '../world/world.js';
 import { Sky } from '../world/sky.js';
 import { initMaterials, mats, setHouseColors, setSurfaceDetail } from '../world/materials.js';
 import { lookFor } from '../world/looks.js';
+import { FindShow } from './finds.js';
 import { nextValley } from '../ui/valley-card.js';
 import { paintNextSurface } from '../world/textures.js';
 import { Player } from './player.js';
@@ -196,6 +197,8 @@ export class Game {
     const data = this.save.load();
     if (data) this.restore(data);
     if (!data || this.jobs.plots.every((p) => p.state === 'locked')) this.jobs.start();
+    this.finds = new FindShow(this);
+    if (this.jobs.plot) this.finds.prepare(this.jobs.findIn(this.jobs.plot));
     this.uploads = new Uploads(this.scene); // from here on: what was restored is drawn behind the loading screen
     this.applyLook();
     this.meta.start(!data);
@@ -259,11 +262,11 @@ export class Game {
   // handover, the arrow and the beam to a far destination) is drawn along with it: the driver finishes a shader on its
   // first draw, which would stall the party.
   warmUp() {
-    const pane = this.world.litPane, { paper } = this.dirt, { arrow, beam } = this.guide;
-    pane.visible = paper.visible = arrow.visible = beam.visible = true;
+    const pane = this.world.litPane, find = this.finds.mesh, { paper } = this.dirt, { arrow, beam } = this.guide;
+    find.visible = pane.visible = paper.visible = arrow.visible = beam.visible = true;
     paper.count = 1;
     this.post.render(this.scene, this.camera, 0, this.sky.sunDir);
-    pane.visible = arrow.visible = beam.visible = false;
+    find.visible = pane.visible = arrow.visible = beam.visible = false;
     this.dirt.clearConfetti();
   }
 
@@ -744,7 +747,7 @@ export class Game {
     const data = {
       v: 1,
       t: Date.now(),
-      jobs: { cur: 0, money: j.money, earned: j.earned, stats: j.stats, pr: j.perfectRun, cycle: (j.cycle || 0) + 1, plots: [] },
+      jobs: { cur: 0, money: j.money, earned: j.earned, stats: j.stats, pr: j.perfectRun, fi: j.finds, cycle: (j.cycle || 0) + 1, plots: [] },
       upgrades: this.upgrades,
       paint: this.paint,
       ownedPaints: this.ownedPaints,
@@ -1143,6 +1146,7 @@ export class Game {
     this.crew.update(dt);
     for (const p of this.jobs.plots) p.home?.update(dt);
     this.dirt.update(dt);
+    this.finds?.update(dt);
   }
 
   focusInfo() {

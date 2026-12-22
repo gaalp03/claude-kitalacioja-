@@ -3,6 +3,7 @@ import { placementScore, starBonus } from './placement-score.js';
 import * as THREE from 'three';
 import { Plot } from './plot.js';
 import { EXTRAS } from './extras.js';
+import { FINDS, FIND_PAY, FINDS_BONUS } from './finds.js';
 import { PLOTS, ZONES, PLANT_BAY } from '../world/layout.js';
 import { clamp, formatMoney } from '../core/util.js';
 import { t, tk } from '../core/i18n.js';
@@ -62,6 +63,8 @@ export class Jobs {
     this.notifiedWaste = false;
     this._measureT = 0;
     this.starters = []; // starter bonuses already paid
+    this.finds = []; // ids of the FINDS dug up so far, in every valley
+    this._scoop = null; // where the bucket last cut into the pit, until the next measurement
   }
 
   get plot() {
@@ -133,7 +136,33 @@ export class Jobs {
     this.stats.dug += vol;
     // soil taken out of the pit counts toward it, even if some falls back in later
     const p = this.plot;
-    if (p && p.state === 'dig' && at && p.inPit(at.x, at.z, 0.6)) p.dugVol = (p.dugVol || 0) + vol;
+    if (p && p.state === 'dig' && at && p.inPit(at.x, at.z, 0.6)) {
+      p.dugVol = (p.dugVol || 0) + vol;
+      if (!p.found) (this._scoop ??= new THREE.Vector3()).copy(at);
+    }
+  }
+
+  // What lies in a plot's pit: two valleys hold one of each.
+  findIn(p) {
+    return FINDS[(this.plots.indexOf(p) + this.cycle * this.plots.length) % FINDS.length];
+  }
+
+  // Once per pit. A find seen in an earlier valley pays again, the collection only counts it once.
+  collectFind(p, at) {
+    const g = this.game, find = this.findIn(p);
+    p.found = true;
+    const fresh = !this.finds.includes(find.id);
+    if (fresh) this.finds.push(find.id);
+    const { x, y, z } = g.finds?.show(find, at) || at;
+    const paid = this.pay(FIND_PAY, '', { x, y: y - 4.2, z }, t(find.title)); // rises just below it
+    g.hud?.find?.(find, paid, this.finds.length);
+    g.audio?.play('perfect', { volume: 0.8 });
+    if (fresh && this.finds.length === FINDS.length) {
+      this.pay(FINDS_BONUS, t('All {n} finds collected!', { n: FINDS.length }));
+      g.audio?.play('cashBig', { volume: 0.8 });
+      g.sdk?.happytime();
+    }
+    g.save?.mark(true);
   }
 
   onPoured(plot, vol) {
@@ -283,6 +312,11 @@ export class Jobs {
           this._measureT = 0.25;
           p.measurePit();
           this.payStarters();
+          if (!p.found) {
+            if (this._scoop && p.dug >= p.digTarget / 2) this.collectFind(p, this._scoop);
+            else this.game.finds?.prepare(this.findIn(p));
+          }
+          this._scoop = null;
         }
         if (p.dug >= p.digTarget && this.spoilNeeded(p) === 0) {
           this.stats.pits = (this.stats.pits || 0) + 1;
@@ -462,7 +496,7 @@ export class Jobs {
   }
 
   serialize() {
-    return { cur: this.current, money: this.money, earned: this.earned, stats: this.stats, cycle: this.cycle, st: this.starters, pr: this.perfectRun,
+    return { cur: this.current, money: this.money, earned: this.earned, stats: this.stats, cycle: this.cycle, st: this.starters, pr: this.perfectRun, fi: this.finds,
       pendingSpoil: this.pendingSpoil && { ...this.pendingSpoil },
       delivery: this.plot?.state === 'delivery' ? this.game.delivery?.serialize?.() : undefined,
       plots: this.plots.map((p) => p.serialize()) };
@@ -486,11 +520,13 @@ export class Jobs {
     this.stats.bestPerfectRun = Number.isSafeInteger(best) ? Math.max(best, this.perfectRun) : this.perfectRun;
     // careers from before the starter bonuses (or a new valley) are past their first job
     this.starters = Array.isArray(s.st) ? s.st : this.stats.hauled > 0 || this.current || this.cycle ? Object.keys(STARTERS) : [];
+    this.finds = FINDS.map((f) => f.id).filter((id) => Array.isArray(s.fi) && s.fi.includes(id)); // none in older saves
     (s.plots || []).forEach((ps, i) => {
       const p = this.plots[i];
       if (!p || !ps) return;
       p.spoil = ps.sp || 0;
       p.dugVol = ps.dv || 0;
+      p.found = !!ps.fd;
       p.poured = ps.po || 0;
       const st = ps.st;
       if (st === 'done') {

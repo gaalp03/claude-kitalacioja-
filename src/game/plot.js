@@ -60,6 +60,7 @@ export class Plot {
     this.cureTimer = 0;
     this.finishTimer = 0;
     this._tmp = new THREE.Vector3();
+    this.found = false; // the find in this pit was dug up
     this.extras = 0; // steps of EXTRAS bought for the finished house
   }
 
@@ -622,6 +623,7 @@ export class Plot {
       ph: this.state === 'delivery' ? this.pendingPhase : this.phaseIndex,
       sp: +this.spoil.toFixed(2),
       dv: +(this.dugVol || 0).toFixed(2),
+      ...(this.found && { fd: 1 }),
       po: this.poured,
       cureTimer: this.state === 'cure' ? this.cureTimer : undefined,
       el: this.elements.map((el) => (el.state === 'placed' ? 1 : 0)),

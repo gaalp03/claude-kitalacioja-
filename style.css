@@ -557,6 +557,13 @@ body.is-touch .medal-pop { width: 270px; transform-origin: top right; }
 .md-tx .bar { height: 5px; margin-top: 5px; }
 .md-r { flex: none; font-size: 14px; font-weight: 800; color: #8dff9f; display: inline-flex; } .md-r svg { width: 20px; height: 20px; }
 @media (max-width: 620px) { .md-list { grid-template-columns: minmax(0, 1fr); } }
+.fd-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.fd { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 62px; padding: 8px 4px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); text-align: center; }
+.fd b { font-size: 15px; line-height: 1.1; }
+.fd .md-ic { font-size: 22px; font-weight: 800; }
+.fd.got { background: linear-gradient(135deg, rgba(255,194,26,.16), rgba(255,194,26,.04)); border-color: rgba(255,214,90,.45); }
+.fd.got .md-ic { color: #3a2a00; background: radial-gradient(circle at 38% 32%, #fff3b0, #ffc21a 55%, #b07a00); }
+@media (max-width: 620px) { .fd-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* bigger, clearer destination marker on the screen edge */
 .wp-arrow { margin: -20px 0 0 -16px; border-left-width: 16px; border-right-width: 16px; border-top-width: 24px; }
 .wp-label { top: 8px; font-size: 17px; font-weight: 800; padding: 3px 11px; }
@@ -602,6 +609,7 @@ body.portrait .tr-buttons { transform: none; gap: 4px; }
 body.portrait .tut { top: var(--header-end); width: calc(100vw - 16px); max-width: none; }
 body.portrait .tut-g { min-width: 70px; }
 body.portrait.is-touch .hud-br { top: var(--header-end); }
+body.portrait .float-money.streak { font-size: 26px; }
 body.portrait .toasts { width: max-content; max-width: calc(100vw - 16px); }
 body.portrait .toast { text-align: center; }
 body.portrait .banner { top: 34%; width: 86vw; }
