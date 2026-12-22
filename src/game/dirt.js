@@ -201,7 +201,15 @@ export class DirtSystem {
     const T = this.game.world.terrain;
     T.deposit(p.x, p.z, p.vol, 0.62, p.mat);
     this.game.onDeposit?.(p.x, p.z, p.vol, p.mat);
-    if (!silent && rng() < 0.35) this.puff(p.x, T.heightAt(p.x, p.z), p.z, 3, 1.3, dustColor(p.mat), 0.32, 0.4);
+    if (silent) return;
+    // All three discharge slots share the first contact of each burst.
+    if (p.source?.type === 'truck') {
+      if (this.game.time < p.source.nextGroundImpact) return;
+      p.source.nextGroundImpact = this.game.time + 0.3;
+      const { x, y, z } = p;
+      this.game.audio?.play('dirtThud', { pos: { x, y, z }, volume: 0.5 });
+      this.puff(x, y, z, 6, 1.15, dustColor(p.mat));
+    } else if (rng() < 0.35) this.puff(p.x, T.heightAt(p.x, p.z), p.z, 3, 1.3, dustColor(p.mat), 0.32, 0.4);
   }
 
   clearConfetti() {

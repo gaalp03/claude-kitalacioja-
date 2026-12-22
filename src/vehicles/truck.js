@@ -166,7 +166,7 @@ export class DumpTruck extends Vehicle {
     this.tip = 0;
     this.tipVel = 0;
     this.capacity = 10;
-    this.nextImpact = 0;
+    this.nextImpact = this.nextGroundImpact = 0;
     this.initOutflow();
     this.outRate = 0;
     this.build();
@@ -289,7 +289,7 @@ export class DumpTruck extends Vehicle {
   }
 
   resetTools() {
-    this.nextImpact = 0;
+    this.nextImpact = this.nextGroundImpact = 0;
     for (const spill of this.spills) spill.vol = 0;
     this.tip = this.tipVel = this.outRate = 0;
     this.autoTip = '';
@@ -398,11 +398,6 @@ export class DumpTruck extends Vehicle {
       }
       this.game.dirt.emit(p.x, p.y, p.z, spill.vx, -0.2, spill.vz, spill.vol, spill.mat, this);
       spill.vol = 0;
-      if (this.game.time >= (this.nextSpill || 0)) {
-        this.game.dirt.puff(p.x, p.y, p.z, 6, 1.15, dustColor(spill.mat));
-        this.game.audio?.play('dirtThud', { pos: p, volume: 0.5 });
-        this.nextSpill = this.game.time + 0.55;
-      }
     }
     this.outRate = damp(this.outRate, out / dt, 6, dt);
   }

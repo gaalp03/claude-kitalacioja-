@@ -1441,5 +1441,58 @@ test('manual dump retries keep course progress and first bucket pay across devic
   }
 });
 
+test('raised truck discharge groups ground impacts and respects Low dust capacity', () => {
+  for (const fps of [30, 60]) {
+    const hits = [], bursts = [], deposits = [];
+    const game = { time: 0, settings: { quality: 'low' },
+      world: { terrain: { heightAt: () => 1, deposit(x, z) { deposits.push({ x, y: 1, z }); } } },
+      audio: { play(key, { pos }) {
+        assert.equal(key, 'dirtThud');
+        assert.deepEqual(pos, deposits.at(-1));
+        assert.ok(pos.z < -0.5);
+        if (hits.length) assert.ok(game.time - hits.at(-1) >= .3 - 1e-9);
+        hits.push(game.time);
+      } },
+    };
+    const truck = Object.assign(Object.create(DumpTruck.prototype), {
+      game, type: 'truck', tip: .8, speed: 0, heading: 0, outRate: 0, nextGroundImpact: 0,
+      bedDim: { W: 2.25 }, bed: { matrixWorld: new Matrix4().makeTranslation(0, 4, 0) },
+      _lp: new Vector3(), heap: { mat: MAT.SAND, tip() {} },
+    });
+    truck.initOutflow();
+    truck.flowOut.push({ x: -.7, vol: .04 }, { x: .7, vol: .04 });
+    const dirt = game.dirt = Object.assign(Object.create(DirtSystem.prototype), {
+      game, paper: {}, packetCount: 350, dustCount: 0, _catch: () => false,
+      packets: Array.from({ length: 351 }, () => ({ off: new Float32Array(35) })),
+      dustList: Array.from({ length: 160 }, () => ({ life: 0, max: 5, vx: 0, vy: 0, vz: 0 })),
+      puff(x, y, z, n, size, color) {
+        assert.deepEqual({ x, y, z }, deposits.at(-1));
+        assert.deepEqual(color, dustColor(MAT.SAND));
+        bursts.push(game.time);
+        DirtSystem.prototype.puff.call(this, x, y, z, n, size, color);
+      },
+    });
+    const dt = 1 / fps;
+    truck.updateOutflow(dt); // overflow deposits silently
+    assert.equal(deposits.length, 2);
+    deposits.length = dirt.packetCount = 0;
+    dirt._catch = () => true;
+    truck.updateOutflow(dt);
+    dirt.update(dt);
+    assert.deepEqual([hits.length, bursts.length, deposits.length, dirt.packetCount], [0, 0, 0, 0]);
+    dirt._catch = () => false;
+    for (let i = 0; i < fps * 3; i++) {
+      game.time = i * dt;
+      truck.updateOutflow(dt);
+      if (!deposits.length) dirt.dustCount = 159;
+      dirt.update(dt);
+      if (!deposits.length) assert.equal(hits.length, 0);
+      else if (deposits.length === 2) assert.equal(dirt.dustCount, 160);
+    }
+    assert.ok(hits.length >= 7 && truck.outRate > 0);
+    assert.deepEqual(bursts, hits);
+  }
+});
+
 await queue;
 console.log(`\n${passed} passed`);
