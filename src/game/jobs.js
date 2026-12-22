@@ -2,7 +2,7 @@ import { craneParking, nextStand } from './parking.js';
 import { placementScore, starBonus } from './placement-score.js';
 // Contracts: which plot is being built, what has to be done next, and the money.
 import * as THREE from 'three';
-import { Plot } from './plot.js';
+import { Plot, SLOT_R, lugAt } from './plot.js';
 import { EXTRAS } from './extras.js';
 import { FINDS, FIND_PAY, FINDS_BONUS } from './finds.js';
 import { PLOTS, ZONES, PLANT_BAY } from '../world/layout.js';
@@ -19,6 +19,8 @@ const DELIVERY_TEXT = {
   'Set the floor slabs': [tk('The supplier is bringing the floor slabs.'), tk('The floor slabs have arrived. Set them with the crane.')],
   'Set the upper walls': [tk('The supplier is bringing the upper walls.'), tk('The upper walls have arrived. Set them with the crane.')],
 };
+
+const HOOK_R = 1.6; // m, how far beside its lugs an element can still be hooked on
 
 const deliveryText = (p, idx) => DELIVERY_TEXT[p.phases[idx].title] || DELIVERY_TEXT['Set the wall panels'];
 
@@ -218,12 +220,10 @@ export class Jobs {
       for (const el of p.elements) {
         if (el.state !== 'laydown' && el.state !== 'free') continue;
         if (p.phases[p.phaseIndex] && !p.phases[p.phaseIndex].elements.includes(el.e)) continue;
-        const c = Math.cos(el.yaw), s = Math.sin(el.yaw);
-        const l = el.built.lift;
-        const lx = el.pos.x + l.x * c + l.z * s, ly = el.pos.y + l.y, lz = el.pos.z - l.x * s + l.z * c;
-        const dh = Math.hypot(hook.x - lx, hook.z - lz);
-        const dv = hook.y - ly;
-        if (dv < -0.6 || dv > 3.2 || dh > 1.6) continue;
+        const lug = lugAt(el);
+        const dh = Math.hypot(hook.x - lug.x, hook.z - lug.z);
+        const dv = hook.y - lug.y;
+        if (dv < -0.6 || dv > 3.2 || dh > HOOK_R) continue;
         // prefer the closest lug, and the top of a stack
         const score = Math.hypot(dh, dv * 0.6);
         if (score < bd) { bd = score; best = el; el.plot = p; }
@@ -568,9 +568,18 @@ export class Jobs {
       }
       if (p.parking) return p.parking;
     }
-    if (a.load) return { x: a.load.slot.x, z: a.load.slot.z, y: a.load.slot.y, label: tk('Target') };
+    // Both mark the spot for the hook. The chassis stands still from here on, so `dist` counts from the
+    // load (as Plot.checkSlot() does) or the hook, and is of no more interest below `near`.
+    if (a.load) {
+      const { pos, slot } = a.load;
+      return { ...lugAt(a.load, slot), label: tk('Target'), dist: Math.hypot(pos.x - slot.x, pos.z - slot.z), near: SLOT_R };
+    }
     const next = p.activeElements().find((e) => e.state !== 'placed');
-    if (next) return { x: next.pos.x, z: next.pos.z, y: next.pos.y + next.built.lift.y, label: tk('Next element') };
+    if (next) {
+      const w = { ...lugAt(next), label: tk('Next element') };
+      if (a.mode === 'work') { w.dist = Math.hypot(a.hook.x - w.x, a.hook.z - w.z); w.near = HOOK_R; }
+      return w;
+    }
     return null;
   }
 

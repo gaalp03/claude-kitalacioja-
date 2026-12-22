@@ -477,7 +477,7 @@ export class Hud {
         const action = g.input.lastDevice === 'gamepad' ? pad('A') : k('Space');
         if (h.slot?.heightHint) txt = h.slot.heightHint;
         else if (h.slot?.ok) txt = g.touch ? t('Tap RELEASE - it fits!') : action + ' ' + t('Release - it fits!');
-        else if (h.resting) txt = g.touch ? t('Tap RELEASE here') : action + ' ' + t('Release here');
+        else if (h.resting) txt = g.touch ? t('Not in place yet - tap RELEASE to put it down') : action + ' ' + t('Put it down - not in place yet');
       }
     }
     if (txt !== this._prompt) {
@@ -600,6 +600,10 @@ export class Hud {
     return { ...tg, y: undefined, label };
   }
 
+  waypointLabel(w, dist) {
+    return t(w.label) + (dist > (w.near ?? 8) ? ' · ' + Math.max(1, Math.round(dist)) + ' m' : '');
+  }
+
   updateWaypoint() {
     const g = this.game;
     const w = this._wp;
@@ -612,7 +616,7 @@ export class Hud {
     const p = this._v.set(w.x, y, w.z);
     const cam = g.camera;
     const focus = g.active ? g.active.pos : g.player.pos;
-    const dist = Math.hypot(w.x - focus.x, w.z - focus.z);
+    const dist = w.dist ?? Math.hypot(w.x - focus.x, w.z - focus.z);
     p.project(cam);
     const W = window.innerWidth, H = window.innerHeight;
     let x = (p.x * 0.5 + 0.5) * W, yy = (-p.y * 0.5 + 0.5) * H;
@@ -629,7 +633,7 @@ export class Hud {
       return;
     }
     // label first, so the chip is kept on screen by its real width
-    const label = t(w.label) + (dist > 8 ? ' · ' + Math.round(dist) + ' m' : '');
+    const label = this.waypointLabel(w, dist);
     const lab = this.wpEl.querySelector('.wp-label');
     if (label !== this._wpLabel) {
       this._wpLabel = label;

@@ -178,7 +178,7 @@ export class Guide {
     if (t) {
       dx = t.x - f.x;
       dz = t.z - f.z;
-      dist = Math.hypot(dx, dz);
+      dist = t.dist ?? Math.hypot(dx, dz);
       // The stowed boom blocks the centre of the bay on a straight approach.
       if (this.parking.visible) this.parking.material.depthTest = dist > 20;
     }

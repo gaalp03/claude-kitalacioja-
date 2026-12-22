@@ -24,6 +24,15 @@ export const PHASE_TITLES = {
   done: 'Complete',
 };
 
+export const SLOT_R = 0.7; // m, an element this close to its slot can be set
+
+// Where the hook holds an element that stands at `at` ({ x, y, z } with its yaw). Roof halves hang from
+// lugs in the middle of their slope, not above their origin.
+export function lugAt(el, at = el.pos, yaw = at.yaw ?? el.yaw) {
+  const l = el.built.lift, c = Math.cos(yaw), s = Math.sin(yaw);
+  return { x: at.x + l.x * c + l.z * s, y: at.y + l.y, z: at.z - l.x * s + l.z * c };
+}
+
 export class Plot {
   constructor(game, def, index) {
     this.game = game;
@@ -379,7 +388,8 @@ export class Plot {
         }
       });
       ghost.position.set(el.slot.x, el.slot.y, el.slot.z);
-      ghost.rotation.y = el.slot.yaw;
+      // all three angles: a clone turned by more than 90 degrees reads (-PI, y, -PI)
+      ghost.rotation.set(0, el.slot.yaw, 0);
       ghost.visible = false;
       this.group.add(ghost);
       el.ghost = ghost;
@@ -404,8 +414,10 @@ export class Plot {
   supportAt(x, z, exclude = null) {
     const T = this.game.world.terrain;
     let h = T.heightAt(x, z);
+    // the second half of a gable roof goes down beside the first one, not onto its ridge
+    const half = exclude?.e.roof === 'gable' && this.checkSlot(exclude).aligned;
     for (const s of this.placedSupports) {
-      if (s.el === exclude) continue;
+      if (s.el === exclude || (half && s.el.e.roof === 'gable')) continue;
       const dx = x - s.x, dz = z - s.z;
       const c = Math.cos(s.yaw), sn = Math.sin(s.yaw);
       const lx = dx * c - dz * sn, lz = dx * sn + dz * c;
@@ -421,7 +433,7 @@ export class Plot {
     let dyaw = Math.abs(angleDiff(el.yaw, s.yaw));
     if (el.e.kind === 'floor' || (el.e.roof === 'flat')) dyaw = Math.min(dyaw, Math.abs(Math.PI - dyaw));
     const dy = Math.abs(el.pos.y - s.y);
-    const aligned = dist < 0.7 && dyaw < 0.22;
+    const aligned = dist < SLOT_R && dyaw < 0.22;
     const ok = aligned && dy < 0.45;
     const heightHint = aligned && !ok
       ? (el.pos.y > s.y ? t('Lower the load') : t('Raise the load')) : '';

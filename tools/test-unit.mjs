@@ -1124,6 +1124,9 @@ test('cab view: outside parts leave the picture and come back, lamps follow the 
 test('crane: W/S along the boom, A/D around the crane, the same from every view and camera angle', async () => {
   await import('./crane-test.mjs');
 });
+test('roof and wall outlines, target distance and release prompt agree on all six plots', async () => {
+  await import('./roof-test.mjs');
+});
 test('loose pieces: cones, barriers and reels give way to every machine, come to rest and leave with the site', async () => {
   await import('./loose-test.mjs');
 });

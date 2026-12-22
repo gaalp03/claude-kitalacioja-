@@ -8,6 +8,7 @@ import { box, rbox, cyl, cylX, cylZ, mesh, wheel, bake, keep, outside, Ram } fro
 import { decalTexture } from '../world/textures.js';
 import { clamp, damp, approach, angleDiff } from '../core/util.js';
 import { t } from '../core/i18n.js';
+import { lugAt } from '../game/plot.js';
 
 const AXLES = [3.55, 1.95, -3.05];
 const TRACK = 1.08;
@@ -545,20 +546,21 @@ export class Crane extends Vehicle {
       // load yaw: Q/E rotator + ground crew alignment near the target
       this.loadYawVel = approach(this.loadYawVel, rotIn * 0.55, 1.5 * dt);
       el.yaw += this.loadYawVel * dt;
-      const s = el.slot;
-      const hd = Math.hypot(P.x - s.x, P.z - s.z);
+      const s = el.slot, lug = lugAt(el, s);
+      const hd = Math.hypot(P.x - lug.x, P.z - lug.z);
       const lowEnough = P.y - this.rigging - el.built.lift.y < s.y + 2.2;
-      if (hd < 3 && lowEnough && Math.abs(rotIn) < 0.01) {
+      // the crew turns it on the way in, so it soon hangs the way its outline lies
+      if (hd < 6 && Math.abs(rotIn) < 0.01) {
         let dyaw = angleDiff(el.yaw, s.yaw);
         if (el.e.kind === 'floor' || el.e.roof === 'flat') {
           const alt = angleDiff(el.yaw, s.yaw + Math.PI);
           if (Math.abs(alt) < Math.abs(dyaw)) dyaw = alt;
         }
         el.yaw += clamp(dyaw, -0.5 * dt, 0.5 * dt) * (hd < 1.5 ? 1.5 : 0.8);
-        if (hd < 1.4) {
+        if (hd < 1.4 && lowEnough) {
           // taglines: the crew guides it the last bit
-          V.x += ((s.x - P.x) * 0.9 - V.x * 0.6) * dt;
-          V.z += ((s.z - P.z) * 0.9 - V.z * 0.6) * dt;
+          V.x += ((lug.x - P.x) * 0.9 - V.x * 0.6) * dt;
+          V.z += ((lug.z - P.z) * 0.9 - V.z * 0.6) * dt;
         }
       }
       // place the load under the hook
@@ -697,21 +699,16 @@ export class Crane extends Vehicle {
   nearLiftTarget() {
     const h = this.hook;
     if (this.load) {
-      const s = this.load.slot, offset = this.load.built.lift.z;
-      const dx = h.x - s.x, dz = h.z - s.z;
-      if (dx * dx + dz * dz <= 2.25) return true;
-      // Pitched roof panels hang from a lug offset from the slot origin.
-      if (offset && Math.hypot(dx - offset * Math.sin(s.yaw), dz - offset * Math.cos(s.yaw)) <= 1.5) return true;
+      const s = this.load.slot, lug = lugAt(this.load, s);
+      if (Math.hypot(h.x - s.x, h.z - s.z) <= 1.5 || Math.hypot(h.x - lug.x, h.z - lug.z) <= 1.5) return true;
     }
     const parts = this.game.jobs?.plotNear(h.x, h.z)?.elements;
     if (!parts) return false;
     for (let i = 0; i < parts.length; i++) {
       const el = parts[i];
       if (el.state !== 'laydown' && el.state !== 'free') continue;
-      const l = el.built.lift, c = Math.cos(el.yaw), s = Math.sin(el.yaw);
-      const dx = h.x - el.pos.x - l.x * c - l.z * s;
-      const dz = h.z - el.pos.z + l.x * s - l.z * c;
-      if (dx * dx + dz * dz <= 2.25) return true;
+      const lug = lugAt(el);
+      if (Math.hypot(h.x - lug.x, h.z - lug.z) <= 1.5) return true;
     }
     return false;
   }
