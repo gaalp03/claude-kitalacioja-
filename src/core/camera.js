@@ -42,6 +42,7 @@ export class CameraRig {
     this.smoothTarget = new THREE.Vector3();
     this.mode = 'orbit';
     this.lastLook = 0;
+    this.trackingBoom = false;
     this.cabYaw = 0;
     this.cabPitch = -0.08;
     this.shake = 0;
@@ -113,12 +114,22 @@ export class CameraRig {
     const sens = 0.0055;
     if (mouse.dx || mouse.dy) this.lastLook = now;
     this.updateCruise(dt, focus, now);
+    // Start on slew, settle after release. Manual aim and precision work cancel the drift.
+    if (!focus.lift || !focus.follow || this.mode !== 'orbit' || now - this.lastLook <= LOOK_HOLD) {
+      this.trackingBoom = false;
+    } else if (focus.lift.vel.slew) this.trackingBoom = true;
     if (this.mode === 'orbit') {
       this.yaw -= mouse.dx * sens;
       this.pitch = clamp(this.pitch + mouse.dy * sens, -0.15, 1.35);
       if (mouse.wheel) this.distTarget = clamp(this.distTarget * Math.pow(1.12, mouse.wheel), this.minDist, this.maxDist);
       // drift back behind the machine while driving, unless the player looked around recently
-      if (focus.follow && (Math.abs(focus.speed) > 1.2 || focus.followAlways) && now - this.lastLook > LOOK_HOLD) {
+      if (this.trackingBoom) {
+        const rate = Math.abs(focus.lift.vel.slew);
+        const limit = (rate ? rate * .85 : 1.1) * dt;
+        const next = dampAngle(this.yaw, focus.heading + Math.PI, .8, dt);
+        this.yaw += clamp(next - this.yaw, -limit, limit);
+        if (!rate && Math.abs(wrapAngle(focus.heading + Math.PI - this.yaw)) < .001) this.trackingBoom = false;
+      } else if (!focus.lift && focus.follow && (Math.abs(focus.speed) > 1.2 || focus.followAlways) && now - this.lastLook > LOOK_HOLD) {
         const behind = focus.heading + Math.PI + (focus.speed < -0.5 ? Math.PI : 0);
         this.yaw = dampAngle(this.yaw, behind, focus.followAlways ? 1.1 : 1.6, dt);
       }

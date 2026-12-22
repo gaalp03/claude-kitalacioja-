@@ -693,12 +693,35 @@ export class Crane extends Vehicle {
     jobs?.onHook(el, this);
   }
 
+  // Horizontal clearance keeps the orbit still throughout the vertical approach.
+  nearLiftTarget() {
+    const h = this.hook;
+    if (this.load) {
+      const s = this.load.slot, offset = this.load.built.lift.z;
+      const dx = h.x - s.x, dz = h.z - s.z;
+      if (dx * dx + dz * dz <= 2.25) return true;
+      // Pitched roof panels hang from a lug offset from the slot origin.
+      if (offset && Math.hypot(dx - offset * Math.sin(s.yaw), dz - offset * Math.cos(s.yaw)) <= 1.5) return true;
+    }
+    const parts = this.game.jobs?.plotNear(h.x, h.z)?.elements;
+    if (!parts) return false;
+    for (let i = 0; i < parts.length; i++) {
+      const el = parts[i];
+      if (el.state !== 'laydown' && el.state !== 'free') continue;
+      const l = el.built.lift, c = Math.cos(el.yaw), s = Math.sin(el.yaw);
+      const dx = h.x - el.pos.x - l.x * c - l.z * s;
+      const dz = h.z - el.pos.z + l.x * s - l.z * c;
+      if (dx * dx + dz * dz <= 2.25) return true;
+    }
+    return false;
+  }
+
   focus() {
     const f = super.focus();
     if (this.mode === 'work') {
       // centre the orbit camera between crane and hook
       f.pos = (this._fp || (this._fp = new THREE.Vector3())).set((this.pos.x + this.hook.x) / 2, Math.min(this.hook.y, this.pos.y + 6), (this.pos.z + this.hook.z) / 2);
-      f.follow = false;
+      f.follow = !this.nearLiftTarget();
       f.height = 1;
       f.lift = this; // keep the hook and its load in sight instead of the chassis
       this.root.updateMatrixWorld(true);

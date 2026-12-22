@@ -216,3 +216,55 @@ for (const [w, h] of [[1280, 720], [390, 844]]) {
   // turning brings the hook in at the edge of a narrow picture: a few frames for the camera to come down
   assert.ok(lost <= (w > h ? 0 : 12), `${w}x${h}: hook out of the picture in ${lost} of ${n} views`);
 }
+
+// Both crane control schemes publish actual slew velocity. Mouse, touch and
+// right-stick look all reach the rig as dx/dy deltas.
+for (const fps of [30, 60]) for (const speed of [.26, -.51]) {
+  const rig = makeRig([]);
+  rig.lastLook = 0;
+  const lift = { hook: new Vector3(0, 3, 8), vel: { slew: speed } };
+  const f = { pos: new Vector3(), heading: 0, speed: 0, height: 1, lift, follow: true };
+  let now = 3000;
+  function tick(mouse = still) {
+    const before = rig.yaw;
+    f.heading += lift.vel.slew / fps;
+    rig.update(1 / fps, mouse, f, now += 1000 / fps);
+    assert.ok(Math.abs(rig.yaw - before) <= 1.2 * Math.PI / 180 * 60 / fps);
+  }
+  for (let i = 0; i < Math.round(Math.PI * fps / Math.abs(speed)); i++) tick();
+  lift.vel.slew = 0;
+  for (let i = 0; i < 4 * fps; i++) tick();
+  assert.ok(Math.cos(rig.yaw - f.heading - Math.PI) > Math.cos(25 * Math.PI / 180));
+  lift.vel.slew = speed;
+  for (const mouse of [{ dx: 2, dy: 0 }, { dx: 0, dy: -2 }, { dx: -.4, dy: .3 }]) {
+    tick(mouse);
+    const held = rig.yaw;
+    for (let i = 1; i < 1.8 * fps; i++) tick();
+    assert.equal(rig.yaw, held);
+  }
+  f.follow = false;
+  const held = rig.yaw;
+  for (let i = 0; i < fps * 3; i++) tick();
+  assert.equal(rig.yaw, held);
+}
+
+{
+  const { Crane } = await import('../src/vehicles/crane.js');
+  const crane = Object.create(Crane.prototype);
+  const el = { state: 'laydown', pos: new Vector3(), yaw: Math.PI / 2,
+    slot: { x: 10, z: 0, yaw: 0 }, built: { lift: new Vector3(0, 1, 2) } };
+  const plot = { elements: [el] };
+  crane.game = { jobs: { plotNear: () => plot } };
+  crane.hook = new Vector3(3.5, 5, 0);
+  assert.ok(crane.nearLiftTarget());
+  crane.hook.x += .01;
+  assert.ok(!crane.nearLiftTarget());
+  el.state = 'hooked';
+  crane.load = el;
+  crane.hook.set(10, 5, 0);
+  assert.ok(crane.nearLiftTarget());
+  crane.hook.z = 3.5;
+  assert.ok(crane.nearLiftTarget());
+  crane.hook.z += .01;
+  assert.ok(!crane.nearLiftTarget());
+}
