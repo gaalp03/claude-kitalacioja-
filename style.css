@@ -23,6 +23,8 @@ body { -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;
 .c-title { font-size: 21px; font-weight: 800; color: #ffd23f; text-transform: uppercase; letter-spacing: .5px; }
 .c-sub { font-size: 15px; opacity: .85; margin: 2px 0 8px; }
 .c-rate { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: #ffd23f; font-size: 15px; font-weight: 700; }
+.c-wish:not(:empty) { color: #a7ebff; font-size: 14px; line-height: 1.2; margin: 3px 0; }
+body.is-touch .c-wish { font-size: 12px; }
 .c-rating:not(:empty) { margin: 3px 0; }
 .c-streak { padding: 0 8px; border-radius: 9px; background: #ffd23f; color: #2a2005; font-size: 14px; line-height: 19px; white-space: nowrap; }
 .c-streak:empty { display: none; }

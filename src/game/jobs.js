@@ -207,7 +207,38 @@ export class Jobs {
     this.stats.poured += vol;
   }
 
+  assignWish(p) {
+    if (!p.index) return;
+    const kind = ['waste', 'fits', 'stores'][(p.index - 1 + this.cycle) % 3];
+    p.wish = { kind, state: 'open', progress: 0 };
+  }
+
+  resolveWish(p, done) {
+    if (p.wish?.state !== 'open') return;
+    p.wish.state = done ? 'done' : 'missed';
+    this.game.hud?.toast(done ? t('Wish fulfilled') : t('Wish missed'), this.wishGoal(p), done ? 'money' : '');
+    this.game.save?.mark();
+  }
+
+  wishGoal(p) {
+    const w = p.wish;
+    if (w.kind === 'fits') return t('Perfect fits in a row') + ' ' + w.progress + '/3';
+    if (w.kind === 'stores') return t('Keep cones, barriers and reels in place');
+    return t('Concrete waste') + ' ' + w.progress.toFixed(2) + '/0.5 m³';
+  }
+
+  onStoreMoved(id) {
+    const p = this.plot;
+    if (p && p.id === id && p.wish?.kind === 'stores') this.resolveWish(p, false);
+  }
+
   onConcreteWasted(vol) {
+    const w = this.plot?.wish;
+    if (vol > 0 && w?.kind === 'waste' && w.state === 'open') {
+      w.progress += vol;
+      if (w.progress > 0.5 + 1e-9) this.resolveWish(this.plot, false);
+      else this.game.save?.mark();
+    }
     if (!this.notifiedWaste && vol > 0) {
       this.notifiedWaste = true;
       this.game.hint(t('Concrete is landing outside the formwork - aim the chute with Q / E.'));
@@ -250,6 +281,11 @@ export class Jobs {
     const chk = p.checkSlot(el);
     if (chk.ok) {
       p.place(el, chk.perfect);
+      const w = p.wish;
+      if (w?.kind === 'fits' && w.state === 'open') {
+        w.progress = chk.perfect ? w.progress + 1 : 0;
+        if (w.progress === 3) this.resolveWish(p, true);
+      }
       this.stats.lifted++;
       if (chk.perfect) {
         const run = ++this.perfectRun;
@@ -461,12 +497,14 @@ export class Jobs {
 
   completePlot(p) {
     p.state = 'done';
+    this.resolveWish(p, p.wish?.kind !== 'fits');
+    const contract = this.contractPay(p), bonus = starBonus(contract, placementScore(p).stars);
+    if (p.wish?.state === 'done') p.wish.bonus = Math.round(contract * 0.1);
     p.moveIn();
     this.stats.built++;
     this.updateValleyRecord();
     // the result screen shows (and its ad doubles) exactly what was credited here
-    const contract = this.contractPay(p), bonus = starBonus(contract, placementScore(p).stars);
-    const paid = this.credit(contract + bonus, t('{name} handed over', { name: t(p.def.name) }));
+    const paid = this.credit(contract + bonus + (p.wish?.bonus || 0), t('{name} handed over', { name: t(p.def.name) }));
     this.game.meta?.onHouseBuilt(contract); // the rent follows the contract, not the stars
     this.game.onPlotComplete?.(p, paid, bonus);
     // next plot
@@ -474,6 +512,7 @@ export class Jobs {
     if (this.current >= this.plots.length) {
       this.current = this.plots.length; // valley complete
     } else {
+      this.assignWish(this.plot);
       this.plot.startDig();
       this.upNext = 'bring';
     }
@@ -526,7 +565,9 @@ export class Jobs {
         }
       }
     }
-    return { title, sub, items, rating, streak };
+    const w = p.wish;
+    const wish = w ? (w.state === 'done' ? '✓' : w.state === 'missed' ? '✗' : '○') + ' ' + t('Client wish') + ' +10% · ' + this.wishGoal(p) : '';
+    return { title, sub, items, rating, streak, wish };
   }
 
   // Where the player should go next (for the waypoint arrow).
@@ -618,6 +659,8 @@ export class Jobs {
     (s.plots || []).forEach((ps, i) => {
       const p = this.plots[i];
       if (!p || !ps) return;
+      // Missing on contracts already started before wishes were introduced.
+      p.wish = ps.wish ? { ...ps.wish } : null;
       p.spoil = ps.sp || 0;
       p.dugVol = ps.dv || 0;
       p.found = !!ps.fd;
@@ -673,7 +716,9 @@ export class Jobs {
       p.levelLot();
       p.addGarden();
       p.state = 'done';
-      p.moveIn();
+      const contract = this.contractPay(p), bonus = starBonus(contract, placementScore(p).stars);
+    if (p.wish?.state === 'done') p.wish.bonus = Math.round(contract * 0.1);
+    p.moveIn();
       p.setExtras(ps.x);
     }
   }

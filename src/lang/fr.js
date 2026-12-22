@@ -1,5 +1,11 @@
 // French translations: English source text -> translation. Checked by tools/i18n-check.mjs.
 export default {
+  "Wish fulfilled": "Souhait réalisé",
+  "Wish missed": "Souhait manqué",
+  "Perfect fits in a row": "Poses parfaites de suite",
+  "Keep cones, barriers and reels in place": "Ne déplace ni cônes, ni barrières, ni bobines",
+  "Concrete waste": "Béton perdu",
+  "Client wish": "Souhait du client",
   "Digging…": "Excavation en cours…",
   "Lifting the bucket…": "Levage du godet…",
   "Swinging to the truck…": "Rotation vers le camion…",

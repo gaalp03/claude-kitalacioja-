@@ -2258,5 +2258,77 @@ test('first scoop waits nine idle seconds after a crawler pivot but ignores drif
   }
 });
 
+test('client wishes rotate, survive saves and pay once on the result card', () => {
+  for (const cycle of [0, 2]) for (let index = 1; index <= 5; index++) {
+    for (const success of [true, false]) for (const stars of [true, false]) {
+      const notices = [];
+      let card;
+      const game = {
+        hint() {}, dirt: { goldSparks() {}, impact() {} }, sdk: {},
+        hud: { toast(title) { if (title.startsWith('Wish ')) notices.push(title); }, coinBurst() {} },
+        onPlotComplete(plot, pay, bonus) {
+          const menu = Object.assign(Object.create(Menus.prototype), {
+            game, result: { plot, paid: pay }, bind() {}, valleyOffer: () => '',
+            show(_, html) { card = html; },
+          });
+          menu.openResult(plot, pay, bonus);
+        },
+      };
+      const p = Object.assign(Object.create(Plot.prototype), {
+        index, id: 'B', state: 'dig', def: { name: 'Test' }, design: { pay: 10000, W: 8, D: 6 },
+        phases: [{ elements: Array(12).fill({ pos: [0, 0, 0], roof: true, W: 1, D: 1 }) }], elements: [], spoil: 0,
+        startDig() {}, moveIn() {}, checkSlot: el => ({ ok: true, perfect: el.perfect }), place() {},
+      });
+      const j = game.jobs = Object.assign(Object.create(Jobs.prototype), {
+        game, plots: [p], current: 0, cycle, money: 0, earned: 0, perfectRun: 8,
+        stats: { lifted: 0, perfect: 0, built: 0, bestValleyStars: 0 },
+      });
+      const reload = () => {
+        const save = JSON.parse(JSON.stringify(j.serialize()));
+        p.wish = null;
+        j.restore(save);
+      };
+      reload();
+      assert.equal(p.wish, null);
+      j.cycle++;
+      j.assignWish(p);
+      const next = p.wish.kind;
+      j.cycle--;
+      j.assignWish(p);
+      assert.notEqual(p.wish.kind, next);
+      const fit = perfect => j.onRelease({ plot: p, perfect });
+      if (p.wish.kind === 'waste') {
+        j.onConcreteWasted(0.3);
+        reload();
+        j.onConcreteWasted(success ? 0.2 : 0.21);
+      } else if (p.wish.kind === 'fits') {
+        fit(true);
+        fit(true);
+        reload();
+        assert.equal(p.wish.progress, 2);
+        fit(success);
+        assert.equal(p.wish.progress, success ? 3 : 0);
+      } else {
+        j.onStoreMoved('A');
+        reload();
+        if (!success) j.onStoreMoved('B');
+      }
+      const before = { ...p.wish };
+      reload();
+      assert.deepEqual(p.wish, before);
+      p.elements = Array.from({ length: 12 }, (_, i) => ({ state: 'placed', perfect: stars || (success && before.kind === 'fits' && i < 3) }));
+      const balance = j.money;
+      j.completePlot(p);
+      const contract = cycle ? 15000 : 10000;
+      const expected = contract + (stars ? contract / 4 : 0) + (success ? contract / 10 : 0);
+      assert.equal(j.money - balance, expected);
+      assert.ok(card.includes('class="result-big">+' + formatMoney(expected)));
+      assert.equal(card.includes('Client wish'), success);
+      assert.equal(card.includes('Star bonus'), stars);
+      assert.deepEqual(notices, [success ? 'Wish fulfilled' : 'Wish missed']);
+    }
+  }
+});
+
 await queue;
 console.log(`\n${passed} passed`);

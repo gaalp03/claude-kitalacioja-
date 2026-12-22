@@ -641,6 +641,7 @@ export class Plot {
   serialize() {
     return {
       st: this.state,
+      ...(this.wish && { wish: { ...this.wish } }),
       ph: this.state === 'delivery' ? this.pendingPhase : this.phaseIndex,
       sp: +this.spoil.toFixed(2),
       dv: +(this.dugVol || 0).toFixed(2),

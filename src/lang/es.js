@@ -1,5 +1,11 @@
 // Spanish translations: English source text -> translation. Checked by tools/i18n-check.mjs.
 export default {
+  "Wish fulfilled": "Deseo cumplido",
+  "Wish missed": "Deseo fallido",
+  "Perfect fits in a row": "Encajes perfectos seguidos",
+  "Keep cones, barriers and reels in place": "No muevas conos, barreras ni bobinas",
+  "Concrete waste": "Hormigón perdido",
+  "Client wish": "Deseo del cliente",
   "Digging…": "Excavando…",
   "Lifting the bucket…": "Levantando el cucharón…",
   "Swinging to the truck…": "Girando hacia el camión…",

@@ -112,6 +112,10 @@ export class LooseStores {
       p.wallT -= dt;
       if (p.def.rolls) this.rollOn(p, dt);
       else this.tumble(p, dt);
+      // Ignore settling and tiny nudges. A reel rolls away instead of tipping over.
+      if (p.plot && (p.pos.distanceToSquared(p.home) > 0.04 || p.quat.x ** 2 + p.quat.z ** 2 > 0.15)) {
+        g.jobs?.onStoreMoved?.(p.plot);
+      }
       if (p.awake) this.awake++;
     }
   }

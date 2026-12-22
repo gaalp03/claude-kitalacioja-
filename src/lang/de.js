@@ -1,5 +1,11 @@
 // German translations: English source text -> translation. Checked by tools/i18n-check.mjs.
 export default {
+  "Wish fulfilled": "Wunsch erfüllt",
+  "Wish missed": "Wunsch verfehlt",
+  "Perfect fits in a row": "Perfekte Passungen in Folge",
+  "Keep cones, barriers and reels in place": "Kegel, Sperren und Rollen stehen lassen",
+  "Concrete waste": "Betonverlust",
+  "Client wish": "Kundenwunsch",
   "Digging…": "Graben…",
   "Lifting the bucket…": "Schaufel anheben…",
   "Swinging to the truck…": "Zum Lkw schwenken…",

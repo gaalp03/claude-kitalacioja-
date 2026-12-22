@@ -38,6 +38,7 @@ export class Hud {
           <div class="c-title" id="c-title"></div>
           <div class="c-sub" id="c-sub"></div>
           <div class="c-rate"><span class="c-rating" id="c-rating"></span><b class="c-streak" id="c-streak"></b></div>
+          <div class="c-wish" id="c-wish"></div>
           <div class="c-items" id="c-items"></div>
           <div class="c-pay" id="c-pay"></div>
         </div>
@@ -69,6 +70,7 @@ export class Hud {
     this.moneyEl = this.el('money');
     this.titleEl = this.el('c-title');
     this.subEl = this.el('c-sub');
+    this.wishEl = this.el('c-wish');
     this.ratingEl = this.el('c-rating');
     this.streakEl = this.el('c-streak');
     this.itemsEl = this.el('c-items');
@@ -388,6 +390,7 @@ export class Hud {
       this.lastItems = key;
       if (this.titleEl.textContent !== o.title) this.titleEl.textContent = o.title;
       if (this.subEl.textContent !== o.sub) this.subEl.textContent = o.sub;
+      this.wishEl.textContent = o.wish || '';
       if (this.ratingEl.textContent !== (o.rating || '')) this.ratingEl.textContent = o.rating || '';
       if (this.streakEl.textContent !== (o.streak || '')) this.streakEl.textContent = o.streak || '';
       // same rows as before: update them in place so the bars animate (and visibly tick) instead

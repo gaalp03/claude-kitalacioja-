@@ -1,5 +1,11 @@
 // Italian translations: English source text -> translation. Checked by tools/i18n-check.mjs.
 export default {
+  "Wish fulfilled": "Desiderio esaudito",
+  "Wish missed": "Desiderio mancato",
+  "Perfect fits in a row": "Incastri perfetti di fila",
+  "Keep cones, barriers and reels in place": "Non spostare coni, barriere o bobine",
+  "Concrete waste": "Calcestruzzo perso",
+  "Client wish": "Desiderio del cliente",
   "Digging…": "Scavo in corso…",
   "Lifting the bucket…": "Sollevamento della benna…",
   "Swinging to the truck…": "Rotazione verso il camion…",

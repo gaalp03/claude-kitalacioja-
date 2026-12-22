@@ -518,6 +518,7 @@ export class Menus {
     }
     const R = this.result, doubled = R.paid > pay;
     const canAd = g.sdk.active && !this.adUsedFor?.has(plot.id);
+    const wish = plot.wish?.bonus || 0;
     const name = t(plot.def.name);
     this.show('result', `<h2>${t('{name} is finished!', { name })}</h2>
       <div class="res${g.jobs.plot ? '' : ' last'}">
@@ -525,7 +526,11 @@ export class Menus {
         <div class="res-score">
           <div class="stars">${'<i class="star">★</i>'.repeat(stars)}${'<i>☆</i>'.repeat(3 - stars)}</div>
           <div class="result-big">+${formatMoney(R.paid)}</div>
-          ${bonus ? `<div class="res-pay"><div><span>${t('Contract')}</span><b>${formatMoney(pay - bonus)}</b></div><div class="res-star"><span>${t('Star bonus')}</span><b>+${formatMoney(bonus)}</b></div></div>` : ''}
+          ${bonus || wish ? `<div class="res-pay">
+            <div><span>${t('Contract')}</span><b>${formatMoney(pay - bonus - wish)}</b></div>
+            ${bonus ? `<div class="res-star"><span>${t('Star bonus')}</span><b>+${formatMoney(bonus)}</b></div>` : ''}
+            ${wish ? `<div class="res-star"><span>${t('Client wish')}</span><b>+${formatMoney(wish)}</b></div>` : ''}
+          </div>` : ''}
         </div>
         <div class="mbtns">
           ${canAd || doubled ? `<button class="mbtn ad" id="m-double"${doubled ? ' disabled' : ''}>${doubled ? t('Payout doubled!') : t('Double the payout (watch an ad)')}</button>` : ''}
