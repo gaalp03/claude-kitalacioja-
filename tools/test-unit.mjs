@@ -694,7 +694,7 @@ test('result waits for delayed rewarded callbacks before allowing navigation', a
       box: { querySelector: id => buttons[id], querySelectorAll: () => Object.values(buttons) },
       show(name) { this.open = name; }, valleyOffer: () => '', openValley() { valleys++; },
     });
-    menu.openResult({ id: 1, def: { name: 'Test' }, phases: [], elements: [] }, 42);
+    menu.openResult({ id: 1, def: { name: 'Test' }, design: { W: 8, D: 6 }, phases: [], elements: [] }, 42);
     buttons['#m-double'].click();
     for (const button of Object.values(buttons)) button.click();
     menu.dismiss();
@@ -1094,6 +1094,9 @@ test('next valley: offered once all plots are done, right look, pay and colours,
 });
 test('extras: garden, terrace and solar in order, right price and rent, kept on reload and in the next valley', async () => {
   await import('./extras-test.mjs');
+});
+test('result card: a clear photo of the whole house, stars and money end on what was paid', async () => {
+  await import('./photo-test.mjs');
 });
 test('machine sound: silent on every pause, back without a restart, digging rhythm independent of FPS', async () => {
   await import('./audio-test.mjs');

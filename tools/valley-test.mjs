@@ -41,7 +41,7 @@ function makeGame(cycle) {
   const el = () => ({ hidden: true, innerHTML: '' });
   g.hud = Object.assign(Object.create(Hud.prototype), { game: g, contractEl: { hidden: false }, valleyEl: el(), toast() {}, floatMoney() {}, coinBurst() {}, banner(...said) { this.said = said; } });
   // the dialog box: buttons exist when the markup has them
-  const box = { html: '', buttons: {}, querySelector(sel) { return this.html.includes(`id="${sel.slice(1)}"`) ? this.buttons[sel] ??= { focus() {}, click() { this.onclick({}); }, textContent: '', insertAdjacentHTML(_, h) { box.failed = h; } } : null; } };
+  const box = { html: '', buttons: {}, querySelectorAll: () => [], querySelector(sel) { return this.html.includes(`id="${sel.slice(1)}"`) ? this.buttons[sel] ??= { focus() {}, click() { this.onclick({}); }, textContent: '', insertAdjacentHTML(_, h) { box.failed = h; } } : null; } };
   g.menus = Object.assign(Object.create(Menus.prototype), {
     game: g, open: null, box, wrap: { classList: { add() {}, remove() {} } },
     show(name, html) { this.open = name; box.html = html; box.buttons = {}; box.failed = ''; },

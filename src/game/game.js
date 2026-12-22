@@ -30,6 +30,7 @@ import { DirtSystem } from './dirt.js';
 import { Jobs } from './jobs.js';
 import { Tutorial } from './tutorial.js';
 import { Meta } from './meta.js';
+import { takePhoto } from './photo.js';
 import { Guide } from './guide.js';
 import { pickQuality, presets } from '../core/gpu.js';
 import { DeliveryTruck } from './delivery.js';
@@ -850,6 +851,9 @@ export class Game {
     else if (this.menus.open) this.handleMenuInput();
     const steps = Math.max(1, Math.ceil(dt / (1 / 60) - 0.01));
     const h = dt / steps;
+    // the result card is on screen since the last frame: now there is time for its picture
+    // (a lost WebGL context is known here before its event arrives: the picture waits for the new one)
+    if (this.menus.photoDue && !this.renderer.getContext().isContextLost()) this.menus.showPhoto(takePhoto(this, this.menus.photoDue));
     this.updateHandover(dt);
     const mouse = this.cameraInput(dt);
     if (!this.paused && dt > 0) {
@@ -882,7 +886,7 @@ export class Game {
     // After the nominal finish time, let pending meshes through even during continuous digging.
     const finishing = this.jobs.plot?.state === 'finish' && this.jobs.plot.finishTimer <= 2.2;
     const groundSent = this.world.terrain.flush(finishing ? 1 : 10);
-    if ((this._lodT = (this._lodT || 0) + 1) % 10 === 0) this.world.terrain.updateLod(this.camera.position, this.settings.quality === 'low' ? 40 : this.settings.quality === 'medium' ? 55 : 72);
+    if ((this._lodT = (this._lodT || 0) + 1) % 10 === 0) this.updateGroundLod(this.camera);
     this.audio.update(this.camera);
     this.renderDt = dt;
     if (this.audio.ready && !this.paused) {
@@ -896,6 +900,10 @@ export class Game {
     this.uploads.update(this.partyStarts() || (finishing && (groundSent || this.grass?.sent)));
     this.post.render(this.scene, this.camera, dt, this.sky.sunDir);
     this.input.endFrame();
+  }
+
+  updateGroundLod(camera) {
+    this.world.terrain.updateLod(camera.position, this.settings.quality === 'low' ? 40 : this.settings.quality === 'medium' ? 55 : 72);
   }
 
   // things that press the grass down, nearest to the camera first (pooled: runs every frame)

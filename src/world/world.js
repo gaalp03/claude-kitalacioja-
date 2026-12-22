@@ -590,6 +590,7 @@ export class World {
       forest.add(x, y - 0.2, z, kind, 0.9 + rng() * 0.9, rng() * 6);
     }
     forest.build();
+    this.trees = forest.items.filter((it) => it.kind !== 'bush' && Math.max(Math.abs(it.x), Math.abs(it.z)) < 112); // for the photo of a finished house
   }
 
   buildBoundary() {

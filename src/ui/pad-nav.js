@@ -55,6 +55,7 @@ export class PadNav {
     if (!this.el || !this.el.isConnected || !this.usable(this.el)) this.focus(this.find(this.key) || this.start());
     // the first press after using the mouse only brings the ring back
     if (!before || performance.now() < this.deaf) return;
+    if (dir || input.pressed('back') || input.pressed('confirm')) m.reveal?.finish();
     if (input.pressed('back')) this.back();
     else if (input.pressed('confirm')) this.press();
     else if (dir === 'up' || dir === 'down') this.move(dir === 'down');

@@ -229,7 +229,7 @@ for (const cycle of [0, 2]) for (const [stars, share] of [[1, 0], [2, 0.1], [3, 
     show: (_, h) => { html = h; }, bind: (sel, fn) => { handlers[sel] = fn; }, resultMeta: () => '',
   });
   menus.openResult(p, ...g.completed[0].slice(1));
-  assert.ok(html.includes('<div class="stars">' + '★'.repeat(stars) + '☆'.repeat(3 - stars) + '</div>'));
+  assert.ok(html.replace(/<\/?i[^>]*>/g, '').includes('<div class="stars">' + '★'.repeat(stars) + '☆'.repeat(3 - stars) + '</div>'));
   assert.ok(html.includes('<div class="result-big">+' + formatMoney(credited) + '</div>'), 'the big +$ figure is the credited amount');
   assert.equal(html.includes('Star bonus'), stars > 1);
   if (bonus) assert.ok(html.includes(`<b>${formatMoney(contract)}</b>`) && html.includes(`<b>+${formatMoney(bonus)}</b>`), 'and its two parts');

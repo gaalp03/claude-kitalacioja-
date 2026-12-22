@@ -7,6 +7,7 @@ import { houseSketch } from './blueprint.js';
 import { FINDS, FINDS_BONUS } from '../game/finds.js';
 import { nextValley, valleyCard } from './valley-card.js';
 import { PadNav } from './pad-nav.js';
+import { Reveal } from './reveal.js';
 import { STREAK } from '../game/meta.js';
 import { EXTRAS } from '../game/extras.js';
 import { t, tk, LANGS, lang } from '../core/i18n.js';
@@ -91,6 +92,8 @@ export class Menus {
     listen(wrap, 'click', (e) => {
       if (e.target === wrap && this.open !== 'result') this.dismiss();
     });
+    // any key, click or tap completes the result card at once, and still does what it is meant for
+    for (const type of ['pointerdown', 'keydown', 'click']) listen(window, type, (e) => { if (!e.repeat) this.reveal?.finish(); }, true);
     // a key still held from the menu before must not press the button that has the focus now
     listen(wrap, 'keydown', (e) => { if (e.repeat && (e.code === 'Enter' || e.code === 'Space')) e.preventDefault(); });
   }
@@ -98,6 +101,8 @@ export class Menus {
   show(name, html) {
     const g = this.game;
     const fromPlay = !this.open, fresh = this.open !== name;
+    this.reveal?.finish();
+    this.wrap.classList.toggle('result', name === 'result');
     if (fromPlay) {
       g.setPaused(true);
       g.audio?.play('uiOpen');
@@ -127,6 +132,8 @@ export class Menus {
   close() {
     if (this.payoutPending) return;
     if (!this.open) return;
+    this.reveal?.finish();
+    this.dropResult();
     this.open = null;
     this.wrap.classList.remove('show');
     this.game.audio?.play('uiClose');
@@ -474,23 +481,39 @@ export class Menus {
       <div class="fd-list">${tiles}</div>`;
   }
 
+  // ---------- the house is handed over ----------
   // pay: everything credited at the handover; bonus: the part of it that the stars earned
   openResult(plot, pay, bonus = 0) {
     const g = this.game;
     const { total: els, perfect, stars } = placementScore(plot);
+    // the card comes back as it was from the question about the next valley
+    const back = this.result?.plot === plot;
+    if (!back) {
+      this.dropResult();
+      this.result = { plot, paid: pay, photo: null, due: true };
+    }
+    const R = this.result, doubled = R.paid > pay;
     const canAd = g.sdk.active && !this.adUsedFor?.has(plot.id);
-    this.show('result', `<h2>${t('{name} is finished!', { name: t(plot.def.name) })}</h2>
-      <div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
-      <div class="result-big">+${formatMoney(pay)}</div>
-      ${bonus ? `<div class="res-pay"><div><span>${t('Contract')}</span><b>${formatMoney(pay - bonus)}</b></div><div class="res-star"><span>${t('Star bonus')}</span><b>+${formatMoney(bonus)}</b></div></div>` : ''}
-      <p style="text-align:center">${t('{a} of {b} elements set perfectly. The new owners are moving in!', { a: perfect, b: els })}<br><strong>${t('Best perfect streak')} · ${g.jobs.stats.bestPerfectRun}</strong></p>
-      <div class="mbtns">
-        ${canAd ? `<button class="mbtn ad" id="m-double">${t('Double the payout (watch an ad)')}</button>` : ''}
-        ${this.valleyOffer('primary')}
-        <button class="mbtn ${g.jobs.plot ? 'primary' : ''}" id="m-next">${g.jobs.plot ? t('Next plot: {name}', { name: t(g.jobs.plot.def.name) }) : t('Keep exploring')}</button>
+    const name = t(plot.def.name);
+    this.show('result', `<h2>${t('{name} is finished!', { name })}</h2>
+      <div class="res${g.jobs.plot ? '' : ' last'}">
+        <figure class="res-photo"><div class="ph">${houseSketch(plot)}</div><figcaption>${name}</figcaption></figure>
+        <div class="res-score">
+          <div class="stars">${'<i class="star">★</i>'.repeat(stars)}${'<i>☆</i>'.repeat(3 - stars)}</div>
+          <div class="result-big">+${formatMoney(R.paid)}</div>
+          ${bonus ? `<div class="res-pay"><div><span>${t('Contract')}</span><b>${formatMoney(pay - bonus)}</b></div><div class="res-star"><span>${t('Star bonus')}</span><b>+${formatMoney(bonus)}</b></div></div>` : ''}
+        </div>
+        <div class="mbtns">
+          ${canAd || doubled ? `<button class="mbtn ad" id="m-double"${doubled ? ' disabled' : ''}>${doubled ? t('Payout doubled!') : t('Double the payout (watch an ad)')}</button>` : ''}
+          ${this.valleyOffer('primary')}
+          <button class="mbtn ${g.jobs.plot ? 'primary' : ''}" id="m-next">${g.jobs.plot ? t('Next plot: {name}', { name: t(g.jobs.plot.def.name) }) : t('Keep exploring')}</button>
+        </div>
       </div>
+      <p style="text-align:center">${t('{a} of {b} elements set perfectly. The new owners are moving in!', { a: perfect, b: els })}<br><strong>${t('Best perfect streak')} · ${g.jobs.stats.bestPerfectRun}</strong></p>
       ${this.resultMeta()}
       <p class="small" style="text-align:center">${t('Total earned: {v} · Houses built: {n}', { v: formatMoney(g.jobs.earned), n: g.jobs.stats.built })}</p>`);
+    if (R.photo) this.box.querySelector('.ph').append(R.photo);
+    if (!back) this.celebrate(0, pay, [...this.box.querySelectorAll('.star')]);
     this.bind('#m-next', async () => {
       this.close();
       if (!this.watchedReward) await g.showMidgameAd();
@@ -506,7 +529,35 @@ export class Menus {
       this.watchedReward = true;
       g.jobs.credit(pay, t('Bonus from the happy owners')); // pay is already scaled
       g.audio?.play('cashBig');
+      R.paid = pay * 2;
+      this.celebrate(pay, R.paid);
       btn.textContent = t('Payout doubled!');
     });
+  }
+
+  // Stars pop in and the sum counts up; the card itself already shows how it ends.
+  celebrate(from, to, stars = []) {
+    this.reveal?.finish();
+    const money = this.box.querySelector('.result-big');
+    if (money) this.reveal = new Reveal({ stars, money, from, to, play: (rate) => this.game.audio?.play('perfect', { volume: 0.8, rate, vary: false }) });
+  }
+
+  // The plot whose picture the open card is still waiting for (see Game.frame).
+  get photoDue() {
+    return this.open === 'result' && this.result?.due ? this.result.plot : null;
+  }
+
+  // Without a picture the drawing stays.
+  showPhoto(photo) {
+    this.result.due = false;
+    this.result.photo = photo;
+    if (photo) this.box.querySelector('.ph').append(photo);
+  }
+
+  // The card is done with: an empty canvas gives its memory back at once.
+  dropResult() {
+    const photo = this.result?.photo;
+    if (photo) photo.width = photo.height = 0;
+    this.result = null;
   }
 }
