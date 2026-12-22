@@ -146,6 +146,25 @@ for (const quality of ['high', 'medium', 'low']) {
     if (previous === undefined) delete globalThis.document;
     else globalThis.document = previous;
   }
+  for (const roof of [4, 10]) {
+    Game.prototype.confetti.call({ dirt: d }, {
+      slabTop: 1, def: { x: 2, z: 3 }, placedSupports: [{ top: roof }, { top: 3 }],
+    });
+    assert.equal(d.paper.count, { high: 120, medium: 78, low: 42 }[quality]);
+    const height = () => d.paper.instanceMatrix.array[13];
+    assert.ok(height() > roof);
+    d.update(0.5);
+    const peak = height();
+    assert.ok(peak > roof + 1);
+    d.update(1.2);
+    assert.ok(height() < peak);
+    d.update(0.45);
+    assert.equal(d.paper.visible, false);
+    assert.equal(d.paper.count, 0);
+  }
+  d.burst(0, 5, 0);
+  d.clearConfetti();
+  assert.equal(d.paper.count, 0);
   const alpha = d.dust.geometry.attributes.alpha;
   const matrix = d.chunks.instanceMatrix;
   d.sync();

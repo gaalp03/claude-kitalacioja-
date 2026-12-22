@@ -37,7 +37,7 @@ function makeGame() {
       terrain: flatTerrain(), colliders: [],
       terrainMaterial: { userData: { uPit: { value: new Vector4() }, uPitY: { value: 0 }, uPitOn: { value: 0 } } },
     },
-    dirt: { receivers: new Set(), puff() {}, impact() {} },
+    dirt: { receivers: new Set(), puff() {}, impact() {}, clearConfetti() { this.cleared = true; } },
     audio: { play() {} },
     rig: { shake: 0 },
     hint() {},
@@ -620,6 +620,7 @@ const roundTrip = (g) => {
     assert.equal(reloads, 0);
     down.cloud = false;
     assert.equal(g.newValley(), true);
+    assert.equal(g.dirt.cleared, true);
     assert.equal(reloads, 1);
     g = boot();
     assert.deepEqual([g.jobs.cycle, g.jobs.money], [2, money + 7]);

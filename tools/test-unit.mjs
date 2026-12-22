@@ -158,6 +158,7 @@ test('handover cues use active gameplay time and reset cancels both', () => {
   const g = Object.assign(Object.create(Game.prototype), {
     sdk: { happytime() {} }, audio: { play: sound => events.push(sound) },
     confetti() {}, hud: { banner() {} }, save: { clear() {} },
+    dirt: { clearConfetti() { this.cleared = true; } },
     menus: { openResult: (p, pay) => events.push([p, pay]) },
   });
   const advance = ms => {
@@ -189,6 +190,7 @@ test('handover cues use active gameplay time and reset cancels both', () => {
   try {
     globalThis.location = { reload() {} };
     g.resetProgress();
+    assert.equal(g.dirt.cleared, true);
   } finally {
     if (old === undefined) delete globalThis.location;
     else globalThis.location = old;

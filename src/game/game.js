@@ -565,11 +565,9 @@ export class Game {
   }
 
   confetti(plot) {
-    const cols = [[1, 0.8, 0.1], [0.3, 0.8, 1], [1, 0.4, 0.4], [0.5, 1, 0.5]];
-    for (let i = 0; i < 40; i++) {
-      const c = cols[i % cols.length];
-      this.dirt.puff(plot.def.x + (Math.random() - 0.5) * 8, plot.slabTop + 4 + Math.random() * 3, plot.def.z + (Math.random() - 0.5) * 8, 1, 0.5, c, 0.9, -0.4);
-    }
+    let roof = plot.slabTop;
+    for (const support of plot.placedSupports) roof = Math.max(roof, support.top);
+    this.dirt.burst(plot.def.x, roof + 0.6, plot.def.z);
   }
 
   focusNextPlot() {
@@ -631,6 +629,7 @@ export class Game {
     if (this.disposed) return;
     this.disposed = true;
     this.handovers = null;
+    this.dirt?.clearConfetti();
     this.renderer.setAnimationLoop(null);
     endSession();
     this.sdk.dispose();
@@ -665,6 +664,7 @@ export class Game {
     if (!this.save.store(data)) return false;
     this.save.write = () => {};
     this.handovers = null;
+    this.dirt?.clearConfetti();
     location.reload();
     return true;
   }
@@ -673,6 +673,7 @@ export class Game {
     this.save.clear();
     this.save.write = () => {};
     this.handovers = null;
+    this.dirt?.clearConfetti();
     location.reload();
   }
 

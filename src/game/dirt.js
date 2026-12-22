@@ -53,6 +53,15 @@ export class DirtSystem {
     const col = new THREE.Color();
     for (let i = 0; i < MAX_CHUNKS; i++) this.chunks.setColorAt(i, col.setHex(0x6f4e31));
     game.scene.add(this.chunks);
+
+    const paper = this.paper = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.27, 0.14),
+      new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), 120);
+    const palette = [0xffce14, 0x22dbff, 0xff3858, 0x66ff80, 0xffffff, 0xff69dc];
+    for (let i = 0; i < paper.count; i++) paper.setColorAt(i, col.setHex(palette[i % palette.length]));
+    paper.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    paper.frustumCulled = false;
+    this.clearConfetti();
+    game.scene.add(paper);
     this._m = new THREE.Matrix4();
     this._q = new THREE.Quaternion();
     this._s = new THREE.Vector3();
@@ -160,7 +169,47 @@ export class DirtSystem {
     if (!silent && rng() < 0.35) this.puff(p.x, T.heightAt(p.x, p.z), p.z, 3, 1.3, dustColor(p.mat), 0.32, 0.4);
   }
 
+  clearConfetti() {
+    this.paper.visible = false;
+    this.paper.count = 0;
+  }
+
+  burst(x, y, z) {
+    this.burstX = x;
+    this.burstY = y;
+    this.burstZ = z;
+    this.burstAge = 0;
+    this.burstAngle = Math.random() * Math.PI * 2;
+    const q = this.game.settings.quality;
+    this.paper.count = q === 'low' ? 42 : q === 'medium' ? 78 : 120;
+    this.paper.visible = true;
+    this.updatePaper(0);
+  }
+
+  updatePaper(dt) {
+    const t = this.burstAge += dt;
+    if (t >= 2.1) return this.clearConfetti();
+    // Fast initial spray slows to a drifting fall. Stagger the peaks and tumble
+    // rates by instance index so the whole burst needs only one clock.
+    const spread = 1 - Math.exp(-3 * t);
+    const fade = Math.min(1, (2.1 - t) * 4);
+    for (let i = 0; i < this.paper.count; i++) {
+      const angle = this.burstAngle + i * 2.39996;
+      const phase = i + t * (5 + i % 5);
+      const radius = 0.6 + spread * (1 + (i * 13 % 31) * 0.16);
+      const lift = spread * (3 + (i % 11) * 0.21) - 2.5 * t;
+      this._p.set(this.burstX + radius * Math.cos(angle) + 0.28 * Math.sin(phase),
+        this.burstY + lift + 0.12 * Math.cos(phase),
+        this.burstZ + radius * Math.sin(angle) + 0.3 * Math.cos(phase));
+      this._q.setFromEuler(this._e.set(phase, angle + t * 3, phase * 0.6));
+      this._s.setScalar(fade);
+      this.paper.setMatrixAt(i, this._m.compose(this._p, this._q, this._s));
+    }
+    this.paper.instanceMatrix.needsUpdate = true;
+  }
+
   update(dt) {
+    if (this.paper.visible) this.updatePaper(dt);
     const T = this.game.world.terrain;
     const list = this.packets;
     for (let i = this.packetCount - 1; i >= 0; i--) {
