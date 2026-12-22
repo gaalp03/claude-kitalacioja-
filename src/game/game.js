@@ -802,6 +802,20 @@ export class Game {
   }
 
   // ---------- loop ----------
+  cameraInput(dt) {
+    const mouse = this.input.takeMouse();
+    // on foot the right stick (or arrow keys) turns the camera
+    if (!this.active) {
+      const t = this.input.axis('tool');
+      mouse.dx += t.x * 260 * dt;
+      mouse.dy -= t.y * 160 * dt;
+    } else if (this.active === this.excavator) {
+      // The excavator uses both sticks for the arm, leaving LB/RB and Q/E free.
+      mouse.dx += this.input.axis('aux').x * 260 * dt;
+    }
+    return mouse;
+  }
+
   frame(t) {
     if (this.contextLost) return;
     const elapsed = (t - this.last) / 1000;
@@ -820,23 +834,17 @@ export class Game {
     const steps = Math.max(1, Math.ceil(dt / (1 / 60) - 0.01));
     const h = dt / steps;
     this.updateHandover(dt);
+    const mouse = this.cameraInput(dt);
     if (!this.paused && dt > 0) {
       for (let i = 0; i < steps; i++) this.step(h);
       this.playTime += dt;
       this.jobs.update(dt);
       this.trackMarks?.update(dt, this.excavator, this.truck, this.mixer);
-      this.tutorial.update(dt);
+      this.tutorial.update(dt, mouse);
       this.meta.update(dt);
       this.showNewKit();
       this.watchStuck(dt);
       this.save.update(dt);
-    }
-    const mouse = this.input.takeMouse();
-    // on foot the right stick (or arrow keys) turns the camera
-    if (!this.active && !this.paused) {
-      const t = this.input.axis('tool');
-      mouse.dx += t.x * 260 * dt;
-      mouse.dy -= t.y * 160 * dt;
     }
     const focus = this.focusInfo();
     if (!this.debugCam) this.rig.update(dt, this.paused ? { dx: 0, dy: 0, wheel: 0 } : mouse, focus, t);

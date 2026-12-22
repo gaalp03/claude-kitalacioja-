@@ -442,7 +442,7 @@ export class Tutorial {
     });
   }
 
-  update(dt) {
+  update(dt, cameraInput) {
     const g = this.game;
     if (!g.hud) return;
     // camera turning, for the first step
@@ -471,7 +471,7 @@ export class Tutorial {
       this.tick();
     }
     if (this.cur) {
-      this.updateNudge(dt);
+      this.updateNudge(dt, cameraInput);
       this.sync.refresh(g.input);
       const t = this.preOk && this.prompt.target ? this.prompt.target() : null;
       this.marker.show(g.menus?.open ? null : t, g.world.terrain, dt, g.camera);
@@ -480,7 +480,7 @@ export class Tutorial {
 
   // nobody touching anything while a card is up: pulse the controls it shows, so the next key is
   // impossible to miss (sooner on the very first card, the one a brand-new player sees)
-  updateNudge(dt) {
+  updateNudge(dt, cameraInput) {
     const g = this.game, a = g.active, s = this.cur;
     const pos = a ? a.pos : g.player?.pos;
     let busy = false;
@@ -490,6 +490,7 @@ export class Tutorial {
       if (Math.abs(pos.x - lp.x) + Math.abs(pos.z - lp.z) > 0.05) busy = true;
       lp.x = pos.x; lp.z = pos.z;
     }
+    if (cameraInput?.dx || cameraInput?.dy || cameraInput?.wheel) busy = true;
     this.idleT = busy ? 0 : (this.idleT || 0) + dt;
     const want = !!(this.preOk && !s.info && s.id !== 'look' && this.okTimer <= 0 && !g.menus?.open && this.idleT > (this.firstCard ? 2.5 : 6));
     if (want !== this.nudging) {

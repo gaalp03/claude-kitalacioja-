@@ -1,3 +1,4 @@
+import { Input } from '../src/core/input.js';
 import { Meta } from '../src/game/meta.js';
 import { LoadingStream } from '../src/game/loading-stream.js';
 import { SaveSystem } from '../src/core/save.js';
@@ -1722,6 +1723,50 @@ test('rear tire pairs follow curved hauls independently of frame rate and crawle
     marks.setQuality('low');
     step();
     assert.equal(tires.mesh.visible, false);
+  }
+});
+
+test('first scoop waits nine idle seconds after camera input', () => {
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const pad = { connected: true, axes: [0, 0, .12, -.12], buttons: [] };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => [pad] } });
+  try {
+    class TestInput extends Input { _bind() {} }
+    for (const device of ['idle', 'drag', 'wheel', 'swipe', 'pinch', 'bumper']) {
+      const input = new TestInput();
+      let demos = 0;
+      const excavator = { assist: { start() { demos++; } } };
+      const game = { input, active: excavator, excavator, rig: { yaw: 0 } };
+      const tut = Object.assign(Object.create(Tutorial.prototype), {
+        game, cur: { id: 'auto' }, firstCard: true, preOk: true, okTimer: 0,
+      });
+      const frame = () => {
+        input.update(0);
+        const mouse = Game.prototype.cameraInput.call(game, 1 / 32);
+        game.rig.yaw += .001; // passive camera motion
+        tut.updateNudge(1 / 32, mouse);
+        input.endFrame();
+        return mouse;
+      };
+      for (let i = 0; i < 8 * 32; i++) frame();
+      if (device === 'drag') input.mouse.dx = 4;
+      if (device === 'wheel') input.mouse.wheel = 1;
+      if (device === 'swipe') input.touchLook(0, 3);
+      if (device === 'pinch') input.touchZoom(-.2);
+      if (device === 'bumper') pad.buttons[5] = { pressed: true };
+      if (device !== 'idle') {
+        const mouse = frame();
+        assert.ok(mouse.dx || mouse.dy || mouse.wheel, device);
+        pad.buttons.length = 0;
+      }
+      for (let i = 0; i < (device === 'idle' ? 1 : 9) * 32; i++) frame();
+      assert.equal(demos, 0, device);
+      frame();
+      assert.equal(demos, 1, device);
+    }
+  } finally {
+    if (prior) Object.defineProperty(globalThis, 'navigator', prior);
+    else delete globalThis.navigator;
   }
 });
 

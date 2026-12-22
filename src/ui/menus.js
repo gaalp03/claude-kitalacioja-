@@ -271,13 +271,13 @@ export class Menus {
       <p>${t('Hold <b>Y</b>, choose with ← →, then release <b>Y</b>.')} ${t('Use the D-pad or left stick. B cancels.')}</p>
       <div class="help-grid">
         ${row('LS', 'Walk')}${row('Y', 'Get in / out')}${row('RS', 'Camera')}${row('B', 'Chase / cab / hook camera')}${row('Back', 'Free a stuck machine')}${row('Start', 'Paused')}
-        <h3>${t('Excavator')}</h3>${row('X', 'Drive / Dig mode')}${row('A / RS ←', 'Scoop')}${row('LS ↕', 'Arm up / down')}${row('LS ↔', 'Swing')}${row('RS ↕', 'Reach out / in')}${row('RS →', 'Dump')}
+        <h3>${t('Excavator')}</h3>${row('X', 'Drive / Dig mode')}${row('A / RS ←', 'Scoop')}${row('LS ↕', 'Arm up / down')}${row('LS ↔', 'Swing')}${row('RS ↕', 'Reach out / in')}${row('RS →', 'Dump')}${row('LB / RB', 'Camera')}
         <h3>${t('Trucks')}</h3>${row('LS / RT / LT', 'Drive')}${row('A', 'Brake')}${row('RS ↕', 'Tip body')}${row('RS ↑', 'Pour (mixer)')}${row('LB / RB', 'Swing chute')}${row('R3', 'Horn')}
         <h3>${t('Crane')}</h3>${row('X', 'Outriggers')}${row('LS ↔', 'Slew')}${row('LS ↕', 'Boom up / down')}${row('RS ↔', 'Telescope')}${row('RS ↕', 'Hoist')}${row('LB / RB', 'Turn load')}${row('A', 'Hook / release')}${row('B', 'Hook camera')}
       </div>` : `
       <div class="help-grid">
         <h3>${t('On foot')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Walk')}${row(k('KeyF'), 'Get in / out')}${row('1 – 4', 'Call a machine')}${row('Drag / wheel', 'Camera')}${row(k('KeyR'), 'Free a stuck machine')}${row(k('KeyC'), 'Chase / cab / hook camera')}
-        <h3>${t('Excavator')}</h3>${row(k('Tab'), 'Drive / Dig mode')}${row(k('KeyW') + k('KeyS'), 'Arm up / down')}${row(k('KeyA') + k('KeyD'), 'Swing')}${row(k('ArrowUp') + k('ArrowDown'), 'Reach out / in')}${row(k('ArrowLeft'), 'Scoop')}${row(k('ArrowRight'), 'Dump')}
+        <h3>${t('Excavator')}</h3>${row(k('Tab'), 'Drive / Dig mode')}${row(k('KeyW') + k('KeyS'), 'Arm up / down')}${row(k('KeyA') + k('KeyD'), 'Swing')}${row(k('ArrowUp') + k('ArrowDown'), 'Reach out / in')}${row(k('ArrowLeft'), 'Scoop')}${row(k('ArrowRight'), 'Dump')}${row(k('KeyQ') + k('KeyE'), 'Camera')}
         <h3>${t('Trucks')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Drive')}${row(k('Space'), 'Brake')}${row(k('ArrowUp') + k('ArrowDown'), 'Tip body')}${row(k('ArrowUp'), 'Pour (mixer)')}${row(k('KeyQ') + k('KeyE'), 'Swing chute')}${row(k('KeyH'), 'Horn')}
         <h3>${t('Crane')}</h3>${row(k('Tab'), 'Outriggers')}${row(k('KeyA') + k('KeyD'), 'Slew')}${row(k('KeyW') + k('KeyS'), 'Boom up / down')}${row(k('ArrowLeft') + k('ArrowRight'), 'Telescope')}${row(k('ArrowUp') + k('ArrowDown'), 'Hoist')}${row(k('KeyQ') + k('KeyE'), 'Turn load')}${row(k('Space'), 'Hook / release')}${row(k('KeyC'), 'Hook camera')}
       </div>
