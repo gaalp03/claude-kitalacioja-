@@ -513,7 +513,7 @@ export function simpleHouse(rng, style = 0) {
   // chimney
   box(0.6, 1.6, 0.6, M.concreteDark, g, w * 0.22, 0.35 + h + 1.6, -d * 0.2);
   bake(g);
-  return { group: g, w, d };
+  return { group: g, w, d, h, rh, ov };
 }
 
 // Inward-facing storage strip. Sample each base separately along the verge.

@@ -42,6 +42,13 @@ export class Vehicle {
     this.handbrake = true;
     this.occupied = false;
     this.colliders = opts.colliders || [{ x: 0, z: 0, r: 1.5 }];
+    // half width, rear and front end, a little inside the bodywork: what the chase camera keeps in sight
+    this.extent = { x: 0, z0: 0, z1: 0 };
+    for (const c of this.colliders) {
+      this.extent.x = Math.max(this.extent.x, Math.abs(c.x) + c.r * 0.8);
+      this.extent.z0 = Math.min(this.extent.z0, c.z - c.r * 0.8);
+      this.extent.z1 = Math.max(this.extent.z1, c.z + c.r * 0.8);
+    }
     this.contacts = opts.contacts || [{ x: 1, z: 2 }, { x: -1, z: 2 }, { x: 1, z: -2 }, { x: -1, z: -2 }];
     this.drive = Object.assign({ maxSpeed: 12, reverseSpeed: 4, accel: 2.6, brake: 7, wheelbase: 4, maxSteer: 0.6, steerRate: 1.8, climb: 0.7, mass: 14 }, opts.drive || {});
     this.seat = opts.seat || new THREE.Vector3(0.4, 2.4, 1.5); // local, for the cab camera
@@ -364,6 +371,7 @@ export class Vehicle {
       heading: this.heading,
       speed: this.speed,
       height: this.camHeight,
+      body: this,
       follow: true,
       cab: this.cabWorld(),
       accel: this.accel || 0,

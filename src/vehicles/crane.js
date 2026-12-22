@@ -711,6 +711,7 @@ export class Crane extends Vehicle {
       f.pos = (this._fp || (this._fp = new THREE.Vector3())).set((this.pos.x + this.hook.x) / 2, Math.min(this.hook.y, this.pos.y + 6), (this.pos.z + this.hook.z) / 2);
       f.follow = false;
       f.height = 1;
+      f.lift = this; // keep the hook and its load in sight instead of the chassis
       this.root.updateMatrixWorld(true);
       f.cab = { pos: this.opSeat.getWorldPosition(new THREE.Vector3()), quat: this.house.getWorldQuaternion(new THREE.Quaternion()) };
       f.cabYawHint = 0;

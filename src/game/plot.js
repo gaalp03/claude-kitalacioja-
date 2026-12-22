@@ -8,6 +8,7 @@ import { buildElement } from './elements.js';
 import { mats } from '../world/materials.js';
 import { box, mesh, bake, surfaceUV } from '../world/geo.js';
 import { MAT } from '../world/terrain.js';
+import { elementSolid } from '../world/sightline.js';
 import { clamp, makeRng, angleDiff } from '../core/util.js';
 import * as P from '../world/props.js';
 import { lotHalf } from '../world/world.js';
@@ -53,6 +54,7 @@ export class Plot {
     game.scene.add(this.group);
     this.elements = [];
     this.placedSupports = [];
+    this.building = { x: def.x, z: def.z, r: Math.hypot(this.design.W, this.design.D) / 2 + 1, solids: [] }; // what stands so far, for the chase camera
     this.cureTimer = 0;
     this.finishTimer = 0;
     this._tmp = new THREE.Vector3();
@@ -409,6 +411,7 @@ export class Plot {
     el.perfect = perfect;
     const b = el.built;
     this.placedSupports.push({ el, x: el.slot.x, z: el.slot.z, hx: b.half[0], hz: b.half[1], yaw: el.slot.yaw, top: el.slot.y + b.top });
+    this.building.solids.push(elementSolid(el.e, el.slot));
     this.addCollider(el);
   }
 

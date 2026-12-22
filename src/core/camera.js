@@ -1,6 +1,16 @@
 // Third-person orbit camera that follows the active machine, plus cab and hook views.
 import * as THREE from 'three';
-import { clamp, damp, dampAngle, wrapAngle } from './util.js';
+import { clamp, damp, dampAngle, lerp, smoothstep, wrapAngle } from './util.js';
+import { insideSolid, lineHitsSolid } from '../world/sightline.js';
+
+const GAP = 0.3; // room between the lens and a wall
+const STEP = 0.75; // how finely the way in is searched, m
+const MAX_PULL = 30; // m/s: fast, but still a move and not a cut
+const SOON = [0.08, 0.16, 0.26, 0.4]; // s: where a turning camera will be, checked in time to get there
+const FLICK = 3.5; // rad/s: above this the picture is a blur and the camera may cut
+// Looking a little to both sides and lower makes the camera give way before a corner gets in between:
+// yaw and pitch offset (rad), and how much further out than there it may still be (m).
+const AHEAD = [[-0.12, 0, 1.7], [0.12, 0, 1.7], [-0.28, 0, 4], [0.28, 0, 4], [-0.5, 0, 7], [0.5, 0, 7], [0, -0.15, 2], [0, -0.35, 5]];
 
 export class CameraRig {
   constructor(camera, terrain) {
@@ -22,6 +32,19 @@ export class CameraRig {
     this.first = true;
     this.minDist = 3;
     this.maxDist = 40;
+    this.buildings = []; // {x,z,r,solids}: neighbouring houses and what stands on the plots
+    this.near = []; // those within reach this frame
+    this.points = new Float64Array(5 * 3); // what has to stay in sight
+    this.pointN = 0;
+    this.way = 0; // how far out the camera is on its way from the machine, m
+    this.yielding = false;
+    this.work = 0; // 0 = pull in to the machine, 1 = rise above the hook at the same distance
+    this.lastYaw = this.lastPitch = 0;
+    this.turnYaw = this.turnPitch = 0; // rad/s
+    this.framed = false;
+    this._c = new THREE.Vector3();
+    this.viewDist = 0;
+    this.viewPitch = 0;
   }
 
   snap() {
@@ -52,9 +75,11 @@ export class CameraRig {
         this.smoothTarget.z = damp(this.smoothTarget.z, this.target.z, 10, dt);
       }
       this.dist = damp(this.dist, this.distTarget, 6, dt);
-      const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
       // narrow (portrait) screens see little sideways: stand further back
       let d = this.dist * (this.camera && this.camera.aspect < 0.9 ? 1 + (0.9 - this.camera.aspect) * 0.9 : 1);
+      this.giveWay(dt, d, focus);
+      d = this.viewDist;
+      const cp = Math.cos(this.viewPitch), sp = Math.sin(this.viewPitch);
       const dir = this._v.set(Math.sin(this.yaw) * cp, sp, Math.cos(this.yaw) * cp);
       // pull in when the ground is in the way
       const T = this.terrain;
@@ -102,6 +127,156 @@ export class CameraRig {
       this.camera.position.y += Math.sin(this.shake * 43) * s * 0.45;
     }
     this.first = false;
+  }
+
+  // ---------- houses in the way ----------
+  // The camera stands on a path that starts at its normal place (way = full) and leads in to the machine,
+  // rising at the end so that it never dips into the bodywork. During crane work it leads up instead, so
+  // the hook stays as large and as central as before. Nothing in the way: exactly the normal place.
+  giveWay(dt, full, focus) {
+    const now = focus.lift ? 1 : 0;
+    this.work = this.first ? now : damp(this.work, now, 4, dt);
+    if (Math.abs(this.work - now) < 0.01) this.work = now;
+    const dy = wrapAngle(this.yaw - this.lastYaw), dp = this.pitch - this.lastPitch;
+    const flick = Math.abs(dy) + Math.abs(dp) > FLICK * dt;
+    // mouse input arrives unevenly: judge the turn over a few frames
+    this.turnYaw = this.first || flick || dt <= 0 ? 0 : damp(this.turnYaw, dy / dt, 25, dt);
+    this.turnPitch = this.first || flick || dt <= 0 ? 0 : damp(this.turnPitch, dp / dt, 25, dt);
+    this.lastYaw = this.yaw;
+    this.lastPitch = this.pitch;
+    this.inner = lerp(Math.min(focus.body ? 3.5 : 1.5, full * 0.6), full * 0.1, this.work);
+    this.rise = lerp(Math.min(focus.body ? 7 : 3, full), full, this.work);
+
+    let hard = full, soft = full;
+    this.collectNear(full);
+    if (this.near.length) {
+      this.collectPoints(focus);
+      hard = this.clearWay(full, full, 0, 0);
+      if (Math.abs(this.turnYaw) + Math.abs(this.turnPitch) > 0.05) {
+        for (let i = 0; i < SOON.length; i++) {
+          const t = SOON[i], room = t * MAX_PULL * 0.8;
+          if (hard > this.inner + room) hard = Math.min(hard, room + this.clearWay(full, hard - room, this.turnYaw * t, this.turnPitch * t));
+        }
+      }
+      soft = hard;
+      for (let i = 0; i < AHEAD.length; i++) {
+        const a = AHEAD[i];
+        if (soft > this.inner + a[2]) soft = Math.min(soft, a[2] + this.clearWay(full, soft - a[2], a[0], a[1]));
+      }
+    }
+    if (this.first) {
+      this.way = soft;
+      this.yielding = soft < full;
+    } else if (!this.yielding && soft >= full) this.way = full;
+    else {
+      this.yielding = true;
+      const from = Math.min(this.way, full), least = from - MAX_PULL * dt;
+      if (soft < from) {
+        this.way = Math.max(damp(from, soft, 12, dt), least);
+        if (this.way > hard) this.way = flick ? hard : Math.max(hard, least);
+      } else {
+        this.way = damp(from, soft, 2.5, dt);
+        if (full - this.way < 0.02) { this.way = full; this.yielding = false; }
+      }
+    }
+    this.setView(full, this.way, this.pitch);
+  }
+
+  setView(full, way, pitch) {
+    const up = this.rise > this.inner ? 1 - smoothstep(this.inner, this.rise, way) : 0;
+    this.viewPitch = way >= full ? pitch : lerp(pitch, Math.max(pitch, 1.3), up);
+    this.viewDist = lerp(way, full, this.work);
+  }
+
+  collectNear(full) {
+    const s = this.smoothTarget;
+    let n = 0;
+    for (let i = 0; i < this.buildings.length; i++) {
+      const b = this.buildings[i], reach = b.r + full + 1;
+      if (b.solids.length && (b.x - s.x) ** 2 + (b.z - s.z) ** 2 < reach * reach) this.near[n++] = b;
+    }
+    this.near.length = n;
+  }
+
+  addPoint(x, y, z) {
+    const i = this.pointN++ * 3;
+    this.points[i] = x;
+    this.points[i + 1] = y;
+    this.points[i + 2] = z;
+  }
+
+  collectPoints(focus) {
+    this.pointN = 0;
+    const crane = focus.lift, v = focus.body, s = this.smoothTarget;
+    if (crane) {
+      const h = crane.hook, el = crane.load;
+      this.addPoint(h.x, h.y, h.z);
+      if (el) this.addPoint(el.pos.x, el.pos.y + el.built.top + 0.1, el.pos.z);
+      return;
+    }
+    this.addPoint(s.x, s.y, s.z);
+    if (!v) {
+      this.addPoint(focus.pos.x, focus.pos.y + 0.3, focus.pos.z);
+      return;
+    }
+    const c = Math.cos(v.heading), sn = Math.sin(v.heading), e = v.extent;
+    for (let i = 0; i < 4; i++) {
+      const x = i & 1 ? e.x : -e.x, z = i & 2 ? e.z1 : e.z0;
+      this.addPoint(v.pos.x + x * c + z * sn, v.pos.y + 0.6, v.pos.z - x * sn + z * c);
+    }
+  }
+
+  // The furthest place on the path, no further out than `from`, with everything in sight.
+  clearWay(full, from, dyaw, dpitch) {
+    const yaw = this.yaw + dyaw, pitch = Math.max(this.pitch + dpitch, Math.min(this.pitch, -0.15));
+    this.framed = false;
+    if (this.work) this.framed = this.hookFramed(full, full, yaw, pitch);
+    if (this.isClear(full, from, yaw, pitch)) return from;
+    let out = from;
+    while (out > this.inner) {
+      const at = Math.max(this.inner, out - STEP);
+      if (this.isClear(full, at, yaw, pitch)) {
+        let lo = at, hi = out;
+        for (let i = 0; i < 6; i++) {
+          const mid = (lo + hi) / 2;
+          if (this.isClear(full, mid, yaw, pitch)) lo = mid; else hi = mid;
+        }
+        return lo;
+      }
+      out = at;
+    }
+    // no better view of the hook from above: leave the camera to the player
+    return this.work > 0.5 ? from : this.inner;
+  }
+
+  place(full, way, yaw, pitch) {
+    this.setView(full, way, pitch);
+    const s = this.smoothTarget, h = Math.cos(this.viewPitch) * this.viewDist;
+    return this._c.set(s.x + Math.sin(yaw) * h, s.y + Math.sin(this.viewPitch) * this.viewDist, s.z + Math.cos(yaw) * h);
+  }
+
+  isClear(full, way, yaw, pitch) {
+    const c = this.place(full, way, yaw, pitch), p = this.points;
+    for (let i = 0; i < this.near.length; i++) {
+      const solids = this.near[i].solids;
+      for (let j = 0; j < solids.length; j++) {
+        const s = solids[j];
+        if (insideSolid(s, c.x, c.y, c.z, GAP)) return false;
+        for (let k = 0; k < this.pointN * 3; k += 3) if (lineHitsSolid(s, p[k], p[k + 1], p[k + 2], c.x, c.y, c.z)) return false;
+      }
+    }
+    return !this.framed || this.hookFramed(full, way, yaw, pitch);
+  }
+
+  // Is the hook (the first point) inside the picture from there?
+  hookFramed(full, way, yaw, pitch) {
+    const c = this.place(full, way, yaw, pitch), p = this.points;
+    const x = p[0] - c.x, y = p[1] - c.y, z = p[2] - c.z;
+    const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(this.viewPitch), cp = Math.cos(this.viewPitch);
+    const out = x * sy + z * cy;
+    const ahead = -(out * cp + y * sp), side = x * cy - z * sy, up = y * cp - out * sp;
+    const t = Math.tan((this.camera.fov || 58) * Math.PI / 360) * 0.99 * ahead;
+    return ahead > 0 && Math.abs(up) < t && Math.abs(side) < t * (this.camera.aspect || 1);
   }
 
   setOrbitBehind(heading, dist = null) {

@@ -7,6 +7,7 @@ import * as TX from './textures.js';
 import { mats, SURFACES } from './materials.js';
 import * as P from './props.js';
 import { Forest } from './foliage.js';
+import { houseSolids } from './sightline.js';
 import { box, mesh, bake } from './geo.js';
 import { t } from '../core/i18n.js';
 
@@ -33,6 +34,7 @@ export class World {
     // everything static and opaque goes in here and gets merged per material after building
     this.props = new THREE.Group();
     this.group.add(this.props);
+    this.houses = []; // the neighbours' houses as seen by the chase camera: {x,z,r,solids}
     this.colliders = []; // {x,z,r} circles or {box:true,x,z,hx,hz,yaw}
     this.noise = new Noise2D(2024);
     this.signs = {};
@@ -505,6 +507,7 @@ export class World {
       const hs = P.simpleHouse(rng, rng() < 0.35 ? 1 : 0);
       this.place(hs.group, s.x, s.z, s.yaw);
       this.addBoxCollider(s.x, s.z, hs.w / 2 + 0.3, hs.d / 2 + 0.3, s.yaw, 6);
+      this.houses.push({ x: s.x, z: s.z, r: Math.hypot(hs.w, hs.d) / 2 + 1, solids: houseSolids(hs, s.x, hs.group.position.y, s.z, s.yaw) });
       // garden hedge
     }
   }
