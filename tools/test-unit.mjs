@@ -1,3 +1,4 @@
+import { LoadingStream } from '../src/game/loading-stream.js';
 import { TrackMarks } from '../src/game/track-marks.js';
 import { Vehicle } from '../src/vehicles/vehicle.js';
 import { Excavator } from '../src/vehicles/excavator.js';
@@ -993,13 +994,63 @@ test('mixer preview matches concrete catches across all four edges and slab heig
   }
 });
 
+test('plant refills animate one persistent mesh between outlet and hopper without pour packets', () => {
+  const noop = () => {}, plantChute = new Object3D(), body = new Object3D();
+  plantChute.position.set(PLANT_BAY.x, 4.6, PLANT_BAY.z);
+  const stream = new LoadingStream(), geometry = stream.geometry, p = geometry.attributes.position;
+  const mixer = Object.assign(Object.create(Mixer.prototype), {
+    game: { world: { plantChute }, settings: {}, dirt: { emit: () => assert.fail('pour packet') } },
+    stream, body, pos: body.position, _hopper: new Vector3(), heading: 0, speed: 0,
+    baseUpdate: noop, driveWheeled: noop, poseChute: noop, _settle: noop, applyTransform: noop,
+    updateWheels: noop, drive: {}, drum: { rotation: {} }, drumSpeed: 0, drumAngle: 0,
+    aimRing: {}, capacity: 6,
+  });
+  const center = (offset) => {
+    const point = new Vector3();
+    for (let j = 0; j < 10; j++) point.add(new Vector3().fromBufferAttribute(p, offset + j));
+    return point.multiplyScalar(0.1).add(stream.position);
+  };
+  for (const [quality, steps] of [['low', 8], ['medium', 16], ['high', 24]]) {
+    mixer.game.settings.quality = quality;
+    for (const offset of [0, 3.19]) {
+      mixer.resetTools();
+      mixer.load = 0;
+      body.position.set(PLANT_BAY.x + offset, 0, PLANT_BAY.z + 3.55);
+      mixer.update(0.5);
+      assert.equal(stream.visible, false);
+      mixer.update(0.15);
+      assert.ok(stream.visible && stream.geometry === geometry && geometry.attributes.position === p);
+      assert.equal(geometry.drawRange.count, steps * 60);
+      assert.ok(center(0).distanceTo(plantChute.position) < 1e-6);
+      assert.ok(center(steps * 10).distanceTo(mixer.hopperWorld()) < 1e-6);
+      const old = p.getX(0);
+      mixer.update(0.02);
+      assert.notEqual(p.getX(0), old);
+      body.position.x += 4;
+      mixer.update(0.02);
+      assert.equal(stream.visible, false);
+      body.position.x -= 4;
+      mixer.update(0.65);
+      assert.ok(stream.visible);
+      mixer.load = 5.98;
+      mixer.update(0.02);
+      assert.equal(stream.visible, false);
+      mixer.load = 0;
+      mixer.update(0.65);
+      assert.ok(stream.visible);
+      mixer.resetTools();
+      assert.equal(stream.visible, false);
+    }
+  }
+});
+
 test('short mixer pours flush once at the last discharge and reset discards residue', () => {
   const packets = [], noop = () => {};
   let x = 0;
   const mixer = Object.assign(Object.create(Mixer.prototype), {
     game: { dirt: { puff: noop, emit: (...args) => packets.push(args) } },
     drive: {}, drum: { rotation: {} }, drumSpeed: 0, drumAngle: 0,
-    baseUpdate: noop, driveWheeled: noop, poseChute: noop, hopperWorld: () => ({ x: 999, z: 0 }),
+    baseUpdate: noop, driveWheeled: noop, poseChute: noop, pos: { x: 999, z: 0 }, stream: {},
     _settle: noop, applyTransform: noop, updateWheels: noop, root: { updateMatrixWorld: noop },
     chuteEnd: { matrixWorld: new Matrix4(), getWorldPosition: v => v.set(x, 2, 3) },
     _v: new Vector3(), _v2: new Vector3(), _discharge: { mat: 'concrete' }, _landing: {},

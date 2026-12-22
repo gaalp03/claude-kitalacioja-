@@ -1,3 +1,4 @@
+import { LoadingStream } from '../game/loading-stream.js';
 import { dustColor } from '../game/dirt.js';
 // Concrete mixer truck: rotating drum, loads under the plant chute, pours through a swinging chute.
 import * as THREE from 'three';
@@ -86,6 +87,9 @@ export class Mixer extends Vehicle {
     this.loading = false;
     this.bayTimer = 0;
     this.build();
+    this.stream = new LoadingStream();
+    this.game.scene.add(this.stream);
+    this._hopper = new THREE.Vector3();
   }
 
   setUpgradeVisuals({ engine = 0, drum = 0 }) {
@@ -173,8 +177,8 @@ export class Mixer extends Vehicle {
     bake(b);
   }
 
-  hopperWorld() {
-    return this.toWorld(0, -3.55, {});
+  hopperWorld(out = this._hopper) {
+    return this.body.localToWorld(out.set(0, 3.8, -3.55));
   }
 
   poseChute() {
@@ -187,6 +191,7 @@ export class Mixer extends Vehicle {
     this.chuteVel = this.chuteYaw = this.pour = this.pourAcc = this.bayTimer = 0;
     this.poseChute();
     this.loading = false;
+    this.stream.visible = false;
   }
 
   update(dt, input) {
@@ -209,14 +214,14 @@ export class Mixer extends Vehicle {
     this.chuteYaw = clamp(this.chuteYaw + this.chuteVel * dt, -1.45, 1.45);
     this.poseChute();
     // loading at the plant
-    const hp = this.hopperWorld();
+    const hp = this.toWorld(0, -3.55);
     const inBay = Math.hypot(hp.x - PLANT_BAY.x, hp.z - PLANT_BAY.z) < 3.2;
     if (inBay && Math.abs(this.speed) < 0.3 && this.load < this.capacity - 0.01) this.bayTimer += dt;
     else this.bayTimer = 0;
     this.loading = this.bayTimer > 0.6;
     if (this.loading) {
       this.load = Math.min(this.capacity, this.load + 1.5 * dt);
-      this.game.onMixerLoading?.(this, dt);
+      this.loading = this.load < this.capacity - 0.01;
     }
     this.inBay = inBay;
     // pouring
@@ -235,6 +240,11 @@ export class Mixer extends Vehicle {
     this._settle(dt);
     this.applyTransform();
     this.updateWheels(dt);
+    if (this.loading) {
+      const hopper = this.hopperWorld();
+      this.stream.flow(this.game.world.plantChute, hopper, this.game.settings.quality, dt);
+      this.game.onMixerLoading?.(hopper, dt);
+    } else this.stream.visible = false;
     // aiming ring (predicted landing point of the stream)
     if (!flowing && this.pourAcc > 0) this.flushPour();
     this.aimRing.visible = this.occupied && this.load > 0;

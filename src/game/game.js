@@ -572,10 +572,9 @@ export class Game {
   }
   onPoured(plot, vol) { this.jobs.onPoured(plot, vol); }
   onConcreteWasted(vol) { this.jobs.onConcreteWasted(vol); }
-  onMixerLoading(m, dt) {
+  onMixerLoading(hp, dt) {
     if (Math.random() < dt * 8) {
-      const hp = m.hopperWorld();
-      this.dirt.puff(hp.x, m.pos.y + 3.8, hp.z, 1, 0.9, [0.7, 0.7, 0.68], 0.35, -0.5);
+      this.dirt.puff(hp.x, hp.y, hp.z, 1, 0.9, [0.7, 0.7, 0.68], 0.35, -0.5);
     }
   }
   hint(text) { this.hud?.hint(text); }
@@ -714,6 +713,7 @@ export class Game {
   }
 
   resetProgress() {
+    if (this.mixer) this.mixer.stream.visible = false;
     this.save.clear();
     this.save.write = () => {};
     this.handovers = null;

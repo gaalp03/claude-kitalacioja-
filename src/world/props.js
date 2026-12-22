@@ -428,8 +428,14 @@ export function batchingPlant() {
   box(0.25, 0.02, 6.0, M.hazard, g, -2.0, 0.02, 0).castShadow = false;
   box(0.25, 0.02, 6.0, M.hazard, g, 2.0, 0.02, 0).castShadow = false;
   // the discharge chute hanging over the bay
-  const chute = cyl(0.55, 0.25, 1.6, 12, M.steelDark, g, 0, 5.4, 0);
-  chute.userData.chute = true;
+  const chuteHeight = 1.6;
+  const chute = cyl(0.55, 0.25, chuteHeight, 12, M.steelDark, g, 0, 5.4, 0);
+  // The static mesh is baked away. Keep its outlet transform in the plant.
+  const outlet = new THREE.Object3D();
+  outlet.position.copy(chute.position);
+  outlet.position.y -= chuteHeight / 2;
+  outlet.userData.chute = true;
+  g.add(outlet);
   // aggregate bins with sand and gravel heaps
   const binMat = M.concreteDark;
   for (let i = 0; i < 3; i++) {
