@@ -398,13 +398,15 @@ export class Menus {
     this.bind('#m-back', () => this.openDaily());
   }
 
-  openResult(plot, pay) {
+  // pay: everything credited at the handover; bonus: the part of it that the stars earned
+  openResult(plot, pay, bonus = 0) {
     const g = this.game;
     const { total: els, perfect, stars } = placementScore(plot);
     const canAd = g.sdk.active && !this.adUsedFor?.has(plot.id);
     this.show('result', `<h2>${t('{name} is finished!', { name: t(plot.def.name) })}</h2>
       <div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
       <div class="result-big">+${formatMoney(pay)}</div>
+      ${bonus ? `<div class="res-pay"><div><span>${t('Contract')}</span><b>${formatMoney(pay - bonus)}</b></div><div class="res-star"><span>${t('Star bonus')}</span><b>+${formatMoney(bonus)}</b></div></div>` : ''}
       <p style="text-align:center">${t('{a} of {b} elements set perfectly. The new owners are moving in!', { a: perfect, b: els })}</p>
       <div class="mbtns">
         ${canAd ? `<button class="mbtn ad" id="m-double">${t('Double the payout (watch an ad)')}</button>` : ''}

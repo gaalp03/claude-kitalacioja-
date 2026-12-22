@@ -249,9 +249,9 @@ export class Meta {
   rentCap() {
     return this.rentPerHour() * RENT_CAP_H;
   }
-  // what a house is worth: its price at the handover and the rent it pays from then on
+  // what a house is worth: its contract price at the handover (stars pay extra) and the rent it pays from then on
   houseValue(plot) {
-    const price = Math.round(plot.design.pay * this.mult);
+    const price = this.game.jobs.contractPay(plot);
     return { price, rent: Math.round(price * RENT_RATE) };
   }
   accrueRent() {

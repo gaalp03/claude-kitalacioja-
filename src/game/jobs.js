@@ -1,4 +1,4 @@
-import { placementScore } from './placement-score.js';
+import { placementScore, starBonus } from './placement-score.js';
 // Contracts: which plot is being built, what has to be done next, and the money.
 import * as THREE from 'three';
 import { Plot } from './plot.js';
@@ -180,6 +180,11 @@ export class Jobs {
     return 1 + 0.25 * (this.cycle || 0);
   }
 
+  // What a plot's contract pays in this valley, before the star bonus.
+  contractPay(p) {
+    return Math.round(p.design.pay * this.payMultiplier());
+  }
+
   // Pay a base amount scaled by the valley multiplier; returns what was credited.
   pay(amount, reason, pos = null) {
     return this.credit(Math.round(amount * this.payMultiplier()), reason, pos);
@@ -299,9 +304,10 @@ export class Jobs {
     p.moveIn();
     this.stats.built++;
     // the result screen shows (and its ad doubles) exactly what was credited here
-    const paid = this.pay(p.design.pay, t('{name} handed over', { name: t(p.def.name) }));
-    this.game.meta?.onHouseBuilt(paid);
-    this.game.onPlotComplete?.(p, paid);
+    const contract = this.contractPay(p), bonus = starBonus(contract, placementScore(p).stars);
+    const paid = this.credit(contract + bonus, t('{name} handed over', { name: t(p.def.name) }));
+    this.game.meta?.onHouseBuilt(contract); // the rent follows the contract, not the stars
+    this.game.onPlotComplete?.(p, paid, bonus);
     // next plot
     this.current++;
     if (this.current >= this.plots.length) {
@@ -346,7 +352,10 @@ export class Jobs {
         if (ph) {
           const { stars, perfect, next } = placementScore(p);
           rating = '★'.repeat(stars) + '☆'.repeat(3 - stars) + '  ' + t('Perfect fits') + ' ' + perfect;
-          if (next !== null) rating += '/' + next + ' → ' + (stars + 1) + '★';
+          if (next !== null) {
+            const contract = this.contractPay(p);
+            rating += '/' + next + ' → ' + (stars + 1) + '★ +' + formatMoney(starBonus(contract, stars + 1) - starBonus(contract, stars));
+          }
           sub = t('Lift them into place with the crane');
           const act = p.activeElements();
           const done = act.filter((e) => e.state === 'placed').length;

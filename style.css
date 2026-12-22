@@ -130,6 +130,10 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border-radius: 5
 .help-grid h3 { margin: 6px 0 4px; color: #ffd23f; font-size: 20px; grid-column: span 2; }
 .help-grid .krow { justify-content: space-between; }
 .result-big { font-size: 64px; font-weight: 800; color: #6cff8f; text-align: center; margin: 8px 0; }
+.res-pay { width: min(260px, 100%); margin: -4px auto 8px; font-size: 18px; line-height: 1.25; }
+.res-pay > div { display: flex; justify-content: space-between; gap: 12px; }
+.res-pay b { white-space: nowrap; }
+.res-star { color: #ffd23f; }
 .stars { text-align: center; font-size: 40px; color: #ffd23f; letter-spacing: 6px; }
 .small { font-size: 15px; opacity: .7; }
 

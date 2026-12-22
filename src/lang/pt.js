@@ -520,4 +520,6 @@ export default {
   "Up next": "A seguir",
   "{v} is waiting for you": "{v} esperando por você",
   "Collect it from the calendar whenever you like.": "Resgate no calendário quando quiser.",
+  "Contract": "Contrato",
+  "Star bonus": "Bônus de estrelas",
 };

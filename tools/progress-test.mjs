@@ -46,7 +46,7 @@ function makeGame() {
     vehicles: [], active: null, player: { pos: { x: 1.234, z: -5.678 }, setPosition(x, z) { this.pos = { x, z }; } },
     sdk: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) },
   });
-  game.onPlotComplete = (p, pay) => game.completed.push([p.id, pay]);
+  game.onPlotComplete = (p, pay, bonus) => game.completed.push([p.id, pay, bonus]);
   game.store = store;
   game.jobs = new Jobs(game);
   game.meta = new Meta(game);
@@ -153,11 +153,13 @@ function finishPlot(J, p, how) {
   assert.equal(p.state, 'finish', 'the finishing crew takes a moment');
   J.update(1.5);
   assert.equal(p.state, 'done');
-  expected += p.design.pay;
+  const stars = p.design.pay * 0.1; // three of six set perfectly
+  assert.equal(placementScore(p).stars, 2);
+  expected += p.design.pay + stars;
   assert.equal(J.money, expected);
   assert.equal(J.earned, expected);
   assert.equal(J.stats.built, 1);
-  assert.deepEqual(g.completed, [['A', p.design.pay]]);
+  assert.deepEqual(g.completed, [['A', p.design.pay + stars, stars]]);
   assert.equal(g.meta.portfolio, p.design.pay, 'the house joins the rental portfolio');
   assert.equal(g.meta.houses, 1);
   assert.equal(J.plot.id, 'B');
@@ -176,25 +178,45 @@ function finishPlot(J, p, how) {
   const els = p.elements.length;
   const m = 1.5;
   const expected = Math.round(p.spoilTarget * PRICES.spoilPerM3 * m) + Math.round(PRICES.pitDone * m) + Math.round(PRICES.slabDone * m)
-    + els * Math.round((PRICES.element + PRICES.perfect) * m) + Math.round(p.design.pay * m);
+    + els * Math.round((PRICES.element + PRICES.perfect) * m) + Math.round(p.design.pay * m) + Math.round(p.design.pay * m * 0.25);
   assert.equal(J.money, expected);
   assert.equal(g.meta.portfolio, Math.round(p.design.pay * m));
 }
 
-// the result screen after a later valley shows what was actually paid, and the ad doubles exactly that
-{
+// every star rating, in the first and the third valley: the result screen shows what was actually paid
+// (contract plus star bonus), the ad doubles exactly that, and the rent knows only the contract
+for (const cycle of [0, 2]) for (const [stars, share] of [[1, 0], [2, 0.1], [3, 0.25]]) {
   const g = makeGame();
   const J = g.jobs;
-  J.cycle = 2;
+  J.cycle = cycle;
   const p = J.plot;
+  const value = g.meta.houseValue(p), contract = p.design.pay * (1 + 0.25 * cycle);
+  assert.equal(value.price, contract);
   digPlot(J, p);
   pourPlot(J, p);
-  while (p.state !== 'finish') { setElements(J, p); J.update(0); }
-  const before = J.money;
+  // just enough perfect fits for the rating
+  const total = p.phases.reduce((n, ph) => n + ph.elements.length, 0);
+  let perfect = [0, Math.ceil(total / 2) - 1, Math.ceil(total / 2), Math.ceil(total * 0.85)][stars];
+  while (p.state !== 'finish') { setElements(J, p, () => (perfect-- > 0 ? 'perfect' : 'plain')); J.update(0); }
+  assert.equal(placementScore(p).stars, stars);
+  const before = J.money, earned = J.earned;
   J.update(2.5);
-  const credited = J.money - before;
-  assert.equal(credited, Math.round(p.design.pay * 1.5));
-  assert.deepEqual(g.completed, [[p.id, credited]], 'onPlotComplete gets the multiplied handover pay');
+  const credited = J.money - before, bonus = Math.round(contract * share);
+  assert.equal(credited, contract + bonus);
+  assert.equal(J.earned - earned, credited);
+  assert.deepEqual(g.completed, [[p.id, credited, bonus]], 'onPlotComplete gets the multiplied handover pay');
+  assert.equal(g.meta.portfolio, value.price, 'the stars do not raise the rent');
+  assert.equal(g.meta.rentPerHour(), value.rent);
+
+  // a finished plot comes back finished: the handover is never paid again
+  g.save.write();
+  const again = makeGame();
+  assert.deepEqual(again.restore(g.save.load()), []);
+  assert.equal(again.jobs.plots[0].state, 'done');
+  assert.equal(placementScore(again.jobs.plots[0]).stars, stars);
+  for (let i = 0; i < 5; i++) again.jobs.update(1);
+  assert.deepEqual([again.jobs.money, again.jobs.earned, again.completed], [J.money, J.earned, []]);
+  assert.equal(again.meta.portfolio, value.price);
 
   // drive the real result screen with a stubbed DOM
   const handlers = {}, btn = { disabled: false, textContent: '' };
@@ -205,9 +227,11 @@ function finishPlot(J, p, how) {
     game: g, dismissButton: {}, box: { querySelector: () => btn, querySelectorAll: () => [btn] },
     show: (_, h) => { html = h; }, bind: (sel, fn) => { handlers[sel] = fn; }, resultMeta: () => '',
   });
-  menus.openResult(p, g.completed[0][1]);
-  assert.ok(html.includes('<div class="stars">★★★</div>'));
-  assert.ok(html.includes(formatMoney(credited)), 'the big +$ figure is the credited amount');
+  menus.openResult(p, ...g.completed[0].slice(1));
+  assert.ok(html.includes('<div class="stars">' + '★'.repeat(stars) + '☆'.repeat(3 - stars) + '</div>'));
+  assert.ok(html.includes('<div class="result-big">+' + formatMoney(credited) + '</div>'), 'the big +$ figure is the credited amount');
+  assert.equal(html.includes('Star bonus'), stars > 1);
+  if (bonus) assert.ok(html.includes(`<b>${formatMoney(contract)}</b>`) && html.includes(`<b>+${formatMoney(bonus)}</b>`), 'and its two parts');
   const beforeAd = J.money;
   await handlers['#m-double']();
   assert.equal(J.money - beforeAd, credited, 'the rewarded bonus pays the shown figure once, not re-multiplied');
@@ -339,9 +363,9 @@ function finishPlot(J, p, how) {
     elements.length = 0;
     for (let i = 0; i < placed; i++) elements.push({ state: 'placed', perfect: i < perfect });
     assert.deepEqual(placementScore(plot), { total: 7, perfect, stars, next });
-    const { rating } = Jobs.prototype.objectives.call({ plot });
+    const { rating } = Jobs.prototype.objectives.call({ plot, contractPay: () => 15000 });
     assert.ok(rating.startsWith('★'.repeat(stars) + '☆'.repeat(3 - stars)));
-    assert.ok(rating.endsWith(next ? perfect + '/' + next + ' → ' + (stars + 1) + '★' : String(perfect)));
+    assert.ok(rating.endsWith(next ? perfect + '/' + next + ' → ' + (stars + 1) + '★ +' + (stars === 1 ? '$1,500' : '$2,250') : String(perfect)));
   }
 }
 

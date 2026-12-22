@@ -591,10 +591,10 @@ export class Game {
   }
   hint(text) { this.hud?.hint(text); }
 
-  onPlotComplete(plot, pay) {
+  onPlotComplete(plot, pay, bonus = 0) {
     this.sdk.happytime();
     this.audio.play('fanfare');
-    (this.handovers ??= []).push({ plot, pay, elapsed: 0, sounded: false });
+    (this.handovers ??= []).push({ plot, pay, bonus, elapsed: 0, sounded: false });
     this.confetti(plot);
     this.hud.banner(t('Handed over!'), t('{name} is finished.', { name: t(plot.def.name) }), 3);
   }
@@ -610,7 +610,7 @@ export class Game {
     if (cue.elapsed >= 2.2) {
       this.handovers.shift();
       if (this.active && Math.abs(this.active.speed) > 1) this.active.speed = 0;
-      this.menus.openResult(cue.plot, cue.pay);
+      this.menus.openResult(cue.plot, cue.pay, cue.bonus);
     }
   }
 

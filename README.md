@@ -29,6 +29,8 @@ plot, until the whole valley is built.
   raise dust and beep when they reverse.
 - **More valleys**: when all six plots are built you can start a new valley, keeping your cash,
   upgrades and paint, with every contract paying 25% more each time.
+- **Careful crane work pays**: perfect fits earn 1 to 3 stars per house. Two stars add 10% of the
+  contract at the handover, three add 25%; the contract card shows what the next star is worth.
 - **Reasons to come back**: every house you hand over joins your rental portfolio and pays rent from
   then on, also while you are away (up to 10 hours, collected on the welcome-back card). A 7-day
   login streak pays a growing bonus (day 2 already buys an upgrade; a bonus left in the calendar is
