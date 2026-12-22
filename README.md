@@ -58,7 +58,8 @@ plot, until the whole valley is built.
   order, skip it, or replay it from the pause menu.
 - **Keyboard, gamepad and touch**: the controls card shows real keycaps that light up while held (or
   gamepad glyphs, as soon as you touch a pad); on phones and tablets there are two sticks and icon
-  buttons that change with the machine.
+  buttons that change with the machine. One tap on SCOOP digs and loads (hold it to lock it on until
+  the truck has its load), one tap on TIP empties the truck in the Spoil Yard.
 - Every sound is a real recording (CC0 / CC BY, see [CREDITS.md](CREDITS.md)). The engines are layered
   loops pitched with the RPM; the reversing beeper beeps.
 - Progress (money, upgrades, every plot, the dug ground, machine positions) is saved, through the
