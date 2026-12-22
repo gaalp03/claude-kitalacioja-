@@ -38,6 +38,7 @@ import { Terrain, MAT } from '../src/world/terrain.js';
   post.setSize(64, 32);
   assert.equal(allocs, 2);
   assert.equal(post.targets.scene.samples, 2);
+  assert.equal(post.targets.pre.width, 16);
   assert.equal(post.targets.down.length, 3);
   assert.equal(post.targets.up.length, 2);
   assert.equal(post.targets.ao, null);
@@ -219,7 +220,9 @@ for (const quality of ['high', 'medium', 'low']) {
   g.fpsAcc = 0; g.fpsN = 0; g.lowFpsTime = 0;
   g.paused = false;
   g.hud = { toast: (a) => toasts.push(a) };
-  g.setSetting = (k, v) => { g.settings[k] = v; };
+  g.preferredQuality = 'high';
+  g.applyQuality = () => { g.fpsAcc = g.fpsN = g.lowFpsTime = 0; };
+  g.save = { saveSettings: s => { g.saved = s; } };
   const run = (seconds, fps) => { for (let i = 0; i < seconds * fps; i++) g.trackFps(1 / fps); };
   run(20, 60);
   assert.equal(g.settings.quality, 'high', 'smooth frames keep high');
@@ -236,7 +239,13 @@ for (const quality of ['high', 'medium', 'low']) {
   run(6, 20);
   assert.equal(g.settings.quality, 'low');
   run(30, 20);
-  assert.equal(toasts.length, 2, 'one notice per step, nothing past low');
+  g.setSetting('follow', true);
+  assert.equal(g.saved.quality, 'high', 'automatic drops stay session-local');
+  g.setSetting('quality', 'medium');
+  run(8, 35);
+  assert.equal(g.settings.quality, 'low', 'manual selection re-arms the watchdog');
+  assert.equal(g.saved.quality, 'medium');
+  assert.equal(toasts.length, 3, 'one notice per step, nothing past low');
 }
 
 // session timers can be cancelled (tutorial skip confirmation relies on it)

@@ -149,13 +149,17 @@ export class Menus {
     }
     for (const sg of this.box.querySelectorAll('.seg')) {
       for (const b of sg.querySelectorAll('button')) {
+        b.setAttribute('aria-pressed', String(b.classList.contains('on')));
         b.onclick = () => {
           g.audio?.play('uiClick');
           let v = b.dataset.v;
           if (v === 'true') v = true;
           else if (v === 'false') v = false;
           g.setSetting(sg.dataset.key, v);
-          for (const o of sg.querySelectorAll('button')) o.classList.toggle('on', o === b);
+          for (const o of sg.querySelectorAll('button')) {
+            o.classList.toggle('on', o === b);
+            o.setAttribute('aria-pressed', String(o === b));
+          }
         };
       }
     }

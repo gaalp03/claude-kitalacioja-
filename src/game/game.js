@@ -23,7 +23,7 @@ import { Jobs } from './jobs.js';
 import { Tutorial } from './tutorial.js';
 import { Meta } from './meta.js';
 import { Guide } from './guide.js';
-import { pickQuality } from '../core/gpu.js';
+import { pickQuality, presets } from '../core/gpu.js';
 import { DeliveryTruck } from './delivery.js';
 import { Crew } from './workers.js';
 import { Excavator } from '../vehicles/excavator.js';
@@ -127,6 +127,8 @@ export class Game {
     // first run: pick the preset from the GPU (a ?q=low|medium|high link overrides, for testing)
     if (!savedSettings && !this.debug) this.settings.quality = pickQuality(renderer, { mobile: this.touch });
     const qp = /[?&]q=(low|medium|high)/.exec(location.search);
+    if (!Object.hasOwn(presets, this.settings.quality)) this.settings.quality = pickQuality(renderer, { mobile: this.touch });
+    this.preferredQuality = this.settings.quality;
     if (qp) this.settings.quality = qp[1];
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.22, 1800);
@@ -142,7 +144,7 @@ export class Game {
       this.audio.sdkMuted = !!(s && s.muteAudio);
       this.audio.applyVolumes();
     });
-    initMaterials(this.settings.quality !== 'low');
+    initMaterials(presets[this.settings.quality].detail);
     this.sky = new Sky(this.scene, renderer);
     this.post = new Post(renderer);
     this.post.settings.fogColor.copy(this.sky.colors.horizon).multiplyScalar(1.05);
@@ -264,10 +266,9 @@ export class Game {
   // device pixels, capped by a pixel budget so big Retina / 4K screens stay smooth
   pixelRatio(q = this.settings.quality) {
     const dpr = window.devicePixelRatio || 1;
-    const cap = q === 'low' ? 1 : q === 'medium' ? 1.5 : 2;
-    const budget = q === 'low' ? 1.3e6 : q === 'medium' ? 2.2e6 : 3.7e6;
+    const { cap, pixels, scale } = presets[q];
     const area = Math.max(1, window.innerWidth * window.innerHeight);
-    return Math.max(0.6, Math.min(dpr, cap, Math.sqrt(budget / area)));
+    return Math.max(0.6, Math.min(dpr * scale, cap, Math.sqrt(pixels / area)));
   }
 
   onResize() {
@@ -290,21 +291,24 @@ export class Game {
       this.audio.applyVolumes();
       if (key === 'music' && value > 0 && !this.audio.musicStarted) this.audio.startMusic();
     }
-    if (key === 'quality') this.applyQuality(value);
+    if (key === 'quality') {
+      this.preferredQuality = value;
+      this.applyQuality(value);
+    }
     if (key === 'scheme') {
       this.excavator.controlScheme = ['pro', 'assist'].includes(value) ? value : 'simple';
       this.crane.controlScheme = value === 'pro' ? 'pro' : 'simple';
     }
-    this.save.saveSettings(this.settings);
+    this.save.saveSettings({ ...this.settings, quality: this.preferredQuality });
   }
 
   applyQuality(q) {
-    this.renderer.setPixelRatio(this.pixelRatio(q));
+    this.fpsAcc = this.fpsN = this.lowFpsTime = 0;
     this.sky.setQuality(q);
     this.post.setQuality(q);
     // the post pass draws the haze itself; the simple path keeps three's fog
     this.scene.fog = this.post.enabled ? null : this.sky.fog;
-    setSurfaceDetail(q !== 'low');
+    setSurfaceDetail(presets[q].detail);
     this.world?.setQuality(q);
     this.grass?.setQuality(q);
     this.camera.far = q === 'low' ? 700 : 1800;
@@ -633,10 +637,11 @@ export class Game {
 
   // ---------- loop ----------
   frame(t) {
-    let dt = Math.min(0.1, Math.max(0, (t - this.last) / 1000));
+    const elapsed = (t - this.last) / 1000;
+    let dt = Math.min(0.1, Math.max(0, elapsed));
     this.last = t;
     if (this.debugFixedDt) dt = this.debugFixedDt;
-    this.trackFps(dt);
+    this.trackFps(elapsed);
     this.input.update();
     if (!this.paused) this.handleGlobalInput();
     else if (this.input.pressed('pause') && this.menus.open) this.menus.dismiss();
@@ -714,19 +719,23 @@ export class Game {
 
   trackFps(dt) {
     if (dt <= 0) return;
+    if (this.paused || dt > 1) {
+      this.fpsAcc = this.fpsN = this.lowFpsTime = 0;
+      return;
+    }
     this.fpsAcc += dt;
     this.fpsN++;
-    if (this.fpsAcc > 1) {
+    if (this.fpsAcc >= 1) {
       this.fps = this.fpsN / this.fpsAcc;
-      this.fpsAcc = 0;
-      this.fpsN = 0;
-      // drop quality once if the machine struggles
-      if (this.fps < 32 && !this.paused) this.lowFpsTime++;
-      else this.lowFpsTime = Math.max(0, this.lowFpsTime - 1);
-      if (this.lowFpsTime > 6 && this.settings.quality !== 'low' && (this.autoDropped || 0) < 2 && !this.debug) {
-        this.autoDropped = (this.autoDropped || 0) + 1;
-        this.lowFpsTime = 0;
-        this.setSetting('quality', this.settings.quality === 'high' ? 'medium' : 'low');
+      this.fpsAcc = this.fpsN = 0;
+      const next = presets[this.settings.quality].next;
+      if (!next || this.debug) return;
+      // Require sustained pressure. A healthy second cancels two slow ones.
+      if (this.fps < 40) this.lowFpsTime++;
+      else this.lowFpsTime = Math.max(0, this.lowFpsTime - 2);
+      if (this.lowFpsTime >= 7) {
+        this.settings.quality = next;
+        this.applyQuality(next);
         this.hud?.toast((this.settings.quality === 'low' ? t('Graphics set to low') : t('Graphics set to medium')), t('to keep things smooth · change it in Settings'));
       }
     }

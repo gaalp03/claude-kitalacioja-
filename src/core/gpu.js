@@ -30,3 +30,10 @@ export function pickQuality(renderer, { mobile = false } = {}) {
   if (cores <= 4 || mem <= 4) return 'medium';
   return 'high';
 }
+
+// Keep the rendering budget and the watchdog's next step together.
+export const presets = {
+  high:   { cap: 2, pixels: 3.7e6, scale: 1, samples: 4, bloom: 5, ao: true, detail: true, next: 'medium' },
+  medium: { cap: 1.5, pixels: 2.2e6, scale: 0.9, samples: 2, bloom: 3, ao: false, detail: true, next: 'low' },
+  low:    { cap: 1, pixels: 1.3e6, scale: 0.75, samples: 0, bloom: 0, ao: false, detail: false, next: null },
+};

@@ -2,6 +2,7 @@
 // -> dual-filter bloom -> composite with aerial haze, filmic tone mapping, colour grading,
 // vignette and a touch of grain. Written for this game; no external effect library.
 import * as THREE from 'three';
+import { presets } from './gpu.js';
 
 const VS = /* glsl */ `
 varying vec2 vUv;
@@ -217,7 +218,8 @@ export class Post {
     this.renderer = renderer;
     this.enabled = true;
     this.aoEnabled = true;
-    this.msaa = 4;
+    this.msaa = presets.high.samples;
+    this.bloomLevels = presets.high.bloom;
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quad = new THREE.Mesh(fsTriangle(), null);
     this.quad.frustumCulled = false;
@@ -266,9 +268,10 @@ export class Post {
   }
 
   setQuality(q) {
-    const msaa = q === 'high' ? 4 : q === 'medium' ? 2 : 0;
-    this.enabled = q !== 'low';
-    this.aoEnabled = q === 'high';
+    const { samples: msaa, bloom, ao } = presets[q];
+    this.enabled = bloom > 0;
+    this.aoEnabled = ao;
+    this.bloomLevels = bloom;
     // Free the targets when the sample count changes or the pass turns off (low keeps no
     // full-screen buffers around); the next setSize / render allocates them once.
     if (msaa !== this.msaa || !this.enabled) this.releaseTargets();
@@ -299,9 +302,12 @@ export class Post {
       t.ao = new THREE.WebGLRenderTarget(hw, hh, { depthBuffer: false });
       t.ao2 = new THREE.WebGLRenderTarget(hw, hh, { depthBuffer: false });
     }
-    t.pre = new THREE.WebGLRenderTarget(hw, hh, lin);
-    let lw = hw, lh = hh;
-    const levels = this.aoEnabled ? 5 : 3;
+    // Medium starts bloom at quarter resolution to cut fill and bandwidth.
+    const bw = this.aoEnabled ? hw : Math.max(1, hw >> 1);
+    const bh = this.aoEnabled ? hh : Math.max(1, hh >> 1);
+    t.pre = new THREE.WebGLRenderTarget(bw, bh, lin);
+    let lw = bw, lh = bh;
+    const levels = this.bloomLevels;
     for (let i = 0; i < levels; i++) {
       lw = Math.max(1, lw >> 1);
       lh = Math.max(1, lh >> 1);
@@ -309,7 +315,7 @@ export class Post {
       // The smallest downsample feeds the first upsample directly.
       if (i < levels - 1) t.up.push(new THREE.WebGLRenderTarget(lw, lh, lin));
     }
-    t.upPre = new THREE.WebGLRenderTarget(hw, hh, lin);
+    t.upPre = new THREE.WebGLRenderTarget(bw, bh, lin);
     this.targets = t;
     this.uDepth.value = scene.depthTexture;
   }
@@ -351,6 +357,10 @@ export class Post {
       r.setRenderTarget(this.targets.scene);
     }
     try {
+      if (r.extensions && !r.extensions.has('KHR_parallel_shader_compile')) {
+        r.compile(scene, camera);
+        return Promise.resolve();
+      }
       return r.compileAsync(scene, camera); // the variants are settled here, the promise only waits
     } finally {
       r.setRenderTarget(null);
