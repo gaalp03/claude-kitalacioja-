@@ -127,6 +127,23 @@ try {
   step('Pause -> Settings -> Esc, Shop -> Esc');
   await tap('Escape');
   await expectMenu('pause');
+  // Exercise the same batches even on the Low smoke preset, while simulation is frozen.
+  await page.evaluate(() => {
+    const g = window.__game, car = g.traffic.car, programs = g.renderer.info.programs.length;
+    car.start(1);
+    car.pos.x = -32;
+    car.update(1 / 60);
+    const x = car.pos.x;
+    g.camera.position.set(-25, 4, 8);
+    g.camera.lookAt(car.pos);
+    let draws = 0;
+    car.root.traverse(o => { if (o.isMesh) o.onAfterRender = () => draws++; });
+    g.post.render(g.scene, g.camera, 0, g.sky.sunDir);
+    car.root.traverse(o => { if (o.isMesh) delete o.onAfterRender; });
+    if (draws !== 2 || programs !== g.renderer.info.programs.length) throw Error('traffic rendering budget ' + draws);
+    if (!g.audio.worldPaused || x !== car.pos.x) throw Error('traffic pause');
+    car.leave();
+  });
   await dismiss();
   await tap('Escape');
   await expectMenu('pause');

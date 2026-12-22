@@ -266,3 +266,84 @@ for (const fps of [30, 60]) {
     assert.ok(Math.abs(waited / fps - 10) < 0.5, `waited ${(waited / fps).toFixed(1)} s across the reload`);
   }
 }
+
+// Everyday traffic shares the flatbed's obstacles, but never asks the player to move.
+const { Traffic } = await import('../src/game/traffic.js');
+const { boxesTouch } = await import('../src/game/road.js');
+for (const fps of [30, 60]) {
+  const g = makeSite(AVENUE);
+  g.camera = { position: new Vector3(80, 5, 80) };
+  const traffic = g.traffic = new Traffic(g), car = traffic.car;
+  traffic.next = 0;
+  traffic.update(1 / fps);
+  assert.ok(!car.root.visible);
+  const spot = traffic.parked[0];
+  spot.plot.state = 'done';
+  traffic.update(1 / fps);
+  assert.ok(!car.root.visible, 'Low keeps the avenue empty');
+  g.settings.quality = 'high';
+  for (const dir of [-1, 1]) for (const v of g.vehicles) {
+    const home = SPAWNS[v.type];
+    v.place(spot.x, spot.z, 0);
+    traffic.park(g.player.pos);
+    assert.ok(!spot.root.visible);
+    v.place(0, dir * 1.9, Math.PI / 2);
+    traffic.park(g.player.pos);
+    assert.ok(spot.root.visible);
+    car.start(dir);
+    g.horns = 0;
+    let stopped = 0;
+    for (let i = 0; car.root.visible && i < fps * 40; i++) {
+      car.update(1 / fps);
+      for (const b of v.outline()) assert.ok(!boxesTouch(car.outline()[0], b));
+      if (!car.speed) stopped++;
+    }
+    assert.ok(car.returning && !car.root.visible, v.type + ' turns back');
+    assert.ok(stopped >= 8 * fps && stopped < 12 * fps);
+    assert.deepEqual([g.horns,g.hints], [1,0]);
+    v.place(home.x, home.z, home.yaw);
+  }
+  car.start(1);
+  for (let i = 0; i < fps * 30 && car.root.visible; i++) {
+    g.player.pos.set(0, 0, Math.max(-12, Math.min(12, (10.8-i/fps)*3)));
+    car.update(1 / fps);
+    assert.ok(Math.hypot(car.pos.x, car.pos.z-g.player.pos.z)>2.4);
+  }
+  assert.ok(car.pos.x>109 && !car.returning);
+  g.player.pos.z = 60;
+  traffic.next = 0;
+  send(g);
+  assert.ok(Math.abs(run(g, fps, () => {
+    traffic.update(1 / fps);
+    assert.ok(!car.root.visible);
+  }) - OPEN_TIME[AVENUE]) < .15);
+}
+
+for (const fps of [30, 60]) {
+  const g = makeSite(BIRCH);
+  const traffic = g.traffic = new Traffic(g), car = traffic.car;
+  g.settings.quality = 'medium';
+  g.jobs.plots[0].state = 'done';
+  g.crane.place(26, -4.5, Math.PI / 2);
+  g.crane.mode = 'work';
+  g.crane.outrig = g.crane.outrigTarget = 1;
+  g.crane.luff = .9;
+  g.crane.update(0);
+  traffic.next = 0;
+  traffic.update(1 / fps);
+  assert.ok(car.root.visible && traffic.next >= 40 && traffic.next <= 70);
+  send(g);
+  const elapsed = run(g, fps, () => {
+    traffic.update(1 / fps);
+    if (!car.root.visible) return;
+    const body = car.outline()[0];
+    for (const v of [g.crane, g.delivery]) for (const b of v.outline()) assert.ok(!boxesTouch(body,b));
+  });
+  assert.ok(Math.abs(elapsed - OPEN_TIME[BIRCH]) < .15);
+  g.camera = { position: new Vector3(-32, 2, -15) };
+  traffic.park(new Vector3(-32, 0, -4));
+  assert.ok(!traffic.parked[0].root.visible);
+  for (const plot of g.jobs.plots) plot.state = 'locked';
+  traffic.park(g.player.pos);
+  assert.ok(traffic.parked.every(p => !p.root.visible));
+}

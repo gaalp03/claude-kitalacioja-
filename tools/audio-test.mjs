@@ -77,7 +77,7 @@ const MACHINES = {
   reverse: { type: 'truck', speed: -2, reversing: true },
 };
 const WORLD_LOOPS = {
-  dig: ['engine_idle', 'engine_load', 'tracks', 'hydraulic', 'dirt_pour'],
+  dig: ['engine_idle', 'engine_load', 'engine_idle', 'engine_load', 'tracks', 'hydraulic', 'dirt_pour'],
   tip: ['engine_idle', 'engine_load', 'tip_hydraulic', 'dirt_pour'],
   pour: ['engine_idle', 'engine_load', 'mixer_drum', 'concrete_pour'],
   reverse: ['engine_idle', 'engine_load'],
@@ -93,6 +93,7 @@ async function makeGame(work) {
   Object.assign(g, {
     vehicles: [v], active: v, menus, last: 0, time: 0, playTime: 0,
     delivery: { type: 'delivery', pos: new Vector3(), speed: 0, engineOn: false },
+    traffic: { park: nop, car: { type: 'car', pos: new Vector3(), speed: 8, rpm: 1600, engineOn: work === 'dig' } },
     settings: { quality: 'high' }, camera: new PerspectiveCamera(), debug: true,
     step: nop, focusInfo: () => ({ pos: v.pos }), updateCabView: nop, showNewKit: nop, watchStuck: nop,
     input: { update: nop, endFrame: nop, setPaused: nop, pressed: () => false, takeMouse: () => ({ dx: 0, dy: 0, wheel: 0 }) },

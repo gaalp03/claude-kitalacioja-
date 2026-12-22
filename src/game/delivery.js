@@ -236,17 +236,6 @@ export class DeliveryTruck extends RoadUser {
     return this._aim;
   }
 
-  // A car that could not get away in time counts too (see traffic.js), but not one that drives on.
-  gatherTraffic(range) {
-    const near = super.gatherTraffic(range), car = this.game.traffic?.car;
-    if (car?.root.visible && Math.abs(car.speed) < 4) {
-      const [box] = car.outline();
-      box.who = 'car';
-      near.push(box);
-    }
-    return near;
-  }
-
   // m around the next point of the route that count as being there
   reach(target) {
     return this.state === 'driving' && target === this.stopIndex ? 1.2 : 4;
@@ -255,11 +244,6 @@ export class DeliveryTruck extends RoadUser {
   // Standing in front of someone: ask once, and after a while clear the road or drive on.
   waitForRoad(dt) {
     const g = this.game;
-    if (this.blocker === 'car') { // it is about to turn round: nothing the player could do
-      this.carT += dt;
-      if (this.carT > PATIENCE) g.traffic.car.leave();
-      return;
-    }
     if (!this.stopT) {
       g.soundHorn(this.pos);
       g.hint(t('The delivery truck is waiting: clear the road.'));

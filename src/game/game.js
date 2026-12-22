@@ -34,6 +34,7 @@ import { takePhoto } from './photo.js';
 import { Guide } from './guide.js';
 import { pickQuality, presets } from '../core/gpu.js';
 import { DeliveryTruck } from './delivery.js';
+import { Traffic } from './traffic.js';
 import { Crew } from './workers.js';
 import { Excavator } from '../vehicles/excavator.js';
 import { DumpTruck } from '../vehicles/truck.js';
@@ -193,6 +194,7 @@ export class Game {
     await nextFrame();
     this.jobs = new Jobs(this);
     this.rig.buildings = [...this.world.houses, ...this.jobs.plots.map((p) => p.building)];
+    this.traffic = new Traffic(this);
     this.tutorial = new Tutorial(this);
     this.meta = new Meta(this);
     this.guide = new Guide(this);
@@ -871,6 +873,7 @@ export class Game {
     const focus = this.focusInfo();
     if (!this.debugCam) this.rig.update(dt, this.paused ? { dx: 0, dy: 0, wheel: 0 } : mouse, focus, t);
     this.updateCabView(dt);
+    this.traffic?.park(focus.pos);
     const plot = this.jobs.plot;
     // Leave room in the GPU queue before the last placement, too.
     const shadowStage = plot?.state === 'finish' ? (plot.garden?.parent ? plot.garden : plot)
@@ -892,6 +895,7 @@ export class Game {
     if (this.audio.ready && !this.paused) {
       for (const v of this.vehicles) this.audio.updateMachine(v, v === this.active, dt);
       this.audio.updateMachine(this.delivery, false, dt);
+      this.audio.updateMachine(this.traffic.car, false, dt);
     }
     this.hud.update(dt);
     if (this.touch) this.touchUi.update();
@@ -1170,6 +1174,7 @@ export class Game {
     if (!this.active) this.player.update(dt, this.input, this.rig.yaw);
     for (const v of this.vehicles) v.update(dt, v === this.active ? this.input : null);
     this.delivery.update(dt);
+    this.traffic?.update(dt);
     this.loose?.update(dt);
     this.crew.update(dt);
     for (const p of this.jobs.plots) p.home?.update(dt);

@@ -3,6 +3,7 @@
 // Run from tools/test-unit.mjs (plain Node, no renderer).
 import assert from 'node:assert/strict';
 import { Scene, Vector3, Vector4 } from 'three';
+import { Traffic } from '../src/game/traffic.js';
 import { Game } from '../src/game/game.js';
 import { Jobs } from '../src/game/jobs.js';
 import { Meta } from '../src/game/meta.js';
@@ -99,6 +100,16 @@ for (const cycle of [0, 2]) {
   assert.ok(Math.abs(g.meta.rent.bank - 2 * 180) < 1);
 }
 
+function driveways(g) {
+  g.camera = { position: new Vector3(80, 5, 80) };
+  const traffic = new Traffic(g);
+  traffic.park(new Vector3(80, 0, 81));
+  return traffic.parked.filter(p => p.root.visible).map(({ root }) => {
+    assert.equal(root.children.length, 1);
+    return [root.position.toArray(), root.children[0].geometry.attributes.color.array];
+  });
+}
+
 // ---------- reload, older saves, next valley ----------
 {
   const store = new Map();
@@ -107,10 +118,13 @@ for (const cycle of [0, 2]) {
   g.jobs.current = 6;
   g.jobs.money = 1e5;
   for (const id of 'ABBFFF') assert.equal(g.buyExtra(id), true);
+  const cars = driveways(g);
+  assert.equal(cars.length, 6);
   const steps = [1, 2, 0, 0, 0, 3], { money } = g.jobs, rent = g.meta.rentPerHour(), looks = [0, 1, 5].map((i) => shape(g.jobs.plots[i]));
   for (let n = 0; n < 2; n++) {
     g.save.write();
     g = boot(store);
+    assert.deepEqual(driveways(g), cars);
     assert.deepEqual(g.jobs.plots.map((p) => p.extras), steps);
     assert.deepEqual([g.jobs.money, g.meta.rentPerHour()], [money, rent], 'never charged or counted twice');
     assert.deepEqual([0, 1, 5].map((i) => shape(g.jobs.plots[i])), looks, 'the same extras in the same place');
@@ -131,6 +145,7 @@ for (const cycle of [0, 2]) {
   g = boot(store);
   assert.deepEqual([g.jobs.cycle, g.jobs.money, g.meta.rentPerHour()], [1, money, rent], 'the rent comes along');
   assert.ok(g.jobs.plots.every((p) => p.extras === 0 && !p.extraParts), 'the houses do not');
+  assert.deepEqual(driveways(g), []);
   const before = g.meta.portfolio;
   const p = build(g, 0);
   assert.equal(g.jobs.extraPrice(p), Math.round(11250 * 0.15), 'prices follow the contract');

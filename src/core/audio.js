@@ -293,7 +293,7 @@ export class AudioSystem {
     if (!this.ctx || this.worldPaused) return;
     const voice = this.machineVoice(v);
     const pos = v.pos;
-    const near = isActive ? 1.25 : 1;
+    const near = v.type === 'car' ? 0.16 : isActive ? 1.25 : 1;
     const rpm = v.rpm || 0;
     const on = v.engineOn && rpm > 200;
     const r = clamp((rpm - 750) / 1300, 0, 1.4);

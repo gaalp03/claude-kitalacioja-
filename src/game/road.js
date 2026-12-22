@@ -47,7 +47,6 @@ export class RoadUser extends Vehicle {
     this.blocker = '';
     this.stopT = 0; // s waited at the current stop
     this.stopRun = 0; // m driven since
-    this.carT = 0; // s waited for a car
     this.passing = []; // who it no longer waits for: machine types or 'player'
   }
 
