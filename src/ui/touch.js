@@ -198,6 +198,8 @@ export class TouchControls {
     }, { passive: false });
     // a long press (SCOOP is held for a whole load) must not open the browser's menu
     for (const el of [root, document.getElementById?.('ui')]) if (el) listen(el, 'contextmenu', (e) => e.preventDefault());
+    // iOS ignores user-scalable=no: a pinch or a second tap that begins on a panel must not zoom the page
+    for (const type of ['gesturestart', 'gesturechange', 'dblclick']) listen(document, type, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
     // turning the phone moves every control: let go of the ones held in the old place
     let upright = window.innerHeight > window.innerWidth;
     listen(window, 'resize', () => {
@@ -217,7 +219,11 @@ export class TouchControls {
     const set = (b, icon, label, vis = true, hot = false) => {
       if (!b) return;
       const key = icon + t(label);
-      if (b._t !== key) { b.innerHTML = `<i>${ICON[icon]}</i><span>${t(label)}</span>`; b._t = key; }
+      if (b._t !== key) {
+        b.innerHTML = `<i>${ICON[icon]}</i><span>${t(label)}</span>`;
+        b.classList.toggle('long', t(label).length > 8); // "Aussteigen" has to fit the same circle
+        b._t = key;
+      }
       this.display(b, vis ? 'flex' : 'none');
       b.classList.toggle('hot', hot);
     };

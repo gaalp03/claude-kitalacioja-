@@ -144,7 +144,8 @@ export class Sky {
     scene.environment = this.envMap;
   }
 
-  setQuality(q) {
+  setQuality(q, saver = false) {
+    this.saver = saver;
     const size = q === 'low' ? 1024 : q === 'medium' ? 2048 : 4096;
     if (this.sun.shadow.mapSize.x !== size) {
       this.sun.shadow.mapSize.set(size, size);
@@ -184,6 +185,8 @@ export class Sky {
     shadow.autoUpdate = !handoverStage || shadow.mapSize.x < 4096 || !shadow.map ||
       this.shadowStage !== handoverStage || !this.shadowPosition.equals(this.sun.position) ||
       this.shadowAge >= 1 / 15;
+    // the phones' last step: every second frame (the shadow camera waits with the map, so nothing swims)
+    if (this.saver && shadow.map) shadow.autoUpdate = this.shadowSkip = !this.shadowSkip;
     if (shadow.autoUpdate) {
       this.shadowAge = 0;
       this.shadowStage = handoverStage;

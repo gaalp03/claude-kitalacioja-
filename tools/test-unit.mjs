@@ -1088,6 +1088,9 @@ test('upgrades: felt on the machines, the first one affordable when the first pi
 test('phone controls: thumb sticks, forgiving and lockable SCOOP, one-tap TIP, quick machine switches', async () => {
   await import('./touch-test.mjs');
 });
+test('phones: flat ground stays out of the shadow map, one saver step below low, first preset per GPU', async () => {
+  await import('./mobile-test.mjs');
+});
 test('keys without arrows: Z X and I J K L work every tool, clash with nothing, shown in six languages', async () => {
   await import('./keys-test.mjs');
 });

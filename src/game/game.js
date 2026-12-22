@@ -33,7 +33,7 @@ import { Tutorial } from './tutorial.js';
 import { Meta } from './meta.js';
 import { takePhoto } from './photo.js';
 import { Guide } from './guide.js';
-import { pickQuality, presets } from '../core/gpu.js';
+import { pickQuality, presets, SAVER_SCALE } from '../core/gpu.js';
 import { DeliveryTruck } from './delivery.js';
 import { Traffic } from './traffic.js';
 import { Crew } from './workers.js';
@@ -358,7 +358,8 @@ export class Game {
     const dpr = window.devicePixelRatio || 1;
     const { cap, pixels, scale } = presets[q];
     const area = Math.max(1, window.innerWidth * window.innerHeight);
-    return Math.max(0.6, Math.min(dpr * scale, cap, Math.sqrt(pixels / area)));
+    const ratio = Math.min(dpr * scale, cap, Math.sqrt(pixels / area));
+    return Math.max(0.6, this.saver ? ratio * SAVER_SCALE : ratio);
   }
 
   onResize() {
@@ -384,6 +385,7 @@ export class Game {
     }
     if (key === 'quality') {
       this.preferredQuality = value;
+      this.saver = false;
       this.applyQuality(value);
     }
     if (key === 'scheme') {
@@ -413,7 +415,7 @@ export class Game {
   applyQuality(q) {
     this.resetFps();
     for (const plot of this.jobs.plots) plot.clearRipples();
-    this.sky.setQuality(q);
+    this.sky.setQuality(q, this.saver);
     this.post.setQuality(q);
     // the post pass draws the haze itself; the simple path keeps three's fog
     this.scene.fog = this.post.enabled ? null : this.sky.fog;
@@ -1029,7 +1031,7 @@ export class Game {
       const settling = this.fpsSettling;
       this.fpsSettling = false;
       const next = presets[this.settings.quality].next;
-      if (!next || this.debug) return;
+      if ((!next && (this.saver || !this.touch)) || this.debug) return;
       // Below 20 FPS the game is barely playable: two such seconds in a row are enough. (19.9 keeps
       // a screen locked to 20 FPS, which measures a hair less, on the slower rule.)
       this.crawlTime = !settling && this.fps < 19.9 ? this.crawlTime + 1 : 0;
@@ -1037,6 +1039,11 @@ export class Game {
       if (this.fps < 40) this.lowFpsTime++;
       else this.lowFpsTime = Math.max(0, this.lowFpsTime - 2);
       if (this.crawlTime >= 2 || this.lowFpsTime >= 7) {
+        if (!next) { // a phone past the low preset: nothing to announce, the picture only gets a little softer
+          this.saver = true;
+          this.applyQuality(this.settings.quality);
+          return;
+        }
         this.settings.quality = next;
         this.applyQuality(next);
         this.hud?.toast((this.settings.quality === 'low' ? t('Graphics set to low') : t('Graphics set to medium')), t('to keep things smooth · change it in Settings'));

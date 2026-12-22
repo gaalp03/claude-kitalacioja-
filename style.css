@@ -720,7 +720,7 @@ body.portrait .prompt { max-width: 92vw; }
   body.is-touch:not(.portrait).tut-on .hud-tl { display: flex; align-items: center; gap: 8px; width: calc((100vw - 262px) / .74); }
   body.is-touch:not(.portrait).tut-on #ui .goal { flex: 0 1 300px; width: auto; min-width: 0; margin-top: 0; }
   body.is-touch:not(.portrait).tut-on .g-tx em { display: none; }
-  body.is-touch:not(.portrait) .medal-pop { width: calc(50vw - 136px); }
+  body.is-touch:not(.portrait) .medal-pop { width: calc(50vw - 142px); }
   body.is-touch:not(.portrait) .tut {
     top: calc(max(12px, env(safe-area-inset-top)) + 46px);
     width: min(440px, 100vw - 250px);
@@ -941,3 +941,47 @@ body:not(.is-touch) .legend .lgs:has(.kor) .lg-r { grid-template-columns: 114px 
 .legend .lg-r:has(.kor) .lg-k { gap: 3px; }
 /* long rows of keys: the text goes below them instead of into a narrow column */
 @media (min-width: 1001px) and (min-height: 601px) { .tut-body { flex-wrap: wrap; } .tut-tx { flex: 1 1 200px; } }
+
+/* ---------- phones ---------- */
+/* Blurring the moving 3D picture behind every panel costs a phone's GPU a pass per panel and frame. */
+body.is-touch *, body.is-touch *::before { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body.is-touch { --glass: linear-gradient(180deg, rgba(32,38,48,.9), rgba(14,18,24,.92)); }
+/* the pulse of the wanted button: the compositor scales a ring, nothing is painted again */
+body.is-touch .tbtn.hot { animation: none; }
+body.is-touch .tbtn.hot::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 3px solid var(--acc); pointer-events: none; animation: hotRing 1.2s ease-out infinite; }
+@keyframes hotRing { 0% { transform: scale(1); opacity: .9; } 70%, 100% { transform: scale(1.24); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body.is-touch .tbtn.hot::after { animation: none; } }
+/* names that can be read at arm's length */
+.touch .tbtn span { font-size: 12px; }
+.touch .stick .lbl { font-size: 12px; }
+body.is-touch .fleet-btn { overflow: hidden; }
+body.is-touch .fleet-btn .fn { font-size: 14.5px; letter-spacing: -.1px; }
+.touch .tbtn.long:not([data-btn="action"]) span { font-size: 10.5px; letter-spacing: -.35px; white-space: nowrap; }
+body.is-touch .tbtn i, body.is-touch .tbtn i svg { width: 22px; height: 22px; }
+body.is-touch .tbtn[data-btn="action"] i, body.is-touch .tbtn[data-btn="action"] i svg { width: 32px; height: 32px; }
+/* the hidden training card must not take the presses of the buttons below it */
+.tut:not(.show), .tut:not(.show) * { pointer-events: none !important; }
+@media (max-width: 759px) { body.is-touch:not(.portrait) .tut-skip::after { top: -8px; } body.is-touch:not(.portrait).tut-on #ui .goal { min-height: 61px; } }
+/* passing messages take one line, so two of them stay clear of the controls */
+body.is-touch .toast:not(.soon) { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 8px; padding: 4px 14px; }
+body.is-touch .toast:not(.soon) b { font-size: 19px; }
+body.is-touch .toasts { width: max-content; max-width: calc(100vw - 16px); }
+body.is-touch:not(.portrait) .toasts { max-width: calc(100vw - 424px); }
+body.is-touch:not(.portrait) #ui.medal-mid .medal-pop { right: calc(50vw - 135px); transform: translateY(-14px); opacity: 0; transition: transform .3s, opacity .3s, top .25s; }
+body.is-touch:not(.portrait) #ui.medal-mid .medal-pop.in { transform: none; opacity: 1; }
+@media (max-width: 759px) { body.is-touch:not(.portrait) #ui.medal-mid .medal-pop { right: calc(25vw + 71px); } }
+@media (min-width: 660px) and (max-width: 759px) { body.is-touch:not(.portrait):not(.tut-on) .hint { left: calc(50% - 4px); max-width: calc(100vw - 424px); font-size: 14px; } }
+/* Held upright the machine card is a strip as wide as the contract: the view belongs to the work. The dial
+   stays for the crane, where it is the overload warning. */
+body.portrait.is-touch #ui .hud-br { width: calc((100vw - 16px) / .82); box-sizing: border-box; padding: 5px 12px 7px; }
+body.portrait.is-touch .hud-br .dial:not(.lmi) { display: none; }
+body.portrait.is-touch .hud-br .mstats { display: flex; gap: 16px; }
+body.portrait.is-touch .hud-br .st { flex: 1; min-width: 0; margin: 0; }
+body.portrait.is-touch .hud-br .dial.lmi { width: 76px; height: 64px; }
+body.portrait.is-touch .hud-br .dial.lmi svg { width: 76px; height: 64px; }
+body.portrait.is-touch .hud-br .dial.lmi .d-num { top: 16px; height: 44px; }
+body.portrait.is-touch .hud-br .dial.lmi .d-num b { font-size: 21px; }
+body.portrait.is-touch .hud-br .dial.lmi .d-num span { display: none; }
+body.portrait.is-touch .hud-br .cgrid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 16px; }
+/* the smallest screens shrink the machine bar further: the buttons themselves stay thumb-sized */
+@media (max-width: 659px) and (orientation: landscape) { body.is-touch:not(.portrait) .fleet-btn { height: 68px; } }

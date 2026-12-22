@@ -8,6 +8,7 @@ export const MAT = { GRASS: 0, DIRT: 1, GRAVEL: 2, BASE: 3, SAND: 4 };
 
 const CHUNK = 64; // cells per chunk side
 const STRIDE = 10; // floats per vertex: position 3, normal 3, splat 4
+export const LOW_SUN = 0.5; // height over distance of the lowest sun of all looks (checked in tools/mobile-test.mjs)
 
 export class Terrain {
   constructor(size = 224, cell = 0.5) {
@@ -133,7 +134,6 @@ export class Terrain {
         g.setIndex(index);
         const mesh = new THREE.Mesh(g, material);
         mesh.receiveShadow = true;
-        mesh.castShadow = true;
         mesh.matrixAutoUpdate = false;
         mesh.userData.ci = ci;
         mesh.userData.cj = cj;
@@ -151,7 +151,7 @@ export class Terrain {
     const data = g.attributes.position.data, d = data.array;
     const h = this.h, h0 = this.h0, mat = this.mat;
     const i0 = ci * CHUNK, j0 = cj * CHUNK;
-    let minY = Infinity, maxY = -Infinity;
+    let minY = Infinity, maxY = -Infinity, rise = 0;
     for (let vj = 0; vj < verts; vj++) {
       const j = Math.min(j0 + vj, N - 1);
       for (let vi = 0; vi < verts; vi++) {
@@ -169,6 +169,7 @@ export class Terrain {
         const il = i > 0 ? k - 1 : k, ir = i < N - 1 ? k + 1 : k;
         const jd = j > 0 ? k - N : k, ju = j < N - 1 ? k + N : k;
         let nx = h[il] - h[ir], ny = 2 * cell, nz = h[jd] - h[ju];
+        rise = Math.max(rise, Math.abs(h[ir] - y), Math.abs(h[ju] - y));
         const l = 1 / Math.hypot(nx, ny, nz);
         d[v + 3] = nx * l;
         d[v + 4] = ny * l;
@@ -198,6 +199,9 @@ export class Terrain {
       }
     }
     data.needsUpdate = true;
+    // The shadow map holds the faces turned away from the sun. Ground gentler than the lowest sun has none:
+    // only chunks with a pit, a heap or a bank are drawn there (steepest possible face: rise both ways).
+    mesh.castShadow = rise * Math.SQRT2 > LOW_SUN * cell;
     const x0 = i0 * cell - this.half, z0 = j0 * cell - this.half, s = CHUNK * cell;
     if (!g.boundingBox) g.boundingBox = new THREE.Box3();
     g.boundingBox.min.set(x0, minY - 0.1, z0);

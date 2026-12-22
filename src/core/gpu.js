@@ -20,7 +20,7 @@ export function pickQuality(renderer, { mobile = false } = {}) {
   if (/swiftshader|llvmpipe|softpipe|software|basic render|microsoft basic/.test(gpu)) return 'low';
   if (mobile) {
     // recent iPhones/iPads and flagship Android GPUs can take medium
-    if (/apple gpu|apple a1[5-9]|apple m\d/.test(gpu) || /adreno \(tm\) (7[3-9]\d|8\d\d)|mali-g7[1-9]|mali-g[89]\d|immortalis/.test(gpu)) return mem >= 4 ? 'medium' : 'low';
+    if (/apple gpu|apple a1[5-9]|apple m\d/.test(gpu) || /adreno \(tm\) (7[3-9]\d|8\d\d)|mali-g(7[678]|7[12]\d|9\d\d|\d{4})\b|immortalis/.test(gpu)) return mem >= 4 ? 'medium' : 'low';
     return 'low';
   }
   if (mem <= 2 || cores <= 2 || maxTex < 8192) return 'low';
@@ -30,6 +30,9 @@ export function pickQuality(renderer, { mobile = false } = {}) {
   if (cores <= 4 || mem <= 4) return 'medium';
   return 'high';
 }
+
+// Phones that cannot hold the low preset get one more step: fewer pixels, shadows drawn every second frame.
+export const SAVER_SCALE = 0.8;
 
 // Keep the rendering budget and the watchdog's next step together.
 export const presets = {

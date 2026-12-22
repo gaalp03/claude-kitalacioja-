@@ -337,7 +337,7 @@ export class Hud {
     this.toastsEl.appendChild(d);
     later(() => d.classList.add('out'), time * 1000);
     later(() => d.remove(), time * 1000 + 600);
-    while (this.toastsEl.children.length > 4) this.toastsEl.firstChild.remove();
+    while (this.toastsEl.children.length > (this.game.touch ? 2 : 4)) this.toastsEl.firstChild.remove();
   }
 
   // what the next visit brings, in passing
@@ -743,7 +743,8 @@ export class Hud {
     let hintTop = panel ? panel.bottom + 10 : 0;
     const tb = this.toastsEl.children.length ? box(this.toastsEl) : null;
     if (tb && tb.height > 4) hintTop = Math.max(hintTop, tb.bottom + 8);
-    const medal = portrait && box(this.root.querySelector('.medal-pop.in')); // upright it spans the screen
+    const pop = this.root.querySelector('.medal-pop');
+    const medal = (portrait || this._medalMid) && pop?.classList.contains('in') && box(pop); // it stands in this column
     if (medal) hintTop = Math.max(hintTop, medal.bottom + 8);
     const bannerTop = hintTop > window.innerHeight * 0.3 ? Math.ceil(hintTop) + 'px' : '';
     if (this.bannerEl.style.top !== bannerTop) this.bannerEl.style.top = bannerTop;
@@ -778,12 +779,22 @@ export class Hud {
     this.medalTop = btns ? Math.round(btns.bottom + 10) : null;
     // on phones the training card reaches under them: go below it (and, upright, below the toasts)
     const card = box(tut);
-    if (portrait && panel) this.medalTop = Math.round(Math.max(panel.bottom + 8, Math.min(panel.bottom + 78, (this.lane?.top ?? Infinity) - 72)));
+    if (portrait && panel) this.medalTop = Math.round(Math.max(panel.bottom + 8, Math.min(panel.bottom + 82, (this.lane?.top ?? Infinity) - 72)));
     else if (card && card.right > window.innerWidth - 300 && this.medalTop < card.bottom) this.medalTop = Math.round(card.bottom + 8);
     // a banner that reaches into their column ("A new valley" comes with a medal) stays readable
     const news = !portrait && this.bannerTimer > 0 && box(this.bannerEl);
-    const pop = news && this.root.querySelector('.medal-pop');
-    if (pop && news.right > window.innerWidth - pop.offsetWidth - 22) this.medalTop = Math.max(this.medalTop, Math.round(news.bottom + 8));
+    if (news && pop && news.right > window.innerWidth - pop.offsetWidth - 22) this.medalTop = Math.max(this.medalTop, Math.round(news.bottom + 8));
+    // phones held sideways: no room left between those buttons and the thumb's own? Then the middle column.
+    const mid = touch && !portrait && !!panel && this.medalTop + (pop?.offsetHeight || 52) + 4 > this.lane.right;
+    if (mid) {
+      this.medalTop = Math.round(Math.max(panel.bottom, tb?.height > 4 ? tb.bottom : 0) + 8);
+      // two messages, a medal and the legend do not fit under each other: the older message goes first
+      if (medal && this.toastsEl.children.length > 1 && this.medalTop + medal.height > this.lane.floor) {
+        this.toastsEl.firstChild.remove();
+        this._stackT = 0;
+      }
+    }
+    if (mid !== this._medalMid) { this._medalMid = mid; this.root.classList.toggle('medal-mid', mid); }
     if (this.medalTop !== this._medalTop) {
       this._medalTop = this.medalTop;
       this.root.style.setProperty('--medal-top', this.medalTop + 'px');
@@ -792,7 +803,7 @@ export class Hud {
 
   // the free strip between the left and the right thumb's buttons, and where those begin
   touchLane() {
-    const W = window.innerWidth, H = window.innerHeight, lane = { l: 0, r: W, top: H, floor: H };
+    const W = window.innerWidth, H = window.innerHeight, lane = { l: 0, r: W, top: H, floor: H, right: H };
     const legend = this.keysEl.classList.contains('legend') && this.keysEl.getBoundingClientRect();
     if (legend?.height) lane.floor = legend.top;
     if (this._prompt) lane.floor = Math.min(lane.floor, this.promptEl.getBoundingClientRect().top);
@@ -800,7 +811,7 @@ export class Hud {
       const r = el.getBoundingClientRect();
       if (r.width < 4) continue;
       if (r.left + r.width / 2 < W / 2 - 2) lane.l = Math.max(lane.l, r.right + 4);
-      else lane.r = Math.min(lane.r, r.left - 4);
+      else { lane.r = Math.min(lane.r, r.left - 4); lane.right = Math.min(lane.right, r.top); }
       lane.top = Math.min(lane.top, r.top);
     }
     return lane;
@@ -833,7 +844,7 @@ export class Hud {
     const now = performance.now();
     if (this._pr && now - this._prT < 500) return this._pr;
     this._prT = now;
-    const sel = ['.hud-tl', '.hud-tr', '#keys', '#machine', '#digsw', '#fleet', '.tut.show', '#toasts', '#banner.show', '.touch.show .stick', '.touch.show .tbtn'];
+    const sel = ['.hud-tl', '.hud-tr', '#keys', '#machine', '#digsw', '#fleet', '.tut.show', '#toasts', '#banner.show', '.medal-pop.in', '.touch.show .stick', '.touch.show .tbtn'];
     const out = [];
     for (const q of sel) for (const el of document.querySelectorAll(q)) {
       if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;
