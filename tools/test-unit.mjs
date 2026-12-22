@@ -1,3 +1,4 @@
+import { formatMoney } from '../src/core/util.js';
 import { Input } from '../src/core/input.js';
 import { Meta, dayKey } from '../src/game/meta.js';
 import { LoadingStream } from '../src/game/loading-stream.js';
@@ -1548,6 +1549,30 @@ test('pour recovery keeps the slab and routes controls and guide through mixer a
       assert.ok(tut.done.has('pour'));
     }
   } finally { globalThis.document = previous; }
+});
+
+test('handover previews the closest daily goal without awarding it', () => {
+  const list = [{ id: 'earn', target: 8000 }, { id: 'dig', target: 10 }, { id: 'lift', target: 6 }]
+    .map(j => ({ ...j, base: 0, done: false }));
+  const meta = { jobs: { list }, mult: 2, rentPerHour: () => 0,
+    statNow: key => ({ earned: 4000, dug: 7.5, lifted: 1 })[key],
+    jobInfo: Meta.prototype.jobInfo, allBonus: Meta.prototype.allBonus };
+  const menu = Object.assign(Object.create(Menus.prototype), {
+    game: { meta, jobs: { plot: { def: { name: "House" } } } }, houseCard: () => '', dailyStrip: () => '',
+  });
+  assert.match(menu.resultMeta(), /7\.5 m³ \/ 10 m³/);
+  assert.doesNotMatch(menu.resultMeta(), /All three done/);
+  list[0].done = list[2].done = true;
+  const before = JSON.stringify(meta), html = menu.resultMeta();
+  assert.ok(html.includes('+' + formatMoney(4000)));
+  assert.ok(html.includes('+' + formatMoney(6000)));
+  assert.equal(menu.resultMeta(), html);
+  assert.equal(JSON.stringify(meta), before);
+  menu.game.jobs.plot = null;
+  assert.doesNotMatch(menu.resultMeta(), /res-job/);
+  menu.game.jobs.plot = { def: { name: "House" } };
+  list[1].done = true;
+  assert.doesNotMatch(menu.resultMeta(), /res-job/);
 });
 
 test('assisted fill recovers across devices without losing progress or duplicating pay', () => {

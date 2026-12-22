@@ -74,6 +74,12 @@ export function tomorrowItems(meta) {
   ].filter(Boolean);
 }
 
+function jobCount({ have, target, unit }) {
+  if (unit === '$') return formatMoney(have) + ' / ' + formatMoney(target);
+  const suffix = unit ? ' ' + unit : '';
+  return (Number.isInteger(have) ? have : have.toFixed(1)) + suffix + ' / ' + target + suffix;
+}
+
 export class Menus {
   constructor(game) {
     this.game = game;
@@ -391,9 +397,14 @@ export class Menus {
   resultMeta() {
     const M = this.game.meta, next = this.game.jobs.plot;
     if (!M) return '';
+    const remaining = next && M.jobs ? M.jobs.list.map(j => M.jobInfo(j))
+      .filter(f => f && !f.done).sort((a, b) => b.progress - a.progress) : [];
+    const job = remaining[0];
     return `<div class="res-meta">
       <div>${ICON.house}<span>${t('Your houses now pay <b>{v}/h</b> in rent — even while you are away.', { v: formatMoney(M.rentPerHour()) })}</span></div>
       ${next ? this.houseCard(next, t('Plot {id} · {name}', { id: next.id, name: t(next.def.name) }), t('Up next')) : ''}
+      ${job ? `<div class="res-job">${ICON.calendar}<span><b>${t('Daily jobs')}</b> · ${job.text}<br>${jobCount(job)} · <b>+${formatMoney(job.reward)}</b>
+        ${remaining.length === 1 ? '<br>' + t('All three done: <b>+{v}</b>', { v: formatMoney(M.allBonus()) }) : ''}</span></div>` : ''}
       <div id="strip">${this.dailyStrip()}</div>
     </div>`;
   }
@@ -416,9 +427,7 @@ export class Menus {
     const jobs = (M.jobs ? M.jobs.list : []).map((j) => {
       const f = M.jobInfo(j);
       if (!f) return '';
-      const have = f.unit === '$' ? formatMoney(f.have) : (Number.isInteger(f.have) ? f.have : f.have.toFixed(1)) + (f.unit && f.unit !== '$' ? ' ' + f.unit : '');
-      const tgt = f.unit === '$' ? formatMoney(f.target) : f.target + (f.unit ? ' ' + f.unit : '');
-      return `<div class="dj-row ${f.done ? 'done' : ''}"><div class="dj-t"><span>${f.text}</span><b>${f.done ? ICON.check : '+' + formatMoney(f.reward)}</b></div><div class="bar"><i style="width:${Math.round(f.progress * 100)}%"></i></div><div class="dj-n">${f.done ? t('Done') : have + ' / ' + tgt}</div></div>`;
+      return `<div class="dj-row ${f.done ? 'done' : ''}"><div class="dj-t"><span>${f.text}</span><b>${f.done ? ICON.check : '+' + formatMoney(f.reward)}</b></div><div class="bar"><i style="width:${Math.round(f.progress * 100)}%"></i></div><div class="dj-n">${f.done ? t('Done') : jobCount(f)}</div></div>`;
     }).join('');
     const ms = M.msToMidnight();
     const hh = Math.floor(ms / 3.6e6), mm = Math.floor(ms / 6e4) % 60;
