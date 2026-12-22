@@ -145,6 +145,7 @@ export class Meta {
     for (const p of PAINTS) {
       if (!p.streak || this.daily.streak < p.streak || g.ownedPaints.includes(p.id)) continue;
       g.ownedPaints.push(p.id);
+      if (g.paint === 'yellow') g.applyPaint(p.id); // still in the factory colour: show the prize at once
       g.hud?.toast(t('{name} unlocked!', { name: t(p.title) }), t('Your {n}-day streak prize — find it in Upgrades', { n: p.streak }), 'money', 4);
     }
   }

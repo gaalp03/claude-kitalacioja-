@@ -408,7 +408,6 @@ body.is-touch .rent-line { font-size: 12px; }
 .sk.now { background: linear-gradient(180deg, rgba(255,194,26,.35), rgba(255,194,26,.12)); border-color: var(--acc); box-shadow: 0 0 18px rgba(255,194,26,.35); animation: dotPulse 1.6s infinite; }
 .sk.now b { color: var(--acc2); }
 .sk.seven { background: linear-gradient(180deg, rgba(217,169,43,.25), rgba(217,169,43,.05)); }
-.sk-gift svg { width: 18px; height: 18px; color: #ffd75e; }
 .sk-ok { position: absolute; right: 4px; top: 4px; width: 16px; height: 16px; border-radius: 50%; background: #2fbf5f; color: #fff; display: grid; place-items: center; }
 .sk-ok svg { width: 11px; height: 11px; }
 .sk-note { font-size: 15px; color: #cdd5dd; text-align: center; margin-bottom: 4px; }

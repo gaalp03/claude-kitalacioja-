@@ -792,6 +792,13 @@ const roundTrip = (g) => {
   }
   M.daily.streak = 1;
   assert.equal(M.tomorrow().paint, null, 'owned already: not announced again');
+  // the prize goes straight onto a fleet in the factory colour, never over a paint somebody chose
+  assert.equal(g.paint, 'copper');
+  g.applyPaint('blue');
+  g.ownedPaints = ['yellow', 'blue'];
+  M.daily = { last: key(0), streak: 2, claimed: false };
+  M.claimDaily();
+  assert.deepEqual([g.paint, g.ownedPaints], ['blue', ['yellow', 'blue', 'copper']]);
 
   // a bonus nobody collected waits for the next visit, also through a save and a broken streak
   M.daily = { last: key(-1), streak: 1, claimed: false };
