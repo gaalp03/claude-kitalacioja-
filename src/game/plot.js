@@ -291,16 +291,11 @@ export class Plot {
   // ---------- element phases ----------
   prepareElements(phaseIndex) {
     if (this.shipment?.phaseIndex === phaseIndex) return this.shipment.parts;
+    // Only the parts, unknown to the crane and the save: the previous ones may still lie on their timber.
     const parts = [];
     const ph = this.phases[phaseIndex];
-    // Stage the bearers without exposing any parts to the crane or save system.
     const W = this.design.W;
     const rng = makeRng(this.index * 31 + phaseIndex);
-    const M = mats();
-    if (this.laydown) disposeTree(this.laydown, { geometryOnly: true });
-    const lay = new THREE.Group();
-    this.group.add(lay);
-    this.laydown = lay;
     const bx0 = -(W / 2 + 1.0), bx1 = -(this.def.lotW / 2 - 0.4);
     const wallsN = ph.elements.filter((e) => e.kind === 'wall' || e.kind === 'wall2').length;
     const spacing = Math.min(0.85, (bx0 - bx1 - 0.5) / Math.max(1, wallsN - 1));
@@ -326,31 +321,43 @@ export class Plot {
         ld = this.toWorld(bx0 - 0.35 - wi * spacing, 0);
         wi++;
       }
-      const T = this.game.world.terrain;
-      const ground = T.heightAt(ld.x, ld.z);
-      el.pos.set(ld.x, ground + 0.16 + (isRoof ? el.stack * 0.45 + 0.3 : 0), ld.z);
+      el.pos.set(ld.x, 0, ld.z); // the height comes with the timber
       el.yaw = this.yaw + Math.PI / 2 + (rng() - 0.5) * 0.02;
-      el.bearer = { pos: el.pos.clone(), yaw: el.yaw };
       parts.push(el);
-      // timber bearers under the element
-      if (!isRoof || el.stack === 0) {
-        // (gable halves each get their own bearers)
-        for (const s of [-1, 1]) {
-          const bh = isRoof ? 0.45 : 0.15;
-          const b = box(isRoof ? 2.4 : 0.6, bh, 0.16, M.wood, lay, 0, 0, 0);
-          const off = isRoof ? (e.W || 3) * 0.3 : (e.len || 3) * 0.3;
-          b.position.set(el.pos.x + Math.cos(el.yaw) * s * off, ground + bh / 2, el.pos.z - Math.sin(el.yaw) * s * off);
-          b.rotation.y = el.yaw;
-        }
-      }
     });
     this.laydownCentre = this.toWorld((bx0 + bx1) / 2, 0);
-    this.shipment = { phaseIndex, parts };
+    this.shipment = { phaseIndex, parts, laid: false };
     return parts;
   }
 
-  startElements(phaseIndex) {
+  // Swap the timber bearers for those of the next parts, once nothing lies on the old ones any more.
+  layTimber(phaseIndex) {
     const parts = this.prepareElements(phaseIndex);
+    if (this.shipment.laid) return;
+    this.shipment.laid = true;
+    const M = mats(), T = this.game.world.terrain;
+    if (this.laydown) disposeTree(this.laydown, { geometryOnly: true });
+    const lay = this.laydown = new THREE.Group();
+    this.group.add(lay);
+    for (const el of parts) {
+      const e = el.e, isRoof = e.kind === 'roof' || e.kind === 'floor';
+      const ground = T.heightAt(el.pos.x, el.pos.z);
+      el.pos.y = ground + 0.16 + (isRoof ? el.stack * 0.45 + 0.3 : 0);
+      el.bearer = { pos: el.pos.clone(), yaw: el.yaw };
+      if (isRoof && el.stack > 0) continue; // (gable halves each get their own bearers)
+      for (const s of [-1, 1]) {
+        const bh = isRoof ? 0.45 : 0.15;
+        const b = box(isRoof ? 2.4 : 0.6, bh, 0.16, M.wood, lay, 0, 0, 0);
+        const off = isRoof ? (e.W || 3) * 0.3 : (e.len || 3) * 0.3;
+        b.position.set(el.pos.x + Math.cos(el.yaw) * s * off, ground + bh / 2, el.pos.z - Math.sin(el.yaw) * s * off);
+        b.rotation.y = el.yaw;
+      }
+    }
+  }
+
+  startElements(phaseIndex) {
+    this.layTimber(phaseIndex);
+    const { parts } = this.shipment;
     this.shipment = null;
     this.phaseIndex = phaseIndex;
     this.state = this.phases[phaseIndex].id;

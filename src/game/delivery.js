@@ -22,6 +22,9 @@ const PATIENCE = 10; // s before it clears the road itself
 const NEW_STOP = 5; // m driven until the next halt counts as another stop
 const ASIDE = 7.5; // m from the road edge to the middle of a machine moved aside: a crane's boom stays clear
 const STEP = 0.5; // m between two looks along the route
+const SHORT = 18; // m before the plot's driveway where an early load waits for the crane
+const NEARLY = 6; // m short of that spot it settles for where it stands instead of asking
+const LOOK = 9; // m ahead on its lane that it steers for on the way there
 
 const MOTION = ['heading', 'speed', 'steer', 'y', 'pitch', 'roll', 'vy', 'vPitch', 'vRoll',
   'target', 'waitT', 'deliveredProgress'];
@@ -73,8 +76,11 @@ export class DeliveryTruck extends Vehicle {
     this.state = 'idle';
     this.path = [];
     this.target = 0;
+    this.early = false; // the crane still needs the last parts: hold short of the plot
+    this.holdAt = 0; // m along the route
     this._body = { x: 0, z: 0, s: 0, c: 1, hx: HALF_W, hz: (FRONT - REAR) / 2 };
     this._ghost = { x: 0, z: 0, heading: 0, steer: 0, target: 0 };
+    this._aim = { x: 0, z: 0 };
     this._foot = { who: 'player', x: 0, z: 0, s: 0, c: 1, hx: 0, hz: 0 };
     this._near = [];
     this.clearRoad();
@@ -161,6 +167,7 @@ export class DeliveryTruck extends Vehicle {
   serialize() {
     if (!this.pack || !this.cargo.visible) return;
     const save = { state: this.state, x: this.pos.x, z: this.pos.z };
+    if (this.early) save.early = true;
     for (const key of MOTION) save[key] = this[key];
     if (this.stopT > 0 || this.passing.length) save.stop = { t: this.stopT, run: this.stopRun, passing: [...this.passing] };
     if (this.pack[0].start) save.origins = this.pack.map(item =>
@@ -170,7 +177,8 @@ export class DeliveryTruck extends Vehicle {
 
   resume(plot, onArrive, save) {
     this.setupRoute(plot, onArrive);
-    if (!['driving', 'unloading'].includes(save.state) ||
+    this.early = !!save.early && plot.state !== 'delivery';
+    if (!(this.early ? ['driving'] : ['driving', 'unloading']).includes(save.state) ||
         ![save.x, save.z].every(Number.isFinite) || !MOTION.every(key => Number.isFinite(save[key])) ||
         !Number.isInteger(save.target) || save.target < 1 || save.target > this.stopIndex ||
         save.waitT < 0 || save.waitT >= UNLOAD_TIME) return;
@@ -188,8 +196,14 @@ export class DeliveryTruck extends Vehicle {
     if (this.state === 'unloading') this.transfer(this.waitT / UNLOAD_TIME, save.origins);
   }
 
-  dispatch(plot, onArrive) {
+  // `early`: wait short of the plot with the load strapped down until release().
+  dispatch(plot, onArrive, early = false) {
     this.setupRoute(plot, onArrive);
+    this.early = early;
+  }
+
+  release() {
+    this.early = false;
   }
 
   setupRoute(plot, onArrive) {
@@ -214,6 +228,10 @@ export class DeliveryTruck extends Vehicle {
       b.length = Math.hypot(b.x - a.x, b.z - a.z);
       this.routeLength += b.length;
     }
+    const stop = this.path[this.stopIndex], { access } = plot.def;
+    // the stop is a little past the driveway on the avenue, right at it in Birch Lane
+    this.holdAt = this.routeLength - SHORT - (this.stopIndex === 2 ? stop.x - access.x : 0);
+    this.early = false;
     this.place(this.path[0].x, this.path[0].z, Math.PI / 2);
     this.root.visible = true;
     this.loadCargo(plot);
@@ -234,6 +252,25 @@ export class DeliveryTruck extends Vehicle {
       return Math.min(0.99, DRIVE_SHARE + (1 - DRIVE_SHARE) * this.waitT / UNLOAD_TIME);
     }
     return 1;
+  }
+
+  // Metres driven along the route to the stop.
+  routeDistance() {
+    const a = this.path[this.target - 1], b = this.path[this.target];
+    const projection = ((this.pos.x - a.x) * (b.x - a.x) + (this.pos.z - a.z) * (b.z - a.z)) / b.length;
+    return b.offset + clamp(projection, 0, b.length);
+  }
+
+  // Where to steer from x, z. To wait in its lane it closes in on the line sooner than on a drive right
+  // through, which only meets it at the stop.
+  aim(x, z, target) {
+    const b = this.path[target];
+    if (!this.early || target !== this.stopIndex) return b;
+    const a = this.path[target - 1], ux = (b.x - a.x) / b.length, uz = (b.z - a.z) / b.length;
+    const along = Math.min(b.length, (x - a.x) * ux + (z - a.z) * uz + LOOK);
+    this._aim.x = a.x + ux * along;
+    this._aim.z = a.z + uz * along;
+    return this._aim;
   }
 
   // Everyone within `range` who could be in the way.
@@ -287,7 +324,8 @@ export class DeliveryTruck extends Vehicle {
       const goal = this.path[g.target];
       if (!goal) break;
       const dx = goal.x - g.x, dz = goal.z - g.z;
-      const err = angleDiff(g.heading, Math.atan2(dx, dz));
+      const at = this.aim(g.x, g.z, g.target);
+      const err = angleDiff(g.heading, Math.atan2(at.x - g.x, at.z - g.z));
       const x = g.x, z = g.z, heading = g.heading;
       const v = clamp(this.speed, 4, Math.abs(err) > 0.4 ? 5 : d.maxSpeed);
       const lock = d.maxSteer * (1 - v / d.maxSpeed * 0.55);
@@ -322,21 +360,21 @@ export class DeliveryTruck extends Vehicle {
     return Infinity;
   }
 
-  // Brake for whoever is in the way. Returns the pedal, 0 (drive on) to 1 (hold).
-  giveWay(dt) {
+  // Brake for whoever is in the way within `rest` metres. Returns the pedal, 0 (drive on) to 1 (hold).
+  giveWay(dt, rest = Infinity) {
     const v = Math.max(0, this.speed);
     if (this.stopT > 0) {
       this.stopRun += v * dt;
       if (this.stopRun > NEW_STOP) this.stopT = this.stopRun = 0;
     }
-    const room = this.roomAhead(v * v / (2 * EASY) + KEEP + 4) - KEEP;
+    const room = this.roomAhead(Math.min(v * v / (2 * EASY) + KEEP + 4, rest + KEEP)) - KEEP;
     const need = room > 0.02 ? v * v / (2 * room) : Infinity;
     if (room === Infinity) this.braking = false;
     else if (v < 0.3) this.braking = room <= CREEP;
     else if (need > EASY) this.braking = true;
     else if (need < EASY / 2) this.braking = false;
     if (!this.braking) return 0;
-    if (v < 0.3) this.waitForRoad(dt);
+    if (v < 0.3 && rest > NEARLY) this.waitForRoad(dt);
     return v < 0.6 ? 1 : Math.min(1, need / this.drive.brake);
   }
 
@@ -363,13 +401,16 @@ export class DeliveryTruck extends Vehicle {
       const tg = this.path[this.target];
       const dx = tg.x - this.pos.x, dz = tg.z - this.pos.z;
       const dist = Math.hypot(dx, dz);
-      const want = Math.atan2(dx, dz);
+      const at = this.aim(this.pos.x, this.pos.z, this.target);
+      const want = Math.atan2(at.x - this.pos.x, at.z - this.pos.z);
       const err = angleDiff(this.heading, want);
       steer = clamp(-err * 2.2, -1, 1);
       const stopping = this.state === 'driving' && this.target === this.stopIndex;
-      const vmax = stopping ? clamp(dist * 0.7, 0, 13) : Math.abs(err) > 0.4 ? 5 : 13;
+      const rest = this.early ? this.holdAt - this.routeDistance() : Infinity; // m to where it waits
+      const vmax = Math.min(stopping ? clamp(dist * 0.7, 0, 13) : Math.abs(err) > 0.4 ? 5 : 13, Math.max(0, rest * 0.7));
       thr = this.speed < vmax ? 0.8 : this.speed > vmax + 1 ? -0.6 : 0;
-      if (dist < (stopping ? 1.2 : 4)) {
+      if (rest < 0.8) hold = true; // the crane is not ready: nobody is asked to clear the road
+      else if (dist < (stopping ? 1.2 : 4)) {
         if (stopping) {
           this.state = 'unloading';
           this.speed = 0;
@@ -382,8 +423,8 @@ export class DeliveryTruck extends Vehicle {
           return;
         }
       }
-      if (this.state !== 'unloading') {
-        const pedal = this.giveWay(dt);
+      if (this.state !== 'unloading' && !hold) {
+        const pedal = this.giveWay(dt, rest);
         if (pedal) thr = -pedal;
         hold = pedal === 1;
       }
@@ -404,10 +445,7 @@ export class DeliveryTruck extends Vehicle {
     }
     this.driveWheeled(dt, thr, steer, hold || this.state === 'unloading');
     if (this.state === 'driving') {
-      const a = this.path[this.target - 1], b = this.path[this.target];
-      const projection = ((this.pos.x - a.x) * (b.x - a.x) + (this.pos.z - a.z) * (b.z - a.z)) / b.length;
-      const distance = b.offset + clamp(projection, 0, b.length);
-      this.deliveredProgress = Math.max(this.deliveredProgress, DRIVE_SHARE * distance / this.routeLength);
+      this.deliveredProgress = Math.max(this.deliveredProgress, DRIVE_SHARE * this.routeDistance() / this.routeLength);
     }
     this._settle(dt);
     this.applyTransform();

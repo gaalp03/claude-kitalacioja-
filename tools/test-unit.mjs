@@ -1065,6 +1065,9 @@ test('homes: site gear leaves at the handover, lit windows, smoke and a resident
 test('flatbed: gives way to machines and to the player, and still delivers once', async () => {
   await import('./road-test.mjs');
 });
+test('next delivery: waits down the road for the crane, 7 s at most, one load per phase, kept on reload', async () => {
+  await import('./ahead-test.mjs');
+});
 test('finds: one in every pit, all twelve in two valleys, paid once and kept', async () => {
   await import('./finds-test.mjs');
 });

@@ -24,8 +24,8 @@ plot, until the whole valley is built.
 - **Easy or pro controls**: in Easy mode the excavator moves its bucket in straight lines (inverse
   kinematics) and the crane follows the hook you steer, with an anti-sway assist. Pro mode gives you
   the individual joints and a freely swinging hook.
-- **A site that lives**: the supplier's flatbed drives in with each delivery, a small ground crew works
-  the plot, steps out of the way of machines and signals the crane loads in, and the machines smoke,
+- **A site that lives**: the supplier's flatbed drives in with each delivery and waits down the road with
+  the next load while the crane sets the last parts, a small ground crew works the plot, steps out of the way of machines and signals the crane loads in, and the machines smoke,
   raise dust and beep when they reverse.
 - **More valleys**: when all six plots are built you can start a new valley, keeping your cash,
   upgrades and paint, with every contract paying 25% more each time. Each one has its own light, sky

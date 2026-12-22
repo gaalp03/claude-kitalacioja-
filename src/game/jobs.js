@@ -19,6 +19,8 @@ const DELIVERY_TEXT = {
   'Set the upper walls': [tk('The supplier is bringing the upper walls.'), tk('The upper walls have arrived. Set them with the crane.')],
 };
 
+const deliveryText = (p, idx) => DELIVERY_TEXT[p.phases[idx].title] || DELIVERY_TEXT['Set the wall panels'];
+
 export const PRICES = {
   spoilPerM3: 45,
   pitDone: 1500,
@@ -48,6 +50,9 @@ const SPOIL_PAY_S = 1.4; // a long tip pays out in slices this far apart
 export function needsConcrete(mixer) {
   return mixer.load < 0.5 || (mixer.loading && mixer.load < mixer.capacity * 0.95);
 }
+
+// The flatbed with the parts for the next crane phase sets off when this many are left to set.
+const SEND_AHEAD = 2;
 
 export class Jobs {
   constructor(game) {
@@ -365,7 +370,10 @@ export class Jobs {
             this.game.audio?.play('stageDone', { volume: 0.8 });
           }
           this.game.save?.mark(true);
-        } else if (p.phaseIndex + 1 === p.phases.length && !p.nextHouse) {
+        } else if (p.phaseIndex + 1 < p.phases.length) {
+          // one flatbed: after a small phase it first has to get back from the last delivery
+          if (!p.shipment && this.game.delivery?.state === 'idle' && p.remaining() <= SEND_AHEAD) this.sendAhead(p, p.phaseIndex + 1);
+        } else if (!p.nextHouse) {
           // Give the delivery, resident and merged panels separate upload windows.
           p.prepTime = (p.prepTime || 0) + dt;
           if (!p.nextHome && p.prepTime >= 0.3) p.prepareHome();
@@ -375,23 +383,38 @@ export class Jobs {
     }
   }
 
+  // The crane needs the parts of phase `idx` now.
   requestDelivery(p, idx, saved) {
+    const d = this.game.delivery;
+    const ahead = !saved && !!d?.release && p.shipment?.phaseIndex === idx; // announced when it set off
     p.state = 'delivery';
     p.pendingPhase = idx;
-    const msg = DELIVERY_TEXT[p.phases[idx].title] || DELIVERY_TEXT['Set the wall panels'];
-    if (!saved) this.game.hud?.banner(t('Delivery on its way'), t(msg[0]), 3.5);
-    const arrive = () => {
-      p.startElements(idx);
-      this.game.hud?.banner(t('Delivery!'), t(msg[1]));
-      this.game.save?.mark(true);
-    };
-    if (saved && this.game.delivery) {
-      this.game.delivery.resume(p, arrive, saved);
-    } else if (this.game.delivery) {
-      this.game.delivery.dispatch(p, arrive);
-      // the player can only wait now: a good moment to mention tomorrow, once the banner is gone
-      later(() => { if (p.state === 'delivery') this.game.meta?.teaseTomorrow(); }, 4200);
-    } else arrive();
+    p.layTimber(idx);
+    if (!saved && !ahead) this.game.hud?.banner(t('Delivery on its way'), t(deliveryText(p, idx)[0]), 3.5);
+    const arrive = () => this.unloaded(p, idx);
+    if (!d) { arrive(); return; }
+    if (saved) { d.resume(p, arrive, saved); return; }
+    if (ahead) d.release();
+    else d.dispatch(p, arrive);
+    // the player can only wait now: a good moment to mention tomorrow, once the banner is gone
+    later(() => { if (p.state === 'delivery') this.game.meta?.teaseTomorrow(); }, ahead ? 1200 : 4200);
+  }
+
+  // The crane is still busy with the last parts: the next ones wait down the road until they are done.
+  sendAhead(p, idx, saved) {
+    const d = this.game.delivery, arrive = () => this.unloaded(p, idx);
+    p.pendingPhase = idx;
+    if (saved) d.resume(p, arrive, saved);
+    else {
+      d.dispatch(p, arrive, true);
+      this.game.hud?.hint(t(deliveryText(p, idx)[0]));
+    }
+  }
+
+  unloaded(p, idx) {
+    p.startElements(idx);
+    this.game.hud?.banner(t('Delivery!'), t(deliveryText(p, idx)[1]));
+    this.game.save?.mark(true);
   }
 
   completePlot(p) {
@@ -498,7 +521,7 @@ export class Jobs {
   serialize() {
     return { cur: this.current, money: this.money, earned: this.earned, stats: this.stats, cycle: this.cycle, st: this.starters, pr: this.perfectRun, fi: this.finds,
       pendingSpoil: this.pendingSpoil && { ...this.pendingSpoil },
-      delivery: this.plot?.state === 'delivery' ? this.game.delivery?.serialize?.() : undefined,
+      delivery: this.plot?.state === 'delivery' || this.plot?.shipment ? this.game.delivery?.serialize?.() : undefined,
       plots: this.plots.map((p) => p.serialize()) };
   }
 
@@ -542,9 +565,10 @@ export class Jobs {
         }
         p.updatePour(0);
       } else if (st && st !== 'locked') {
-        const delivery = st === 'delivery' && i === this.current && s.delivery;
+        const truck = i === this.current && s.delivery, delivery = st === 'delivery' && truck;
         this.fastForward(p, ps, false, !!delivery);
         if (delivery) this.requestDelivery(p, ps.ph, delivery);
+        else if (truck?.early && this.game.delivery && p.phases[p.phaseIndex + 1]) this.sendAhead(p, p.phaseIndex + 1, truck);
       }
     });
   }
