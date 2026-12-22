@@ -2,6 +2,8 @@
 export default {
   "Hold <b>Y</b>, choose with ← →, then release <b>Y</b>.": "Mantén <b>Y</b>, elige con ← → y suelta <b>Y</b>.",
   "Use the D-pad or left stick. B cancels.": "Usa la cruceta o el stick izquierdo. B cancela.",
+  "Valley stars": "Estrellas del valle",
+  "Previous best": "Récord anterior",
   "Best perfect streak": "Mejor racha perfecta",
   "Perfect fits": "Perfectos",
   "HARD HAT AREA": "CASCO OBLIGATORIO",

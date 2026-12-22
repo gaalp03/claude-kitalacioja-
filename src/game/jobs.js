@@ -62,7 +62,7 @@ export class Jobs {
     this.current = 0;
     this.money = 0;
     this.earned = 0;
-    this.stats = { dug: 0, hauled: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, built: 0 };
+    this.stats = { dug: 0, hauled: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, bestValleyStars: 0, built: 0 };
     this.perfectRun = 0; // perfect fits in a row, across phases, plots and valleys
     this.cycle = 0;
     this.pendingSpoil = null;
@@ -418,10 +418,21 @@ export class Jobs {
     this.game.save?.mark(true);
   }
 
+  get valleyStars() {
+    return this.plots.reduce((sum, p) => sum + (p.state === 'done' ? placementScore(p).stars : 0), 0);
+  }
+
+  updateValleyRecord() {
+    if (this.plots.length && this.plots.every(p => p.state === 'done')) {
+      this.stats.bestValleyStars = Math.max(this.stats.bestValleyStars, this.valleyStars);
+    }
+  }
+
   completePlot(p) {
     p.state = 'done';
     p.moveIn();
     this.stats.built++;
+    this.updateValleyRecord();
     // the result screen shows (and its ad doubles) exactly what was credited here
     const contract = this.contractPay(p), bonus = starBonus(contract, placementScore(p).stars);
     const paid = this.credit(contract + bonus, t('{name} handed over', { name: t(p.def.name) }));
@@ -532,6 +543,7 @@ export class Jobs {
 
   serialize() {
     return { cur: this.current, money: this.money, earned: this.earned, stats: this.stats, cycle: this.cycle, st: this.starters, pr: this.perfectRun, fi: this.finds,
+      priorBest: this.priorBest ?? 0,
       pendingSpoil: this.pendingSpoil && { ...this.pendingSpoil },
       delivery: this.plot?.state === 'delivery' || this.plot?.shipment ? this.game.delivery?.serialize?.() : undefined,
       plots: this.plots.map((p) => p.serialize()) };
@@ -548,6 +560,11 @@ export class Jobs {
     this.money = s.money || 0;
     this.earned = s.earned || 0;
     this.stats = Object.assign(this.stats, s.stats || {});
+    const record = this.stats.bestValleyStars;
+    this.stats.bestValleyStars = Number.isInteger(record) && record >= PLOTS.length && record <= PLOTS.length * 3 ? record : 0;
+    // Keep the score to beat fixed through the final result, even after a record finish.
+    this.priorBest = Number.isInteger(s.priorBest) && s.priorBest >= 0 && s.priorBest <= this.stats.bestValleyStars
+      ? s.priorBest : this.stats.bestValleyStars;
     this.current = s.cur || 0;
     this.cycle = s.cycle || 0;
     this.perfectRun = Number.isInteger(s.pr) && s.pr > 0 ? s.pr : 0;
@@ -583,6 +600,7 @@ export class Jobs {
         else if (truck?.early && this.game.delivery && p.phases[p.phaseIndex + 1]) this.sendAhead(p, p.phaseIndex + 1, truck);
       }
     });
+    this.updateValleyRecord(); // include completed valleys from older saves
   }
 
   // Recreate a plot's state from a save (slab + placed elements, optionally finished).

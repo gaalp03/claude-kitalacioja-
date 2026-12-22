@@ -518,6 +518,7 @@ export class Menus {
           <button class="mbtn ${g.jobs.plot ? 'primary' : ''}" id="m-next">${g.jobs.plot ? t('Next plot: {name}', { name: t(g.jobs.plot.def.name) }) : t('Keep exploring')}</button>
         </div>
       </div>
+      <p style="text-align:center"><strong>★ ${t('Valley stars')} ${g.jobs.valleyStars}/18 · ${t('Previous best')} ${g.jobs.priorBest || '—'}</strong></p>
       <p style="text-align:center">${t('{a} of {b} elements set perfectly. The new owners are moving in!', { a: perfect, b: els })}<br><strong>${t('Best perfect streak')} · ${g.jobs.stats.bestPerfectRun}</strong></p>
       ${this.resultMeta()}
       <p class="small" style="text-align:center">${t('Total earned: {v} · Houses built: {n}', { v: formatMoney(g.jobs.earned), n: g.jobs.stats.built })}</p>`);

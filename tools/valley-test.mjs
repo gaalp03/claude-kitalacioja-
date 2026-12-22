@@ -37,7 +37,6 @@ function makeGame(cycle) {
   g.meta = new Meta(g);
   setHouseColors(LOOKS[cycle % LOOKS.length].house);
   g.jobs.start();
-  g.input = new Input(new EventTarget());
   const el = () => ({ hidden: true, innerHTML: '' });
   g.hud = Object.assign(Object.create(Hud.prototype), { game: g, contractEl: { hidden: false }, valleyEl: el(), toast() {}, floatMoney() {}, coinBurst() {}, banner(...said) { this.said = said; } });
   // the dialog box: buttons exist when the markup has them
@@ -52,14 +51,46 @@ function makeGame(cycle) {
 try {
   for (const [name, value] of Object.entries({
     window: new EventTarget(), navigator: { getGamepads: () => [pad] },
-    document: makeDocument(),
+    document: makeDocument(), location: { reload() {} },
   })) {
     saved.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     Object.defineProperty(globalThis, name, { value, configurable: true });
   }
 
+  let career = { plots: [], stats: {} };
+  for (const [score, prior, best] of [[13, 0, 13], [12, 13, 13], [15, 13, 15]]) {
+    const g = makeGame(0), { jobs, menus } = g;
+    jobs.restore(career);
+    assert.equal(jobs.valleyStars, 0);
+    assert.equal(jobs.stats.bestValleyStars, prior);
+    for (const [i, p] of jobs.plots.entries()) {
+      const total = p.phases.reduce((n, phase) => n + phase.elements.length, 0);
+      const perfect = i < score - 12 ? total : Math.ceil(total / 2);
+      jobs.fastForward(p, { pf: Array(perfect).fill(1) }, true);
+      jobs.completePlot(p);
+      if (jobs.plot) assert.equal(jobs.stats.bestValleyStars, prior);
+    }
+    const { plot, pay, bonus } = g.handovers.at(-1);
+    g.sdk.active = true;
+    menus.watchAd = async () => true;
+    menus.openResult(plot, pay, bonus);
+    await menus.box.querySelector('#m-double').onclick({});
+    menus.openResult(plot, pay, bonus);
+    assert.ok(menus.box.html.includes(`Valley stars ${score}/18 · Previous best ${prior || '—'}`));
+    const restored = makeGame(0).jobs;
+    restored.restore(JSON.parse(JSON.stringify(jobs.serialize())));
+    assert.equal(restored.valleyStars, score);
+    assert.equal(restored.priorBest, prior);
+    assert.equal(restored.stats.bestValleyStars, best);
+    g.tutorial = { serialize: () => ({}) };
+    g.save = { store(data) { career = structuredClone(data.jobs); return true; } };
+    assert.equal(Game.prototype.newValley.call(g), true);
+    assert.equal(career.stats.bestValleyStars, best);
+  }
+
   for (const [cycle, title, pay, now] of [[0, 'Summer noon', 125, 100], [2, 'Golden hour', 175, 150]]) {
     const g = makeGame(cycle), { hud, menus } = g, next = LOOKS[(cycle + 1) % LOOKS.length].house;
+    g.input = new Input(new EventTarget());
     const label = `valley ${cycle + 1}`;
     for (const p of g.jobs.plots) {
       assert.equal(nextValley(g), null, `${label}: plot ${p.id} is open`);
@@ -133,6 +164,7 @@ try {
 
   // ---------- keyboard and gamepad reach it from the HUD ----------
   const g = makeGame(0);
+  g.input = new Input(new EventTarget());
   g.menus = new Menus(g);
   g.menus.box.view = 360;
   const frame = () => { // the part of Game.frame() that reads the buttons
