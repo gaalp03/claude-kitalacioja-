@@ -1575,46 +1575,51 @@ test('handover previews the closest daily goal without awarding it', () => {
   assert.doesNotMatch(menu.resultMeta(), /res-job/);
 });
 
-test('assisted fill recovers across devices without losing progress or duplicating pay', () => {
+for (const controlScheme of ['assist', 'manual']) test(controlScheme + ' fill recovers across devices and allows partial hauling', () => {
   const previous = globalThis.document;
   const classList = { add() {}, remove() {}, toggle() {} };
   globalThis.document = { body: { classList } };
   try {
     for (const dev of ['kb', 'pad', 'touch']) {
       let load = 2, paid = 0;
-      const ex = { mode: 'dig', controlScheme: 'assist' };
+      const ex = { mode: 'dig', controlScheme };
       const game = { active: ex, mixer: {}, excavator: ex, scene: { add() {} }, touch: dev === 'touch',
         input: { keyLabel: k => k, lastDevice: dev === 'pad' ? 'gamepad' : 'keyboard' },
-        truck: { load: () => load, toWorld: () => ({ x: 8, z: 0 }), y: 0 } };
+        truck: { pos: { x: 0, z: 0 }, canTip: () => false, load: () => load, toWorld: () => ({ x: 8, z: 0 }), y: 0 } };
       game.jobs = { starterPay: Jobs.prototype.starterPay, payStarters: Jobs.prototype.payStarters, game, starters: [],
         plot: { state: 'dig', def: { x: 2, z: 0 } }, payMultiplier: () => 1,
         loadTarget: () => 8, pay: amount => { paid += amount; } };
       const tut = new Tutorial(game);
-      tut.steps = tut.steps.filter(s => ['auto', 'fillauto'].includes(s.id));
+      tut.steps = tut.steps.filter(s => ['auto', 'fillauto', 'fill', 'totruck', 'haul'].includes(s.id));
       tut.el = { classList, querySelectorAll: () => [] };
       const nodes = {};
       tut.q = selector => nodes[selector] ||= { style: {} };
       tut.sync.scan = () => {};
       game.jobs.payStarters();
+      const step = controlScheme === 'assist' ? 'fillauto' : 'fill';
+      const instruction = controlScheme === 'assist' ? /Hold/ : /Dig, swing, dump/;
       const check = pattern => {
         tut.tick();
-        assert.equal(tut.cur.id, 'fillauto');
+        assert.equal(tut.cur.id, step);
         assert.match(nodes['.tut-te'].innerHTML, pattern);
         assert.equal(nodes['.tut-pr i'].style.width, '25%');
         assert.match(nodes['.tut-pay'].textContent, /250/);
         assert.equal(paid, 250);
       };
-      check(/Hold/);
+      check(instruction);
       ex.mode = 'drive';
       check({ kb: /Tab/, pad: />X</, touch: /DIG/ }[dev]);
       game.active = game.mixer;
       check({ kb: />1</, pad: />Y</, touch: /button at the bottom/ }[dev]);
       game.active = ex;
       ex.mode = 'dig';
-      check(/Hold/);
+      check(instruction);
       game.active = game.truck;
       tut.tick();
-      assert.ok(tut.done.has('fillauto'));
+      assert.ok(tut.done.has(step));
+      tut.okTimer = 0;
+      tut.tick();
+      assert.equal(tut.cur.id, 'haul');
       game.jobs.payStarters();
       assert.equal(paid, 250);
       load = 8;

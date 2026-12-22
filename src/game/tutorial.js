@@ -227,6 +227,7 @@ export class Tutorial {
           pad: t('Dig, swing, dump — again, until the bar is full. One trip does the job.'),
           touch: t('Dig, swing, dump — again, until the bar is full. One trip does the job.'),
         },
+        ...requiresDig,
         // enough for what the plot still needs, never more than the body holds
         progress: () => tr().load() / g.jobs.loadTarget(),
         done: () => tr().load() >= g.jobs.loadTarget() || g.active === tr() || st() !== 'dig',
