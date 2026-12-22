@@ -2300,7 +2300,8 @@ test('client wishes rotate, survive saves and pay once on the result card', () =
       if (p.wish.kind === 'waste') {
         j.onConcreteWasted(0.3);
         reload();
-        j.onConcreteWasted(success ? 0.2 : 0.21);
+        j.onConcreteWasted(success ? 0.2 : 0.201);
+        assert.equal(j.wishGoal(p), success ? 'Concrete waste 0.50/0.5 m³' : 'Concrete waste > 0.5 m³');
       } else if (p.wish.kind === 'fits') {
         fit(true);
         fit(true);

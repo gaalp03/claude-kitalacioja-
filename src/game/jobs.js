@@ -224,7 +224,10 @@ export class Jobs {
     const w = p.wish;
     if (w.kind === 'fits') return t('Perfect fits in a row') + ' ' + w.progress + '/3';
     if (w.kind === 'stores') return t('Keep cones, barriers and reels in place');
-    return t('Concrete waste') + ' ' + w.progress.toFixed(2) + '/0.5 m³';
+    // A spill just over the limit mustn't look like an allowed 0.50 on the card or toast.
+    const waste = w.progress.toFixed(2);
+    if (w.state === 'missed' && waste === '0.50') return t('Concrete waste') + ' > 0.5 m³';
+    return t('Concrete waste') + ' ' + waste + '/0.5 m³';
   }
 
   onStoreMoved(id) {
@@ -716,9 +719,7 @@ export class Jobs {
       p.levelLot();
       p.addGarden();
       p.state = 'done';
-      const contract = this.contractPay(p), bonus = starBonus(contract, placementScore(p).stars);
-    if (p.wish?.state === 'done') p.wish.bonus = Math.round(contract * 0.1);
-    p.moveIn();
+      p.moveIn();
       p.setExtras(ps.x);
     }
   }
