@@ -1,3 +1,5 @@
+import { TrackMarks } from '../src/game/track-marks.js';
+import { Vehicle } from '../src/vehicles/vehicle.js';
 import { Excavator } from '../src/vehicles/excavator.js';
 import { Object3D, Matrix4, Vector3 } from 'three';
 import { Tutorial } from '../src/game/tutorial.js';
@@ -971,6 +973,57 @@ test('crane cues, missed releases and perfect payout share the slot tolerance', 
       assert.equal(game.jobs.stats.perfect, 1);
     }
   } finally { setLang('en'); }
+});
+
+test('crawler impressions follow ground travel, skip asphalt and lose support after excavation', () => {
+  const terrain = flat(), scene = new Object3D();
+  terrain.generate((x, z, o) => {
+    o.hard = z >= 3 && z <= 5 ? 1 : 0;
+    o.mat = o.hard ? MAT.BASE : MAT.DIRT;
+  });
+  const marks = new TrackMarks(scene, terrain);
+  assert.equal(scene.children.length, 1);
+  assert.ok(marks.mesh.isInstancedMesh && !Array.isArray(marks.mesh.material));
+  const v = new Vehicle({ scene, world: { terrain } }, { type: 'excavator' });
+  v.resolveCollisions = () => false;
+  function drive(seconds, speed, turn = 0) {
+    for (let i = 0; i < seconds * 60; i++) {
+      v.driveTracked(1 / 60, speed, turn, 1.7, 0.55);
+      marks.update(1 / 60, v);
+    }
+    return marks.mesh.count;
+  }
+  marks.setQuality('high');
+  const forward = drive(5, 1);
+  assert.ok(forward > 40);
+  for (let i = 0; i < forward; i++) {
+    const { x, z } = new Vector3().setFromMatrixPosition(marks.pool[i].matrix);
+    assert.equal(x, i % 2 ? -1.15 : 1.15);
+    assert.ok(z < 2.75 || z > 5.25);
+  }
+  terrain.carveSpheres([{ x: 1.15, y: 0, z: 1, r: 0.8 }], 10);
+  marks.update(0, v);
+  const cut = marks.mesh.count;
+  assert.ok(cut < forward && cut > forward / 2);
+  assert.ok(drive(3, -1) > cut);
+  drive(1, 0);
+  v.pos.z = -5; // pivot on intact dirt away from the crossing
+  marks.clear();
+  assert.equal(marks.mesh.count, 0);
+  const pivot = drive(3, 0, 1);
+  assert.ok(pivot >= 14);
+  assert.ok(Math.abs(marks.pool[0].matrix.elements[14] - marks.pool[1].matrix.elements[14]) > 0.3);
+  marks.clear();
+  marks.setQuality('medium');
+  assert.ok(drive(3, 0, 1) < pivot);
+  marks.update(18, v);
+  assert.ok(marks.colors.getW(0) < 0.42);
+  const game = { settings: { quality: 'medium' }, fpsAcc: 0, fpsN: 0, lowFpsTime: 0,
+    applyQuality: q => marks.setQuality(q) };
+  for (let i = 0; i < 140; i++) Game.prototype.trackFps.call(game, 0.05);
+  assert.equal(game.settings.quality, 'low');
+  assert.equal(drive(1, 1), 0);
+  assert.equal(marks.mesh.visible, false);
 });
 
 await queue;

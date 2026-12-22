@@ -1,3 +1,4 @@
+import { TrackMarks } from './track-marks.js';
 import { listen, later, endSession } from '../core/session.js';
 import { disposeTree } from '../world/dispose.js';
 // The game: owns the renderer, the world, the machines, the jobs and the main loop.
@@ -169,6 +170,7 @@ export class Game {
     this.rig = new CameraRig(this.camera, this.world.terrain);
     this.player = new Player(this);
     this.excavator = new Excavator(this);
+    this.trackMarks = new TrackMarks(this.scene, this.world.terrain);
     this.truck = new DumpTruck(this);
     this.mixer = new Mixer(this);
     this.crane = new Crane(this);
@@ -373,6 +375,7 @@ export class Game {
     setSurfaceDetail(presets[q].detail);
     this.world?.setQuality(q);
     this.grass?.setQuality(q);
+    this.trackMarks?.setQuality(q);
     this.camera.far = q === 'low' ? 700 : 1800;
     this.camera.updateProjectionMatrix();
     this.onResize();
@@ -666,6 +669,7 @@ export class Game {
     this.disposed = true;
     this.handovers = null;
     this.dirt?.clearConfetti();
+    this.trackMarks?.clear();
     this.jobs?.plot?.clearRipples();
     this.renderer.setAnimationLoop(null);
     if (this.contextLost) document.getElementById('ui').inert = false;
@@ -703,6 +707,7 @@ export class Game {
     this.save.write = () => {};
     this.handovers = null;
     this.dirt?.clearConfetti();
+    this.trackMarks?.clear();
     this.jobs?.plot?.clearRipples();
     location.reload();
     return true;
@@ -713,6 +718,7 @@ export class Game {
     this.save.write = () => {};
     this.handovers = null;
     this.dirt?.clearConfetti();
+    this.trackMarks?.clear();
     this.jobs?.plot?.clearRipples();
     location.reload();
   }
@@ -765,6 +771,7 @@ export class Game {
       for (let i = 0; i < steps; i++) this.step(h);
       this.playTime += dt;
       this.jobs.update(dt);
+      this.trackMarks?.update(dt, this.excavator);
       this.tutorial.update(dt);
       this.meta.update(dt);
       this.showNewKit();
@@ -1046,6 +1053,7 @@ export class Game {
       this.handleGlobalInput();
       this.step(dt);
       this.jobs.update(dt);
+      this.trackMarks?.update(dt, this.excavator);
       this.input.endFrame();
     }
     this.world.terrain.flush(1000);
