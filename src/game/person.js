@@ -78,6 +78,7 @@ function hexOf(m, fallback) {
   return m && m.color ? m.color.getHex(THREE.SRGBColorSpace) : fallback;
 }
 
+// opts.casual: everyday clothes, bare hands and a full head of hair instead of the site gear
 export function buildPerson(g, opts = {}) {
   const M = mats();
   const mat = material();
@@ -86,7 +87,8 @@ export function buildPerson(g, opts = {}) {
   const trousers = opts.trousersColor ?? 0x4b5262;
   const vest = opts.vestColor ?? hexOf(opts.vest, hexOf(M.hivis, 0xff7a18));
   const band = 0xd9dde0;
-  const glove = 0x2e3238, boot = 0x4b3424, sole = 0x161616;
+  const casual = !!opts.casual;
+  const glove = casual ? skin : 0x2e3238, boot = 0x4b3424, sole = 0x161616;
   const hatHex = opts.hatColor ?? hexOf(opts.hat, hexOf(M.helmet, 0xf6c21c));
 
   const body = new THREE.Group();
@@ -102,7 +104,7 @@ export function buildPerson(g, opts = {}) {
   const neck = at(new THREE.CylinderGeometry(0.052, 0.058, 0.12, 10), 0, 1.53, 0);
   mergeInto(body, [
     paint(torso, (x, y) => (y < 0.97 ? trousers : shirt), true),
-    paint(vestG, (x, y) => ((y > 1.125 && y < 1.17) || (y > 1.315 && y < 1.36) ? band : vest), true),
+    ...(casual ? [] : [paint(vestG, (x, y) => ((y > 1.125 && y < 1.17) || (y > 1.315 && y < 1.36) ? band : vest), true)]),
     paint(neck, skin),
     // belt
     paint(at(new THREE.CylinderGeometry(0.168, 0.168, 0.035, 14), 0, 0.965, 0, 1, 1, 0.64), 0x1d1f22),
@@ -118,19 +120,23 @@ export function buildPerson(g, opts = {}) {
   const ears = [-1, 1].map((s) => at(new THREE.SphereGeometry(0.026, 8, 6), s * 0.11, 0, 0.0, 0.45, 1, 0.8));
   const eyes = [-1, 1].map((s) => at(new THREE.SphereGeometry(0.0135, 8, 6), s * 0.04, 0.018, 0.103));
   const brows = [-1, 1].map((s) => at(new THREE.BoxGeometry(0.04, 0.008, 0.01), s * 0.041, 0.045, 0.104));
-  const hair = at(new THREE.SphereGeometry(0.116, 14, 8, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.4), 0, 0.005, -0.004, 1, 1.12, 1.06);
+  const hair = casual
+    ? at(new THREE.SphereGeometry(0.122, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.52), 0, 0, 0, 1, 1.12, 1.06, -0.42)
+    : at(new THREE.SphereGeometry(0.116, 14, 8, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.4), 0, 0.005, -0.004, 1, 1.12, 1.06);
   mergeInto(head, [
     paint(skull, skin), paint(jaw, skin), paint(nose, skin), ...ears.map((e) => paint(e, skin)),
     ...eyes.map((e) => paint(e, 0x1a1410)), ...brows.map((b) => paint(b, 0x3a2a1c)), paint(hair, opts.hair ?? HAIRS[Math.floor(Math.random() * HAIRS.length)]),
   ], mat, 'head');
   // hard hat
-  const dome = at(new THREE.SphereGeometry(0.135, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0.045, 0.0, 1, 0.9, 1.12);
-  const brim = at(new THREE.CylinderGeometry(0.15, 0.155, 0.012, 20), 0, 0.048, 0.025, 1, 1, 1.22);
-  const peak = at(new THREE.BoxGeometry(0.11, 0.012, 0.08), 0, 0.05, 0.17);
-  const ridge = at(new THREE.BoxGeometry(0.03, 0.02, 0.27), 0, 0.165, 0.0);
-  const hat = new THREE.Mesh(mergeGeometries([dome, brim, peak, ridge].map((x) => (x.index ? x.toNonIndexed() : x)).map((x) => { for (const k of Object.keys(x.attributes)) if (k !== 'position' && k !== 'normal') x.deleteAttribute(k); return x; }), false), hatMaterial(hatHex));
-  hat.castShadow = true;
-  head.add(hat);
+  if (!casual) {
+    const dome = at(new THREE.SphereGeometry(0.135, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0.045, 0.0, 1, 0.9, 1.12);
+    const brim = at(new THREE.CylinderGeometry(0.15, 0.155, 0.012, 20), 0, 0.048, 0.025, 1, 1, 1.22);
+    const peak = at(new THREE.BoxGeometry(0.11, 0.012, 0.08), 0, 0.05, 0.17);
+    const ridge = at(new THREE.BoxGeometry(0.03, 0.02, 0.27), 0, 0.165, 0.0);
+    const hat = new THREE.Mesh(mergeGeometries([dome, brim, peak, ridge].map((x) => (x.index ? x.toNonIndexed() : x)).map((x) => { for (const k of Object.keys(x.attributes)) if (k !== 'position' && k !== 'normal') x.deleteAttribute(k); return x; }), false), hatMaterial(hatHex));
+    hat.castShadow = true;
+    head.add(hat);
+  }
 
   // ---------- arms (shoulder -> elbow -> glove) ----------
   const arm = (side) => {

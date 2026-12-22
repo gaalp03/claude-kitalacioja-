@@ -296,6 +296,7 @@ export class Jobs {
 
   completePlot(p) {
     p.state = 'done';
+    p.moveIn();
     this.stats.built++;
     // the result screen shows (and its ad doubles) exactly what was credited here
     const paid = this.pay(p.design.pay, t('{name} handed over', { name: t(p.def.name) }));
@@ -450,6 +451,7 @@ export class Jobs {
       p.finishTimer = 0.6;
       p.updateFinish(0);
       p.state = 'done';
+      p.moveIn();
     }
   }
 }

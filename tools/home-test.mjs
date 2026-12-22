@@ -1,0 +1,137 @@
+// Handed-over plots: the site gear leaves with the handover (live, after a reload and from an older save),
+// and the house gets lit windows, chimney smoke and a resident who waves but never stands in the way.
+// Run from tools/test-unit.mjs (plain Node, no renderer).
+import assert from 'node:assert/strict';
+import { Scene, Vector4 } from 'three';
+import { Game } from '../src/game/game.js';
+import { Jobs } from '../src/game/jobs.js';
+import { frontDoor } from '../src/game/home.js';
+import { Terrain, MAT } from '../src/world/terrain.js';
+import { World } from '../src/world/world.js';
+import { mats } from '../src/world/materials.js';
+
+const ctx = new Proxy({}, { get: (_, key) => key === 'getImageData'
+  ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
+  : () => ctx });
+globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
+
+function makeGame() {
+  const world = new World();
+  world.terrain = new Terrain();
+  world.terrain.generate((x, z, o) => { o.h = 0; o.mat = MAT.GRASS; });
+  world.terrainMaterial = { userData: { uPit: { value: new Vector4() }, uPitY: { value: 0 }, uPitOn: { value: 0 } } };
+  world.buildPlotDecor();
+  const game = Object.assign(Object.create(Game.prototype), {
+    scene: new Scene(), world, puffs: 0, vehicles: [], active: null, settings: { quality: 'high' },
+    camera: { position: { x: 0, y: 8, z: 0 } }, audio: { play() {} }, rig: { shake: 0 }, hint() {}, onPlotComplete() {},
+  });
+  game.dirt = { receivers: new Set(), dustCount: 0, impact() {}, puff() { game.puffs++; } };
+  game.jobs = new Jobs(game);
+  return game;
+}
+const meshes = (root) => { const out = []; root.traverse((o) => { if (o.isMesh && o.visible) out.push(o); }); return out; };
+const dressed = (g) => Object.keys(g.world.plotDecor).join('');
+const run = (home, s) => { for (let t = 0; t < s; t += 1 / 60) home.update(1 / 60); };
+const M = mats();
+const panes = (p, m) => p.elements.flatMap((el) => meshes(el.obj)).filter((o) => o.material === m).length;
+
+// ---------- a new valley has the gear on every plot, in few draws ----------
+{
+  const g = makeGame();
+  g.jobs.start();
+  assert.equal(dressed(g), 'ABCDEF');
+  for (const { group } of Object.values(g.world.plotDecor)) {
+    assert.equal(group.parent, g.world.group, 'not part of the merged static props');
+    assert.ok(meshes(group).length <= 3, 'wood, plain parts and one sheet of signs');
+  }
+
+  // ---------- a live handover ----------
+  const p = g.jobs.plot;
+  g.jobs.fastForward(p, { ph: p.phases.length - 1, el: p.phases.flatMap((x) => x.elements).map(() => 1) }, false);
+  assert.ok(dressed(g).startsWith('A') && !p.home && panes(p, M.windowLit) === 0, 'still a site until the handover');
+  const decor = g.world.plotDecor.A;
+  let freed = 0;
+  for (const m of meshes(decor.group)) m.geometry.addEventListener('dispose', () => freed++);
+  decor.face.addEventListener('dispose', () => freed++);
+  p.startFinish();
+  g.jobs.update(0.6);
+  assert.ok(dressed(g).startsWith('A'));
+  g.jobs.update(2);
+  assert.equal(p.state, 'done');
+  assert.equal(dressed(g), 'BCDEF');
+  assert.equal(freed, 4, 'its geometry and sign are released');
+  assert.ok(p.home && p.chimney);
+}
+
+// ---------- restored saves: finished, half built, untouched ----------
+{
+  const g = makeGame();
+  const saved = { cur: 3, plots: [{ st: 'done' }, { st: 'done', ph: 1, el: [], pf: [] }, { st: 'done' }, { st: 'walls', ph: 0, el: [1] }] };
+  g.jobs.restore(saved);
+  assert.equal(dressed(g), 'DEF');
+  const [A, B, C, D] = g.jobs.plots;
+  for (const p of [A, B, C]) {
+    assert.equal(panes(p, M.windowGlass), 0, p.id + ': every window is lit');
+    assert.ok(panes(p, M.windowLit) >= 3);
+    assert.equal(!!p.chimney, p.id !== 'B', 'chimneys on gable roofs only');
+    assert.equal(meshes(p.home.resident).length, 2, 'a body and a waving arm');
+    assert.equal(meshes(p.garden).filter((m) => m.material === M.brick).length, p.id === 'B' ? 0 : 1);
+  }
+  assert.ok(!D.home && panes(D, M.windowLit) === 0);
+  assert.ok(M.windowGlass !== M.windowLit);
+
+  // the same person lives there after the next reload
+  const again = makeGame();
+  again.jobs.restore(saved);
+  const looks = (p) => Array.from(meshes(p.home.resident)[0].geometry.attributes.color.array);
+  assert.deepEqual(looks(again.jobs.plots[0]), looks(A));
+
+  // ---------- smoke ----------
+  const smoke = (p, s = 6) => { g.puffs = 0; run(p.home, s); return g.puffs; };
+  assert.ok(smoke(A) >= 10 && smoke(A) <= 30);
+  assert.equal(smoke(B), 0, 'no chimney, no smoke');
+  g.settings.quality = 'low';
+  assert.equal(smoke(A), 0);
+  g.settings.quality = 'high';
+  g.dirt.dustCount = 200;
+  assert.equal(smoke(A), 0, 'dust from the work has the pool first');
+  g.dirt.dustCount = 0;
+  g.camera.position.x = 900;
+  assert.equal(smoke(A), 0);
+  g.camera.position.x = 0;
+
+  // ---------- the resident ----------
+  for (const p of g.jobs.plots.slice(0, 3)) {
+    const h = p.home, l = p.toLocal(h.spot.x, h.spot.z), door = frontDoor(p);
+    assert.ok(l.z > p.design.D / 2 + 0.4 && Math.abs(l.x) < p.design.W / 2, 'outside, in front of the wall');
+    assert.ok(Math.abs(l.x - door.x) < 1.6 && (!door.w || Math.abs(l.x - door.x) > door.w / 2 + 0.3), 'beside the door');
+  }
+  const h = A.home, { spot } = h;
+  const at = (dz) => ({ x: spot.x, z: spot.z + dz });
+  const truck = { pos: at(20), boundR: 5 };
+  g.vehicles = [truck];
+  g.active = truck;
+  run(h, 1);
+  assert.equal(h.hearHorn(at(60)), false);
+  assert.ok(Math.abs(h.arm.rotation.z) < 0.2);
+  // through the real key handler
+  g.input = { pressed: (k) => k === 'horn' };
+  g.handleGlobalInput();
+  run(h, 1);
+  assert.ok(h.arm.rotation.z < -1.9, 'arm up');
+  run(h, 4);
+  assert.ok(Math.abs(h.arm.rotation.z) < 0.2, 'and down again');
+  // a machine at the door: indoors before it arrives, no wave from there, back out afterwards
+  const colliders = g.world.colliders.length;
+  truck.pos = at(6);
+  run(h, 0.75);
+  assert.equal(h.resident.visible, false);
+  assert.equal(h.hearHorn(truck.pos), false);
+  truck.pos = at(20);
+  run(h, 1);
+  assert.equal(h.resident.visible, true);
+  assert.ok(Math.hypot(h.resident.position.x - spot.x, h.resident.position.z - spot.z) < 1e-6);
+  assert.equal(g.world.colliders.length, colliders);
+  const pos = { x: spot.x, z: spot.z };
+  assert.equal(g.world.collide(pos, 0.3), false, 'nothing solid where the resident stands');
+}

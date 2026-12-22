@@ -245,6 +245,26 @@ export function windowTexture() {
   return toTexture(c, { repeat: false });
 }
 
+// The same pane with the light on: a warm room, a curtain to each side and a brighter lamp.
+export function litWindowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const room = ctx.createRadialGradient(68, 44, 6, 64, 60, 92);
+  room.addColorStop(0, '#fff0c0');
+  room.addColorStop(0.35, '#ffc765');
+  room.addColorStop(1, '#c9701f');
+  ctx.fillStyle = room;
+  ctx.fillRect(0, 0, 128, 128);
+  for (const s of [0, 1]) {
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = i % 2 ? '#e39a4c' : '#c97c36';
+      ctx.fillRect(s ? 121 - i * 7 : i * 7, 0, 7, 128);
+    }
+  }
+  return toTexture(c, { repeat: false });
+}
+
 // ---------- PBR surfaces ----------
 // Seamless colour, height and roughness fields for the shared materials and the ground. They are
 // painted straight into typed arrays: every stamp wraps round the tile and nothing is read back

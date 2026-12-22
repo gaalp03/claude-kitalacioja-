@@ -72,6 +72,7 @@ export function initMaterials(withDetail = true) {
   const paint = (color, roughness, metalness) => surf('paint', { color, roughness, metalness });
   const tread = TX.treadTexture();
   const hazard = TX.hazardTexture();
+  const litWindow = TX.litWindowTexture();
   M = {
     paintYellow: paint(0xf0b21a, 0.42, 0.15),
     paintOrange: paint(0xe8761c, 0.45, 0.15),
@@ -119,6 +120,9 @@ export function initMaterials(withDetail = true) {
     brick: surf('stucco', { color: 0xb05a38, roughness: 0.86, bump: 1.4 }),
     rock: surf('stucco', { color: 0x98928a, roughness: 0.94, bump: 1.8 }),
     windowGlass: std({ color: 0xffffff, roughness: 0.08, metalness: 0.3, map: TX.windowTexture(), envMapIntensity: 1.5 }),
+    // somebody is home: curtains and a lamp behind the glass
+    windowLit: std({ color: 0x8a8078, roughness: 0.12, metalness: 0.1, map: litWindow, emissive: 0xffffff, emissiveMap: litWindow, emissiveIntensity: 1.1, envMapIntensity: 0.6 }),
+    tinted: std({ color: 0xffffff, roughness: 0.62, vertexColors: true }), // small plain parts, see tint() in geo.js
     frameWhite: std({ color: 0xf4f4f2, roughness: 0.5 }),
     door: surf('wood', { color: 0x835b46, roughness: 0.58, bump: 0.7 }),
     leaf: std({ color: 0x3f6b2c, roughness: 0.9 }),
@@ -131,6 +135,7 @@ export function initMaterials(withDetail = true) {
     rebar: std({ color: 0x6a4a35, roughness: 0.7, metalness: 0.5 }),
     hivis: std({ color: 0xff7a18, roughness: 0.65 }),
     helmet: std({ color: 0xf6c21c, roughness: 0.35, metalness: 0.05 }),
+    stringLine: new THREE.MeshBasicMaterial({ color: 0xff4fa0 }), // shared by all pits: a new one would compile again at every handover
     ghost: new THREE.MeshBasicMaterial({ color: 0x40c4ff, transparent: true, opacity: 0.28, depthWrite: false }),
     ghostGold: new THREE.MeshBasicMaterial({ color: 0xffc329, transparent: true, opacity: 0.55, depthWrite: false }),
     ghostOk: new THREE.MeshBasicMaterial({ color: 0x40ff7a, transparent: true, opacity: 0.38, depthWrite: false }),

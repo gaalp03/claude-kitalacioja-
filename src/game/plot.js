@@ -12,6 +12,7 @@ import { elementSolid } from '../world/sightline.js';
 import { clamp, makeRng, angleDiff } from '../core/util.js';
 import * as P from '../world/props.js';
 import { lotHalf } from '../world/world.js';
+import { Home } from './home.js';
 
 export const PHASE_TITLES = {
   dig: 'Dig the foundation pit',
@@ -121,11 +122,10 @@ export class Plot {
         g.add(b);
       }
     }
-    this.lineMat = new THREE.MeshBasicMaterial({ color: 0xff4fa0 });
     const y = this.lotLevel + 0.86;
     const seg = (x0, z0, x1, z1) => {
       const len = Math.hypot(x1 - x0, z1 - z0);
-      const l = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, len), this.lineMat);
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, len), M.stringLine);
       l.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
       l.rotation.y = Math.atan2(x1 - x0, z1 - z0);
       g.add(l);
@@ -145,8 +145,7 @@ export class Plot {
     this.setOverlay(false);
     if (this.strings) {
       disposeTree(this.strings, { geometryOnly: true });
-      this.lineMat.dispose();
-      this.lineMat = this.strings = null;
+      this.strings = null;
     }
     const T = this.game.world.terrain;
     const floorY = this.lotLevel - this.pitDepth;
@@ -467,10 +466,29 @@ export class Plot {
     const mb = this.toWorld(1.2, this.design.D / 2 + 4.5);
     box(0.08, 1.0, 0.08, M.steelDark, g, mb.x, T.heightAt(mb.x, mb.z) + 0.5, mb.z);
     box(0.25, 0.22, 0.4, M.paintRed, g, mb.x, T.heightAt(mb.x, mb.z) + 1.05, mb.z).rotation.y = this.yaw;
+    const roof = this.elements.find((el) => el.e.roof === 'gable')?.e;
+    if (roof) this.addChimney(g, roof);
     bake(g);
     this.group.add(g);
     this.garden = g;
-    // a soft lamp glow by the door
+  }
+
+  // Just behind the ridge, so it shows from the road; home.js lets the smoke out of the top.
+  addChimney(g, roof) {
+    const M = mats();
+    const at = this.toWorld(this.design.W * 0.27, -0.75);
+    const eaves = this.slabTop + roof.pos[1], top = eaves + roof.rise + 0.95;
+    const stack = box(0.62, top - eaves - 0.3, 0.62, M.brick, g, at.x, (top + eaves + 0.3) / 2, at.z);
+    const cap = box(0.78, 0.12, 0.78, M.concrete, g, at.x, top + 0.06, at.z);
+    const pot = box(0.3, 0.26, 0.3, M.brick, g, at.x, top + 0.25, at.z);
+    for (const part of [stack, cap, pot]) part.rotation.y = this.yaw;
+    this.chimney = { x: at.x, y: top + 0.42, z: at.z };
+  }
+
+  // Handover: the last site gear leaves the lot and somebody moves in.
+  moveIn() {
+    this.game.world.clearPlotDecor?.(this.id);
+    this.home ??= new Home(this.game, this);
   }
 
   // ---------- persistence ----------

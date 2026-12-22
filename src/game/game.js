@@ -228,7 +228,7 @@ export class Game {
     while (paintNextSurface()) await new Promise((r) => later(r, 0));
     await Promise.race([compiled, new Promise((r) => later(r, 6000))]);
     if (this.disposed) return;
-    if (!this.contextLost) this.post.render(this.scene, this.camera, 0, this.sky.sunDir);
+    if (!this.contextLost) this.warmUp();
     this.last = performance.now();
     this.renderer.setAnimationLoop((t) => this.frame(t));
     this.ready = true;
@@ -250,6 +250,17 @@ export class Game {
     }
     // returning players: streak bonus and the rent that came in while they were away
     this.scheduleWelcome();
+  }
+
+  // One frame behind the loading screen. What first shows at a handover (lit windows, confetti) is
+  // drawn along with it: the driver finishes a shader on its first draw, which would stall the party.
+  warmUp() {
+    const pane = this.world.litPane, { paper } = this.dirt;
+    pane.visible = paper.visible = true;
+    paper.count = 1;
+    this.post.render(this.scene, this.camera, 0, this.sky.sunDir);
+    pane.visible = false;
+    this.dirt.clearConfetti();
   }
 
   scheduleWelcome() {
@@ -887,7 +898,10 @@ export class Game {
       const names = { orbit: tk('Chase camera'), cab: tk('Cab view'), hook: tk('Hook camera') };
       this.hud.toast(t(names[this.rig.mode]), this.touch ? t('tap CAMERA to switch') : t('press C to switch'));
     }
-    if (inp.pressed('horn') && this.active) this.audio.play('horn', { pos: this.active.pos, volume: 0.9, vary: false });
+    if (inp.pressed('horn') && this.active) {
+      this.audio.play('horn', { pos: this.active.pos, volume: 0.9, vary: false });
+      for (const p of this.jobs.plots) p.home?.hearHorn(this.active.pos);
+    }
     if (inp.pressed('reset')) this.recoverVehicle();
   }
 
@@ -1035,6 +1049,7 @@ export class Game {
     for (const v of this.vehicles) v.update(dt, v === this.active ? this.input : null);
     this.delivery.update(dt);
     this.crew.update(dt);
+    for (const p of this.jobs.plots) p.home?.update(dt);
     this.dirt.update(dt);
   }
 

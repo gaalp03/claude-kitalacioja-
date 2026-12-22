@@ -190,7 +190,7 @@ export function bake(root) {
     if (!byMat.has(key)) byMat.set(key, { geos: [], shadow: false });
     const e = byMat.get(key);
     // normalise attributes so geometries merge
-    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv' && !(name === 'color' && key.vertexColors)) g.deleteAttribute(name);
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     e.geos.push(g.index ? g.toNonIndexed() : g);
     e.shadow = e.shadow || o.castShadow;
@@ -206,6 +206,21 @@ export function bake(root) {
     root.add(m);
     for (const g of e.geos) g.dispose();
   }
+  return root;
+}
+
+// Swap every part's material (but the `spared` ones) for one shared vertex-coloured material that keeps
+// its colour, so bake() makes one mesh of them all. For small props that can do without a texture.
+export function tint(root, shared, spared) {
+  root.traverse((o) => {
+    const m = o.material;
+    if (!o.isMesh || spared.includes(m)) return;
+    const n = o.geometry.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) m.color.toArray(col, i * 3);
+    o.geometry = o.geometry.clone();
+    o.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    o.material = shared;
+  });
   return root;
 }
 

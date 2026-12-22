@@ -8,7 +8,8 @@ import { mats, SURFACES } from './materials.js';
 import * as P from './props.js';
 import { Forest } from './foliage.js';
 import { houseSolids } from './sightline.js';
-import { box, mesh, bake } from './geo.js';
+import { box, mesh, bake, tint } from './geo.js';
+import { disposeTree } from './dispose.js';
 import { t } from '../core/i18n.js';
 
 function rectDist(x, z, cx, cz, w, d) {
@@ -187,6 +188,10 @@ export class World {
     this.buildTrees();
     this.buildBoundary();
     bake(this.props);
+    // one lit pane for the boot to warm up with (see Game.warmUp), never seen in play
+    this.litPane = mesh(new THREE.PlaneGeometry(0.01, 0.01), mats().windowLit, this.group, 0, 0, 0, false);
+    this.litPane.frustumCulled = false;
+    this.litPane.visible = false;
   }
 
   // The low preset draws the ground from its colour maps alone.
@@ -470,6 +475,7 @@ export class World {
 
   buildPlotDecor() {
     this.plotDecor = {};
+    const M = mats();
     const warning = P.signBoard([t('HARD HAT AREA')], { width: 2, height: 0.65, post: 1.1, h: 168 });
     for (const p of L.PLOTS) {
       const g = new THREE.Group();
@@ -490,10 +496,23 @@ export class World {
       g.add(sign);
       // Keep the west driveway of the villa clear by staging on its east side.
       const side = d.x0 < d.x1 ? -1 : 1;
-      P.siteStores(g, T, p.x - side * (lh.hx + 1), p.z, side, warning);
-      this.props.add(g);
-      this.plotDecor[p.id] = { group: g, sign };
+      const rail = warning.clone();
+      const face = P.shareFaces([sign.children[1], rail.children[1]]);
+      P.siteStores(g, T, p.x - side * (lh.hx + 1), p.z, side, rail);
+      // its own few meshes rather than part of the static props: the site clears up at handover
+      this.group.add(bake(tint(g, M.tinted, [M.wood, face])));
+      this.plotDecor[p.id] = { group: g, face };
     }
+  }
+
+  // The house is handed over: barriers, cones, stores, stakes and the plot sign leave the lot.
+  clearPlotDecor(id) {
+    const decor = this.plotDecor[id];
+    if (!decor) return;
+    disposeTree(decor.group, { geometryOnly: true });
+    decor.face.map.dispose();
+    decor.face.dispose();
+    delete this.plotDecor[id];
   }
 
   buildNeighbourhood() {

@@ -49,6 +49,29 @@ export function signBoard(lines, opts = {}) {
   return g;
 }
 
+// Print several sign faces on one sheet, so their boards can be drawn together. Returns the new material.
+export function shareFaces(faces) {
+  const prints = faces.map((f) => f.material.map.image);
+  const c = document.createElement('canvas');
+  c.width = Math.max(...prints.map((p) => p.width));
+  c.height = prints.reduce((h, p) => h + p.height, 0);
+  const ctx = c.getContext('2d'), map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const material = new THREE.MeshStandardMaterial({ map, roughness: 0.6 });
+  let y = 0;
+  faces.forEach((f, i) => {
+    const { width, height } = prints[i];
+    ctx.drawImage(prints[i], 0, y);
+    f.geometry = f.geometry.clone(); // (cloned boards share theirs)
+    f.material = material;
+    const uv = f.geometry.attributes.uv;
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * width / c.width, 1 - (y + (1 - uv.getY(k)) * height) / c.height);
+    y += height;
+  });
+  return material;
+}
+
 // ---------- trees ----------
 function coniferGeo() {
   const parts = [];
@@ -526,7 +549,7 @@ export function siteStores(parent, terrain, x, z, side, warning) {
     parent.add(g);
     return g;
   }
-  const rail = put(warning.clone(), -2);
+  const rail = put(warning, -2);
   for (const dx of [-0.85, 0.85]) {
     box(0.26, 0.1, 0.72, M.black, rail, dx, 0.05, 0);
     box(0.09, 1, 0.09, M.steel, rail, dx, 0.55, 0);
