@@ -245,7 +245,6 @@ export default {
   "Back up to the formwork. Hold <b>↑</b> to pour, aim the chute with <b>Q</b> / <b>E</b> — the blue ring shows where it lands.": "Fai retromarcia fino alla cassaforma. Tieni premuto <b>↑</b> per gettare e orienta la canala con <b>Q</b> / <b>E</b>: l'anello blu mostra dove cade.",
   "Back up to the formwork. Right stick <b>up</b> pours, <b>LB</b> / <b>RB</b> aim the chute.": "Fai retromarcia fino alla cassaforma. Levetta destra in <b>alto</b> getta, <b>LB</b> / <b>RB</b> orientano la canala.",
   "Back up to the formwork. Right stick <b>up</b> pours, <b>sideways</b> aims the chute.": "Fai retromarcia fino alla cassaforma. Levetta destra in <b>alto</b> getta, <b>di lato</b> orienta la canala.",
-  "Out of concrete — back to the plant for another load.": "Calcestruzzo finito: torna alla centrale per un altro carico.",
   "Nice pour!": "Bel getto!",
   "The slab cures and a truck brings the wall panels. Get the <b>crane</b> ready meanwhile (<b>4</b>).": "La platea indurisce e un camion porta i pannelli delle pareti. Intanto prepara la <b>gru</b> (<b>4</b>).",
   "The slab cures and a truck brings the wall panels. Get the <b>crane</b> ready meanwhile.": "La platea indurisce e un camion porta i pannelli delle pareti. Intanto prepara la <b>gru</b>.",

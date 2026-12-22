@@ -74,8 +74,8 @@ export class Guide {
   target() {
     const g = this.game;
     const tut = g.tutorial;
-    if (tut && !tut.off && !tut.finished && tut.cur && tut.cur.target && tut.preOk !== false) {
-      const t = tut.cur.target();
+    if (tut && !tut.off && !tut.finished && tut.cur && tut.prompt?.target && tut.preOk !== false) {
+      const t = tut.prompt.target();
       if (t) return t;
     }
     return g.jobs ? g.jobs.waypoint() : null;

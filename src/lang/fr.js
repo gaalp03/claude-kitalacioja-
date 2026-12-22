@@ -245,7 +245,6 @@ export default {
   "Back up to the formwork. Hold <b>↑</b> to pour, aim the chute with <b>Q</b> / <b>E</b> — the blue ring shows where it lands.": "Recule jusqu'au coffrage. Maintiens <b>↑</b> pour couler et oriente la goulotte avec <b>Q</b> / <b>E</b> : l'anneau bleu montre où ça tombe.",
   "Back up to the formwork. Right stick <b>up</b> pours, <b>LB</b> / <b>RB</b> aim the chute.": "Recule jusqu'au coffrage. Stick droit vers le <b>haut</b> coule, <b>LB</b> / <b>RB</b> orientent la goulotte.",
   "Back up to the formwork. Right stick <b>up</b> pours, <b>sideways</b> aims the chute.": "Recule jusqu'au coffrage. Stick droit vers le <b>haut</b> coule, <b>sur les côtés</b> oriente la goulotte.",
-  "Out of concrete — back to the plant for another load.": "Plus de béton : retourne à la centrale pour un autre chargement.",
   "Nice pour!": "Belle coulée !",
   "The slab cures and a truck brings the wall panels. Get the <b>crane</b> ready meanwhile (<b>4</b>).": "La dalle sèche et un camion apporte les panneaux. En attendant, prépare la <b>grue</b> (<b>4</b>).",
   "The slab cures and a truck brings the wall panels. Get the <b>crane</b> ready meanwhile.": "La dalle sèche et un camion apporte les panneaux. En attendant, prépare la <b>grue</b>.",

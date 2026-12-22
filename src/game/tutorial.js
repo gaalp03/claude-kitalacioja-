@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { ICON, wasd, arrows, keys, pad, mouse, GlyphSync } from '../ui/glyphs.js';
 import { ZONES, PLANT_BAY } from '../world/layout.js';
 import { wrapAngle, formatMoney } from '../core/util.js';
-import { PRICES } from './jobs.js';
+import { PRICES, needsConcrete } from './jobs.js';
 import { nextGoal } from './goals.js';
 import { t, tk } from '../core/i18n.js';
 
@@ -292,7 +292,6 @@ export class Tutorial {
         text: { kb: t('Back up to the formwork. Hold <b>↑</b> to pour, aim the chute with <b>Q</b> / <b>E</b> — the blue ring shows where it lands.'), pad: t('Back up to the formwork. Right stick <b>up</b> pours, <b>LB</b> / <b>RB</b> aim the chute.'), touch: t('Back up to the formwork. Right stick <b>up</b> pours, <b>sideways</b> aims the chute.') },
         target: pitTarget,
         progress: () => { const p = plot(); return p ? p.poured / p.pourTarget : 1; },
-        pre: () => mx().load > 0.15 || after('pour'), alt: t('Out of concrete — back to the plant for another load.'),
         done: () => after('pour'),
       },
       {
@@ -545,7 +544,10 @@ export class Tutorial {
     this.ensureEl();
     // Keep dump's load baseline, course position and pay while coaching a retry.
     let prompt = next;
-    if (next.id === 'dump') {
+    if (next.id === 'plant' || next.id === 'pour') {
+      if (g.active !== g.mixer) prompt = this.steps.find(s => s.id === 'mixer');
+      else if (needsConcrete(g.mixer)) prompt = this.steps.find(s => s.id === 'plant');
+    } else if (next.id === 'dump') {
       const ex = g.excavator;
       const refilling = this.cur === next && this.prompt?.id === 'scoop';
       if (ex.fill <= 0.12 || (refilling && ex.fill < ex.capacity * 0.55)) {

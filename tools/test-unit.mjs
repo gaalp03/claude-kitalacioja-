@@ -5,7 +5,8 @@ import { Object3D, Matrix4, Vector3 } from 'three';
 import { Tutorial } from '../src/game/tutorial.js';
 import { Jobs } from '../src/game/jobs.js';
 import { DumpTruck } from '../src/vehicles/truck.js';
-import { ZONES } from '../src/world/layout.js';
+import { Guide } from '../src/game/guide.js';
+import { PLANT_BAY, ZONES } from '../src/world/layout.js';
 
 // Plain Node tests for the simulation core: node tools/test-unit.mjs
 import assert from 'node:assert/strict';
@@ -1173,6 +1174,58 @@ test('manual swing prediction matches soil catches on every bed edge without gam
       }
     }
   }
+});
+
+test('pour recovery keeps the slab and routes controls and guide through mixer and plant', () => {
+  const previous = globalThis.document;
+  const classList = { add() {}, remove() {}, toggle() {} };
+  globalThis.document = { body: { classList } };
+  try {
+    for (const dev of ['kb', 'pad', 'touch']) {
+      const mixer = { type: 'mixer', pos: { x: 7, z: 8 }, capacity: 6, load: 1 };
+      const plot = { state: 'pour', poured: 0.4, pourTarget: 4, def: { x: 1, z: 2 } };
+      const game = { playTime: 10, mixer, active: mixer, scene: { add() {} }, touch: dev === 'touch',
+        world: { terrain: { heightAt: () => 0 } },
+        input: { keyLabel: k => k, lastDevice: dev === 'pad' ? 'gamepad' : 'keyboard' } };
+      game.jobs = { game, plot, payMultiplier: () => 1, waypoint: Jobs.prototype.waypoint };
+      const tut = game.tutorial = new Tutorial(game);
+      tut.steps = tut.steps.filter(s => ['mixer', 'plant', 'pour'].includes(s.id));
+      tut.el = { classList, querySelectorAll: () => [] };
+      const nodes = {};
+      tut.q = selector => nodes[selector] ||= { style: {} };
+      tut.sync.scan = () => {};
+      const check = (id, dest, width) => {
+        tut.tick();
+        assert.equal(tut.cur.id, 'pour');
+        assert.equal(tut.prompt.id, id);
+        assert.equal(nodes['.tut-g'].innerHTML, tut.prompt[dev]());
+        assert.equal(nodes['.tut-te'].innerHTML, tut.prompt.text[dev]);
+        const { x, z } = Guide.prototype.target.call({ game });
+        assert.deepEqual([x, z], [dest.x, dest.z]);
+        if (width) assert.equal(nodes['.tut-pr i'].style.width, width);
+      };
+      check('pour', plot.def, '10%');
+      mixer.load = 0.49;
+      check('plant', PLANT_BAY, '8%');
+      mixer.load = 0;
+      game.active = {};
+      check('mixer', mixer.pos);
+      game.active = mixer;
+      check('plant', PLANT_BAY, '0%');
+      mixer.loading = true;
+      mixer.load = 3;
+      check('plant', PLANT_BAY, '50%');
+      mixer.load = 6;
+      check('pour', plot.def, '10%');
+      mixer.loading = false;
+      mixer.load = 0.5;
+      check('pour', plot.def, '10%');
+      plot.poured = plot.pourTarget;
+      plot.state = 'cure';
+      tut.tick();
+      assert.ok(tut.done.has('pour'));
+    }
+  } finally { globalThis.document = previous; }
 });
 
 test('manual dump retries keep course progress and first bucket pay across devices', () => {

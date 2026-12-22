@@ -771,3 +771,13 @@ body.portrait .prompt { max-width: 92vw; }
   body:not(.is-touch) #minimap { display: none; }
   body:not(.is-touch) .tr-buttons { flex-direction: column; }
 }
+
+/* Narrow frames have no room for desktop side gutters around the training card. */
+@media (max-width: 760px) {
+  body:not(.is-touch) .tut { width: min(410px, 100vw - 16px); max-width: none; }
+}
+@media (max-width: 930px) {
+  body:not(.is-touch) .tut-body { flex-direction: column; gap: 4px; }
+  body:not(.is-touch) .tut-tx { width: 100%; }
+  .tut-top { flex-wrap: wrap; gap: 4px 8px; }
+}

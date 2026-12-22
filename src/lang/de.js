@@ -245,7 +245,6 @@ export default {
   "Back up to the formwork. Hold <b>↑</b> to pour, aim the chute with <b>Q</b> / <b>E</b> — the blue ring shows where it lands.": "Setz rückwärts an die Schalung. Halte <b>↑</b> zum Gießen, richte die Rutsche mit <b>Q</b> / <b>E</b> aus – der blaue Ring zeigt, wo der Beton landet.",
   "Back up to the formwork. Right stick <b>up</b> pours, <b>LB</b> / <b>RB</b> aim the chute.": "Setz rückwärts an die Schalung. Rechter Stick <b>hoch</b> gießt, <b>LB</b> / <b>RB</b> richten die Rutsche aus.",
   "Back up to the formwork. Right stick <b>up</b> pours, <b>sideways</b> aims the chute.": "Setz rückwärts an die Schalung. Rechter Stick <b>hoch</b> gießt, <b>seitwärts</b> richtet die Rutsche aus.",
-  "Out of concrete — back to the plant for another load.": "Kein Beton mehr – zurück zum Werk für eine neue Ladung.",
   "Nice pour!": "Sauber gegossen!",
   "The slab cures and a truck brings the wall panels. Get the <b>crane</b> ready meanwhile (<b>4</b>).": "Die Platte härtet aus und ein Lkw bringt die Wandelemente. Mach in der Zwischenzeit den <b>Kran</b> startklar (<b>4</b>).",
   "The slab cures and a truck brings the wall panels. Get the <b>crane</b> ready meanwhile.": "Die Platte härtet aus und ein Lkw bringt die Wandelemente. Mach in der Zwischenzeit den <b>Kran</b> startklar.",

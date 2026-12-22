@@ -2,7 +2,7 @@ import { placementScore } from './placement-score.js';
 // Contracts: which plot is being built, what has to be done next, and the money.
 import * as THREE from 'three';
 import { Plot } from './plot.js';
-import { PLOTS, ZONES } from '../world/layout.js';
+import { PLOTS, ZONES, PLANT_BAY } from '../world/layout.js';
 import { clamp, formatMoney } from '../core/util.js';
 import { t, tk } from '../core/i18n.js';
 import { later } from '../core/session.js';
@@ -30,6 +30,11 @@ export const PRICES = {
 export const STARTERS = { bucket: 250, load: 250 };
 const SPOIL_SLACK = 0.2; // m³ lost on the way that nobody has to drive back for
 const SPOIL_PAY_S = 1.4; // a long tip pays out in slices this far apart
+
+// Stay at the chute during automatic filling, but allow a usable partial load to leave.
+export function needsConcrete(mixer) {
+  return mixer.load < 0.5 || (mixer.loading && mixer.load < mixer.capacity * 0.95);
+}
 
 export class Jobs {
   constructor(game) {
@@ -362,7 +367,7 @@ export class Jobs {
       return { x: p.def.x, z: p.def.z, label: tk('Pit') };
     }
     if (p.state === 'pour') {
-      if (a && a.type === 'mixer' && a.load < 0.5) return { x: 50, z: 44, label: tk('Concrete Plant') };
+      if (a && a.type === 'mixer' && needsConcrete(a)) return { x: PLANT_BAY.x, z: PLANT_BAY.z, label: tk('Concrete Plant') };
       return { x: p.def.x, z: p.def.z, label: tk('Formwork') };
     }
     if (p.state === 'cure' || p.state === 'finish') return null;

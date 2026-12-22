@@ -245,7 +245,6 @@ export default {
   "Back up to the formwork. Hold <b>↑</b> to pour, aim the chute with <b>Q</b> / <b>E</b> — the blue ring shows where it lands.": "Da marcha atrás hasta el encofrado. Mantén <b>↑</b> para verter y apunta la canaleta con <b>Q</b> / <b>E</b>: el anillo azul muestra dónde cae.",
   "Back up to the formwork. Right stick <b>up</b> pours, <b>LB</b> / <b>RB</b> aim the chute.": "Da marcha atrás hasta el encofrado. Stick derecho <b>arriba</b> vierte, <b>LB</b> / <b>RB</b> apuntan la canaleta.",
   "Back up to the formwork. Right stick <b>up</b> pours, <b>sideways</b> aims the chute.": "Da marcha atrás hasta el encofrado. Stick derecho <b>arriba</b> vierte, <b>a los lados</b> apunta la canaleta.",
-  "Out of concrete — back to the plant for another load.": "Sin hormigón: vuelve a la planta a por otra carga.",
   "Nice pour!": "¡Buen vertido!",
   "The slab cures and a truck brings the wall panels. Get the <b>crane</b> ready meanwhile (<b>4</b>).": "La losa fragua y un camión trae los paneles. Mientras, prepara la <b>grúa</b> (<b>4</b>).",
   "The slab cures and a truck brings the wall panels. Get the <b>crane</b> ready meanwhile.": "La losa fragua y un camión trae los paneles. Mientras, prepara la <b>grúa</b>.",
