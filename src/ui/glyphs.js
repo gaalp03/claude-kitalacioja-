@@ -58,8 +58,8 @@ export const ICON = {
 };
 
 const ARROWS = { ArrowUp: ICON.up, ArrowDown: ICON.down, ArrowLeft: ICON.left, ArrowRight: ICON.right };
-// the arrow keys share their job with I J K L
-const ALSO = { ArrowUp: ['KeyI'], ArrowDown: ['KeyK'], ArrowLeft: ['KeyJ'], ArrowRight: ['KeyL'], ShiftLeft: ['ShiftRight'], KeyF: ['Enter'], Tab: ['KeyG'], KeyC: ['KeyV'] };
+// the arrow keys share their job with I J K L, up and down with Z X as well
+const ALSO = { ArrowUp: ['KeyI', 'KeyZ', 'KeyY'], ArrowDown: ['KeyK', 'KeyX'], KeyZ: ['KeyY'], ArrowLeft: ['KeyJ'], ArrowRight: ['KeyL'], ShiftLeft: ['ShiftRight'], KeyF: ['Enter'], Tab: ['KeyG'], KeyC: ['KeyV'] };
 
 export function keycap(input, code, opts = {}) {
   const label = opts.label || (ARROWS[code] ? '' : input.keyLabel(code));
@@ -74,6 +74,10 @@ export function wasd(input) {
 }
 export function arrows(input) {
   return `<span class="kcl"><span class="kr">${keycap(input, 'ArrowUp')}</span><span class="kr">${keycap(input, 'ArrowLeft')}${keycap(input, 'ArrowDown')}${keycap(input, 'ArrowRight')}</span></span>`;
+}
+// the same job on two sets of keys, one above the other: arrows and the letters for small keyboards
+export function either(input, arrowCodes, letterCodes) {
+  return `<span class="kcl"><span class="kr">${keys(input, ...arrowCodes)}</span><span class="kr">${keys(input, ...letterCodes)}</span></span>`;
 }
 export function keys(input, ...codes) {
   return codes.map((c) => keycap(input, c)).join('');

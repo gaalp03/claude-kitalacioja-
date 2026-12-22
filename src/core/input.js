@@ -2,7 +2,7 @@ import { listen, later } from './session.js';
 // Unified input: keyboard (physical key codes, so WASD stays WASD on AZERTY), mouse,
 // gamepad and on-screen touch controls all feed the same axes and buttons.
 //
-// Axes:    move (WASD / left stick)  tool (arrows / right stick)  aux (Q/E / bumpers)
+// Axes:    move (WASD / left stick)  tool (arrows or I J K L, up / down also Z X / right stick)  aux (Q/E / bumpers)
 // Buttons: action (Space)  interact (F)  mode (Tab)  camera (C)  horn (H)  run (Shift)
 //          pause (P / Esc)  map (M)  help (F1 / ?)  tap (click / tap on the open screen)
 //          autodig (T / left stick click: Auto or Manual digging)
@@ -10,13 +10,16 @@ import { listen, later } from './session.js';
 // While a menu is open only pause gets through, and from a gamepad confirm (A) and back (B); the menus
 // read its D-pad and left stick from `pad` (src/ui/pad-nav.js).
 
-const KEY_AXES = {
+export const KEY_AXES = {
   KeyW: ['move', 'y', 1], KeyS: ['move', 'y', -1], KeyA: ['move', 'x', -1], KeyD: ['move', 'x', 1],
   ArrowUp: ['tool', 'y', 1], ArrowDown: ['tool', 'y', -1], ArrowLeft: ['tool', 'x', -1], ArrowRight: ['tool', 'x', 1],
   KeyI: ['tool', 'y', 1], KeyK: ['tool', 'y', -1], KeyJ: ['tool', 'x', -1], KeyL: ['tool', 'x', 1],
+  // for keyboards without comfortable arrow keys. Z and Y swap places on German keyboards: both go up, so
+  // the key called Z does it even where the browser cannot tell its label
+  KeyZ: ['tool', 'y', 1], KeyY: ['tool', 'y', 1], KeyX: ['tool', 'y', -1],
   KeyQ: ['aux', 'x', -1], KeyE: ['aux', 'x', 1],
 };
-const KEY_BUTTONS = {
+export const KEY_BUTTONS = {
   Space: 'action', KeyF: 'interact', Enter: 'interact', Tab: 'mode', KeyG: 'mode', KeyC: 'camera', KeyV: 'camera',
   KeyH: 'horn', ShiftLeft: 'run', ShiftRight: 'run', KeyP: 'pause', Escape: 'pause', KeyM: 'map',
   F1: 'help', Slash: 'help', KeyR: 'reset', KeyB: 'beacon', Digit1: 'v1', Digit2: 'v2', Digit3: 'v3', Digit4: 'v4',

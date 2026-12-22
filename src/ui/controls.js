@@ -1,6 +1,6 @@
 // The controls card (bottom left): what every key does right now, drawn as real keycaps that
 // light up while held. Switches to gamepad glyphs as soon as a pad is used.
-import { ICON, wasd, arrows, keys, pad, mouse, GlyphSync } from './glyphs.js';
+import { ICON, wasd, arrows, either, keys, pad, mouse, GlyphSync } from './glyphs.js';
 import { t, tk } from '../core/i18n.js';
 
 const NAMES = { excavator: tk('Excavator'), truck: tk('Dump Truck'), mixer: tk('Mixer'), crane: tk('Crane') };
@@ -9,6 +9,7 @@ const NAMES = { excavator: tk('Excavator'), truck: tk('Dump Truck'), mixer: tk('
 export function controlRows(g) {
   const I = g.input, a = g.active;
   const R = (kb, gp, label, s = '') => ({ kb, gp, t: label, s });
+  const upDown = () => either(I, ['ArrowUp', 'ArrowDown'], ['KeyZ', 'KeyX']);
   const out = { title: tk('On foot'), icon: ICON.run, mode: '', rows: [], extra: [] };
   if (!a) {
     out.rows.push(R(wasd(I), pad('LS'), tk('Walk')), R(mouse('drag'), pad('RS'), tk('Look around')));
@@ -20,7 +21,7 @@ export function controlRows(g) {
   if (a.type === 'excavator') {
     if (a.mode === 'drive') {
       out.mode = 'drive';
-      out.rows.push(R(wasd(I), pad('LS'), tk('Drive'), tk('W S tracks · A D turn')), R(arrows(I), pad('RS'), tk('Arm'), tk('↑ ↓ boom · ← → bucket')));
+      out.rows.push(R(wasd(I), pad('LS'), tk('Drive'), tk('W S tracks · A D turn')), R(arrows(I), pad('RS'), tk('Arm'), tk('↑ ↓ I K boom · ← → J L bucket')));
       out.extra.push(R(keys(I, 'Tab'), pad('X'), tk('<b>Dig mode</b>')));
     } else if (a.controlScheme === 'assist') {
       out.mode = 'dig';
@@ -31,10 +32,10 @@ export function controlRows(g) {
       out.extra.push(R(keys(I, 'Tab'), pad('X'), tk('Drive mode')));
     }
   } else if (a.type === 'truck') {
-    out.rows.push(R(wasd(I), pad('LS'), tk('Drive')), R(arrows(I), pad('RS'), tk('Tipper body'), tk('↑ raise · ↓ lower')));
+    out.rows.push(R(wasd(I), pad('LS'), tk('Drive')), R(upDown(), pad('RS'), tk('Tipper body'), tk('↑ raise · ↓ lower')));
     out.extra.push(R(keys(I, 'Space'), pad('A'), tk('Brake')), R(keys(I, 'KeyH'), pad('R3'), tk('Horn')));
   } else if (a.type === 'mixer') {
-    out.rows.push(R(wasd(I), pad('LS'), tk('Drive'), tk('stop under the plant chute to load')), R(arrows(I), pad('RS'), tk('Pour'), tk('hold ↑')), R(keys(I, 'KeyQ', 'KeyE'), pad('LB') + pad('RB'), tk('Swing chute')));
+    out.rows.push(R(wasd(I), pad('LS'), tk('Drive'), tk('stop under the plant chute to load')), R(either(I, ['ArrowUp'], ['KeyZ']), pad('RS'), tk('Pour'), tk('hold ↑')), R(keys(I, 'KeyQ', 'KeyE'), pad('LB') + pad('RB'), tk('Swing chute')));
     out.extra.push(R(keys(I, 'Space'), pad('A'), tk('Brake')));
   } else if (a.type === 'crane') {
     if (a.mode === 'drive') {
@@ -44,9 +45,9 @@ export function controlRows(g) {
     } else {
       out.mode = 'work';
       if (a.controlScheme === 'simple') {
-        out.rows.push(R(wasd(I), pad('LS'), tk('Move the hook')), R(arrows(I), pad('RS'), tk('Hoist'), tk('↑ up · ↓ down')), R(keys(I, 'KeyQ', 'KeyE'), pad('LB') + pad('RB'), tk('Turn the load')));
+        out.rows.push(R(wasd(I), pad('LS'), tk('Move the hook')), R(upDown(), pad('RS'), tk('Hoist'), tk('↑ up · ↓ down')), R(keys(I, 'KeyQ', 'KeyE'), pad('LB') + pad('RB'), tk('Turn the load')));
       } else {
-        out.rows.push(R(wasd(I), pad('LS'), tk('Boom · Slew'), tk('W S boom · A D slew')), R(arrows(I), pad('RS'), tk('Hoist · Telescope'), tk('↑ ↓ hoist · ← → telescope')), R(keys(I, 'KeyQ', 'KeyE'), pad('LB') + pad('RB'), tk('Turn the load')));
+        out.rows.push(R(wasd(I), pad('LS'), tk('Boom · Slew'), tk('W S boom · A D slew')), R(arrows(I), pad('RS'), tk('Hoist · Telescope'), tk('↑ ↓ I K hoist · ← → J L telescope')), R(keys(I, 'KeyQ', 'KeyE'), pad('LB') + pad('RB'), tk('Turn the load')));
       }
       out.extra.push(R(keys(I, 'Space'), pad('A'), tk('<b>Hook</b>')), R(keys(I, 'Tab'), pad('X'), tk('Stow')));
     }
@@ -58,15 +59,16 @@ export function controlRows(g) {
 // Digging by hand, one row per movement, grouped by the stick that does it. arrows = for the touch sticks.
 function manualRows(I) {
   const R = (kb, gp, arrows, label) => ({ kb, gp, arrows, t: label });
+  const or = '<i class="kor">/</i>';
   return [
     { stick: tk('left stick'), rows: [
       R(keys(I, 'KeyA', 'KeyD'), pad('LS'), ['left', 'right'], tk('Swing left / right')),
       R(keys(I, 'KeyW', 'KeyS'), pad('LS'), ['up', 'down'], tk('Boom up / down')),
     ] },
     { stick: tk('right stick'), rows: [
-      R(keys(I, 'ArrowUp', 'ArrowDown'), pad('RS'), ['up', 'down'], tk('Stick out / in')),
-      R(keys(I, 'ArrowLeft'), pad('RS'), ['left'], tk('Bucket: scoop')),
-      R(keys(I, 'ArrowRight'), pad('RS'), ['right'], tk('Bucket: dump')),
+      R(keys(I, 'ArrowUp', 'ArrowDown') + or + keys(I, 'KeyI', 'KeyK'), pad('RS'), ['up', 'down'], tk('Stick out / in')),
+      R(keys(I, 'ArrowLeft') + or + keys(I, 'KeyJ'), pad('RS'), ['left'], tk('Bucket: scoop')),
+      R(keys(I, 'ArrowRight') + or + keys(I, 'KeyL'), pad('RS'), ['right'], tk('Bucket: dump')),
     ] },
   ];
 }

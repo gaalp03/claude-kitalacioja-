@@ -1088,6 +1088,9 @@ test('upgrades: felt on the machines, the first one affordable when the first pi
 test('phone controls: thumb sticks, forgiving and lockable SCOOP, one-tap TIP, quick machine switches', async () => {
   await import('./touch-test.mjs');
 });
+test('keys without arrows: Z X and I J K L work every tool, clash with nothing, shown in six languages', async () => {
+  await import('./keys-test.mjs');
+});
 test('Auto / Manual digging: the switch, no automatic scoop by hand, a full cycle on Auto, legend and training', async () => {
   await import('./manual-test.mjs');
 });

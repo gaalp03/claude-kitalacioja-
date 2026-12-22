@@ -298,6 +298,9 @@ export class Menus {
     if (this.payoutPending) return;
     const g = this.game;
     const k = (c) => `<kbd>${g.input.keyLabel(c)}</kbd>`;
+    // arrows first, then the letters that do the same on keyboards where the arrows are small or missing
+    const or = '<i class="kor">/</i>';
+    const upDown = k('ArrowUp') + k('ArrowDown') + or + k('KeyI') + k('KeyK') + or + k('KeyZ') + k('KeyX');
     const row = (a, b) => `<div class="krow"><span>${t(b)}</span><span>${a}</span></div>`;
     this.show('help', `<h2>${t('How to build')}</h2>
       <p>${t('1. Dig the pit with the <b>excavator</b> and load the <b>dump truck</b>. 2. Tip the spoil at the <b>Spoil Yard</b>. 3. Fetch concrete with the <b>mixer</b> and pour the slab. 4. Set the walls and roof with the <b>crane</b>.')}</p>
@@ -305,17 +308,18 @@ export class Menus {
       <h3>${t('Call a machine')}</h3>
       <p>${t('Hold <b>Y</b>, choose with ← →, then release <b>Y</b>.')} ${t('Use the D-pad or left stick. B cancels.')}</p>
       <div class="help-grid">
-        ${row('LS', 'Walk')}${row('Y', 'Get in / out')}${row('RS', 'Camera')}${row('B', 'Chase / cab / hook camera')}${row('Back', 'Free a stuck machine')}${row('Start', 'Paused')}
-        <h3>${t('Excavator')}</h3>${row('X', 'Drive / Dig mode')}${row('A / RS ←', 'Scoop')}${row('LS ↕', 'Arm up / down')}${row('LS ↔', 'Swing')}${row('RS ↕', 'Reach out / in')}${row('RS →', 'Dump')}${row('L3', tk('Auto / Manual digging'))}${row('LB / RB', 'Camera')}
-        <h3>${t('Trucks')}</h3>${row('LS / RT / LT', 'Drive')}${row('A', 'Brake')}${row('RS ↕', 'Tip body')}${row('RS ↑', 'Pour (mixer)')}${row('LB / RB', 'Swing chute')}${row('R3', 'Horn')}
-        <h3>${t('Crane')}</h3>${row('X', 'Outriggers')}${row('LS ↔', 'Slew')}${row('LS ↕', 'Boom up / down')}${row('RS ↔', 'Telescope')}${row('RS ↕', 'Hoist')}${row('LB / RB', 'Turn load')}${row('A', 'Hook / release')}${row('B', 'Hook camera')}
+        ${row('LS', tk('Walk'))}${row('Y', tk('Get in / out'))}${row('RS', tk('Camera'))}${row('B', tk('Chase / cab / hook camera'))}${row('Back', tk('Free a stuck machine'))}${row('Start', tk('Paused'))}
+        <h3>${t('Excavator')}</h3>${row('X', tk('Drive / Dig mode'))}${row('A / RS ←', tk('Scoop'))}${row('LS ↕', tk('Arm up / down'))}${row('LS ↔', tk('Swing'))}${row('RS ↕', tk('Reach out / in'))}${row('RS →', tk('Dump'))}${row('L3', tk('Auto / Manual digging'))}${row('LB / RB', tk('Camera'))}
+        <h3>${t('Trucks')}</h3>${row('LS / RT / LT', tk('Drive'))}${row('A', tk('Brake'))}${row('RS ↕', tk('Tip body'))}${row('RS ↑', tk('Pour (mixer)'))}${row('LB / RB', tk('Swing chute'))}${row('R3', tk('Horn'))}
+        <h3>${t('Crane')}</h3>${row('X', tk('Outriggers'))}${row('LS ↔', tk('Slew'))}${row('LS ↕', tk('Boom up / down'))}${row('RS ↔', tk('Telescope'))}${row('RS ↕', tk('Hoist'))}${row('LB / RB', tk('Turn load'))}${row('A', tk('Hook / release'))}${row('B', tk('Hook camera'))}
       </div>` : `
       <div class="help-grid">
-        <h3>${t('On foot')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Walk')}${row(k('KeyF'), 'Get in / out')}${row('1 – 4', 'Call a machine')}${row('Drag / wheel', 'Camera')}${row(k('KeyR'), 'Free a stuck machine')}${row(k('KeyC'), 'Chase / cab / hook camera')}
-        <h3>${t('Excavator')}</h3>${row(k('Tab'), 'Drive / Dig mode')}${row(k('KeyW') + k('KeyS'), 'Arm up / down')}${row(k('KeyA') + k('KeyD'), 'Swing')}${row(k('ArrowUp') + k('ArrowDown'), 'Reach out / in')}${row(k('ArrowLeft'), 'Scoop')}${row(k('ArrowRight'), 'Dump')}${row(k('KeyT'), tk('Auto / Manual digging'))}${row(k('KeyQ') + k('KeyE'), 'Camera')}
-        <h3>${t('Trucks')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Drive')}${row(k('Space'), 'Brake')}${row(k('ArrowUp') + k('ArrowDown'), 'Tip body')}${row(k('ArrowUp'), 'Pour (mixer)')}${row(k('KeyQ') + k('KeyE'), 'Swing chute')}${row(k('KeyH'), 'Horn')}
-        <h3>${t('Crane')}</h3>${row(k('Tab'), 'Outriggers')}${row(k('KeyA') + k('KeyD'), 'Slew')}${row(k('KeyW') + k('KeyS'), 'Boom up / down')}${row(k('ArrowLeft') + k('ArrowRight'), 'Telescope')}${row(k('ArrowUp') + k('ArrowDown'), 'Hoist')}${row(k('KeyQ') + k('KeyE'), 'Turn load')}${row(k('Space'), 'Hook / release')}${row(k('KeyC'), 'Hook camera')}
+        <h3>${t('On foot')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), tk('Walk'))}${row(k('KeyF'), tk('Get in / out'))}${row('1 – 4', tk('Call a machine'))}${row(t('Drag / wheel'), tk('Camera'))}${row(k('KeyR'), tk('Free a stuck machine'))}${row(k('KeyC'), tk('Chase / cab / hook camera'))}
+        <h3>${t('Excavator')}</h3>${row(k('Tab'), tk('Drive / Dig mode'))}${row(k('KeyW') + k('KeyS'), tk('Arm up / down'))}${row(k('KeyA') + k('KeyD'), tk('Swing'))}${row(upDown, tk('Reach out / in'))}${row(k('ArrowLeft') + or + k('KeyJ'), tk('Scoop'))}${row(k('ArrowRight') + or + k('KeyL'), tk('Dump'))}${row(k('KeyT'), tk('Auto / Manual digging'))}${row(k('KeyQ') + k('KeyE'), tk('Camera'))}
+        <h3>${t('Trucks')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), tk('Drive'))}${row(k('Space'), tk('Brake'))}${row(upDown, tk('Tip body'))}${row(k('ArrowUp') + or + k('KeyI') + or + k('KeyZ'), tk('Pour (mixer)'))}${row(k('KeyQ') + k('KeyE'), tk('Swing chute'))}${row(k('KeyH'), tk('Horn'))}
+        <h3>${t('Crane')}</h3>${row(k('Tab'), tk('Outriggers'))}${row(k('KeyA') + k('KeyD'), tk('Slew'))}${row(k('KeyW') + k('KeyS'), tk('Boom up / down'))}${row(k('ArrowLeft') + k('ArrowRight') + or + k('KeyJ') + k('KeyL'), tk('Telescope'))}${row(upDown, tk('Hoist'))}${row(k('KeyQ') + k('KeyE'), tk('Turn load'))}${row(k('Space'), tk('Hook / release'))}${row(k('KeyC'), tk('Hook camera'))}
       </div>
+      <p class="small">${t('No arrow keys at hand? {letters} work like ↑ ↓ ← →, and {pair} like ↑ ↓.', { letters: ['KeyI', 'KeyK', 'KeyJ', 'KeyL'].map(k).join(' '), pair: k('KeyZ') + ' ' + k('KeyX') })}</p>
       <p class="small">${t('Gamepad: left stick drives, right stick works the tool, A = action, Y = get in/out, X = mode, B = camera.')}</p>`}
       <div class="mbtns row2 foot"><button class="mbtn primary" id="m-back">${t('Got it')}</button><button class="mbtn" id="m-train2">${t('Replay training')}</button></div>`);
     this.bind('#m-back', () => this.close());

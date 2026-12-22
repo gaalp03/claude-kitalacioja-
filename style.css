@@ -928,5 +928,16 @@ body.hud-tight #keys .lg-k { min-height: 27px; }
 .legend .lg-k .pst em { inset: 0; display: grid; place-items: center; transform: none; margin: 0; font-size: 10px; line-height: 1; letter-spacing: 0; color: #14181e; }
 .legend .lg-k .pst i { width: 18px; height: 18px; margin: 0; inset: 0; margin: auto; }
 /* messages stay beside the legend */
-@media (max-width: 1240px) { body:not(.is-touch) #ui:has(#keys.legend) .hint { max-width: calc(100vw - 690px); box-sizing: border-box; } }
-@media (max-width: 1000px) { body:not(.is-touch) #ui:has(#keys.legend) .hint { max-width: calc(100vw - 500px); } }
+@media (max-width: 1240px) { body:not(.is-touch) #ui:has(#keys.legend) .hint { max-width: calc(100vw - 712px); box-sizing: border-box; } }
+@media (max-width: 1000px) { body:not(.is-touch) #ui:has(#keys.legend) .hint { max-width: calc(100vw - 580px); } }
+
+/* arrows and the letters that do the same on small keyboards */
+.kor { font-style: normal; font-weight: 700; color: var(--mute, #9aa4b0); }
+.krow .kor { margin: 0 2px; vertical-align: middle; }
+.krow > span:last-child { flex: none; white-space: nowrap; }
+body:not(.is-touch) .hud-bl.ctl.legend:has(.kor) { width: 312px; }
+body:not(.is-touch) .legend .lgs:has(.kor) .lg-r { grid-template-columns: 114px 1fr; }
+.legend .lg-r:has(.kor) .kc { min-width: 24px; padding: 0 4px; }
+.legend .lg-r:has(.kor) .lg-k { gap: 3px; }
+/* long rows of keys: the text goes below them instead of into a narrow column */
+@media (min-width: 1001px) and (min-height: 601px) { .tut-body { flex-wrap: wrap; } .tut-tx { flex: 1 1 200px; } }
