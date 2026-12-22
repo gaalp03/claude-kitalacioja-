@@ -493,16 +493,21 @@ test('boot always reaches loadingStop, even when starting fails', async () => {
   const calls = [];
   const realSdkInit = Sdk.prototype.init;
   const realStart = Sdk.prototype.loadingStart, realStop = Sdk.prototype.loadingStop;
-  Sdk.prototype.init = async function () { return this; };
+  Sdk.prototype.init = async function () { calls.push('init'); return this; };
   Sdk.prototype.loadingStart = function () { calls.push('start'); };
   Sdk.prototype.loadingStop = function () { calls.push('stop'); };
   globalThis.navigator ??= { language: 'en' };
   const hadDoc = 'document' in globalThis;
   if (!hadDoc) globalThis.document = { getElementById: () => null };
-  g.bootGame = async () => { throw new Error('boom'); };
+  g.prepareGround = () => calls.push('ground');
+  g.bootGame = async () => { calls.push('game'); throw new Error('boom'); };
   try {
     await assert.rejects(() => g.boot(), /boom/);
-    assert.deepEqual(calls, ['start', 'stop']);
+    assert.deepEqual(calls, ['init', 'ground', 'start', 'game', 'stop']);
+    calls.length = 0;
+    g.prepareGround = () => { throw new Error('terrain'); };
+    await assert.rejects(() => g.boot(), /terrain/);
+    assert.deepEqual(calls, ['init', 'start', 'stop']);
   } finally {
     Sdk.prototype.init = realSdkInit;
     Sdk.prototype.loadingStart = realStart;

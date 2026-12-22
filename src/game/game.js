@@ -89,14 +89,22 @@ export class Game {
     this.sdk = new Sdk();
     setLang(pickLang(navigator.language));
     bootProgress(0.05, t('Connecting…'));
-    await this.sdk.init();
-    this.sdk.loadingStart();
+    const connected = this.sdk.init().then(() => this.sdk.loadingStart());
     // loadingStop() must reach the platform whatever happens below (it is sent only once)
     try {
+      // Only deterministic ground work can run before cloud settings and device info arrive.
+      this.prepareGround();
+      await connected;
       await this.bootGame();
     } finally {
+      await connected;
       this.sdk.loadingStop();
     }
+  }
+
+  prepareGround() {
+    this.world = new World();
+    this.world.prepareGround();
   }
 
   async bootGame() {
@@ -153,7 +161,7 @@ export class Game {
     this.post.settings.fogColor.copy(this.sky.colors.horizon).multiplyScalar(1.05);
     bootProgress(0.25, t('Shaping the valley…'));
     await nextFrame();
-    this.world = new World(this.scene);
+    this.scene.add(this.world.group);
     this.world.build(renderer);
     bootProgress(0.6, t('Parking the machines…'));
     await nextFrame();

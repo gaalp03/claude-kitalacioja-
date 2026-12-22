@@ -27,11 +27,9 @@ const farFrom = (x, z, s, reach) => x < Math.min(s.x0, s.x1) - reach || x > Math
   z < Math.min(s.z0, s.z1) - reach || z > Math.max(s.z0, s.z1) + reach;
 
 export class World {
-  constructor(scene) {
-    this.scene = scene;
+  constructor() {
     this.group = new THREE.Group();
     this.group.name = 'world';
-    scene.add(this.group);
     // everything static and opaque goes in here and gets merged per material after building
     this.props = new THREE.Group();
     this.group.add(this.props);
@@ -158,8 +156,7 @@ export class World {
     return this.lowFreq(road.x0, z);
   }
 
-  build(renderer) {
-    const M = mats();
+  prepareGround() {
     this.terrain = new Terrain(224, 0.5);
     this.terrain.generate((x, z, out) => this.groundAt(x, z, out));
     const tex = {
@@ -169,10 +166,14 @@ export class World {
       macro: TX.macroTexture(256),
     };
     this.tex = tex;
-    const maxAniso = renderer.capabilities.getMaxAnisotropy();
-    for (const k in tex) tex[k].anisotropy = Math.min(8, maxAniso);
     this.terrainMaterial = makeTerrainMaterial(tex);
     this.terrain.buildMeshes(this.terrainMaterial, this.group);
+  }
+
+  build(renderer) {
+    const tex = this.tex;
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    for (const k in tex) tex[k].anisotropy = Math.min(8, maxAniso);
     this.buildOuter();
     this.buildRoads();
     this.buildDepot();
