@@ -106,6 +106,12 @@ export class Tutorial {
     const bedWorld = () => { const t = tr(); const w = t.toWorld(0, -1.2); return { x: w.x, z: w.z, y: t.y + 3.6, ring: false }; };
     const bucketPos = () => ex().dropPoint(this._v || (this._v = new THREE.Vector3()));
     const spoil = ZONES.spoil;
+    // Both cards describe one delivery. Let the driver reposition until unloading starts.
+    const unloading = () => this.cur?.id === 'tip' && (tr().tip > 0 || !!tr().autoTip);
+    const delivered = () => st() !== 'dig' || (tr().load() < 0.3 &&
+      plot().spoil > (this.cur?.id === 'tip' ? this.mem.s0 : 0) + 0.5);
+    const loaded = () => g.active === tr() && (tr().load() > 0.35 || unloading());
+    const reload = (dev) => g.active !== tr() ? back('dump truck', '2')(dev) : t('The truck is empty — head back and load it up again.');
     const assist = () => ex().controlScheme === 'assist';
     // "get back into X" in the words of the device in use
     const BACK = {
@@ -229,24 +235,22 @@ export class Tutorial {
       },
       {
         id: 'haul', ph: 2, title: t('Drive to the Spoil Yard'),
-        kb: () => wasd(I), pad: () => pad('RT') + pad('LS'), touch: () => tStick('up', t('left stick')),
-        text: { kb: t('<b>W</b> gas, <b>S</b> brake / reverse, <b>A D</b> steer. Follow the arrow.'), pad: t('<b>RT</b> gas, <b>LT</b> brake, left stick steers. Follow the arrow.'), touch: t('Left stick: <b>up</b> to drive, sideways to steer. Follow the arrow.') },
+        kb: () => wasd(I), pad: () => pad('RT') + pad('LT'), touch: () => tStick('down', t('left stick')),
+        text: { kb: t('<b>W</b> gas, <b>S</b> brake / reverse, <b>A D</b> steer. Back up until the rear is inside the Spoil Yard.'), pad: t('<b>RT</b> / <b>LT</b> (reverse). Back up until the rear is inside the Spoil Yard.'), touch: t('Left stick <b>↓</b> (reverse). Back up until the rear is inside the Spoil Yard.') },
         target: () => ({ x: spoil.x - 8, z: spoil.z + 16, r: 4 }),
         start: () => ({ d0: Math.max(30, Math.hypot(tr().pos.x - spoil.x, tr().pos.z - spoil.z)) }),
         progress: (m) => 1 - Math.hypot(tr().pos.x - spoil.x, tr().pos.z - spoil.z) / m.d0,
-        pre: () => g.active === tr(), alt: back('dump truck', '2'),
-        done: () => Math.hypot(tr().pos.x - spoil.x, tr().pos.z - spoil.z) < 24 || (plot() && plot().spoil > 0.5) || st() !== 'dig',
+        pre: loaded, alt: reload,
+        when: () => !unloading() && !tr().canTip(),
+        done: delivered,
       },
       {
         id: 'tip', ph: 2, title: t('Tip the load'), wants: 'tip',
         kb: () => keys(I, 'ArrowUp'), pad: () => pad('RS'), touch: () => tBtn('tip', t('Tip')),
-        text: { kb: t('Back up to the edge of the pit, stop, and hold <b>↑</b> to raise the body. <b>↓</b> lowers it.'), pad: t('Back up to the pit edge and push the <b>right stick up</b> to tip.'), touch: t('Drive into the yard and tap <b>TIP</b>: the body empties and comes down by itself.') },
-        target: () => ({ x: spoil.x, z: spoil.z + 9, r: 5 }),
-        start: () => ({ s0: plot() ? plot().spoil : 0 }),
-        pre: () => g.active === tr() && tr().load() > 0.2,
-        alt: (dev) => (g.active !== tr() ? back('dump truck', '2')(dev) : t('The truck is empty — head back and load it up again.')),
-        // done once the body is empty: until then the next card would send the player off mid-tip
-        done: (m) => !plot() || (plot().spoil > (m.s0 || 0) + 0.5 && tr().load() < 0.3) || st() !== 'dig',
+        text: { kb: t('Stop. Hold <b>↑</b> to unload, then <b>↓</b> to lower the bed.'), pad: t('Stop. Hold the <b>right stick up</b> to unload.'), touch: t('Stop and tap <b>TIP</b>. The bed empties and lowers itself.') },
+        start: () => ({ s0: plot().spoil }),
+        pre: loaded, alt: reload,
+        done: delivered,
       },
       {
         id: 'finishdig', ph: 2, title: t('Finish the pit'), pays: base(PRICES.pitDone),
@@ -611,6 +615,8 @@ export class Tutorial {
   restore(s) {
     if (!s) return;
     this.done = new Set(s.d || []);
+    // Older saves completed haul on approach, even with the rear outside.
+    if (!this.done.has('tip')) this.done.delete('haul');
     this.off = !!s.off;
     this.finished = !!s.fin;
     this.fresh = this.done.size === 0;

@@ -1,3 +1,8 @@
+import { Tutorial } from '../src/game/tutorial.js';
+import { Jobs } from '../src/game/jobs.js';
+import { DumpTruck } from '../src/vehicles/truck.js';
+import { ZONES } from '../src/world/layout.js';
+
 // Plain Node tests for the simulation core: node tools/test-unit.mjs
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
@@ -658,5 +663,64 @@ test('upgrades: felt on the machines, the first one affordable when the first pi
 test('phone controls: thumb sticks, forgiving and lockable SCOOP, one-tap TIP, quick machine switches', async () => {
   await import('./touch-test.mjs');
 });
+test('first haul follows rear readiness and keeps unloading through the last trickle', () => {
+  const previous = globalThis.document;
+  const classList = { add() {}, remove() {}, toggle() {} };
+  globalThis.document = { body: { classList } };
+  try {
+    for (const [device, drive, tip] of [['kb', /KeyS/, /ArrowUp/], ['pad', /LT/, /RS/], ['touch', /d-down/, /TIP/i]]) {
+      const plot = { state: 'dig', spoil: 0 };
+      const game = { jobs: { plot, inSpoilYard: Jobs.prototype.inSpoilYard }, scene: { add() {} },
+        playTime: 10, input: { keyLabel: k => k, lastDevice: device === 'pad' ? 'gamepad' : 'keyboard' }, touch: device === 'touch' };
+      const yard = ZONES.spoil;
+      let load = 8;
+      const truck = game.active = game.truck = Object.assign(Object.create(DumpTruck.prototype), {
+        game, pos: { x: yard.x, z: yard.z + 23 }, heading: Math.PI, load: () => load,
+      });
+      const tut = new Tutorial(game);
+      tut.steps = tut.steps.filter(s => ['haul', 'tip', 'finishdig'].includes(s.id));
+      tut.el = { classList, querySelectorAll: () => [] };
+      const nodes = {};
+      tut.q = selector => nodes[selector] ||= { style: {} };
+      tut.sync.scan = () => {};
+      const check = ready => {
+        tut.tick();
+        assert.equal(tut.cur.id, ready ? 'tip' : 'haul');
+        assert.equal(tut.wants('tip'), ready);
+        assert.equal(tut.preOk, true);
+        assert.match(nodes['.tut-g'].innerHTML, ready ? tip : drive);
+      };
+      check(false);
+      truck.heading = 0;
+      truck.pos.z = yard.z + yard.d / 2 + 2 + 4.61;
+      check(false);
+      truck.pos.z -= 0.02;
+      check(true);
+      truck.pos.z += 0.02;
+      check(false);
+      truck.pos.z -= 0.02;
+      check(true);
+      if (game.touch) truck.autoTip = 'up';
+      else truck.tip = 0.9;
+      plot.spoil = 7.67;
+      load = 0.33;
+      check(true);
+      load = 0;
+      plot.spoil = 8;
+      tut.tick();
+      assert.ok(tut.done.has('tip') && tut.done.has('haul'));
+      tut.okTimer = 0;
+      plot.dug = 0;
+      plot.digTarget = plot.spoilTarget = 20;
+      game.jobs.payMultiplier = () => 1;
+      tut.tick();
+      assert.equal(tut.cur.id, 'finishdig');
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});
+
 await queue;
 console.log(`\n${passed} passed`);
