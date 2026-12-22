@@ -306,7 +306,7 @@ export class Crane extends Vehicle {
       return;
     }
     this.mode = m;
-    this.tgt = null;
+    this.reach = null;
     this.simpleReady = false;
     this.outrigTarget = m === 'work' ? 1 : 0;
     this.game.audio?.play('outrigger', { pos: this.pos, volume: 0.8 });
@@ -415,9 +415,9 @@ export class Crane extends Vehicle {
     v.rope = approach(v.rope, ropeIn * 2.6 * this.winchBoost * f, 5 * dt);
     if (this.controlScheme === 'simple' && this.mode === 'work') {
       if (working) this.simpleControl(dt, hookMove, maxExt);
-      else this.tgt = null;
+      else this.reach = null;
     } else {
-      this.tgt = null;
+      this.reach = null;
       v.slew = approach(v.slew, slewIn * 0.26 * this.winchBoost * f, 0.35 * dt);
       v.luff = approach(v.luff, luffIn * 0.13 * f, 0.4 * dt);
       v.ext = approach(v.ext, extIn * 1.25 * f, 3 * dt);
@@ -465,52 +465,25 @@ export class Crane extends Vehicle {
     }
   }
 
-  // Easy mode: steer the hook itself (camera relative); slew, luff and telescope follow.
+  // Easy mode: steer the hook itself as seen from the operator's seat, wherever the camera looks: forward
+  // and back along the boom, left and right around the crane. Slew, luff and telescope follow.
   simpleControl(dt, mv, maxExt) {
-    const C = this.toWorld(UPPER.x, UPPER.z, {});
-    if (!this.tgt) {
-      const t = this.tipWorld();
-      this.tgt = { x: t.x, z: t.z };
-    }
-    const tgt = this.tgt;
-    const cd = this._cd || (this._cd = new THREE.Vector3());
-    this.game.camera.getWorldDirection(cd);
-    let fx = cd.x, fz = cd.z;
-    const fl = Math.hypot(fx, fz) || 1;
-    fx /= fl;
-    fz /= fl;
-    const rx = -fz, rz = fx;
+    const C = this.toWorld(UPPER.x, UPPER.z), tip = this.tipWorld();
+    const tipR = Math.hypot(tip.x - C.x, tip.z - C.z);
     const sp = 3.2 * this.winchBoost;
-    if (mv && (mv.x || mv.y)) {
-      tgt.x += (fx * mv.y + rx * mv.x) * sp * dt;
-      tgt.z += (fz * mv.y + rz * mv.x) * sp * dt;
-    }
     const Lmin = BASE_LEN + 0.35, Lmax = BASE_LEN + 0.35 + maxExt;
-    let dx = tgt.x - C.x, dz = tgt.z - C.z;
-    let r = Math.hypot(dx, dz) || 0.001;
-    const rNow = this.radius();
     let rMax = (Lmax - 1.9) * 0.97;
-    if (this.overload) rMax = Math.min(rMax, rNow);
-    const rc = clamp(r, 3.5, rMax);
-    if (rc !== r) {
-      dx *= rc / r;
-      dz *= rc / r;
-      r = rc;
-      tgt.x = C.x + dx;
-      tgt.z = C.z + dz;
-    }
+    if (this.overload) rMax = Math.min(rMax, this.radius());
+    const r = this.reach = clamp((this.reach ?? tipR) + (mv ? mv.y : 0) * sp * dt, 3.5, rMax);
     // boom geometry for this radius: tip about 10.5 m above the pivot (clears a two-storey roof
     // with slings), so the hook never ends up 20 m in the air
     const rf = r + 1.9;
     const L = clamp(Math.hypot(rf, 10.5), Lmin, Lmax);
     const a = clamp(Math.acos(clamp(rf / L, 0, 1)), 0, 1.38);
-    const c = Math.cos(this.heading), s = Math.sin(this.heading);
-    const lx = dx * c - dz * s, lz = dx * s + dz * c;
-    const slewT = Math.atan2(lx, lz);
     const v = this.vel;
     const prevS = this.slew, prevL = this.luff, prevE = this.ext;
-    const sr = 0.3 * this.winchBoost * dt;
-    this.slew += clamp(angleDiff(this.slew, slewT), -sr, sr);
+    // the same pace sideways as outwards, but never faster than the slewing gear turns
+    if (mv) this.slew -= mv.x * Math.min(sp / r, 0.3 * this.winchBoost) * dt;
     const tipH0 = (BASE_LEN + this.ext) * Math.sin(this.luff);
     this.luff = approach(this.luff, a, 0.16 * dt);
     this.ext = approach(this.ext, clamp(L - Lmin, 0, maxExt), 1.6 * dt);
@@ -522,13 +495,8 @@ export class Crane extends Vehicle {
     v.slew = (this.slew - prevS) / dt;
     v.luff = (this.luff - prevL) / dt;
     v.ext = (this.ext - prevE) / dt;
-    // keep the target from running far ahead of the real hook
-    const t = this.tipWorld();
-    const lag = Math.hypot(tgt.x - t.x, tgt.z - t.z);
-    if (lag > 3) {
-      tgt.x = t.x + ((tgt.x - t.x) * 3) / lag;
-      tgt.z = t.z + ((tgt.z - t.z) * 3) / lag;
-    }
+    // keep the target from running far ahead of the real boom
+    this.reach = clamp(r, tipR - 3, tipR + 3);
   }
 
   updateHook(dt, rotIn) {
