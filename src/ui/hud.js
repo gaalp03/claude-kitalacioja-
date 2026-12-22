@@ -8,6 +8,7 @@ import { ICON, keycap } from './glyphs.js';
 import { ControlsPanel } from './controls.js';
 import { t, tk } from '../core/i18n.js';
 import { nextGoal } from '../game/goals.js';
+import { tomorrowItems } from './menus.js';
 
 const ARC = 'M16.7 85 A50 50 0 1 1 103.3 85';
 const ARC2 = 'M24.5 80.5 A41 41 0 1 1 95.5 80.5';
@@ -285,6 +286,11 @@ export class Hud {
     while (this.toastsEl.children.length > 4) this.toastsEl.firstChild.remove();
   }
 
+  // what the next visit brings, in passing
+  tomorrow() {
+    this.toast(t('Tomorrow'), tomorrowItems(this.game.meta).map(([, text]) => `<span>${text}</span>`).join(' · '), 'soon', 6);
+  }
+
   banner(title, text, time = 4.5) {
     this.bannerEl.querySelector('.b-title').textContent = title;
     this.bannerEl.querySelector('.b-text').textContent = text;
@@ -350,8 +356,8 @@ export class Hud {
       // what the house is worth: the handover price and the rent it pays from then on
       const p = g.jobs.plot;
       if (p && p.design) {
-        const price = Math.round(p.design.pay * g.jobs.payMultiplier());
-        this.payEl.innerHTML = `${ICON.house}<span>${t('Handover <b>{a}</b> · then <b>+{b}/h</b> rent', { a: formatMoney(price), b: formatMoney(Math.round(price * 0.02)) })}</span>`;
+        const v = g.meta.houseValue(p);
+        this.payEl.innerHTML = `${ICON.house}<span>${t('Handover <b>{a}</b> · then <b>+{b}/h</b> rent', { a: formatMoney(v.price), b: formatMoney(v.rent) })}</span>`;
       } else this.payEl.innerHTML = '';
     }
     // timers
@@ -710,7 +716,7 @@ export class Hud {
     const now = performance.now();
     if (this._pr && now - this._prT < 500) return this._pr;
     this._prT = now;
-    const sel = ['.hud-tl', '.hud-tr', '#keys', '#machine', '#fleet', '.tut.show', '#banner.show', '.touch.show .stick', '.touch.show .tbtn'];
+    const sel = ['.hud-tl', '.hud-tr', '#keys', '#machine', '#fleet', '.tut.show', '#toasts', '#banner.show', '.touch.show .stick', '.touch.show .tbtn'];
     const out = [];
     for (const q of sel) for (const el of document.querySelectorAll(q)) {
       if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;

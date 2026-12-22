@@ -2,6 +2,7 @@ import { listen, later } from '../core/session.js';
 // Modal screens: pause, settings, controls, upgrades shop and the "house handed over" results.
 import { formatMoney } from '../core/util.js';
 import { ICON } from './glyphs.js';
+import { houseSketch } from './blueprint.js';
 import { STREAK } from '../game/meta.js';
 import { t, tk, LANGS, lang } from '../core/i18n.js';
 
@@ -50,8 +51,22 @@ export const PAINTS = [
   { id: 'green', title: tk('Forest Green'), color: 0x3d7a43, price: 4000 },
   { id: 'blue', title: tk('Royal Blue'), color: 0x2f5fa8, price: 4000 },
   { id: 'black', title: tk('Night Black'), color: 0x2a2c30, price: 6000 },
+  // not for sale: these come with the streak bonus of that day
+  { id: 'copper', title: tk('Sunrise Copper'), color: 0xc4693a, price: null, streak: 2, metal: true },
   { id: 'gold', title: tk('Streak Gold'), color: 0xd9a92b, price: null, streak: 7, metal: true },
 ];
+const swatch = (p) => `<span class="swatch${p.metal ? ' metal' : ''}" style="background-color:#${p.color.toString(16).padStart(6, '0')}"></span>`;
+
+// What the next visit brings, as short labels: [icon, text]
+export function tomorrowItems(meta) {
+  const T = meta.tomorrow();
+  return [
+    [ICON.gift, t('Day {d} bonus <b>{v}</b>', { d: T.day, v: formatMoney(T.bonus) })],
+    T.paint && [swatch(T.paint), t(T.paint.title)],
+    T.rent > 0 && [ICON.house, t('Rent up to <b>{v}</b>', { v: formatMoney(T.rent) })],
+    [ICON.calendar, t('3 new jobs <b>{v}</b>', { v: formatMoney(T.jobs) })],
+  ].filter(Boolean);
+}
 
 export class Menus {
   constructor(game) {
@@ -124,7 +139,9 @@ export class Menus {
 
   openPause() {
     if (this.open === 'pause') return this.close();
-    this.show('pause', `<h2>${t('Paused')}</h2><p>${this.game.jobs.objectives().title}</p>
+    const o = this.game.jobs.objectives();
+    this.show('pause', `<h2>${t('Paused')}</h2>${this.game.jobs.plot ? this.houseCard(this.game.jobs.plot, o.title) : `<p>${o.title}</p>`}
+      <div id="strip">${this.dailyStrip()}</div>
       <div class="mbtns">
         <button class="mbtn primary" id="m-resume">${t('Resume')}</button>
         <button class="mbtn" id="m-shop">${t('Upgrades')}</button>
@@ -134,6 +151,7 @@ export class Menus {
         ${this.game.active ? `<button class="mbtn" id="m-free">${t('Machine stuck? Free it')}</button>` : ''}
         ${this.game.jobs.plot ? '' : `<button class="mbtn" id="m-valley">${t('Start a new valley (+25% pay)')}</button>`}
       </div>`);
+    this.wireStrip();
     this.bind('#m-valley', () => this.newValley());
     this.bind('#m-free', () => { this.close(); this.game.recoverVehicle(); });
     this.bind('#m-resume', () => this.close());
@@ -246,9 +264,8 @@ export class Menus {
       const owned = (g.ownedPaints || []).includes(p.id) || p.price === 0;
       const on = g.paint === p.id;
       const can = owned || (p.price !== null && g.jobs.money >= p.price);
-      const col = '#' + p.color.toString(16).padStart(6, '0');
       const label = on ? t('In use') : owned ? t('Paint') : p.streak ? t('{n}-day streak', { n: p.streak }) : formatMoney(p.price);
-      return `<div class="shop-item"><div style="display:flex;gap:10px;align-items:center"><span class="swatch${p.metal ? ' metal' : ''}" style="background:${col}"></span><div><div class="si-t">${t(p.title)}</div>${p.streak && !owned ? `<div class="si-d">${t('Log in 7 days in a row to unlock')}</div>` : ''}</div></div>
+      return `<div class="shop-item"><div style="display:flex;gap:10px;align-items:center">${swatch(p)}<div><div class="si-t">${t(p.title)}</div>${p.streak && !owned ? `<div class="si-d">${t('Log in {n} days in a row to unlock', { n: p.streak })}</div>` : ''}</div></div>
         <button class="mbtn ${on ? '' : can ? 'primary' : ''}" data-paint="${p.id}" ${on || !can ? 'disabled' : ''}>${label}</button></div>`;
     }).join('');
     this.show('shop', `<h2>${t('Upgrades')}</h2><div class="money-line">${t('Cash: {v}', { v: formatMoney(g.jobs.money) })}</div>${items}<h2 style="font-size:26px;margin-top:16px">${t('Fleet paint')}</h2>${paints}
@@ -263,21 +280,42 @@ export class Menus {
     this.bind('#m-back', () => this.close());
   }
 
-  // what the next visit holds, shown under the payout
-  resultMeta() {
-    const M = this.game.meta;
-    if (!M) return '';
-    const rph = M.rentPerHour();
-    return `<div class="res-meta">
-      <div>${ICON.house}<span>${t('Your houses now pay <b>{v}/h</b> in rent — even while you are away.', { v: formatMoney(rph) })}</span></div>
-      <div id="res-daily">${this.resultDaily()}</div>
-    </div>`;
+  // the house being built, or the one that is up next: its drawing, what it pays and the rent after that
+  houseCard(plot, title, label = '') {
+    const v = this.game.meta.houseValue(plot);
+    return `<div class="house-card">${houseSketch(plot)}<div>${label ? `<em>${label}</em>` : ''}<b>${title}</b><span>${t('Handover <b>{a}</b> · then <b>+{b}/h</b> rent', { a: formatMoney(v.price), b: formatMoney(v.rent) })}</span></div></div>`;
   }
 
-  resultDaily() {
+  // the calendar in short: today's bonus while it is still there, and what tomorrow holds
+  dailyStrip() {
     const M = this.game.meta;
-    if (M.daily.claimed) return `${ICON.calendar}<span>${t('Come back tomorrow: <b>day {d}</b> bonus <b>{v}</b> + the rent that piled up.', { d: M.daily.streak + 1, v: formatMoney(M.streakReward(M.daily.streak + 1)) })}</span>`;
-    return `${ICON.calendar}<span>${t('Your <b>day {d}</b> streak bonus is ready.', { d: M.daily.streak })}</span><button class="mini-claim" id="res-claim">${t('Claim {v}', { v: formatMoney(M.streakReward()) })}</button>`;
+    const now = M.canClaimDaily() ? `<div class="tm-now">${ICON.calendar}<span>${t('Your <b>day {d}</b> bonus is ready!', { d: M.daily.streak })}</span><button class="mini-claim" id="strip-claim">${t('Claim {v}', { v: formatMoney(M.dailyBonus()) })}</button></div>` : '';
+    return now + this.tomorrowHtml();
+  }
+
+  tomorrowHtml() {
+    return `<div class="tm"><b class="tm-h">${t('Tomorrow')}</b>${tomorrowItems(this.game.meta).map(([icon, text]) => `<span class="tm-i">${icon}<span>${text}</span></span>`).join('')}</div>`;
+  }
+
+  wireStrip() {
+    this.bind('#strip-claim', () => {
+      const g = this.game;
+      g.meta.claimDaily(1);
+      g.audio?.play('cashBig', { volume: 0.7 });
+      this.box.querySelector('#strip').innerHTML = this.dailyStrip();
+      g.hud?.refreshMeta();
+    });
+  }
+
+  // under the payout: the rent that starts now, the next house and the next visit
+  resultMeta() {
+    const M = this.game.meta, next = this.game.jobs.plot;
+    if (!M) return '';
+    return `<div class="res-meta">
+      <div>${ICON.house}<span>${t('Your houses now pay <b>{v}/h</b> in rent — even while you are away.', { v: formatMoney(M.rentPerHour()) })}</span></div>
+      ${next ? this.houseCard(next, t('Plot {id} · {name}', { id: next.id, name: t(next.def.name) }), t('Up next')) : ''}
+      <div id="strip">${this.dailyStrip()}</div>
+    </div>`;
   }
 
   // daily streak, daily jobs, rank and rent — also the welcome-back card
@@ -287,11 +325,12 @@ export class Menus {
     if (!M) return;
     M.accrueRent();
     const day = Math.min(M.daily.streak, 7);
+    const prize = (d) => { const p = PAINTS.find((x) => x.streak === d); return p ? `<i class="sk-gift" title="${t(p.title)}">${swatch(p)}</i>` : ''; };
     const cells = STREAK.map((amt, i) => {
       const d = i + 1;
       const got = d < day || (d === day && M.daily.claimed);
       const cls = got ? 'got' : d === day ? 'now' : 'next';
-      return `<div class="sk ${cls}${d === 7 ? ' seven' : ''}"><span>${t('Day {d}', { d })}</span>${d === 7 ? `<i class="sk-gift">${ICON.gift}</i>` : ''}<b>${formatMoney(Math.round(amt * M.mult))}</b>${got ? `<i class="sk-ok">${ICON.check}</i>` : ''}</div>`;
+      return `<div class="sk ${cls}${d === 7 ? ' seven' : ''}"><span>${t('Day {d}', { d })}</span>${prize(d)}<b>${formatMoney(Math.round(amt * M.mult))}</b>${got ? `<i class="sk-ok">${ICON.check}</i>` : ''}</div>`;
     }).join('');
     const jobs = (M.jobs ? M.jobs.list : []).map((j) => {
       const f = M.jobInfo(j);
@@ -303,9 +342,9 @@ export class Menus {
     const ms = M.msToMidnight();
     const hh = Math.floor(ms / 3.6e6), mm = Math.floor(ms / 6e4) % 60;
     const r = M.rank();
-    const claimNow = M.canClaimDaily() ? M.streakReward() : 0;
+    const claimNow = M.dailyBonus();
     const rentNow = welcome || M.pendingRent ? Math.floor(M.rent.bank) : 0;
-    const total = claimNow + rentNow;
+    const total = claimNow + rentNow, kept = claimNow && M.daily.kept;
     const rph = M.rentPerHour();
     const claimBtns = total > 0 ? `<div class="mbtns d-cta">
         <button class="mbtn primary" id="d-claim">${t('Collect {v}', { v: formatMoney(total) })}</button>
@@ -314,8 +353,9 @@ export class Menus {
     this.show('daily', `<h2>${welcome ? t('Welcome back!') : t('Daily')}</h2>
       ${rentNow > 0 ? `<div class="wb-rent">${ICON.house}<div>${M.houses === 1 ? t('Your house earned <b>{v}</b> in rent while you were away.', { v: formatMoney(rentNow) }) : t('Your {n} houses earned <b>{v}</b> in rent while you were away.', { n: M.houses, v: formatMoney(rentNow) })}</div></div>` : ''}
       <div class="sk-row">${cells}</div>
-      <div class="sk-note">${M.daily.claimed ? t('Come back tomorrow for <b>{v}</b>.', { v: formatMoney(M.streakReward(M.daily.streak + 1)) }) : t('Your <b>day {d}</b> bonus is ready!', { d: M.daily.streak })} ${t('Day 7 unlocks the <b>gold paint</b>. Miss a day and the streak starts over.')}</div>
+      <div class="sk-note">${M.daily.claimed ? '' : t('Your <b>day {d}</b> bonus is ready!', { d: M.daily.streak }) + ' '}${kept ? t('Includes <b>{v}</b> from last time.', { v: formatMoney(kept) }) + ' ' : ''}${t('Day 2 and day 7 come with an exclusive <b>fleet paint</b>. Miss a day and the streak starts over.')}</div>
       ${claimBtns}
+      ${this.tomorrowHtml()}
       <h3 class="dj-h"><span>${t('Daily jobs')}</span><span class="dj-time">${t('new jobs in {h}h {m}m', { h: hh, m: mm })}</span></h3>
       <div class="dj">${jobs}</div>
       <div class="dj-all ${M.jobs && M.jobs.all ? 'done' : ''}">${t('All three done: <b>+{v}</b>', { v: formatMoney(M.allBonus()) })}</div>
@@ -376,14 +416,7 @@ export class Menus {
       g.focusNextPlot();
     });
     this.bind('#m-valley', () => this.newValley());
-    const wireClaim = () => this.bind('#res-claim', () => {
-      g.meta.claimDaily(1);
-      g.audio?.play('cashBig', { volume: 0.7 });
-      const row = this.box.querySelector('#res-daily');
-      if (row) row.innerHTML = this.resultDaily();
-      g.hud?.refreshMeta();
-    });
-    wireClaim();
+    this.wireStrip();
     this.bind('#m-double', async () => {
       const btn = this.box.querySelector('#m-double');
       btn.disabled = true;

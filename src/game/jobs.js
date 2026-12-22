@@ -4,6 +4,7 @@ import { Plot } from './plot.js';
 import { PLOTS, ZONES } from '../world/layout.js';
 import { clamp, formatMoney } from '../core/util.js';
 import { t, tk } from '../core/i18n.js';
+import { later } from '../core/session.js';
 
 // what the supplier's flatbed brings, per crane phase (whole sentences, so they translate well)
 const DELIVERY_TEXT = {
@@ -278,8 +279,11 @@ export class Jobs {
       this.game.hud?.banner(t('Delivery!'), t(msg[1]));
       this.game.save?.mark(true);
     };
-    if (this.game.delivery) this.game.delivery.dispatch(p, arrive);
-    else arrive();
+    if (this.game.delivery) {
+      this.game.delivery.dispatch(p, arrive);
+      // the player can only wait now: a good moment to mention tomorrow, once the banner is gone
+      later(() => { if (p.state === 'delivery') this.game.meta?.teaseTomorrow(); }, 4200);
+    } else arrive();
   }
 
   completePlot(p) {

@@ -37,9 +37,10 @@ try {
   }
   const input = new Input(canvas);
   const { Game } = await import("../src/game/game.js");
-  const opens = [];
+  const opens = [], notes = [];
   const schedule = (input, name) => Game.prototype.scheduleWelcome.call({
-    input, meta: { wantsWelcome: () => true }, menus: { openDaily: () => opens.push(name) },
+    input, meta: { wantsWelcome: () => true, waiting: () => 4300 }, menus: { openDaily: () => opens.push(name) },
+    hud: { toast: (title) => notes.push([name, title]) },
   });
   schedule(input, "keyboard");
   send(window, "keydown", { code: "KeyW" });
@@ -62,6 +63,8 @@ try {
   schedule(idle, "idle");
   await new Promise(resolve => setTimeout(resolve, 2100));
   assert.deepEqual(opens, ["idle"]);
+  // whoever is playing already gets one line about what is in the calendar instead of the card
+  assert.deepEqual(notes, ["keyboard", "touch", "fleet", "held while loading"].map((name) => [name, "$4,300 is waiting for you"]));
   for (const other of [touch, fleet, held, idle]) other.setPaused(true);
   new TouchControls({ input, renderer: { domElement: canvas } });
   for (const code of ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {

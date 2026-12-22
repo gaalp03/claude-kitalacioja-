@@ -35,6 +35,7 @@ import { Menus, UPGRADES, PAINTS } from '../ui/menus.js';
 import { TouchControls } from '../ui/touch.js';
 import * as L from '../world/layout.js';
 import { t, tk, setLang, pickLang } from '../core/i18n.js';
+import { formatMoney } from '../core/util.js';
 
 // machines long enough to flatten grass at both ends: [half length, radius]
 const FLATTEN_LONG = { truck: [2.3, 1.8], mixer: [2.3, 1.8], crane: [2.9, 1.9], delivery: [2.6, 1.8] };
@@ -243,9 +244,10 @@ export class Game {
     // a key tapped on the loading screen is not playing yet; one still held drives off right away
     this.input.hasPlayed = this.input.keys.size > 0;
     later(() => {
-      if (!this.input.hasPlayed && !this.paused && !this.menus.open && !this.menus.dailySeen && this.meta.wantsWelcome()) {
-        this.menus.openDaily(true);
-      }
+      if (this.paused || this.menus.open || this.menus.dailySeen || !this.meta.wantsWelcome()) return;
+      if (!this.input.hasPlayed) this.menus.openDaily(true);
+      // already back at work: say what is there and leave it in the calendar
+      else this.hud?.toast(t('{v} is waiting for you', { v: formatMoney(this.meta.waiting()) }), t('Collect it from the calendar whenever you like.'), 'money', 4);
     }, 1200);
   }
 

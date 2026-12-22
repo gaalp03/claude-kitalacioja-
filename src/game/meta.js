@@ -4,10 +4,12 @@ import { later } from '../core/session.js';
 // builder rank that grows with everything you earn. All of it is saved with the game.
 import { makeRng, formatMoney } from '../core/util.js';
 import { ACHIEVEMENTS } from './achievements.js';
+import { PAINTS } from '../ui/menus.js';
 import { t, tk } from '../core/i18n.js';
 
-export const STREAK = [500, 1000, 1500, 2500, 3500, 5000, 8000]; // day 1..7 (7 repeats)
-export const STREAK_PAINT = 'gold'; // the day-7 prize
+// day 1..7 (7 repeats). Day 2 makes the big jump, enough for a machine upgrade: it pays for the
+// first time somebody comes back. Paints with a `streak` (see PAINTS) are handed out on top.
+export const STREAK = [500, 2500, 3000, 3500, 4500, 6000, 10000];
 const RENT_RATE = 0.02; // of a house's price, per hour
 const RENT_CAP_H = 10; // the rent box holds this many hours
 const RENT_PAYOUT_S = 240; // while playing, rent is paid out this often
@@ -47,6 +49,15 @@ const JOBS = [
 ];
 const ALL_JOBS = JOBS.flat();
 const ALL_BONUS = 3000;
+
+// A day's three jobs are drawn from its date: the same for everyone, and known the day before.
+function drawJobs(day) {
+  const rng = makeRng(hash('hv' + day));
+  return JOBS.map((group) => {
+    const def = group[Math.floor(rng() * group.length)];
+    return { def, target: def.targets[Math.floor(rng() * def.targets.length)] };
+  });
+}
 
 export function rankFor(earned) {
   // level L needs 4000 * (L-1)^1.6 earned in total
@@ -89,6 +100,8 @@ export class Meta {
     const last = this.daily.last;
     if (last !== today) {
       const gap = last ? daysBetween(last, today) : null;
+      // a bonus left in the calendar is not lost: it is paid together with the next one
+      if (last && !this.daily.claimed) this.daily.kept = (this.daily.kept || 0) + this.streakReward();
       this.daily.streak = gap === 1 ? this.daily.streak + 1 : 1;
       this.daily.claimed = false;
       this.daily.last = today;
@@ -105,23 +118,58 @@ export class Meta {
     return !this.daily.claimed;
   }
 
+  // what the calendar pays right now: today's bonus and any that was left there
+  dailyBonus() {
+    return this.daily.claimed ? 0 : this.streakReward() + (this.daily.kept || 0);
+  }
+
+  // everything the calendar holds for a returning player
+  waiting() {
+    return this.dailyBonus() + (this.pendingRent ? Math.floor(this.rent.bank) : 0);
+  }
+
   claimDaily(times = 1) {
     if (this.daily.claimed) return 0;
-    const amount = this.streakReward() * times;
+    const amount = this.dailyBonus() * times;
     this.daily.claimed = true;
+    delete this.daily.kept;
     this.give(amount, t('Day {d} streak bonus', { d: this.daily.streak }));
-    if (this.daily.streak >= 7) this.unlockStreakPaint();
+    this.unlockStreakPaints();
     this.game.save?.mark(true);
     return amount;
   }
 
-  unlockStreakPaint() {
+  unlockStreakPaints() {
     const g = this.game;
     g.ownedPaints = g.ownedPaints || ['yellow'];
-    if (!g.ownedPaints.includes(STREAK_PAINT)) {
-      g.ownedPaints.push(STREAK_PAINT);
-      g.hud?.toast(t('Gold paint unlocked!'), t('Your 7-day streak prize — find it in Upgrades'), 'money');
+    for (const p of PAINTS) {
+      if (!p.streak || this.daily.streak < p.streak || g.ownedPaints.includes(p.id)) continue;
+      g.ownedPaints.push(p.id);
+      g.hud?.toast(t('{name} unlocked!', { name: t(p.title) }), t('Your {n}-day streak prize — find it in Upgrades', { n: p.streak }), 'money', 4);
     }
+  }
+
+  // ---------- the next visit ----------
+  // What is waiting tomorrow: the next streak bonus (and the paint that comes with it), the rent of a
+  // night away and what the next day's three jobs pay. day: the streak day it will be.
+  tomorrow() {
+    const n = new Date(), day = this.daily.streak + 1;
+    const jobs = drawJobs(dayKey(new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1)));
+    return {
+      day,
+      bonus: this.streakReward(day),
+      paint: PAINTS.find((p) => p.streak === day && !this.game.ownedPaints?.includes(p.id)) || null,
+      rent: this.rentCap(),
+      jobs: jobs.reduce((sum, j) => sum + Math.round(j.def.reward * this.mult), this.allBonus()),
+    };
+  }
+
+  // One line about it per visit, at a moment with nothing to do but wait (a delivery on the road).
+  teaseTomorrow() {
+    const g = this.game;
+    if (this.teased || !g.hud || g.paused) return;
+    this.teased = true;
+    g.hud.tomorrow();
   }
 
   // ---------- daily jobs ----------
@@ -132,12 +180,7 @@ export class Meta {
   }
 
   makeJobs(day) {
-    const rng = makeRng(hash('hv' + day));
-    const list = JOBS.map((group) => {
-      const def = group[Math.floor(rng() * group.length)];
-      const target = def.targets[Math.floor(rng() * def.targets.length)];
-      return { id: def.id, target, base: this.statNow(def.stat), done: false };
-    });
+    const list = drawJobs(day).map(({ def, target }) => ({ id: def.id, target, base: this.statNow(def.stat), done: false }));
     this.jobs = { day, list, all: false };
   }
 
@@ -204,6 +247,11 @@ export class Meta {
   }
   rentCap() {
     return this.rentPerHour() * RENT_CAP_H;
+  }
+  // what a house is worth: its price at the handover and the rent it pays from then on
+  houseValue(plot) {
+    const price = Math.round(plot.design.pay * this.mult);
+    return { price, rent: Math.round(price * RENT_RATE) };
   }
   accrueRent() {
     const now = Date.now();

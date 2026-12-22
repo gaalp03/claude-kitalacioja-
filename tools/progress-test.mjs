@@ -8,6 +8,7 @@ import { Jobs, PRICES, STARTERS } from '../src/game/jobs.js';
 import { nextGoal } from '../src/game/goals.js';
 import { DigAssist } from '../src/vehicles/dig-assist.js';
 import { Meta, STREAK, rankFor, dayKey, daysBetween } from '../src/game/meta.js';
+import { houseSketch } from '../src/ui/blueprint.js';
 import { SaveSystem } from '../src/core/save.js';
 import { Sdk } from '../src/core/sdk.js';
 import { Terrain, MAT } from '../src/world/terrain.js';
@@ -744,6 +745,104 @@ const roundTrip = (g) => {
   assert.equal(M.wantsWelcome(), true);
   M.fresh = true;
   assert.equal(M.wantsWelcome(), false, 'never on the very first visit');
+}
+
+// ---------- reasons to come back: what tomorrow brings ----------
+{
+  const DAY = 86400000;
+  const key = (offset) => dayKey(new Date(Date.now() + offset * DAY));
+  const g = makeGame();
+  const M = g.meta, J = g.jobs;
+  const toasts = [];
+  g.hud = { toast: (...a) => toasts.push(a), tomorrow: () => toasts.push(['tomorrow']) };
+  M.start(true);
+
+  // what is announced for tomorrow is what tomorrow really pays
+  assert.ok(STREAK[1] >= Math.min(...UPGRADES.map((u) => u.prices[0])), 'the day-2 bonus buys a machine upgrade');
+  for (const cycle of [0, 2]) {
+    J.cycle = cycle;
+    M.portfolio = 9000;
+    const T = M.tomorrow();
+    const next = new Meta(g);
+    next.daily = { last: key(-1), streak: M.daily.streak, claimed: true };
+    next.checkDay();
+    assert.deepEqual([T.day, T.bonus], [next.daily.streak, next.dailyBonus()]);
+    next.makeJobs(key(1));
+    assert.equal(T.jobs, next.jobs.list.reduce((sum, j) => sum + next.jobInfo(j).reward, next.allBonus()), 'the pay of the jobs tomorrow draws');
+    next.portfolio = M.portfolio;
+    next.rent = { bank: 0, last: Date.now() - 20 * 3.6e6, paid: 0 };
+    next.accrueRent();
+    assert.equal(T.rent, next.rent.bank, 'the rent of a night away');
+    // the price on the card is the one that is paid at the handover
+    assert.equal(M.houseValue(J.plot).price, Math.round(J.plot.design.pay * J.payMultiplier()));
+  }
+  J.cycle = 0;
+
+  // paints that come with a streak day: announced the day before, handed out once, never sold
+  assert.equal(M.tomorrow().paint.id, 'copper');
+  J.money = 1e6;
+  assert.equal(g.buyPaint('copper'), false);
+  M.daily = { last: key(0), streak: 1, claimed: false };
+  M.claimDaily();
+  assert.deepEqual(g.ownedPaints, ['yellow'], 'nothing extra on day 1');
+  for (const [streak, owned] of [[3, ['yellow', 'copper']], [6, ['yellow', 'copper']], [7, ['yellow', 'copper', 'gold']], [8, ['yellow', 'copper', 'gold']]]) {
+    M.daily = { last: key(0), streak, claimed: false };
+    M.claimDaily();
+    assert.deepEqual(g.ownedPaints, owned, `day ${streak}`);
+  }
+  M.daily.streak = 1;
+  assert.equal(M.tomorrow().paint, null, 'owned already: not announced again');
+
+  // a bonus nobody collected waits for the next visit, also through a save and a broken streak
+  M.daily = { last: key(-1), streak: 1, claimed: false };
+  M.today = null;
+  M.checkDay();
+  assert.equal(M.dailyBonus(), STREAK[1] + STREAK[0]);
+  const later = new Meta(g);
+  later.restore(JSON.parse(JSON.stringify(M.serialize())));
+  later.daily.last = key(-3);
+  later.checkDay();
+  assert.equal(later.daily.streak, 1);
+  assert.equal(later.dailyBonus(), STREAK[0] + STREAK[1] + STREAK[0]);
+  const before = J.money;
+  assert.equal(later.claimDaily(), 2 * STREAK[0] + STREAK[1]);
+  assert.equal(J.money - before, 2 * STREAK[0] + STREAK[1]);
+  assert.deepEqual([later.dailyBonus(), later.claimDaily(), later.daily.kept], [0, 0, undefined], 'paid once');
+
+  // the teaser: once per visit, and never over a menu
+  toasts.length = 0;
+  g.paused = true;
+  M.teaseTomorrow();
+  assert.equal(toasts.length, 0);
+  g.paused = false;
+  M.teaseTomorrow();
+  M.teaseTomorrow();
+  assert.deepEqual(toasts, [['tomorrow']]);
+}
+
+// ---------- the drawing of a house follows the building site ----------
+{
+  const g = makeGame();
+  const count = (svg) => ({ all: svg.split('<polygon').length - 1, on: svg.split('class="on"').length - 1 });
+  for (const p of g.jobs.plots) {
+    const plan = houseSketch(p);
+    assert.doesNotMatch(plan, /NaN|undefined|Infinity/, p.id);
+    assert.equal(count(plan).on, 0, 'nothing built yet: lines only');
+    assert.ok(count(plan).all >= p.phases.flatMap((ph) => ph.elements).length + 3);
+  }
+  const p = g.jobs.plot;
+  digPlot(g.jobs, p);
+  pourPlot(g.jobs, p);
+  let last = count(houseSketch(p)).on;
+  assert.equal(last, 3, 'the slab');
+  while (p.phaseIndex >= 0 && p.state === p.phases[p.phaseIndex]?.id) {
+    setElements(g.jobs, p);
+    const now = count(houseSketch(p)).on;
+    assert.ok(now > last, 'every phase paints in more of it');
+    last = now;
+    g.jobs.update(0);
+  }
+  assert.equal(last, count(houseSketch(p)).all, 'finished: all of it');
 }
 
 // ---------- ads pause the Game, block re-entry, and respect menus opened meanwhile ----------

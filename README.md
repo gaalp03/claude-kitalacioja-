@@ -31,8 +31,12 @@ plot, until the whole valley is built.
   upgrades and paint, with every contract paying 25% more each time.
 - **Reasons to come back**: every house you hand over joins your rental portfolio and pays rent from
   then on, also while you are away (up to 10 hours, collected on the welcome-back card). A 7-day
-  login streak pays a growing bonus and unlocks a gold paint job on day 7. Three daily jobs (haul,
-  pour, set panels, earn, hand over...) pay extra and reset at midnight. A builder rank (Apprentice
+  login streak pays a growing bonus (day 2 already buys an upgrade; a bonus left in the calendar is
+  added to the next one) and comes with a copper paint job on day 2 and a gold one on day 7. Three
+  daily jobs (haul, pour, set panels, earn, hand over...) pay extra and reset at midnight. The pause
+  menu, the result screen and the calendar show what tomorrow brings in exact numbers, next to a
+  drawing of the house being built or up next; during play it is one line, once per visit, while the
+  first delivery is on the road. A builder rank (Apprentice
   to Tycoon) grows with everything you earn and pays a bonus at every level. 20 medals (first scoop,
   full load, perfect fits, streaks, a whole valley...) each pay once. Rewards can be doubled with a
   rewarded ad where the platform offers one.
@@ -136,7 +140,7 @@ src/game/elements.js     wall panels, roof halves and slabs (meshes)
 src/game/dirt.js         falling soil / concrete with real volume, dust, truck-body heaps
 src/game/delivery.js     the supplier's flatbed
 src/game/tutorial.js     the training course (steps, checks, world arrow)
-src/game/meta.js         daily streak, rent, daily jobs, builder rank
+src/game/meta.js         daily streak, rent, daily jobs, what tomorrow brings, builder rank
 src/game/achievements.js the 20 medals
 src/vehicles/*.js        vehicle base (driving, suspension, collisions) and the four machines
 src/vehicles/grime.js    clear-coat paint, mud and dust on the machines
@@ -149,7 +153,7 @@ src/core/post.js         HDR post-processing: AO, bloom, haze, tone mapping, gra
 src/core/gpu.js          first-run graphics preset from the GPU
 src/core/audio.js        Web Audio mixer, engine layers, positional sound, music
 src/core/sdk.js          CrazyGames HTML5 SDK v3 wrapper (safe no-ops elsewhere)
-src/ui/*.js              HUD, controls card, glyphs, menus, touch controls
+src/ui/*.js              HUD, controls card, glyphs, menus, house drawings, touch controls
 ```
 
 ## CrazyGames integration

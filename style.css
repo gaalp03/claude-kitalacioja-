@@ -69,6 +69,10 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border-radius: 5
 .toast.money b { color: #6cff8f; }
 .toast.warn b, .modal .save-failed { color: #ffb84d; }
 .toast span { font-size: 14px; opacity: .85; }
+.toast span b { font-size: inherit; color: var(--acc2); }
+/* between the panels at the top left and the map */
+.toast.soon { box-sizing: border-box; max-width: min(520px, calc(100vw - 530px)); } body.portrait .toast.soon { max-width: none; }
+.toast.soon b { color: #ffd23f; } .toast.soon span { font-size: 16px; text-align: center; opacity: 1; } .toast.soon span span { white-space: nowrap; }
 .toast.out { opacity: 0; transform: translateY(-10px); }
 @keyframes tin { from { opacity: 0; transform: translateY(-14px) scale(.9); } to { opacity: 1; transform: none; } }
 .banner { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -20px); text-align: center; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; }
@@ -433,6 +437,26 @@ body.is-touch .rent-line { font-size: 12px; }
 .res-meta > div { display: flex; align-items: center; gap: 10px; font-size: 16px; }
 .res-meta svg { flex: none; width: 22px; height: 22px; color: var(--acc); }
 .res-meta b { color: var(--acc2); }
+/* what tomorrow brings, and the house being built or up next */
+.tm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 4px; padding: 8px 10px; border-radius: 12px; background: rgba(255,194,26,.09); border: 1px solid rgba(255,194,26,.35); font-size: 16px; }
+.tm-h { margin-right: 4px; color: var(--acc); text-transform: uppercase; letter-spacing: .5px; }
+.tm-i { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 7px; border-radius: 14px; background: rgba(0,0,0,.28); }
+.tm-i svg { flex: none; width: 17px; height: 17px; color: var(--acc); }
+.tm-i b { color: var(--acc2); }
+.tm-i .swatch, .sk-gift .swatch { width: 15px; height: 15px; border-radius: 50%; border-width: 1px; }
+.res-meta > #strip { display: block; } .res-meta > #strip > :last-child { margin-bottom: 0; }
+.tm-now { display: flex; align-items: center; gap: 10px; margin: 8px 0 4px; font-size: 17px; }
+.tm-now > svg { flex: none; width: 22px; height: 22px; color: var(--acc); }
+.tm-now > span { flex: 1; } .tm-now b { color: var(--acc2); }
+.house-card { display: flex; align-items: center; gap: 14px; margin: 4px 0 8px; font-size: 17px; }
+.house-card > div { min-width: 0; line-height: 1.25; }
+.house-card em { display: block; font-size: 13px; font-style: normal; letter-spacing: .6px; text-transform: uppercase; color: var(--mute); }
+.house-card > div > b { display: block; font-size: 21px; font-weight: 800; color: #fff; }
+.house-card span b { color: #8dff9f; }
+.house-card .bp { flex: none; width: 128px; height: 84px; padding: 5px; box-sizing: border-box; border-radius: 10px; background: linear-gradient(rgba(190,225,255,.1) 1px, transparent 1px) 0 0 / 100% 10px, linear-gradient(90deg, rgba(190,225,255,.1) 1px, transparent 1px) 0 0 / 10px 100%, #1c4675; }
+.bp polygon { fill: #24568c; stroke: #cfe8ff; stroke-width: 1px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.bp.started polygon:not(.on) { fill: rgba(36,86,140,.45); stroke-dasharray: 3 2; }
+.bp polygon.on { stroke: #35404c; }
 .swatch { width: 30px; height: 30px; border-radius: 8px; display: inline-block; border: 2px solid rgba(255,255,255,.4); flex: none; }
 .swatch.metal { background-image: linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,0) 45%, rgba(0,0,0,.25)) !important; }
 @media (max-width: 520px) { .sk b { font-size: 12px; } .sk span { font-size: 10px; } }
@@ -711,6 +735,12 @@ body.portrait .prompt { max-width: 92vw; }
   .modal-body { padding: 6px 12px 14px; }
   .modal .mbtn { font-size: 17px; padding: 8px; }
   .modal .mbtns, .modal .row2, .modal .setting { gap: 6px; }
+  .modal .house-card { gap: 10px; margin: 2px 0 4px; font-size: 15px; }
+  .modal .house-card > div > b { font-size: 18px; }
+  .modal .house-card .bp { width: 92px; height: 60px; padding: 3px; }
+  .modal .tm { margin: 4px 0; padding: 5px 7px; gap: 4px; font-size: 14px; }
+  .modal .tm-i { padding: 2px 8px 2px 5px; }
+  .modal .tm-now { margin: 4px 0; font-size: 15px; }
 }
 @media (max-width: 600px) {
   .modal .sk-row { grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); row-gap: 12px; }
@@ -722,5 +752,5 @@ body.portrait .prompt { max-width: 92vw; }
   .modal .help-grid { grid-template-columns: 1fr; }
   .modal .help-grid h3 { grid-column: 1; }
   .modal .result-big { font-size: 11vw; }
-  .modal .res-meta > div { flex-wrap: wrap; }
+  .modal .res-meta > div:not(.house-card) { flex-wrap: wrap; }
 }
