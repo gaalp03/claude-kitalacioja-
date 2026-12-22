@@ -491,8 +491,8 @@ export class Jobs {
     }
     if (finished) {
       p.startFinish();
-      p.finishTimer = 0.6;
-      p.updateFinish(0);
+      p.levelLot();
+      p.addGarden();
       p.state = 'done';
       p.moveIn();
       p.setExtras(ps.x);

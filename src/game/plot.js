@@ -137,8 +137,15 @@ export class Plot {
     seg(x - hx, z - hz - m, x - hx, z + hz + m);
     seg(x + hx, z - hz - m, x + hx, z + hz + m);
     bake(g);
-    this.group.add(g);
     this.strings = g;
+    this.upload(g, () => { if (this.strings === g) this.group.add(g); });
+  }
+
+  // Let the GPU have new meshes bit by bit before they show; at once while a save is restored.
+  upload(root, done) {
+    const { uploads } = this.game;
+    if (uploads) uploads.add(root, done);
+    else done?.();
   }
 
   // ---------- pour phase ----------
@@ -426,23 +433,40 @@ export class Plot {
 
   updateFinish(dt) {
     this.finishTimer += dt;
-    const T = this.game.world.terrain;
-    if (this.finishSteps === 0 && this.finishTimer > 0.5) {
+    // one job at a time, each in a frame of its own: the picture must not stop just before the party
+    if (this.finishTimer > 0.1 && !this.house && !this.nextHouse) {
+      this.nextHouse = this.buildHouse();
+      this.upload(this.nextHouse);
+    } else if (this.finishTimer > 0.3 && !this.home && !this.nextHome) {
+      this.nextHome = new Home(this.game, this);
+      this.upload(this.nextHome.resident);
+    } else if (this.finishTimer > 0.5 && this.finishSteps === 0) {
       this.finishSteps = 1;
-      // landscaping: lot back to grass, a path to the door, garden bits
-      T.levelRect(this.def.x - this.lot.hx, this.def.z - this.lot.hz, this.def.x + this.lot.hx, this.def.z + this.lot.hz, (k, wx, wz) => {
-        if (this.inPit(wx, wz, 0.02)) return;
-        T.h[k] = T.h0[k];
-        T.mat[k] = MAT.GRASS;
-      });
-      this.addGarden();
+      this.levelLot();
+      if (this.game.grass) this.game.grass.dirtyTimer = 0.2; // the ground first, then the blades on it
       this.game.dirt.puff(this.def.x, this.slabTop + 1, this.def.z, 14, 3.5, [0.85, 0.85, 0.8], 0.35, 0.8);
+    } else if (this.finishSteps === 1 && this.finishTimer > 0.7) {
+      this.finishSteps = 2;
+      this.addGarden();
     }
-    // the resident is built in a quiet frame, the handover itself has enough to do
-    if (this.finishTimer > 1.3 && !this.home) this.nextHome ??= new Home(this.game, this);
-    return this.finishTimer > 2.2;
+    if (this.finishTimer <= 2.2) return false;
+    if (this.finishSteps < 1) this.levelLot(); // only when a few huge steps skipped them
+    if (this.finishSteps < 2) this.addGarden();
+    this.finishSteps = 2;
+    return true;
   }
 
+  // the lot goes back to grass
+  levelLot() {
+    const T = this.game.world.terrain, { x, z } = this.def, { hx, hz } = this.lot;
+    T.levelRect(x - hx, z - hz, x + hx, z + hz, (k, wx, wz) => {
+      if (this.inPit(wx, wz, 0.02)) return;
+      T.h[k] = T.h0[k];
+      T.mat[k] = MAT.GRASS;
+    });
+  }
+
+  // a path to the door, shrubs, a mailbox and the chimney
   addGarden() {
     const M = mats();
     const g = new THREE.Group();
@@ -475,8 +499,8 @@ export class Plot {
     const roof = this.elements.find((el) => el.e.roof === 'gable')?.e;
     if (roof) this.addChimney(g, roof);
     bake(g);
-    this.group.add(g);
     this.garden = g;
+    this.upload(g, () => this.group.add(g));
   }
 
   // Just behind the ridge, so it shows from the road; home.js lets the smoke out of the top.
@@ -497,28 +521,31 @@ export class Plot {
     if (this.home) return;
     this.home = this.nextHome ?? new Home(this.game, this);
     this.nextHome = null;
-    this.home.arrive();
     this.mergeHouse();
+    this.home.arrive();
   }
 
-  // Nobody lifts these panels again: draw them as one mesh per material and drop the parts and the
-  // ghosts. The element records stay for the stars, the colliders and the save.
-  mergeHouse() {
+  // The placed panels as one mesh per material. The panels themselves stay as they are.
+  buildHouse() {
     const house = new THREE.Group();
+    for (const el of this.elements) house.add(el.obj.clone());
+    return bake(house);
+  }
+
+  // Nobody lifts these panels again: show the merged house and drop the parts and the ghosts. The
+  // element records stay for the stars, the colliders and the save.
+  mergeHouse() {
+    this.house = this.nextHouse ?? this.buildHouse();
+    this.nextHouse = null;
     const parts = new Set(); // (a ghost shares the geometry of its element)
     for (const el of this.elements) {
       el.obj.traverse((o) => { if (o.isMesh) parts.add(o.geometry); });
-      house.add(el.obj);
       el.ghost.removeFromParent();
-    }
-    this.group.add(house);
-    bake(house);
-    for (const el of this.elements) {
       el.obj.removeFromParent();
       el.obj = el.ghost = null;
     }
     for (const geometry of parts) geometry.dispose();
-    this.house = house;
+    this.group.add(this.house);
   }
 
   // ---------- extras for the finished house ----------

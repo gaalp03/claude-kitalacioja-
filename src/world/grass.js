@@ -9,6 +9,7 @@ import { FOLIAGE_TIME } from './foliage.js';
 const TILE = 3; // metres per patch tile
 const MAX_FLAT = 8;
 const MAX_HOLES = 8;
+const MAX_ROWS = 24; // of edited ground per frame: a whole lot at once would stop the picture
 
 function patchGeometry(blades, segs, seed, widthMul) {
   const rng = makeRng(seed);
@@ -265,11 +266,13 @@ transformed.y = gG.x + gH * gT * (1.0 - 0.22 * gT * dot(gLean, gLean)) - 0.02;`,
     this.dirtyTimer -= dt;
     if (this.dirty && this.dirtyTimer <= 0) {
       const [i0, j0, i1, j1] = this.dirty;
-      this.dirty = null;
-      this.dirtyTimer = 0.15;
-      const a = Math.max(0, j0 - 2), b = Math.min(this.N - 1, j1 + 2);
-      this.fillRect(i0 - 2, a, i1 + 2, b);
-      for (let j = a; j <= b; j++) this.tex.addUpdateRange(j * this.N * 4, this.N * 4);
+      const rest = j0 + MAX_ROWS;
+      this.dirty = rest <= j1 ? [i0, rest, i1, j1] : null;
+      if (!this.dirty) this.dirtyTimer = 0.15;
+      const a = Math.max(0, j0 - 2), b = Math.min(this.N - 1, Math.min(j1, rest - 1) + 2);
+      const l = Math.max(0, i0 - 2), r = Math.min(this.N - 1, i1 + 2);
+      this.fillRect(l, a, r, b);
+      for (let j = a; j <= b; j++) this.tex.addUpdateRange((j * this.N + l) * 4, (r - l + 1) * 4);
       this.tex.needsUpdate = true;
     }
     const cam = camera.position;

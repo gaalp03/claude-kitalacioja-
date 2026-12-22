@@ -91,7 +91,7 @@ export class Hud {
     this.fleetEl = this.el('fleet');
     this.fadeEl = this.el('fade');
     this.map = this.el('minimap');
-    this.mapCtx = this.map.getContext('2d');
+    this.mapCtx = this.map.getContext('2d', { willReadFrequently: true });
     this.lastKeys = '';
     this.lastItems = '';
     this.lastMachine = '';
@@ -765,7 +765,7 @@ export class Hud {
   drawMapBase() {
     const c = document.createElement('canvas');
     c.width = c.height = 360;
-    const ctx = c.getContext('2d');
+    const ctx = c.getContext('2d', { willReadFrequently: true });
     const s = 360 / 224;
     const tx = (x) => (x + 112) * s;
     ctx.fillStyle = '#3d5a2e';

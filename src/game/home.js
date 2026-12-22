@@ -62,9 +62,7 @@ export class Home {
   // The keys are handed over: lights on, and the resident steps out.
   arrive() {
     const M = mats();
-    for (const el of this.plot.elements) {
-      el.obj.traverse((o) => { if (o.material === M.windowGlass) o.material = M.windowLit; });
-    }
+    this.plot.house.traverse((o) => { if (o.material === M.windowGlass) o.material = M.windowLit; });
     this.pose();
   }
 

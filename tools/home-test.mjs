@@ -7,6 +7,7 @@ import { Game } from '../src/game/game.js';
 import { Jobs } from '../src/game/jobs.js';
 import { placementScore } from '../src/game/placement-score.js';
 import { frontDoor } from '../src/game/home.js';
+import { Uploads } from '../src/core/uploads.js';
 import { Terrain, MAT } from '../src/world/terrain.js';
 import { World } from '../src/world/world.js';
 import { mats } from '../src/world/materials.js';
@@ -198,4 +199,38 @@ for (const live of [true, false]) {
     p.moveIn();
     assert.equal(p.house, house, `${label}: merged once`);
   }
+}
+
+// ---------- the new meshes reach the GPU one buffer per frame, before the handover shows them ----------
+for (const fps of [30, 60]) {
+  const g = makeGame();
+  g.jobs.start();
+  const [p, next] = g.jobs.plots;
+  g.jobs.fastForward(p, { ph: p.phases.length - 1, el: p.phases.flatMap((x) => x.elements).map(() => 1) }, false);
+  const { loader } = g.uploads = new Uploads(g.scene);
+  const sent = new Set(), buffers = (root) => meshes(root).flatMap((m) => Object.values(m.geometry.attributes));
+  const frame = () => {
+    g.jobs.update(1 / fps);
+    g.uploads.update();
+    if (loader.visible) sent.add(loader.geometry.attributes.position);
+  };
+  assert.equal(loader.material.visible, false, 'uploads, but draws nothing');
+  p.startFinish();
+  while (p.state === 'finish') {
+    if (p.garden) assert.equal(!!p.garden.parent, buffers(p.garden).every((a) => sent.has(a)) && !g.uploads.queue.length, 'the garden shows once it is uploaded');
+    assert.ok(!p.nextHouse?.parent && p.elements.every((el) => el.obj.parent), 'the panels stand until the handover');
+    frame();
+  }
+  for (const root of [p.house, p.garden, p.home.resident]) {
+    assert.ok(root.parent && buffers(root).every((a) => sent.has(a)), `${fps} FPS: all there in time`);
+  }
+  assert.ok(!next.strings.parent);
+  for (let i = 0; i < 30; i++) frame();
+  assert.ok(next.strings.parent && !loader.visible && !g.uploads.queue.length);
+  // string lines that are gone again before they were uploaded stay away
+  g.jobs.plots[2].startDig();
+  const { strings } = g.jobs.plots[2];
+  g.jobs.plots[2].startPour();
+  for (let i = 0; i < 30; i++) g.uploads.update();
+  assert.equal(strings.parent, null);
 }

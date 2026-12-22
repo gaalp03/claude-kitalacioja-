@@ -9,6 +9,7 @@ import { AudioSystem } from '../core/audio.js';
 import { Sdk } from '../core/sdk.js';
 import { SaveSystem } from '../core/save.js';
 import { Post } from '../core/post.js';
+import { Uploads } from '../core/uploads.js';
 import { FOLIAGE_TIME } from '../world/foliage.js';
 import { GrassField } from '../world/grass.js';
 import { lotHalf, segDist } from '../world/world.js';
@@ -195,6 +196,7 @@ export class Game {
     const data = this.save.load();
     if (data) this.restore(data);
     if (!data || this.jobs.plots.every((p) => p.state === 'locked')) this.jobs.start();
+    this.uploads = new Uploads(this.scene); // from here on: what was restored is drawn behind the loading screen
     this.applyLook();
     this.meta.start(!data);
     this.applyUpgrades();
@@ -252,14 +254,15 @@ export class Game {
     this.scheduleWelcome();
   }
 
-  // One frame behind the loading screen. What first shows at a handover (lit windows, confetti) is
-  // drawn along with it: the driver finishes a shader on its first draw, which would stall the party.
+  // One frame behind the loading screen. What first shows later on (lit windows and confetti at a
+  // handover, the arrow and the beam to a far destination) is drawn along with it: the driver finishes a shader on its
+  // first draw, which would stall the party.
   warmUp() {
-    const pane = this.world.litPane, { paper } = this.dirt;
-    pane.visible = paper.visible = true;
+    const pane = this.world.litPane, { paper } = this.dirt, { arrow, beam } = this.guide;
+    pane.visible = paper.visible = arrow.visible = beam.visible = true;
     paper.count = 1;
     this.post.render(this.scene, this.camera, 0, this.sky.sunDir);
-    pane.visible = false;
+    pane.visible = arrow.visible = beam.visible = false;
     this.dirt.clearConfetti();
   }
 
@@ -839,7 +842,7 @@ export class Game {
       this.grass.setFlatteners(this.grassFlatteners());
       this.grass.update(dt, this.camera);
     }
-    this.world.terrain.flush(10);
+    this.world.terrain.flush(this.jobs.plot?.state === 'finish' ? 1 : 10); // see Plot.updateFinish
     if ((this._lodT = (this._lodT || 0) + 1) % 10 === 0) this.world.terrain.updateLod(this.camera.position, this.settings.quality === 'low' ? 40 : this.settings.quality === 'medium' ? 55 : 72);
     this.audio.update(this.camera);
     this.renderDt = dt;
@@ -850,6 +853,7 @@ export class Game {
     this.hud.update(dt);
     if (this.touch) this.touchUi.update();
     this.dirt.sync();
+    this.uploads.update();
     this.post.render(this.scene, this.camera, dt, this.sky.sunDir);
     this.input.endFrame();
   }

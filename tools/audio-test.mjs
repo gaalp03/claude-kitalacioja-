@@ -98,7 +98,7 @@ async function makeGame(work) {
     input: { update: nop, endFrame: nop, setPaused: nop, pressed: () => false, takeMouse: () => ({ dx: 0, dy: 0, wheel: 0 }) },
     sdk: { gameplayStart: nop, gameplayStop: nop, active: true },
     jobs: { update: nop }, tutorial: { update: nop }, meta: { update: nop }, save: { update: nop, write: nop },
-    rig: { update: nop, mode: 'orbit' }, sky: { update: nop }, hud: { update: nop }, dirt: { sync: nop }, post: { render: nop },
+    rig: { update: nop, mode: 'orbit' }, sky: { update: nop }, hud: { update: nop }, dirt: { sync: nop }, uploads: { update: nop }, post: { render: nop },
     world: { terrain: { flush: nop, updateLod: nop } },
   });
   const a = g.audio = new AudioSystem();

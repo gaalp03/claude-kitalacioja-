@@ -38,8 +38,8 @@ const stage = () => {
     if (a.phaseIndex + 1 < a.phases.length) a.startElements(a.phaseIndex + 1);
     else a.startFinish();
   }
-  a.finishTimer = 0.6;
-  a.updateFinish(0);
+  a.levelLot();
+  a.addGarden();
   a.state = 'done';
   J.current = 1;
   // plot B: walls going up, crane lifting one
