@@ -67,9 +67,10 @@ function floorSlabs(W, D, H, n) {
 export const DESIGNS = {
   bungalow: {
     title: 'Bungalow',
-    // the first house is the training: a small, shallow pit (a handful of scoops), one truck of
-    // spoil, one drum of concrete and four wall panels
-    W: 6.5, D: 5.5, pitDepth: 0.25, digTarget: 0.8, concrete: 6, spoilFactor: 0.45, wallMat: 'plaster', roofMat: 'roofRed', pay: 9000,
+    // the first house is the training: a small, shallow pit (three buckets, the crew levels the
+    // rest), one trip with the spoil, one drum of concrete and four wall panels. The same three
+    // buckets meet both targets, so nobody is sent back for a second trip in the first two minutes
+    W: 6.5, D: 5.5, pitDepth: 0.25, digTarget: 0.33, concrete: 6, spoilFactor: 0.34, wallMat: 'plaster', roofMat: 'roofRed', pay: 9000,
     phases() {
       const W = this.W, D = this.D;
       const walls = wallsRect(W, D, {

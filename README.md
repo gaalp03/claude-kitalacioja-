@@ -38,7 +38,12 @@ plot, until the whole valley is built.
   rewarded ad where the platform offers one.
 - **Smooth from the first second**: the first run picks Low / Medium / High from the graphics card
   (phones and Chromebooks start lighter), and the game steps down by itself if the frame rate drops.
-  The first house is a short one: one truck of spoil and one drum of concrete.
+  The first house is a short one: three buckets, one trip with the spoil and one drum of concrete.
+- **Money from the first bucket**: a new player sits in the excavator, over the pit, and digs with
+  `Space`, a click or a tap (hold it to keep digging; after nine idle seconds the machine shows the
+  first scoop itself). The first bucket and the first full load each pay a bonus on the spot, spoil
+  pays while it is being tipped, and the training card says what a step pays before it is done. A chip
+  under the cash always shows the next thing to save up for, and opens the shop there.
 - **Looks**: its own post-processing chain (HDR, ambient occlusion, bloom, height haze, filmic tone
   mapping and colour grading), real grass blades that sway and get pressed flat under machines, trees
   built from leaf and needle cards, clear-coated paint with mud and dust that climb up the machines,

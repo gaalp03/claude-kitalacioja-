@@ -223,7 +223,8 @@ export class Menus {
     this.bind('#m-train2', () => { this.game.tutorial.restart(); this.close(); });
   }
 
-  openShop() {
+  // goal: id of the upgrade or paint the HUD's goal chip points at, brought into view
+  openShop(goal) {
     const g = this.game;
     const up = g.upgrades;
     const items = UPGRADES.map((u) => {
@@ -245,6 +246,11 @@ export class Menus {
     }).join('');
     this.show('shop', `<h2>${t('Upgrades')}</h2><div class="money-line">${t('Cash: {v}', { v: formatMoney(g.jobs.money) })}</div>${items}<h2 style="font-size:26px;margin-top:16px">${t('Fleet paint')}</h2>${paints}
       <div class="mbtns"><button class="mbtn" id="m-back">${t('Close')}</button></div>`);
+    const aim = goal && this.box.querySelector(`[data-up="${goal}"], [data-paint="${goal}"]`)?.closest('.shop-item');
+    if (aim) {
+      aim.classList.add('aim');
+      aim.scrollIntoView({ block: 'nearest' });
+    }
     for (const b of this.box.querySelectorAll('[data-up]')) b.onclick = () => { if (g.buyUpgrade(b.dataset.up)) this.openShop(); };
     for (const b of this.box.querySelectorAll('[data-paint]')) b.onclick = () => { if (g.buyPaint(b.dataset.paint)) this.openShop(); };
     this.bind('#m-back', () => this.close());

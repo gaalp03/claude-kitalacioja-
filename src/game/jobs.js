@@ -23,6 +23,12 @@ export const PRICES = {
   perfect: 200,
 };
 
+// Paid once in a career, on the spot: the first bucket in the truck and the first full load. The
+// money starts moving seconds into the first job, long before the first trip to the yard.
+export const STARTERS = { bucket: 250, load: 250 };
+const SPOIL_SLACK = 0.2; // m³ lost on the way that nobody has to drive back for
+const SPOIL_PAY_S = 1.4; // a long tip pays out in slices this far apart
+
 export class Jobs {
   constructor(game) {
     this.game = game;
@@ -34,6 +40,7 @@ export class Jobs {
     this.cycle = 0;
     this.notifiedWaste = false;
     this._measureT = 0;
+    this.starters = []; // starter bonuses already paid
   }
 
   get plot() {
@@ -55,6 +62,29 @@ export class Jobs {
     return Math.abs(x - s.x) < s.w / 2 + margin && Math.abs(z - s.z) < s.d / 2 + margin;
   }
 
+  // Spoil the truck should carry on this trip: what the plot still needs, or a full body.
+  loadTarget() {
+    const p = this.plot;
+    return Math.max(1, Math.min(this.game.truck.capacity * 0.9, p ? p.spoilTarget - p.spoil : 5));
+  }
+
+  // What a starter bonus is worth now (0 once it was paid).
+  starterPay(id) {
+    return this.starters.includes(id) ? 0 : Math.round(STARTERS[id] * this.payMultiplier());
+  }
+
+  payStarters() {
+    const tr = this.game.truck;
+    if (!tr || this.starters.length >= 2) return;
+    const load = tr.load();
+    const id = load > 0.3 && !this.starters.includes('bucket') ? 'bucket' : load >= this.loadTarget() && !this.starters.includes('load') ? 'load' : null;
+    if (!id) return;
+    this.starters.push(id);
+    const w = tr.toWorld(0, -1.2);
+    this.pay(STARTERS[id], id === 'bucket' ? t('First bucket loaded!') : t('Truck loaded!'), { x: w.x, y: tr.y + 2.6, z: w.z });
+    this.game.audio?.play('cashBig', { volume: 0.6 });
+  }
+
   // ---------- events ----------
   onDeposit(x, z, vol) {
     // a load tipped right at the yard's edge still counts
@@ -64,7 +94,7 @@ export class Jobs {
       this.stats.hauled += vol;
       this._spoilPay = (this._spoilPay || 0) + vol * PRICES.spoilPerM3;
       this._spoilVol = (this._spoilVol || 0) + vol;
-      this._spoilT = 0.6;
+      this._spoilT = Math.min(0.6, SPOIL_PAY_S - (this._spoilAge || 0));
       this._spoilPos = { x, y: this.game.world.terrain.heightAt(x, z), z };
     }
   }
@@ -149,7 +179,7 @@ export class Jobs {
   credit(amount, reason, pos = null) {
     this.money += amount;
     this.earned += amount;
-    this.game.hud?.toast('+' + formatMoney(amount), reason, 'money');
+    if (reason) this.game.hud?.toast('+' + formatMoney(amount), reason, 'money');
     if (pos) this.game.hud?.floatMoney(amount, pos);
     if (amount >= 250) this.game.hud?.coinBurst(amount);
     this.game.audio?.play('cash', { volume: 0.6 });
@@ -160,13 +190,22 @@ export class Jobs {
   // ---------- per-frame ----------
   update(dt) {
     const p = this.plot;
-    if (this._spoilT > 0) {
+    if (this._spoilPay > 0) {
       this._spoilT -= dt;
-      if (this._spoilT <= 0 && this._spoilPay > 0) {
-        this.pay(this._spoilPay, t('{v} m³ of spoil delivered', { v: (this._spoilVol || 0).toFixed(1) }), this._spoilPos);
+      this._spoilAge = (this._spoilAge || 0) + dt;
+      if (this._spoilT <= 0) {
+        // each slice floats up from the heap; one message with the total follows the last of it
+        const tip = this._tip || (this._tip = { paid: 0, vol: 0, idle: 0 });
+        tip.paid += this.pay(this._spoilPay, '', this._spoilPos);
+        tip.vol += this._spoilVol;
+        tip.idle = 0;
         this._spoilPay = 0;
         this._spoilVol = 0;
+        this._spoilAge = 0;
       }
+    } else if (this._tip && (this._tip.idle += dt) > 0.6) {
+      this.game.hud?.toast('+' + formatMoney(this._tip.paid), t('{v} m³ of spoil delivered', { v: this._tip.vol.toFixed(1) }), 'money');
+      this._tip = null;
     }
     if (!p) return;
     switch (p.state) {
@@ -175,8 +214,9 @@ export class Jobs {
         if (this._measureT <= 0) {
           this._measureT = 0.25;
           p.measurePit();
+          this.payStarters();
         }
-        if (p.dug >= p.digTarget && p.spoil >= p.spoilTarget - 0.05) {
+        if (p.dug >= p.digTarget && p.spoil >= p.spoilTarget - SPOIL_SLACK) {
           this.stats.pits = (this.stats.pits || 0) + 1;
           this.pay(PRICES.pitDone, t('Foundation pit finished'));
           this.game.clearExcavation(p);
@@ -328,7 +368,7 @@ export class Jobs {
   }
 
   serialize() {
-    return { cur: this.current, money: this.money, earned: this.earned, stats: this.stats, cycle: this.cycle, plots: this.plots.map((p) => p.serialize()) };
+    return { cur: this.current, money: this.money, earned: this.earned, stats: this.stats, cycle: this.cycle, st: this.starters, plots: this.plots.map((p) => p.serialize()) };
   }
 
   restore(s) {
@@ -338,6 +378,8 @@ export class Jobs {
     this.stats = Object.assign(this.stats, s.stats || {});
     this.current = s.cur || 0;
     this.cycle = s.cycle || 0;
+    // careers from before the starter bonuses (or a new valley) are past their first job
+    this.starters = Array.isArray(s.st) ? s.st : this.stats.hauled > 0 || this.current || this.cycle ? Object.keys(STARTERS) : [];
     (s.plots || []).forEach((ps, i) => {
       const p = this.plots[i];
       if (!p || !ps) return;

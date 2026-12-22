@@ -221,6 +221,8 @@ export class Game {
     if (boot) boot.classList.add('hide');
     this.sdk.loadingStop();
     this.updatePause();
+    // inside the portal's frame the keys go to the page around it until the game has the focus
+    window.focus();
     // a brand-new player starts in the excavator's seat, arm ready over the pit
     if (!data) {
       this.enterVehicle(this.excavator);

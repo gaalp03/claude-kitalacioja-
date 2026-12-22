@@ -4,7 +4,9 @@
 import assert from 'node:assert/strict';
 import { Scene, Vector4 } from 'three';
 import { Game } from '../src/game/game.js';
-import { Jobs, PRICES } from '../src/game/jobs.js';
+import { Jobs, PRICES, STARTERS } from '../src/game/jobs.js';
+import { nextGoal } from '../src/game/goals.js';
+import { DigAssist } from '../src/vehicles/dig-assist.js';
 import { Meta, STREAK, rankFor, dayKey, daysBetween } from '../src/game/meta.js';
 import { SaveSystem } from '../src/core/save.js';
 import { Sdk } from '../src/core/sdk.js';
@@ -221,6 +223,105 @@ function finishPlot(J, p, how) {
   assert.equal(J.waypoint(), null);
   assert.equal(g.completed.length, J.plots.length);
   J.update(1); // nothing left to do, nothing throws
+}
+
+// ---------- the first two minutes: bonuses on the spot, one trip, cash while tipping ----------
+{
+  const g = makeGame();
+  const J = g.jobs, p = J.plot;
+  let load = 0;
+  g.truck = { capacity: 10, y: 0, load: () => load, toWorld: (x, z) => ({ x, z }) };
+  assert.ok(p.digTarget * p.pitVolume <= p.spoilTarget, 'the buckets that fill the truck also finish the first pit');
+  assert.ok(p.spoilTarget <= 3 * 1.2, 'three buckets of the stock excavator are enough');
+  const tick = (l) => { load = l; J.update(0.3); return J.money; };
+  assert.equal(J.starterPay('bucket'), STARTERS.bucket, 'the card can announce the bonus');
+  assert.equal(tick(0.2), 0, 'crumbs are not a bucketful');
+  assert.equal(tick(1.1), STARTERS.bucket, 'the first bucket in the truck pays at once');
+  assert.equal(J.starterPay('bucket'), 0);
+  assert.equal(tick(2.2), STARTERS.bucket, 'and only once');
+  assert.equal(tick(p.spoilTarget), STARTERS.bucket + STARTERS.load, 'a load that covers the plot pays');
+  assert.equal(tick(0), STARTERS.bucket + STARTERS.load);
+  assert.equal(tick(p.spoilTarget), STARTERS.bucket + STARTERS.load, 'only the first one');
+
+  // reloading in between pays nothing twice; careers past their first job are not paid afterwards
+  const again = (jobs) => { const r = makeGame(); r.truck = g.truck; r.jobs.restore(jobs); return r.jobs; };
+  assert.deepEqual(again(JSON.parse(JSON.stringify(J.serialize()))).starters, ['bucket', 'load']);
+  assert.deepEqual(again({ cur: 0, stats: { hauled: 2 }, plots: [] }).starters, ['bucket', 'load'], 'save from before the bonuses');
+  assert.deepEqual(again({ cur: 0, cycle: 1, stats: {}, plots: [] }).starters, ['bucket', 'load'], 'new valley');
+  assert.deepEqual(again({ cur: 0, stats: {}, plots: [] }).starters, [], 'nothing hauled yet: still to be earned');
+
+  // a long tip pays while it runs, adds up to the full price, and lost crumbs need no second trip
+  const before = J.money, toasts = [];
+  g.hud = { toast: (text, sub) => toasts.push(sub), floatMoney() {}, coinBurst() {}, banner() {} };
+  p.dugVol = p.pitVolume;
+  let slices = 0, last = J.money;
+  const tipped = p.spoilTarget - 0.15;
+  for (let i = 0; i < 40; i++) {
+    J.onDeposit(spoilPos.x, spoilPos.z, tipped / 40);
+    J.update(0.1);
+    if (J.money > last && p.state === 'dig') slices++;
+    last = J.money;
+  }
+  J.update(1);
+  J.update(1);
+  assert.equal(toasts.filter((s) => /spoil delivered/.test(s)).length, 1, 'one message for the whole load');
+  assert.ok(slices >= 2, `cash flows while tipping (${slices} payments)`);
+  assert.equal(p.state, 'pour', 'the pit is finished after one trip');
+  assert.ok(Math.abs(J.money - before - PRICES.pitDone - tipped * PRICES.spoilPerM3) <= slices + 1, 'slices add up to the full price');
+}
+
+// ---------- the goal chip always has something to save up for ----------
+{
+  const g = makeGame();
+  const cheapest = Math.min(...UPGRADES.map((u) => u.prices[0]));
+  let o = nextGoal(g);
+  assert.deepEqual([o.kind, o.have, o.need, o.progress, o.ready], ['upgrade', 0, cheapest, 0, false], 'a new player sees the first upgrade');
+  g.jobs.money = cheapest / 2;
+  assert.equal(nextGoal(g).progress, 0.5);
+  g.jobs.money = cheapest * 3;
+  o = nextGoal(g);
+  assert.deepEqual([o.have, o.progress, o.ready], [cheapest, 1, true]);
+  g.upgrades[o.id] = 1;
+  assert.notEqual(nextGoal(g).id, o.id, 'bought: on to the next one');
+  for (const u of UPGRADES) g.upgrades[u.id] = u.prices.length;
+  o = nextGoal(g);
+  assert.equal(o.kind, 'paint', 'every upgrade bought: paint jobs');
+  assert.notEqual(o.id, 'gold', 'the streak prize is not for sale');
+  g.ownedPaints = PAINTS.map((p) => p.id);
+  g.jobs.earned = 5000;
+  o = nextGoal(g);
+  assert.deepEqual([o.kind, o.id, o.have], ['level', rankFor(5000).level + 1, 5000], 'and then the next builder level');
+  assert.ok(o.need > 5000 && o.progress > 0 && o.progress < 1 && !o.ready);
+}
+
+// ---------- pressing again (or holding) runs the next scoop without a pause ----------
+{
+  const spot = { x: 0, z: 5, floor: 0 };
+  const a = Object.assign(Object.create(DigAssist.prototype), {
+    ex: { fill: 0, capacity: 1.2 }, game: { time: 0, world: { terrain: {} } }, state: 'idle', t: 0, queued: false, holding: false, hintT: -99,
+    pickDigSpot: () => spot, bed: () => null,
+  });
+  a.start();
+  assert.equal(a.state, 'aim');
+  a.start();
+  assert.deepEqual([a.state, a.queued], ['aim', true], 'a press mid-cycle is remembered, not dropped');
+  const dumped = () => { a.state = 'dump'; a.t = 1; a.step(1 / 60); };
+  dumped();
+  assert.deepEqual([a.state, a.queued], ['aim', false], 'and starts the next scoop right after the dump');
+  dumped();
+  assert.equal(a.state, 'rest', 'once');
+  a.start();
+  assert.equal(a.state, 'aim', 'a press while the arm settles is not ignored');
+  a.holding = true;
+  dumped();
+  assert.equal(a.state, 'aim', 'a held button keeps digging');
+  a.pickDigSpot = () => null;
+  a.hint = () => {};
+  dumped();
+  assert.equal(a.state, 'idle', 'nothing left to dig ends it');
+  a.queued = true;
+  a.cancel();
+  assert.equal(a.queued, false);
 }
 
 // ---------- save / restore round-trip ----------

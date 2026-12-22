@@ -232,11 +232,12 @@ export class Meta {
   }
 
   // ---------- money that is not wages ----------
+  // reason: what the toast says; none when a card on screen already shows the amount
   give(amount, reason) {
     const J = this.game.jobs;
     if (!J || amount <= 0) return;
     J.money += amount;
-    this.game.hud?.toast('+' + formatMoney(amount), reason, 'money');
+    if (reason) this.game.hud?.toast('+' + formatMoney(amount), reason, 'money');
     this.game.hud?.coinBurst?.(amount);
     this.game.audio?.play('cash', { volume: 0.6 });
     this.game.save?.mark();
@@ -287,7 +288,7 @@ export class Meta {
       const amount = Math.round(a.reward * this.mult);
       this.game.hud?.medal?.({ ...a, title: t(a.title), desc: t(a.desc) }, amount);
       this.game.audio?.play('perfect', { volume: 0.7 });
-      later(() => this.give(amount, t('Medal: {name}', { name: t(a.title) })), 500);
+      later(() => this.give(amount), 500); // the medal card names it
       this.game.save?.mark(true);
       break; // one at a time
     }

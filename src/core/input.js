@@ -4,7 +4,7 @@ import { listen, later } from './session.js';
 //
 // Axes:    move (WASD / left stick)  tool (arrows / right stick)  aux (Q/E / bumpers)
 // Buttons: action (Space)  interact (F)  mode (Tab)  camera (C)  horn (H)  run (Shift)
-//          pause (P / Esc)  map (M)  help (F1 / ?)
+//          pause (P / Esc)  map (M)  help (F1 / ?)  tap (click / tap on the open screen)
 
 const KEY_AXES = {
   KeyW: ['move', 'y', 1], KeyS: ['move', 'y', -1], KeyA: ['move', 'x', -1], KeyD: ['move', 'x', 1],
@@ -18,6 +18,8 @@ const KEY_BUTTONS = {
   F1: 'help', Slash: 'help', KeyR: 'reset', KeyB: 'beacon', Digit1: 'v1', Digit2: 'v2', Digit3: 'v3', Digit4: 'v4',
   Digit5: 'v5', KeyO: 'shop',
 };
+// a press on the open screen that is shorter and moves less than this is a tap, not a camera drag
+const TAP_MS = 350, TAP_PX = 8;
 const PREVENT = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F1', 'Slash']);
 
 export class Input {
@@ -90,7 +92,7 @@ export class Input {
     listen(document, 'visibilitychange', () => this.reset());
     // Mouse drag on the canvas orbits the camera.
     const dom = this.dom;
-    let lx = 0, ly = 0, dragId = null;
+    let lx = 0, ly = 0, dragId = null, t0 = 0, moved = 0;
     const stopDrag = () => {
       const id = dragId;
       dragId = null;
@@ -104,6 +106,8 @@ export class Input {
       dragId = e.pointerId;
       lx = e.clientX;
       ly = e.clientY;
+      t0 = performance.now();
+      moved = e.button ? Infinity : 0; // only the main button taps
       this.hasPlayed = true;
       this.mouse.dragging = true;
       this.lastDevice = 'keyboard';
@@ -112,12 +116,15 @@ export class Input {
       if (e.pointerId !== dragId) return;
       this.mouse.dx += e.clientX - lx;
       this.mouse.dy += e.clientY - ly;
+      moved += Math.abs(e.clientX - lx) + Math.abs(e.clientY - ly);
       lx = e.clientX;
       ly = e.clientY;
       this.mouse.lastMove = performance.now();
     });
     const up = (e) => {
-      if (e.pointerId === dragId) stopDrag();
+      if (e.pointerId !== dragId) return;
+      if (e.type === 'pointerup') this.tap(moved, performance.now() - t0);
+      stopDrag();
     };
     listen(dom, 'pointerup', up);
     listen(dom, 'pointercancel', up);
@@ -131,6 +138,11 @@ export class Input {
       this.mouse.lastWheel = performance.now();
     }, { passive: false });
     listen(dom, 'contextmenu', (e) => e.preventDefault());
+  }
+
+  // A press on the open screen ended: count it as a tap when it was short and stayed put.
+  tap(movedPx, ms) {
+    if (this.enabled && movedPx <= TAP_PX && ms <= TAP_MS) this.pressedSet.add('tap');
   }
 
   // Touch UI calls these.

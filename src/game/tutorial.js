@@ -4,11 +4,15 @@ import { listen, later, cancel } from '../core/session.js';
 // the target, a progress bar where it makes sense, and a check mark when it is done.
 // Steps run in order; anything the player already did is skipped, and if a step's
 // precondition breaks (bucket emptied, mixer out of concrete...) the card says how to recover.
+// Steps that end in a payout say so up front (pays), so the next reward is always in sight.
 import * as THREE from 'three';
 import { ICON, wasd, arrows, keys, pad, mouse, GlyphSync } from '../ui/glyphs.js';
 import { ZONES, PLANT_BAY } from '../world/layout.js';
-import { wrapAngle } from '../core/util.js';
+import { wrapAngle, formatMoney } from '../core/util.js';
+import { PRICES } from './jobs.js';
 import { t, tk } from '../core/i18n.js';
+
+const DEMO_S = 9; // seconds of nobody touching the first card before the excavator demonstrates it
 
 const PHASES = [tk('On foot'), tk('Digging'), tk('Hauling'), tk('Concrete'), tk('Crane')];
 
@@ -110,6 +114,7 @@ export class Tutorial {
       crane: [tk('Get back into the crane — tap its button at the bottom.'), tk('Get back into the crane.'), tk('Get back into the crane (<b>{key}</b>).')],
     };
     const back = (name, key) => (dev) => t(BACK[name][dev === 'touch' ? 0 : dev === 'pad' ? 1 : 2], { key });
+    const base = (amount) => () => Math.round(amount * g.jobs.payMultiplier());
     const modeKey = (dev, kb, padBtn, touchBtn) => (dev === 'kb' ? `<b>${kb}</b>` : dev === 'pad' ? `<b>${padBtn}</b>` : `<b>${t(touchBtn)}</b>`);
     return [
       {
@@ -145,21 +150,21 @@ export class Tutorial {
         done: () => ex().mode === 'dig',
       },
       {
-        id: 'auto', ph: 1, title: t('Scoop and load'), wants: 'action', skipIf: () => !assist(),
+        id: 'auto', ph: 1, title: t('Scoop and load'), wants: 'action', skipIf: () => !assist(), pays: () => g.jobs.starterPay('bucket'),
         progress: () => (ex().fill + tr().load()) / ex().capacity,
         kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
-        text: { kb: t('Press <b>Space</b>: the arm digs a bucketful, swings over the truck and dumps it.'), pad: t('Press <b>A</b>: the arm digs a bucketful, swings over the truck and dumps it.'), touch: t('Tap <b>SCOOP</b>: the arm digs a bucketful, swings over the truck and dumps it.') },
+        text: { kb: t('Press <b>Space</b> or click: the arm digs, swings and loads by itself.'), pad: t('Press <b>A</b>: the arm digs, swings and loads by itself.'), touch: t('Tap <b>SCOOP</b>: the arm digs, swings and loads by itself.') },
         target: pitTarget,
         pre: () => g.active === ex() && ex().mode === 'dig',
         alt: (dev) => (g.active !== ex() ? back('excavator', '1')(dev) : t('Switch to dig mode with {key}.', { key: modeKey(dev, 'Tab', 'X', tk('DIG')) })),
         done: () => tr().load() > 0.3,
       },
       {
-        id: 'fillauto', ph: 1, title: t('Fill the truck'), wants: 'action', skipIf: () => !assist(),
+        id: 'fillauto', ph: 1, title: t('Fill the truck'), wants: 'action', skipIf: () => !assist(), pays: () => g.jobs.starterPay('load'),
         kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
-        text: { kb: t('Keep pressing <b>Space</b> until the bar is full. The green ring shows the bucket is over the truck.'), pad: t('Keep pressing <b>A</b> until the bar is full. The green ring shows the bucket is over the truck.'), touch: t('Keep tapping <b>SCOOP</b> until the bar is full. The green ring shows the bucket is over the truck.') },
-        progress: () => tr().load() / Math.max(1, Math.min(tr().capacity * 0.9, (plot() ? plot().spoilTarget - plot().spoil : 5))),
-        done: () => tr().load() >= Math.max(1, Math.min(tr().capacity * 0.9, (plot() ? plot().spoilTarget - plot().spoil : 5))) || g.active === tr() || st() !== 'dig',
+        text: { kb: t('Hold <b>Space</b> to keep digging until the bar is full.'), pad: t('Hold <b>A</b> to keep digging until the bar is full.'), touch: t('Hold <b>SCOOP</b> to keep digging until the bar is full.') },
+        progress: () => tr().load() / g.jobs.loadTarget(),
+        done: () => tr().load() >= g.jobs.loadTarget() || g.active === tr() || st() !== 'dig',
       },
       {
         id: 'lower', ph: 1, skipIf: assist, title: t('Lower the bucket'),
@@ -193,7 +198,7 @@ export class Tutorial {
         },
       },
       {
-        id: 'dump', ph: 1, skipIf: assist, title: t('Dump it in the truck'),
+        id: 'dump', ph: 1, skipIf: assist, title: t('Dump it in the truck'), pays: () => g.jobs.starterPay('bucket'),
         kb: () => keys(I, 'ArrowRight'), pad: () => pad('RS'), touch: () => tStick('right', t('right stick')),
         text: { kb: t('Open the bucket with <b>→</b> to drop the dirt into the body.'), pad: t('Right stick <b>right</b> opens the bucket.'), touch: t('Right stick <b>right</b> opens the bucket.') },
         target: bedWorld,
@@ -203,7 +208,7 @@ export class Tutorial {
         done: (m) => tr().load() > Math.max(0.3, (m.load || 0) + 0.25),
       },
       {
-        id: 'fill', ph: 1, skipIf: assist, title: t('Fill the truck'),
+        id: 'fill', ph: 1, skipIf: assist, title: t('Fill the truck'), pays: () => g.jobs.starterPay('load'),
         kb: () => `<span class="tg-ic">${ICON.truck}</span>`, pad: () => `<span class="tg-ic">${ICON.truck}</span>`, touch: () => `<span class="tg-ic">${ICON.truck}</span>`,
         text: {
           kb: t('Dig, swing, dump — again, until the bar is full. One trip does the job.'),
@@ -211,8 +216,8 @@ export class Tutorial {
           touch: t('Dig, swing, dump — again, until the bar is full. One trip does the job.'),
         },
         // enough for what the plot still needs, never more than the body holds
-        progress: () => tr().load() / Math.max(1, Math.min(tr().capacity * 0.9, (plot() ? plot().spoilTarget - plot().spoil : 5))),
-        done: () => tr().load() >= Math.max(1, Math.min(tr().capacity * 0.9, (plot() ? plot().spoilTarget - plot().spoil : 5))) || g.active === tr() || st() !== 'dig',
+        progress: () => tr().load() / g.jobs.loadTarget(),
+        done: () => tr().load() >= g.jobs.loadTarget() || g.active === tr() || st() !== 'dig',
       },
       {
         id: 'totruck', ph: 2, title: t('Take the truck'),
@@ -239,10 +244,11 @@ export class Tutorial {
         start: () => ({ s0: plot() ? plot().spoil : 0 }),
         pre: () => g.active === tr() && tr().load() > 0.2,
         alt: (dev) => (g.active !== tr() ? back('dump truck', '2')(dev) : t('The truck is empty — head back and load it up again.')),
-        done: (m) => !plot() || plot().spoil > (m.s0 || 0) + 0.5 || st() !== 'dig',
+        // done once the body is empty: until then the next card would send the player off mid-tip
+        done: (m) => !plot() || (plot().spoil > (m.s0 || 0) + 0.5 && tr().load() < 0.3) || st() !== 'dig',
       },
       {
-        id: 'finishdig', ph: 2, title: t('Finish the pit'),
+        id: 'finishdig', ph: 2, title: t('Finish the pit'), pays: base(PRICES.pitDone),
         kb: () => keys(I, 'Digit1') + keys(I, 'Digit2'), pad: () => pad('Y'), touch: () => tBtn('dig', t('Machines')),
         text: { kb: t('Dig out the whole orange area and haul the spoil. <b>1</b> and <b>2</b> swap machines in a blink.'), pad: t('Dig out the whole orange area and haul the spoil away.'), touch: t('Dig out the whole orange area and haul the spoil. The buttons at the bottom swap machines.') },
         progress: () => { const p = plot(); return p ? Math.min(1, Math.min(1, p.dug / p.digTarget) * 0.5 + Math.min(1, p.spoil / p.spoilTarget) * 0.5) : 1; },
@@ -266,7 +272,7 @@ export class Tutorial {
         done: () => mx().load >= mx().capacity * 0.95 || (plot() && plot().poured > 0.3) || after('pour'),
       },
       {
-        id: 'pour', ph: 3, title: t('Pour the slab'),
+        id: 'pour', ph: 3, title: t('Pour the slab'), pays: base(PRICES.slabDone),
         kb: () => keys(I, 'ArrowUp') + plus + keys(I, 'KeyQ', 'KeyE'), pad: () => pad('RS') + plus + pad('LB') + pad('RB'), touch: () => tStick('up', t('pour')) + plus + tStick('right', t('chute')),
         text: { kb: t('Back up to the formwork. Hold <b>↑</b> to pour, aim the chute with <b>Q</b> / <b>E</b> — the blue ring shows where it lands.'), pad: t('Back up to the formwork. Right stick <b>up</b> pours, <b>LB</b> / <b>RB</b> aim the chute.'), touch: t('Back up to the formwork. Right stick <b>up</b> pours, <b>sideways</b> aims the chute.') },
         target: pitTarget,
@@ -312,7 +318,7 @@ export class Tutorial {
         done: () => !!cr().load || g.jobs.stats.lifted > (this.mem.lifted0 ?? 1e9),
       },
       {
-        id: 'place', ph: 4, title: t('Set it in place'), wants: 'action',
+        id: 'place', ph: 4, title: t('Set it in place'), wants: 'action', pays: base(PRICES.element),
         kb: () => keys(I, 'ArrowUp') + plus + wasd(I) + plus + keys(I, 'KeyQ', 'KeyE') + plus + keys(I, 'Space'), pad: () => pad('RS') + plus + pad('LS') + plus + pad('LB') + pad('RB') + plus + pad('A'), touch: () => tStick('up', t('lift')) + plus + tStick('any', t('move')) + plus + tBtn('hook', t('Release')),
         text: { kb: t('Lift with <b>↑</b>, carry it to the <b>blue outline</b>, turn it with <b>Q E</b>, lower until it turns <b>green</b> and press <b>Space</b>.'), pad: t('Lift, carry it to the <b>blue outline</b>, turn it with <b>LB RB</b>, lower until it turns <b>green</b>, press <b>A</b>.'), touch: t('Lift, carry it to the <b>blue outline</b>, turn it with <b>⟲ ⟳</b>, lower until it turns <b>green</b>, tap <b>RELEASE</b>.') },
         target: () => { const w = g.jobs.waypoint(); return w && cr().load ? { x: w.x, z: w.z, y: (w.y ?? 0) + 3, ring: false } : null; },
@@ -331,7 +337,7 @@ export class Tutorial {
     el.innerHTML = `
       <div class="tut-top"><span class="tut-tag">${ICON.school}<b>${t('Training')}</b></span><span class="tut-ph"></span><span class="tut-n"></span><button class="tut-skip" title="${t('Skip the training')}">${t('Skip')}</button></div>
       <div class="tut-seg">${PHASES.map(() => '<i><b></b></i>').join('')}</div>
-      <div class="tut-body"><div class="tut-g"></div><div class="tut-tx"><div class="tut-ti"></div><div class="tut-te"></div></div></div>
+      <div class="tut-body"><div class="tut-g"></div><div class="tut-tx"><div class="tut-hd"><div class="tut-ti"></div><span class="tut-pay"></span></div><div class="tut-te"></div></div></div>
       <div class="tut-pr"><i></i></div>
       <div class="tut-ok">${ICON.check}</div>`;
     document.getElementById('ui').appendChild(el);
@@ -396,6 +402,8 @@ export class Tutorial {
     const idx = this.steps.indexOf(step);
     this.q('.tut-n').textContent = `${idx + 1} / ${this.steps.length}`;
     this.q('.tut-ti').textContent = step.title;
+    const pays = step.pays ? step.pays() : 0;
+    this.q('.tut-pay').textContent = pays ? '+' + formatMoney(pays) : '';
     const alt = typeof step.alt === 'function' ? step.alt(dev) : step.alt;
     this.altShown = ok ? '' : alt;
     this.q('.tut-te').innerHTML = ok ? step.text[dev] || step.text.kb : `<span class="tut-alt">${alt}</span>`;
@@ -467,6 +475,8 @@ export class Tutorial {
       this.nudging = want;
       this.el?.classList.toggle('nudge', want);
     }
+    // still only watching: the machine shows the first scoop itself, and the card asks for the next
+    if (want && this.firstCard && s.id === 'auto' && this.idleT > DEMO_S) g.excavator.assist?.start();
   }
 
   // a step belongs to a stage of the job; once the job is past that stage it is moot
@@ -565,6 +575,7 @@ export class Tutorial {
     this.q('.tut-ph').textContent = t('Complete');
     this.q('.tut-n').textContent = '';
     this.q('.tut-ti').textContent = t('Training complete!');
+    this.q('.tut-pay').textContent = '';
     this.q('.tut-te').innerHTML = t('You can dig, haul, pour and lift. The valley is yours — <b>+$500</b> training bonus.');
     this.q('.tut-g').innerHTML = `<span class="tg-ic big">${ICON.star}</span>`;
     this.el.classList.remove('ok', 'blocked', 'info');

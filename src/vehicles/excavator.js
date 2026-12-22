@@ -381,7 +381,10 @@ export class Excavator extends Vehicle {
     if (this.mode !== 'dig' || !input) this.assist.cancel();
     else {
       const manual = Math.abs(armInput.up) + Math.abs(armInput.reach) + Math.abs(armInput.curl) + Math.abs(armInput.swing) > 0.25;
-      if (input.consume('action') && this.controlScheme === 'assist' && !manual) this.assist.start();
+      // a click or tap on the open screen scoops as well: it is the first thing many players try
+      const press = input.consume('action'), tap = input.consume('tap');
+      this.assist.holding = input.down('action');
+      if ((press || tap) && this.controlScheme === 'assist' && !manual) this.assist.start();
       if (manual) this.assist.cancel();
       else if (this.assist.active) armInput = this.assist.step(dt);
     }
@@ -395,7 +398,8 @@ export class Excavator extends Vehicle {
     const slow = (1 - this.resist * 0.6) * (this.speedBoost || 1);
     const acc = 5 * dt;
     const vel = this.vel;
-    vel.swing = approach(vel.swing, armInput.swing * 0.62, 1.4 * dt);
+    const auto = this.assist.active; // the assist never overshoots, so it may swing faster
+    vel.swing = approach(vel.swing, armInput.swing * (auto ? 0.85 : 0.62), (auto ? 2.2 : 1.4) * dt);
     this.swing += vel.swing * dt;
     let demand = Math.abs(vel.swing) * 1.2;
     if (this.controlScheme !== 'pro' && this.mode === 'dig') {

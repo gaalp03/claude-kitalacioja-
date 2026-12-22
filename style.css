@@ -323,7 +323,7 @@ body.is-touch .waypoint .wp-label { font-size: 13px; }
 body.is-touch .tut { top: 6px; width: min(460px, 50vw); padding: 6px 10px 8px; border-radius: 13px; }
 body.is-touch .tut-seg { margin: 5px 0 6px; }
 body.is-touch .tut-g { min-width: 84px; min-height: 60px; padding: 4px 8px; }
-body.is-touch .tut-ti { font-size: 18px; } body.is-touch .tut-te { font-size: 13px; }
+body.is-touch .tut-ti { font-size: 18px; } body.is-touch .tut-te { font-size: 13px; } body.is-touch .tut-pay { font-size: 15px; padding: 1px 8px; }
 body.is-touch .tut-top { font-size: 11px; }
 @media (max-height: 560px) { .tut { top: 6px; } .tut-ti { font-size: 21px; } .tut-te { font-size: 15px; } }
 body.tut-on .toasts { top: 168px; }
@@ -345,6 +345,30 @@ body.is-touch.tut-on .hud-br { opacity: 0; pointer-events: none; }
 .rank:hover { border-color: rgba(95,208,255,.6); }
 .rank.up { animation: rankUp .9s cubic-bezier(.2,1.6,.4,1); }
 @keyframes rankUp { 0% { transform: scale(1); } 30% { transform: scale(1.25); box-shadow: 0 0 30px rgba(95,208,255,.8); } 100% { transform: scale(1); } }
+/* the goal chip: the next thing to save up for */
+#ui .goal { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 9px; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 6px 12px 8px 8px; border-radius: 13px; cursor: pointer; color: #fff; font: inherit; text-align: left; background: var(--glass); border: 1px solid rgba(255,194,26,.35); box-shadow: 0 8px 22px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.06); }
+.goal:hover { border-color: rgba(255,194,26,.8); }
+.g-ic { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--acc); background: rgba(255,194,26,.14); }
+.g-ic svg { width: 19px; height: 19px; }
+.g-tx { min-width: 0; line-height: 1.1; }
+.g-tx em { display: block; font-style: normal; font-size: 12px; letter-spacing: .9px; text-transform: uppercase; color: var(--mute); }
+.g-tx b { display: block; font-size: 17px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-tx b::first-letter { text-transform: uppercase; }
+.g-v { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; color: var(--acc2); white-space: nowrap; }
+.goal .bar { grid-column: 1 / -1; height: 6px; margin-top: 6px; }
+.goal .bar i { transition: width .6s cubic-bezier(.2,.8,.3,1); }
+.goal.ready { border-color: #5fe08a; animation: goalReady 1.4s infinite; }
+.goal.ready .g-ic { color: #0f2a18; background: #6cff8f; }
+.goal.ready .g-tx em, .goal.ready .g-v { color: #8dff9f; }
+.goal.ready .bar i { background: linear-gradient(90deg, #2fbf5f, #8dff9f); }
+@keyframes goalReady { 50% { box-shadow: 0 0 26px rgba(80,230,120,.6), 0 8px 22px rgba(0,0,0,.3); } }
+.shop-item.aim { box-shadow: 0 0 0 2px var(--acc); }
+/* what finishing a training step pays */
+.tut-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tut-pay { flex: none; padding: 2px 10px; border-radius: 20px; font-size: 18px; font-weight: 800; line-height: 1.25; color: #8dff9f; background: rgba(60,207,106,.14); border: 1px solid rgba(95,224,138,.5); }
+.tut-pay:empty { display: none; }
+.tut.ok .tut-pay { color: #0f2a18; background: #6cff8f; }
+@media (prefers-reduced-motion: reduce) { .goal.ready { animation: none; } }
 .rent-line { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 3px 10px 3px 8px; border-radius: 14px; font-size: 14px; color: #dfe6ec; background: rgba(16,20,26,.55); border: 1px solid rgba(255,255,255,.07); }
 .rent-line:empty { display: none; }
 .rent-line svg { width: 15px; height: 15px; color: #8fe3a5; }
@@ -508,6 +532,13 @@ body.portrait .money { min-width: 0; font-size: 17px; padding: 2px 12px 2px 4px;
 body.portrait #money { overflow-wrap: anywhere; }
 body.portrait .money .coin { width: 22px; height: 22px; }
 body.portrait .rent-line { display: none; }
+body.portrait #ui .goal { margin-top: 6px; padding: 4px 10px 6px 6px; }
+body.portrait .g-tx { display: flex; align-items: baseline; gap: 7px; }
+body.portrait .g-tx em { flex: none; font-size: 11px; letter-spacing: .4px; }
+body.portrait .g-tx b { font-size: 15px; }
+body.portrait .g-v { font-size: 14px; }
+body.portrait .g-ic { width: 22px; height: 22px; }
+body.portrait .goal .bar { height: 5px; margin-top: 4px; }
 body.portrait .contract { margin-top: 8px; padding: 6px 10px 7px; max-width: calc(100vw - 16px); box-sizing: border-box; }
 body.portrait .contract .c-sub, body.portrait .contract .c-pay, body.portrait .contract .c-item:not(:first-child) { display: none; }
 body.portrait .contract .c-title { font-size: 15px; }
@@ -591,6 +622,13 @@ body.portrait .prompt { max-width: 92vw; }
   body.is-touch:not(.portrait).tut-on #minimap,
   body.is-touch:not(.portrait).tut-on .contract,
   body.is-touch:not(.portrait).tut-on .rent-line { display: none; }
+  body.is-touch:not(.portrait).tut-on .hud-tl { display: flex; align-items: center; gap: 8px; width: calc((100vw - 262px) / .74); }
+  body.is-touch:not(.portrait).tut-on #ui .goal { flex: 0 1 300px; width: auto; min-width: 0; margin-top: 0; }
+  body.is-touch:not(.portrait).tut-on .g-tx em { display: none; }
+  body.is-touch:not(.portrait) .medal-pop { width: calc(50vw - 110px); gap: 8px; padding: 7px 10px 7px 7px; }
+  body.is-touch:not(.portrait) .mp-ic { width: 34px; height: 34px; }
+  body.is-touch:not(.portrait) .mp-tx b { font-size: 16px; }
+  body.is-touch:not(.portrait) .mp-tx em { display: none; }
   body.is-touch:not(.portrait) .tut {
     top: calc(max(12px, env(safe-area-inset-top)) + 46px);
     width: min(440px, 94vw);

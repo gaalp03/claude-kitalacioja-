@@ -7,6 +7,7 @@ import * as L from '../world/layout.js';
 import { ICON, keycap } from './glyphs.js';
 import { ControlsPanel } from './controls.js';
 import { t, tk } from '../core/i18n.js';
+import { nextGoal } from '../game/goals.js';
 
 const ARC = 'M16.7 85 A50 50 0 1 1 103.3 85';
 const ARC2 = 'M24.5 80.5 A41 41 0 1 1 95.5 80.5';
@@ -28,6 +29,7 @@ export class Hud {
     root.innerHTML = `
       <div class="hud-tl">
         <div class="tl-row"><div class="money"><span class="coin">$</span><span id="money">0</span></div><button class="rank" id="rank" title="${t('Your builder rank and daily rewards')}"><svg viewBox="0 0 40 40"><circle class="rk-bg" cx="20" cy="20" r="16"/><circle class="rk-fg" cx="20" cy="20" r="16" pathLength="100"/></svg><b id="rank-n">1</b><span id="rank-t">${t('Apprentice')}</span></button></div>
+        <button class="goal" id="goal"><span class="g-ic"></span><span class="g-tx"><em></em><b></b></span><span class="g-v"></span><span class="bar"><i></i></span></button>
         <div class="rent-line" id="rent-line"></div>
         <div class="contract" id="contract">
           <div class="c-title" id="c-title"></div>
@@ -95,6 +97,9 @@ export class Hud {
     this.el('rank').onclick = () => game.menus?.openDaily();
     this.rankEl = { n: this.el('rank-n'), t: this.el('rank-t'), fg: root.querySelector('.rk-fg'), box: this.el('rank') };
     this.rentEl = this.el('rent-line');
+    const goal = this.el('goal');
+    this.goalEl = { box: goal, ic: goal.querySelector('.g-ic'), label: goal.querySelector('em'), name: goal.querySelector('b'), val: goal.querySelector('.g-v'), bar: goal.querySelector('.bar i') };
+    goal.onclick = () => (this.goal?.kind === 'level' ? game.menus?.openDaily() : game.menus?.openShop(this.goal?.id));
     this.dailyBtn = this.el('btn-daily');
     this.el('btn-help').onclick = () => game.menus?.openHelp();
     this.el('btn-shop').onclick = () => game.menus?.openShop();
@@ -143,6 +148,32 @@ export class Hud {
     if (rent !== this._rent) { this._rent = rent; this.rentEl.innerHTML = rent; }
     const claim = M.canClaimDaily() || M.pendingRent;
     this.dailyBtn.classList.toggle('has', claim);
+  }
+
+  // the goal chip: what the money is being saved for and how far along it is
+  refreshGoal() {
+    const g = this.game, E = this.goalEl;
+    if (!g.meta || !E) return;
+    const o = nextGoal(g), was = this.goal;
+    this.goal = o;
+    const key = `${o.kind} ${o.id} ${o.have} ${o.need}`;
+    if (key === this._goalKey) return;
+    this._goalKey = key;
+    if (!was || was.kind !== o.kind || was.id !== o.id || was.ready !== o.ready || was.need !== o.need) {
+      E.ic.innerHTML = o.kind === 'level' ? ICON.star : ICON.wrench;
+      E.label.textContent = o.ready ? t('Ready to buy!') : o.kind === 'upgrade' ? t('Next upgrade') : t('Next goal');
+      E.name.textContent = o.kind === 'level' ? t('level {n}', { n: o.id }) : t(o.title);
+      E.box.classList.toggle('ready', o.ready);
+      // only when it was just earned, not when a save with enough money loads
+      if (was && o.ready && !was.ready) {
+        this.toast(t(o.title), t('Ready to buy!'), 'money');
+        g.audio?.play('uiConfirm', { volume: 0.7 });
+      }
+    }
+    const val = o.ready ? formatMoney(o.need) : `${formatMoney(o.have)} / ${formatMoney(o.need)}`;
+    E.val.innerHTML = o.ready && !g.touch ? `${val} ${keycap(g.input, 'KeyO')}` : val;
+    E.bar.style.width = Math.round(o.progress * 100) + '%';
+    E.box.setAttribute('aria-label', `${E.label.textContent} ${E.name.textContent} ${val}`);
   }
 
   // coins fly from the middle of the screen into the money counter
@@ -280,6 +311,7 @@ export class Hud {
     if (Math.abs(m - this.shownMoney) < 1) this.shownMoney = m;
     const money = formatMoney(this.shownMoney).slice(1);
     if (money !== this._money) { this._money = money; this.moneyEl.textContent = money; }
+    if (m !== this._goalMoney) { this._goalMoney = m; this.refreshGoal(); }
     // contract card
     const o = g.jobs.objectives();
     const key = JSON.stringify(o);
@@ -324,7 +356,7 @@ export class Hud {
       if (this.bannerTimer <= 0) this.bannerEl.classList.remove('show');
     }
     this._metaT = (this._metaT || 0) - dt;
-    if (this._metaT <= 0) { this._metaT = 0.5; this.refreshMeta(); }
+    if (this._metaT <= 0) { this._metaT = 0.5; this.refreshMeta(); this.refreshGoal(); }
     this._stackT = (this._stackT || 0) - dt;
     if (this._stackT <= 0) { this._stackT = 0.2; this.stackLayout(); }
     this.updateFloaters(dt);
@@ -603,6 +635,9 @@ export class Hud {
     // medal cards slide in under the top-right buttons, wherever those ended up
     const btns = box(this.root.querySelector('.tr-buttons'));
     this.medalTop = btns ? Math.round(btns.bottom + 10) : null;
+    // on phones the training card reaches under them: go below it (and, upright, below the toasts)
+    const card = box(tut);
+    if (card && card.right > window.innerWidth - 300 && this.medalTop < card.bottom) this.medalTop = Math.round(card.bottom + (portrait ? 78 : 8));
   }
 
   // first successful use of each machine (and of walking) retires its controls card

@@ -67,6 +67,21 @@ try {
   for (const code of ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
     assert.equal(send(window, 'keydown', { code }), false);
   }
+  // a short click or tap on the open screen counts as one; a camera drag or another button does not
+  const tapped = (type, moves, button = 0) => {
+    const at = { pointerType: type, pointerId: 20, button, clientX: 50, clientY: 50 };
+    send(canvas, 'pointerdown', at);
+    for (const clientX of moves) send(canvas, 'pointermove', { ...at, clientX });
+    send(canvas, 'pointerup', at);
+    return input.consume('tap');
+  };
+  for (const type of ['mouse', 'touch']) {
+    assert.equal(tapped(type, []), true, type + ' tap');
+    assert.equal(tapped(type, [53]), true, type + ' tap with a shaky hand');
+    assert.equal(tapped(type, [70, 50]), false, type + ' drag that returns to its start');
+  }
+  assert.equal(tapped('mouse', [], 2), false, 'right button');
+  input.takeMouse();
   const mouse = { pointerType: 'mouse', pointerId: 10, clientX: 10, clientY: 10 };
   const pen = { pointerType: 'pen', pointerId: 11, clientX: 80, clientY: 80 };
   send(canvas, 'pointerdown', mouse);

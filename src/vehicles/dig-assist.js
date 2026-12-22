@@ -1,7 +1,8 @@
 // Auto-assist for the excavator (the default for new players): one press of DIG runs a whole
 // cycle - aim at the part of the pit still to dig, cut, curl, lift, swing over the truck body and
 // dump. It drives the same arm targets a player would, so digging, spilling and loading all go
-// through the normal physics. Any stick input takes over at once.
+// through the normal physics. Any stick input takes over at once. Pressing again during a cycle
+// (or holding the button) runs the next one straight after it, without a pause in between.
 // Also owns the truck-body marker (shown while the bucket is loaded, green when over the body),
 // the forgiving auto-aim while dumping, and the "soil spilled" nudge, in every control scheme.
 import * as THREE from 'three';
@@ -18,6 +19,8 @@ export class DigAssist {
     this.game = ex.game;
     this.state = 'idle';
     this.t = 0;
+    this.queued = false; // pressed again mid-cycle
+    this.holding = false; // the button is held down
     this._v = new THREE.Vector3();
     this._d = new THREE.Vector3();
     // marker over the truck body
@@ -37,6 +40,7 @@ export class DigAssist {
 
   cancel() {
     this.state = 'idle';
+    this.queued = false;
   }
 
   // ---------- geometry ----------
@@ -94,12 +98,20 @@ export class DigAssist {
 
   start() {
     const ex = this.ex;
-    if (this.active) return;
+    if (this.active && this.state !== 'rest') {
+      this.queued = true;
+      return;
+    }
+    this.queued = false;
     if (ex.fill > ex.capacity * 0.35) {
       this.state = 'lift';
     } else {
       const s = this.pickDigSpot();
-      if (!s) { this.hint(tk('Nothing left to dig within reach - drive closer to the orange area.')); return; }
+      if (!s) {
+        this.state = 'idle';
+        this.hint(tk('Nothing left to dig within reach - drive closer to the orange area.'));
+        return;
+      }
       this.spot = s;
       this.state = 'aim';
     }
@@ -164,7 +176,8 @@ export class DigAssist {
         const pv = this.pivot(), f = ex.fk();
         const top = b ? b.y + 1.9 : pv.y + 0.5;
         const o = { swing: 0, reach: 0, up: clamp((top - pv.y - f.y) * 1.8, -1, 1), curl: clamp((PHI_HOLD - f.phi) * 1.8, -1, 1) };
-        if (Math.abs(top - pv.y - f.y) < 0.4 || this.t > 3) {
+        // clear of the pit the swing can start: the rest of the lift happens on the way to the truck
+        if (top - pv.y - f.y < 1.5 || this.t > 3) {
           if (!b) { next('idle'); return none; }
           const d = Math.hypot(b.x - pv.x, b.z - pv.z);
           if (d > 8.4 || d < 2.6) {
@@ -188,7 +201,10 @@ export class DigAssist {
         const b = this.bed();
         const o = b ? this.steer(b.x, b.y + 1.9, b.z, PHI_DUMP) : { ...none, curl: 1 };
         o.curl = Math.max(o.curl, 0.6);
-        if ((ex.fill < 0.01 && this.t > 0.5) || this.t > 3.5) next('rest');
+        if ((ex.fill < 0.01 && this.t > 0.5) || this.t > 3.5) {
+          next('rest');
+          if (this.queued || this.holding) this.start();
+        }
         return o;
       }
       case 'rest': {

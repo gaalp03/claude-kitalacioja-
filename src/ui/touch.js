@@ -115,9 +115,11 @@ export class TouchControls {
     let lastPinch = 0;
     const canvas = game.renderer.domElement;
     bind(canvas, (e) => {
-      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), moved: pts.size ? Infinity : 0 });
       lastPinch = 0;
-    }, (id) => {
+    }, (id, cancelled) => {
+      const p = pts.get(id);
+      if (p && !cancelled) input.tap(p.moved, performance.now() - p.t);
       pts.delete(id);
       lastPinch = 0;
     }, true);
@@ -125,6 +127,7 @@ export class TouchControls {
       if (e.pointerType !== 'touch' || !pts.has(e.pointerId)) return;
       const p = pts.get(e.pointerId);
       if (pts.size === 1) input.touchLook((e.clientX - p.x) * 1.3, (e.clientY - p.y) * 1.3);
+      p.moved += Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y);
       p.x = e.clientX;
       p.y = e.clientY;
       if (pts.size === 2) {
