@@ -2,6 +2,7 @@
 // outages, upgrades and the shop, daily streak / rent / rank maths, and ad pausing at the Game level.
 // Run from tools/test-unit.mjs (plain Node, no renderer).
 import assert from 'node:assert/strict';
+import { DeliveryTruck } from '../src/game/delivery.js';
 import { Scene, Vector4 } from 'three';
 import { Game } from '../src/game/game.js';
 import { placementScore } from '../src/game/placement-score.js';
@@ -1033,4 +1034,51 @@ const roundTrip = (g) => {
   cb.adError();
   assert.equal(await second, false);
   assert.deepEqual([g.paused, g.playing, g.adPending], [false, true, false]);
+}
+
+for (const birch of [true, false]) {
+  const g = makeGame(), j = g.jobs;
+  if (birch) j.current = 5;
+  j.start();
+  const p = j.plot;
+  digPlot(j, p);
+  pourPlot(j, p);
+  setElements(j, p);
+  g.settings = { quality: 'low' };
+  const truck = g.delivery = new DeliveryTruck(g);
+  j.update(0);
+  for (let i = 0; i < 1800; i++) {
+    truck.update(1 / 60);
+    if (birch ? truck.target === 2 && truck.heading > 1.8 : truck.waitT >= 0.6) break;
+  }
+  assert.equal(truck.state, birch ? 'driving' : 'unloading');
+  if (birch) assert.equal(truck.target, 2);
+  else assert.ok(Math.abs(truck.waitT - 0.6) < 0.02);
+  const pose = t => t.pack.map(({ el }) => {
+    el.obj.updateWorldMatrix(true, false);
+    return el.obj.matrixWorld.toArray();
+  });
+  const next = makeGame();
+  next.settings = g.settings;
+  const restored = next.delivery = new DeliveryTruck(next);
+  restored.dispatch = () => assert.fail('replayed dispatch');
+  const sounds = [];
+  next.audio.play = name => sounds.push(name);
+  next.jobs.restore(JSON.parse(JSON.stringify(j.serialize())));
+  const plot = next.jobs.plot;
+  assert.equal(plot.state, 'delivery');
+  assert.equal(next.jobs.objectives().items[0].progress, j.objectives().items[0].progress);
+  assert.equal(JSON.stringify(restored.serialize()), JSON.stringify(truck.serialize()));
+  assert.deepEqual(pose(restored), pose(truck));
+  assert.equal(plot.elements.length, p.elements.length);
+  assert.ok(plot.elements.every(el => el.perfect && el.state === 'placed'));
+  for (let i = 0; i < 1800 && plot.state === 'delivery'; i++) {
+    assert.equal(plot.elements.length, p.elements.length);
+    restored.update(1 / 60);
+  }
+  assert.equal(plot.state, plot.phases[1].id);
+  for (let i = 0; i < 90; i++) restored.update(1 / 60);
+  assert.equal(plot.elements.length, p.elements.length + plot.phases[1].elements.length);
+  assert.equal(plot.remaining(), plot.phases[1].elements.length);
+  assert.equal(sounds.filter(s => s === 'panelDown').length, 1);
 }

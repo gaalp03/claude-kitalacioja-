@@ -332,17 +332,19 @@ export class Jobs {
     }
   }
 
-  requestDelivery(p, idx) {
+  requestDelivery(p, idx, saved) {
     p.state = 'delivery';
     p.pendingPhase = idx;
     const msg = DELIVERY_TEXT[p.phases[idx].title] || DELIVERY_TEXT['Set the wall panels'];
-    this.game.hud?.banner(t('Delivery on its way'), t(msg[0]), 3.5);
+    if (!saved) this.game.hud?.banner(t('Delivery on its way'), t(msg[0]), 3.5);
     const arrive = () => {
       p.startElements(idx);
       this.game.hud?.banner(t('Delivery!'), t(msg[1]));
       this.game.save?.mark(true);
     };
-    if (this.game.delivery) {
+    if (saved && this.game.delivery) {
+      this.game.delivery.resume(p, arrive, saved);
+    } else if (this.game.delivery) {
       this.game.delivery.dispatch(p, arrive);
       // the player can only wait now: a good moment to mention tomorrow, once the banner is gone
       later(() => { if (p.state === 'delivery') this.game.meta?.teaseTomorrow(); }, 4200);
@@ -453,6 +455,7 @@ export class Jobs {
   serialize() {
     return { cur: this.current, money: this.money, earned: this.earned, stats: this.stats, cycle: this.cycle, st: this.starters, pr: this.perfectRun,
       pendingSpoil: this.pendingSpoil && { ...this.pendingSpoil },
+      delivery: this.plot?.state === 'delivery' ? this.game.delivery?.serialize?.() : undefined,
       plots: this.plots.map((p) => p.serialize()) };
   }
 
@@ -494,13 +497,15 @@ export class Jobs {
         }
         p.updatePour(0);
       } else if (st && st !== 'locked') {
-        this.fastForward(p, ps, false);
+        const delivery = st === 'delivery' && i === this.current && s.delivery;
+        this.fastForward(p, ps, false, !!delivery);
+        if (delivery) this.requestDelivery(p, ps.ph, delivery);
       }
     });
   }
 
   // Recreate a plot's state from a save (slab + placed elements, optionally finished).
-  fastForward(p, ps, finished) {
+  fastForward(p, ps, finished, pending = false) {
     const spoil = p.spoil;
     p.startPour();
     p.poured = p.pourTarget;
@@ -511,6 +516,7 @@ export class Jobs {
     const flags = ps.el || [];
     let idx = 0;
     for (let i = 0; i <= Math.min(target, p.phases.length - 1); i++) {
+      if (pending && i === target) break;
       p.startElements(i);
       for (const el of p.activeElements()) {
         const placed = finished || i < target || flags[idx];

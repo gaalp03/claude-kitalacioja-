@@ -11,6 +11,9 @@ const UNIT = new THREE.Vector3(1, 1, 1);
 const UNLOAD_TIME = 1.2;
 const DRIVE_SHARE = 0.9;
 
+const MOTION = ['heading', 'speed', 'steer', 'y', 'pitch', 'roll', 'vy', 'vPitch', 'vRoll',
+  'target', 'waitT', 'deliveredProgress'];
+
 export class DeliveryTruck extends Vehicle {
   constructor(game) {
     super(game, { type: 'delivery', name: 'Delivery', colliders: [], contacts: truckContacts(), boundR: 0 });
@@ -82,7 +85,7 @@ export class DeliveryTruck extends Vehicle {
     }
   }
 
-  transfer(t) {
+  transfer(t, origins) {
     this.releaseStraps(t);
     if (t <= 0.2) return;
     const travel = smoothstep(0.27, 0.94, t);
@@ -96,6 +99,12 @@ export class DeliveryTruck extends Vehicle {
         this.game.scene.attach(obj);
         item.start = obj.position.clone();
         item.rotation = obj.quaternion.clone();
+        // Suspension can settle further after lift-off.
+        const origin = origins?.[this.pack.indexOf(item)];
+        if (Array.isArray(origin) && origin.length === 7 && origin.every(Number.isFinite)) {
+          item.start.fromArray(origin);
+          item.rotation.fromArray(origin, 3);
+        }
         item.end = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), el.yaw);
       }
       obj.position.lerpVectors(item.start, el.pos, travel);
@@ -106,7 +115,34 @@ export class DeliveryTruck extends Vehicle {
     }
   }
 
+  serialize() {
+    if (!this.pack || !this.cargo.visible) return;
+    const save = { state: this.state, x: this.pos.x, z: this.pos.z };
+    for (const key of MOTION) save[key] = this[key];
+    if (this.pack[0].start) save.origins = this.pack.map(item =>
+      [...item.start.toArray(), ...item.rotation.toArray()]);
+    return save;
+  }
+
+  resume(plot, onArrive, save) {
+    this.setupRoute(plot, onArrive);
+    if (!['driving', 'unloading'].includes(save.state) ||
+        ![save.x, save.z].every(Number.isFinite) || !MOTION.every(key => Number.isFinite(save[key])) ||
+        !Number.isInteger(save.target) || save.target < 1 || save.target > this.stopIndex ||
+        save.waitT < 0 || save.waitT >= UNLOAD_TIME) return;
+    this.place(save.x, save.z, save.heading);
+    for (const key of MOTION) this[key] = save[key];
+    this.state = save.state;
+    this.applyTransform();
+    this.updateWheels(0);
+    if (this.state === 'unloading') this.transfer(this.waitT / UNLOAD_TIME, save.origins);
+  }
+
   dispatch(plot, onArrive) {
+    this.setupRoute(plot, onArrive);
+  }
+
+  setupRoute(plot, onArrive) {
     const roadZ = 1.9; // eastbound lane
     const stopX = plot.def.access.x;
     const side = plot.def.access.z < 0 ? -1 : 1; // which side of the road the plot is on
