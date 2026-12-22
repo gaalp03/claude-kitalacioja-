@@ -111,6 +111,40 @@ for (const [streak, paint, payout] of [[2, 'copper', 3000], [7, 'gold', 10500]])
   });
 }
 
+test('fractional rent survives repeated saves and pays whole dollars once', () => {
+  const realNow = Date.now;
+  let now = 1_700_000_000_000;
+  Date.now = () => now;
+  try {
+    const game = { jobs: { money: 0 } };
+    let meta = new Meta(game);
+    const uninterrupted = new Meta({ jobs: { money: 0 } });
+    meta.portfolio = uninterrupted.portfolio = 1800; // $36 per hour
+    for (let i = 0; i < 10; i++) {
+      now += 60_000;
+      meta.accrueRent();
+      const saved = JSON.parse(JSON.stringify(meta.serialize()));
+      meta = new Meta(game);
+      meta.restore(saved);
+      if (i === 0) assert.equal(meta.rent.bank, 0.6);
+    }
+    assert.equal(uninterrupted.collectRent(), 6);
+    assert.equal(meta.collectRent(), 6);
+    assert.equal(meta.collectRent(), 0);
+    assert.equal(game.jobs.money, 6);
+
+    meta.restore({ pf: 1800, r: { b: 7, l: now, p: 2 } });
+    now += 60_000;
+    assert.equal(meta.collectRent(), 7);
+    assert.equal(meta.rent.paid, 9);
+    assert.equal(game.jobs.money, 13);
+    now += 12 * 3_600_000;
+    assert.equal(meta.collectRent(), 360);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
 test('silent medal reconciliation stays unpaid', () => {
   const jobs = { money: 70, earned: 0, stats: { dug: 1 }, payMultiplier: () => 1.25 };
   const meta = new Meta({ jobs });

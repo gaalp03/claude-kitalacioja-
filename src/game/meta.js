@@ -277,9 +277,12 @@ export class Meta {
   }
   accrueRent() {
     const now = Date.now();
-    const h = Math.max(0, (now - this.rent.last) / 3.6e6);
+    const elapsedMs = Math.max(0, now - this.rent.last);
+    // Whole dollars per hour and integer milliseconds give exactly 3,600,000 units per dollar.
+    const unitsPerDollar = 3_600_000;
+    const units = Math.round(this.rent.bank * unitsPerDollar) + this.rentPerHour() * elapsedMs;
     this.rent.last = now;
-    this.rent.bank = Math.min(this.rentCap(), this.rent.bank + this.rentPerHour() * h);
+    this.rent.bank = Math.min(this.rentCap(), units / unitsPerDollar);
   }
   // most: pay no more than this, what came in on top stays in the box
   collectRent(times = 1, reason = t('Rent from your houses'), most = Infinity) {
@@ -430,7 +433,7 @@ export class Meta {
   }
 
   serialize() {
-    return { d: this.daily, r: { b: Math.floor(this.rent.bank), l: this.rent.last, p: this.rent.paid }, pf: this.portfolio, h: this.houses, j: this.jobs, rk: this.rankShown, s: this.sessions, a: this.ach };
+    return { d: this.daily, r: { b: this.rent.bank, l: this.rent.last, p: this.rent.paid }, pf: this.portfolio, h: this.houses, j: this.jobs, rk: this.rankShown, s: this.sessions, a: this.ach };
   }
   restore(s) {
     if (!s) return;
