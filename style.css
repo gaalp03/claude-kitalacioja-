@@ -77,10 +77,16 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border-radius: 5
 @keyframes tin { from { opacity: 0; transform: translateY(-14px) scale(.9); } to { opacity: 1; transform: none; } }
 .banner { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -20px); text-align: center; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; }
 .banner.show { opacity: 1; transform: translate(-50%, 0); }
+@media (max-width: 1000px), (max-height: 600px) {
+  body:not(.is-touch) .banner { max-width: max(34vw, calc(100vw - 540px)); }
+}
 .b-title { font-size: 54px; font-weight: 800; color: #ffd23f; text-transform: uppercase; text-shadow: 0 4px 0 #6b4f00, 0 8px 28px rgba(0,0,0,.6); letter-spacing: 1px; }
 .b-text { font-size: 21px; margin-top: 6px; text-shadow: 0 2px 8px rgba(0,0,0,.9); max-width: 620px; }
 .waypoint { position: absolute; left: 0; top: 0; display: none; pointer-events: none; }
 .wp-arrow { width: 0; height: 0; margin: -14px 0 0 -11px; border-left: 11px solid transparent; border-right: 11px solid transparent; border-top: 16px solid #4fc3ff; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+/* Allow the banner to fade out before bringing the navigation cue back. */
+.banner + .waypoint { transition: opacity .15s .4s; }
+.banner.show + .waypoint { opacity: 0; transition-delay: 0s; }
 .waypoint.edge .wp-arrow { border-top-color: #ffd23f; }
 .wp-label { position: absolute; left: 0; top: 4px; transform: translateX(-50%); white-space: nowrap; font-size: 15px; background: rgba(16,20,26,.75); padding: 1px 8px; border-radius: 8px; }
 .fleet { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 8px; }
@@ -583,7 +589,12 @@ body.portrait .tut-g { min-width: 70px; }
 body.portrait.is-touch .hud-br { top: var(--header-end); }
 body.portrait .toasts { width: max-content; max-width: calc(100vw - 16px); }
 body.portrait .toast { text-align: center; }
-body.portrait .banner { top: 34%; }
+body.portrait .banner { top: 34%; width: 86vw; }
+body.is-touch:not(.portrait) .banner {
+  /* Reserve the wider action button column on both sides. */
+  max-width: calc(100vw - 2 * (max(var(--edge-l), var(--edge-r)) + var(--stick) + var(--primary) + 2 * var(--gap)));
+  overflow-wrap: anywhere;
+}
 body.portrait .banner .b-text { max-width: 86vw; }
 body.portrait .prompt { bottom: calc(var(--floor) + var(--button) + var(--stick) + 100px); }
 
