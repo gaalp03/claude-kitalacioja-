@@ -220,8 +220,14 @@ export class Excavator extends Vehicle {
       bucket: new Ram(stick, M, 0.085, 0.045),
     };
     // dirt in the bucket
-    const fillG = new THREE.SphereGeometry(1, 14, 10);
-    this.fillMesh = mesh(fillG, M.dirt, bucket, 0, 0.36, 0.7);
+    const fillG = new THREE.BoxGeometry(1.12, 0.7, 0.91, 12, 1, 12);
+    fillG.clearGroups();
+    this.fillTemplate = fillG.attributes.position.array.slice();
+    fillG.attributes.position.setUsage(THREE.DynamicDrawUsage);
+    fillG.attributes.normal.setUsage(THREE.DynamicDrawUsage);
+    this.fillMesh = mesh(fillG, M.dirt, bucket);
+    fillG.boundingBox.set(new THREE.Vector3(-0.58, -0.35, 0.22), new THREE.Vector3(0.58, 0.78, 1.16));
+    fillG.boundingSphere = fillG.boundingBox.getBoundingSphere(new THREE.Sphere());
     this.fillMesh.visible = false;
     this.fillMesh.userData.keep = true;
     // merge each rigid arm segment (inner moving parts are kept)
@@ -648,11 +654,36 @@ export class Excavator extends Vehicle {
       return;
     }
     this.fillMesh.visible = true;
-    const s = Math.cbrt(f);
-    this.fillMesh.scale.set(0.5 * s + 0.05, 0.3 * s + 0.04, 0.5 * s + 0.05);
-    this.fillMesh.position.set(0, 0.42 - 0.12 * s, 0.68);
     const M = mats();
     this.fillMesh.material = this.fillMat === MAT.GRAVEL ? M.gravel : this.fillMat === MAT.SAND ? M.sand : M.dirt;
+    const flow = Math.min(1, this.spillRate / 1.5);
+    if (this.heapFill === f && Math.abs(this.heapFlow - flow) < 0.005) return;
+    this.heapFill = f;
+    this.heapFlow = flow;
+
+    // Local -Y faces out of the scoop. Fit the closed underside to the three
+    // back plate spans between the pin ears (z <= .22) and blade (z >= 1.16).
+    const g = this.fillMesh.geometry, p = g.attributes.position, base = this.fillTemplate;
+    const size = Math.cbrt(Math.min(1, f));
+    const spread = 0.42 + 0.58 * size;
+    const center = 0.56 + 0.13 * spread + flow * 0.38 * (1 - spread);
+    for (let i = 0; i < base.length; i += 3) {
+      const u = base[i] / 0.56, v = base[i + 2] / 0.455;
+      const corner = u * u * v * v;
+      const z = center + base[i + 2] * spread * (1 - 0.09 * corner);
+      const back = Math.min(0.78 + (z - 0.52) * 0.45, 0.78 - (z - 0.52) / 3,
+        0.64 - (z - 0.94) * 0.30 / 0.26) - 0.012;
+      let y = back;
+      if (base[i + 1] < 0) {
+        const d = v - 0.48 * flow;
+        const crest = Math.max(0, 1 - u * u) * Math.max(0, 1 - d * d);
+        const grit = 0.028 * Math.sin(37 * u + 21 * v) + 0.018 * Math.cos(13 * u - 31 * v);
+        y -= size * (1 - 0.25 * corner) * (back - 0.09 + 0.31 * crest + grit);
+      }
+      p.setXYZ(i / 3, base[i] * spread * (1 - 0.09 * corner), y, z);
+    }
+    p.needsUpdate = true;
+    g.computeVertexNormals();
   }
 
   focus() {
