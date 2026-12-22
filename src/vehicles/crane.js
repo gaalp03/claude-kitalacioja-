@@ -743,7 +743,44 @@ export class Crane extends Vehicle {
   }
 
   serialize() {
-    return { ...super.serialize(), sl: +this.slew.toFixed(3), lf: +this.luff.toFixed(3), ex: +this.ext.toFixed(2), rl: +this.ropeLen.toFixed(2), m: this.mode };
+    const el = this.load;
+    const lift = el && {
+      plot: el.plot.id, phase: el.plot.phaseIndex, index: el.plot.elements.indexOf(el),
+      hook: this.hook.toArray(), velocity: this.hookVel.toArray(), rigging: this.rigging,
+      pos: el.pos.toArray(), yaw: el.yaw, spin: this.loadYawVel, ready: this.simpleReady,
+    };
+    return { x: this.pos.x, z: this.pos.z, h: this.heading, sl: this.slew, lf: this.luff,
+      ex: this.ext, rl: this.ropeLen, m: this.mode, lift };
+  }
+
+  // Jobs has already rebuilt the delivery. Reuse its mesh and skip pickup events.
+  restoreLift(lift) {
+    const plot = this.game.jobs.plot;
+    if (!plot || plot.id !== lift.plot || plot.phaseIndex !== lift.phase ||
+        !Number.isInteger(lift.index)) return;
+    const el = plot.elements[lift.index];
+    const phase = plot.phases[plot.phaseIndex];
+    if (el?.state !== 'laydown' || phase?.id !== plot.state || !phase.elements.includes(el.e)) return;
+    const vector = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+    if (!vector(lift.hook) || !vector(lift.velocity) || !vector(lift.pos) ||
+        ![lift.yaw, lift.spin, lift.rigging].every(Number.isFinite) ||
+        lift.rigging < 0.9 || lift.rigging > 2.4) return;
+
+    this.hook.fromArray(lift.hook);
+    this.hookVel.fromArray(lift.velocity);
+    this.rigging = lift.rigging;
+    this.loadYawVel = lift.spin;
+    this.simpleReady = !!lift.ready;
+    this.load = el;
+    el.plot = plot;
+    el.state = 'hooked';
+    el.hooked = true;
+    el.pos.fromArray(lift.pos);
+    el.yaw = lift.yaw;
+    el.obj.position.copy(el.pos);
+    el.obj.rotation.y = el.yaw;
+    this.game.jobs.prepareHook(el);
+    this.slotCheck = plot.checkSlot(el);
   }
   restore(s) {
     super.restore(s);
@@ -756,5 +793,6 @@ export class Crane extends Vehicle {
     this.applyBoom();
     this.root.updateMatrixWorld(true);
     this.resetHook();
+    if (s.m === 'work' && s.lift) this.restoreLift(s.lift);
   }
 }

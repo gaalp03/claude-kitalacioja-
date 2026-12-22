@@ -164,11 +164,15 @@ export class Jobs {
     return best;
   }
 
-  onHook(el) {
+  prepareHook(el) {
     const p = el.plot;
     if (p) p.removeCollider(el);
     if (p) for (const o of p.elements) if (o !== el && o.ghost && o.state !== 'placed') o.ghost.visible = false;
     if (el.ghost) el.ghost.visible = true;
+  }
+
+  onHook(el) {
+    this.prepareHook(el);
     this.game.audio?.play('uiTick', { volume: 0.5 });
   }
 

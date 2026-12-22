@@ -1569,5 +1569,57 @@ test('bucket and chute reload with airborne packets, flush once and earn one sla
   assert.deepEqual(settle(boot(resumed.save.load())), expected);
 });
 
+test('crane reload reconnects one rebuilt load, skips pickup and scores once', () => {
+  const payments = [];
+  function boot(saved, state = 'laydown') {
+    const game = { dirt: { impact() {}, goldSparks() {} } };
+    const el = { state, pos: new Vector3(), obj: new Object3D(), ghost: new Object3D(),
+      slot: { x: 0, y: 0, z: 0, yaw: 0 }, yaw: 0, e: {}, collider: true };
+    const plot = { id: 'lot', phaseIndex: 0, state: 'walls', elements: [el],
+      phases: [{ id: 'walls', elements: [el.e] }], checkSlot: Plot.prototype.checkSlot,
+      removeCollider(o) { o.collider = false; }, place(o) { o.state = 'placed'; } };
+    game.jobs = Object.assign(Object.create(Jobs.prototype), {
+      game, plots: [plot], current: 0, perfectRun: 0, stats: { lifted: 0, perfect: 0 },
+      pay: amount => payments.push(amount), onHook: () => assert.fail('pickup replayed'),
+    });
+    const crane = Object.assign(Object.create(Crane.prototype), {
+      game, mode: 'work', pos: new Vector3(), heading: 0, root: new Object3D(),
+      hook: new Vector3(), hookVel: new Vector3(), load: null, ropeLen: 5,
+      slew: 0, luff: 1, ext: 2, place() {}, applyBoom() {}, tipWorld: () => new Vector3(0, 7, 0),
+    });
+    if (saved) crane.restore(saved);
+    return { crane, plot, el };
+  }
+  const { crane, plot, el } = boot();
+  Object.assign(crane, { load: el, loadYawVel: .3, rigging: 1.5 });
+  el.plot = plot;
+  el.pos.set(2, 1, 0);
+  el.yaw = .7;
+  crane.hook.set(2, 3, 0);
+  crane.hookVel.set(-1, .2, .4);
+  const saved = JSON.parse(JSON.stringify(crane.serialize()));
+  const swing = boot(saved);
+  assert.equal(swing.crane.load, swing.el);
+  assert.equal(swing.el.collider, false);
+  assert.deepEqual(swing.el.obj.position, el.pos);
+  assert.deepEqual(swing.crane.serialize().lift.velocity, saved.lift.velocity);
+  assert.equal(swing.crane.slotCheck.ok, false);
+  for (const patch of [{ plot: 'old' }, { phase: 1 }, { index: 5 }, { pos: null }]) {
+    const stale = boot({ ...saved, lift: { ...saved.lift, ...patch } });
+    assert.equal(stale.crane.load, null);
+    assert.equal(stale.el.collider, true);
+  }
+  assert.equal(boot(saved, 'placed').crane.load, null);
+  el.pos.set(0, .1, 0);
+  el.yaw = 0;
+  crane.hook.set(0, 2.1, 0);
+  const fit = boot(JSON.parse(JSON.stringify(crane.serialize())));
+  assert.equal(fit.crane.slotCheck.ok, true);
+  fit.crane.toggleHook();
+  assert.equal(fit.el.state, 'placed');
+  assert.equal(boot(fit.crane.serialize(), 'placed').crane.load, null);
+  assert.deepEqual(payments, [500]);
+});
+
 await queue;
 console.log(`\n${passed} passed`);
