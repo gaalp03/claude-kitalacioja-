@@ -1844,5 +1844,26 @@ test('first scoop waits nine idle seconds after camera input', () => {
   }
 });
 
+test('first scoop waits nine idle seconds after a crawler pivot but ignores drift', () => {
+  for (const pivot of [false, true]) {
+    let demos = 0;
+    const excavator = { speed: 0, assist: { start() { demos++; } } };
+    const tut = Object.assign(Object.create(Tutorial.prototype), {
+      game: { active: excavator, excavator }, cur: { id: 'auto' }, firstCard: true, preOk: true, okTimer: 0,
+    });
+    const run = (frames, trackSpeed) => {
+      excavator.trackL = -trackSpeed;
+      excavator.trackR = trackSpeed;
+      for (let i = 0; i < frames; i++) tut.updateNudge(1 / 32);
+    };
+    run(8 * 32, .05);
+    if (pivot) run(2 * 32, .6);
+    run((pivot ? 9 : 1) * 32, .05);
+    assert.equal(demos, 0);
+    run(1, .05);
+    assert.equal(demos, 1);
+  }
+});
+
 await queue;
 console.log(`\n${passed} passed`);

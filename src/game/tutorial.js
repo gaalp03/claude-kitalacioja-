@@ -485,6 +485,8 @@ export class Tutorial {
     const pos = a ? a.pos : g.player?.pos;
     let busy = false;
     if (a) busy = (a.hydraulicDemand || 0) > 0.06 || Math.abs(a.speed || 0) > 0.4 || !!a.assist?.active;
+    // Opposing tracks cancel forward speed during a pivot. Ignore drift below 0.1 m/s.
+    if (a && a === g.excavator && Math.max(Math.abs(a.trackL || 0), Math.abs(a.trackR || 0)) > 0.1) busy = true;
     if (pos) {
       const lp = this._lp || (this._lp = { x: pos.x, z: pos.z });
       if (Math.abs(pos.x - lp.x) + Math.abs(pos.z - lp.z) > 0.05) busy = true;
