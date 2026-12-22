@@ -35,6 +35,7 @@ export class Hud {
         <div class="contract" id="contract">
           <div class="c-title" id="c-title"></div>
           <div class="c-sub" id="c-sub"></div>
+          <div class="c-rating" id="c-rating"></div>
           <div class="c-items" id="c-items"></div>
           <div class="c-pay" id="c-pay"></div>
         </div>
@@ -64,6 +65,7 @@ export class Hud {
     this.moneyEl = this.el('money');
     this.titleEl = this.el('c-title');
     this.subEl = this.el('c-sub');
+    this.ratingEl = this.el('c-rating');
     this.itemsEl = this.el('c-items');
     this.payEl = this.el('c-pay');
     // the rescue button lives in the prompt
@@ -333,6 +335,7 @@ export class Hud {
       this.lastItems = key;
       this.titleEl.textContent = o.title;
       this.subEl.textContent = o.sub;
+      this.ratingEl.textContent = o.rating || '';
       // same rows as before: update them in place so the bars animate (and visibly tick) instead
       // of being rebuilt at their new width every time a number changes
       const shape = o.title + '|' + o.items.map((it) => it.text).join('|');

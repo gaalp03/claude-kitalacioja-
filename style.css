@@ -22,6 +22,7 @@ body { -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;
 .contract { margin-top: 10px; background: rgba(16,20,26,.74); border-left: 5px solid #f2b705; border-radius: 4px 10px 10px 4px; padding: 10px 14px 12px; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
 .c-title { font-size: 21px; font-weight: 800; color: #ffd23f; text-transform: uppercase; letter-spacing: .5px; }
 .c-sub { font-size: 15px; opacity: .85; margin: 2px 0 8px; }
+.c-rating:not(:empty) { color: #ffd23f; font-size: 15px; font-weight: 700; margin: 3px 0; }
 .c-item { margin-top: 7px; font-size: 16px; }
 .c-row { display: flex; justify-content: space-between; gap: 10px; }
 .c-val { color: #ffd23f; white-space: nowrap; }
@@ -763,4 +764,10 @@ body.portrait .prompt { max-width: 92vw; }
   .modal .help-grid h3 { grid-column: 1; }
   .modal .result-big { font-size: 11vw; }
   .modal .res-meta > div:not(.house-card) { flex-wrap: wrap; }
+}
+
+/* Narrow keyboard/mouse embeds need a separate menu column beside the contract. */
+@media (max-width: 550px) and (orientation: portrait) {
+  body:not(.is-touch) #minimap { display: none; }
+  body:not(.is-touch) .tr-buttons { flex-direction: column; }
 }

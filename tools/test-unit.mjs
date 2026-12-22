@@ -300,7 +300,7 @@ test('result waits for delayed rewarded callbacks before allowing navigation', a
       box: { querySelector: id => buttons[id], querySelectorAll: () => Object.values(buttons) },
       show(name) { this.open = name; }, newValley() { valleys++; },
     });
-    menu.openResult({ id: 1, def: { name: 'Test' }, elements: [] }, 42);
+    menu.openResult({ id: 1, def: { name: 'Test' }, phases: [], elements: [] }, 42);
     buttons['#m-double'].click();
     for (const button of Object.values(buttons)) button.click();
     menu.dismiss();

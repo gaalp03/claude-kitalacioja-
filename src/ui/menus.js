@@ -1,3 +1,4 @@
+import { placementScore } from '../game/placement-score.js';
 import { listen, later } from '../core/session.js';
 // Modal screens: pause, settings, controls, upgrades shop and the "house handed over" results.
 import { formatMoney } from '../core/util.js';
@@ -399,9 +400,7 @@ export class Menus {
 
   openResult(plot, pay) {
     const g = this.game;
-    const els = plot.elements.length;
-    const perfect = plot.elements.filter((e) => e.perfect).length;
-    const stars = 1 + (perfect >= els * 0.5 ? 1 : 0) + (perfect >= els * 0.85 ? 1 : 0);
+    const { total: els, perfect, stars } = placementScore(plot);
     const canAd = g.sdk.active && !this.adUsedFor?.has(plot.id);
     this.show('result', `<h2>${t('{name} is finished!', { name: t(plot.def.name) })}</h2>
       <div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>

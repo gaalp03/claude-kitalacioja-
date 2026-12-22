@@ -1,3 +1,4 @@
+import { placementScore } from './placement-score.js';
 // Contracts: which plot is being built, what has to be done next, and the money.
 import * as THREE from 'three';
 import { Plot } from './plot.js';
@@ -308,6 +309,7 @@ export class Jobs {
     const p = this.plot;
     if (!p) return { title: t('Valley complete!'), sub: t('Every plot is built. Thanks for the hard work!'), items: [] };
     const items = [];
+    let rating = '';
     let title = t('Plot {id} · {name}', { id: p.id, name: t(p.def.name) }), sub = '';
     switch (p.state) {
       case 'dig':
@@ -334,6 +336,9 @@ export class Jobs {
       default: {
         const ph = p.phases[p.phaseIndex];
         if (ph) {
+          const { stars, perfect, next } = placementScore(p);
+          rating = '★'.repeat(stars) + '☆'.repeat(3 - stars) + '  ' + t('Perfect fits') + ' ' + perfect;
+          if (next !== null) rating += '/' + next + ' → ' + (stars + 1) + '★';
           sub = t('Lift them into place with the crane');
           const act = p.activeElements();
           const done = act.filter((e) => e.state === 'placed').length;
@@ -341,7 +346,7 @@ export class Jobs {
         }
       }
     }
-    return { title, sub, items };
+    return { title, sub, items, rating };
   }
 
   // Where the player should go next (for the waypoint arrow).

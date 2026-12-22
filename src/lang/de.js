@@ -1,5 +1,6 @@
 // German translations: English source text -> translation. Checked by tools/i18n-check.mjs.
 export default {
+  "Perfect fits": "Perfekte",
   "HARD HAT AREA": "HELMPFLICHT",
   "First scoop": "Erste Schaufel",
   "Dig your first cubic metre": "Grab deinen ersten Kubikmeter aus",

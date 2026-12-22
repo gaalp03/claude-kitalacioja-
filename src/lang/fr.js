@@ -1,5 +1,6 @@
 // French translations: English source text -> translation. Checked by tools/i18n-check.mjs.
 export default {
+  "Perfect fits": "Parfaits",
   "HARD HAT AREA": "CASQUE OBLIGATOIRE",
   "First scoop": "Premier coup de godet",
   "Dig your first cubic metre": "Creuse ton premier mètre cube",

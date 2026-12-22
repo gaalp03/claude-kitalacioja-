@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { Scene, Vector4 } from 'three';
 import { Game } from '../src/game/game.js';
+import { placementScore } from '../src/game/placement-score.js';
 import { Jobs, PRICES, STARTERS } from '../src/game/jobs.js';
 import { nextGoal } from '../src/game/goals.js';
 import { DigAssist } from '../src/vehicles/dig-assist.js';
@@ -205,6 +206,7 @@ function finishPlot(J, p, how) {
     show: (_, h) => { html = h; }, bind: (sel, fn) => { handlers[sel] = fn; }, resultMeta: () => '',
   });
   menus.openResult(p, g.completed[0][1]);
+  assert.ok(html.includes('<div class="stars">★★★</div>'));
   assert.ok(html.includes(formatMoney(credited)), 'the big +$ figure is the credited amount');
   const beforeAd = J.money;
   await handlers['#m-double']();
@@ -325,6 +327,24 @@ function finishPlot(J, p, how) {
   assert.equal(a.queued, false);
 }
 
+// Seven slots across two deliveries. Misses consume slots, loose pieces do not.
+{
+  const phases = [{ elements: Array(4), title: 'Walls' }, { elements: Array(3) }];
+  const elements = [];
+  const plot = { phases, elements, phaseIndex: 0, def: {}, activeElements: () => elements };
+  for (const [placed, perfect, stars, next] of [
+    [3, 3, 1, 4], [4, 4, 2, 6], [5, 4, 2, 6], [6, 4, 2, null],
+    [6, 6, 3, null], [7, 3, 1, null], [7, 4, 2, null], [7, 6, 3, null],
+  ]) {
+    elements.length = 0;
+    for (let i = 0; i < placed; i++) elements.push({ state: 'placed', perfect: i < perfect });
+    assert.deepEqual(placementScore(plot), { total: 7, perfect, stars, next });
+    const { rating } = Jobs.prototype.objectives.call({ plot });
+    assert.ok(rating.startsWith('★'.repeat(stars) + '☆'.repeat(3 - stars)));
+    assert.ok(rating.endsWith(next ? perfect + '/' + next + ' → ' + (stars + 1) + '★' : String(perfect)));
+  }
+}
+
 // ---------- save / restore round-trip ----------
 const roundTrip = (g) => {
   g.save.write();
@@ -375,6 +395,8 @@ const roundTrip = (g) => {
   // the restored game carries on: finishing B pays and moves to C
   const m0 = g2.jobs.money;
   const nb = g2.jobs.plot;
+  assert.deepEqual(placementScore(nb), placementScore(b));
+  assert.equal(g2.jobs.objectives().rating, J.objectives().rating);
   setElements(g2.jobs, nb, (i) => (nb.activeElements()[i].state === 'placed' ? 'skip' : 'perfect'));
   g2.jobs.update(0);
   assert.ok(g2.jobs.money > m0);
