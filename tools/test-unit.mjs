@@ -1621,5 +1621,56 @@ test('crane reload reconnects one rebuilt load, skips pickup and scores once', (
   assert.deepEqual(payments, [500]);
 });
 
+test('rear tire pairs follow curved hauls independently of frame rate and crawler budget', () => {
+  for (const fps of [30, 60]) for (const dir of [-1, 1]) {
+    const scene = new Object3D(), terrain = flat();
+    terrain.generate((x, z, o) => {
+      o.h = x * 0.04;
+      o.hard = x < -5 ? 1 : 0;
+      o.mat = MAT.DIRT;
+    });
+    const marks = new TrackMarks(scene, terrain);
+    marks.setQuality('high');
+    const crawler = { pos: { x: 0, z: 0 }, heading: 0, y: 0, roll: 0 };
+    const v = { pos: {}, roll: 0, pitch: 0 };
+    const step = (dt = 1/fps) => marks.update(dt, crawler, dir > 0 ? v : null, dir < 0 ? v : null);
+    for (let i = 0; i <= fps; i++) {
+      const a = v.heading = dir * i/fps;
+      v.pos.x = 8*(1-Math.cos(a)) + 2.7*Math.sin(a);
+      v.pos.z = 8*Math.sin(a) + 2.7*Math.cos(a);
+      v.y = v.pos.x * 0.04;
+      crawler.pos.z = i/fps;
+      step();
+    }
+    const tires = marks.tires;
+    assert.equal(tires.mesh.count, 58);
+    let x = 0, z = 0;
+    for (let i = 0; i < 58; i += 2) {
+      const a = tires.pool[i].matrix.elements, b = tires.pool[i+1].matrix.elements;
+      assert.ok(Math.abs(Math.hypot(a[12]-b[12], a[14]-b[14])-2.04) < 1e-6);
+      assert.ok(Math.abs(a[13]-0.04*a[12]-0.004) < 1e-5);
+      const nx = (a[12]+b[12])/2, nz = (a[14]+b[14])/2;
+      assert.ok(Math.abs(Math.hypot(nx-x, nz-z)-0.27) < 0.001);
+      x = nx; z = nz;
+    }
+    step();
+    v.pos.x = -10;
+    v.y = -0.4;
+    step();
+    for (let i = 0; i < 10; i++) { v.pos.z += 0.4; step(); }
+    assert.equal(tires.mesh.count, 58);
+    assert.ok(marks.mesh.count > 0);
+    step(18);
+    assert.ok(tires.colors.getW(0) < 0.42);
+    marks.setQuality('medium');
+    assert.equal(tires.limit, 96);
+    marks.clear();
+    assert.equal(tires.mesh.count, 0);
+    marks.setQuality('low');
+    step();
+    assert.equal(tires.mesh.visible, false);
+  }
+});
+
 await queue;
 console.log(`\n${passed} passed`);

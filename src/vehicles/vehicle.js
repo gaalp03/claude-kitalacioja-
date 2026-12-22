@@ -85,6 +85,7 @@ export class Vehicle {
   }
 
   place(x, z, heading) {
+    this.placement = (this.placement || 0) + 1;
     this.pos.set(x, 0, z);
     this.heading = heading;
     this.speed = 0;

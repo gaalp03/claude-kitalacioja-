@@ -824,7 +824,7 @@ export class Game {
       for (let i = 0; i < steps; i++) this.step(h);
       this.playTime += dt;
       this.jobs.update(dt);
-      this.trackMarks?.update(dt, this.excavator);
+      this.trackMarks?.update(dt, this.excavator, this.truck, this.mixer);
       this.tutorial.update(dt);
       this.meta.update(dt);
       this.showNewKit();
@@ -1142,7 +1142,7 @@ export class Game {
       this.handleGlobalInput();
       this.step(dt);
       this.jobs.update(dt);
-      this.trackMarks?.update(dt, this.excavator);
+      this.trackMarks?.update(dt, this.excavator, this.truck, this.mixer);
       this.input.endFrame();
     }
     this.world.terrain.flush(1000);
