@@ -104,9 +104,14 @@ export class Sky {
     this.fog = new THREE.Fog(this.colors.horizon.clone(), 52, 460);
     scene.fog = this.fog;
 
+    this.refreshEnvironment(scene, renderer);
+    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.6;
+  }
+
+  refreshEnvironment(scene, renderer) {
     // Environment map from a sky-only scene, for glossy paint and glass.
     const envScene = new THREE.Scene();
-    const envDome = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), mat.clone());
+    const envDome = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), this.dome.material.clone());
     envDome.material.uniforms = this.uniforms;
     envScene.add(envDome);
     const groundDisc = new THREE.Mesh(new THREE.CircleGeometry(90, 24), new THREE.MeshBasicMaterial({ color: 0x6f6a55 }));
@@ -122,7 +127,6 @@ export class Sky {
     }
     pmrem.dispose();
     scene.environment = this.envMap;
-    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.6;
   }
 
   setQuality(q) {

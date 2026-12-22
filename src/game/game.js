@@ -210,6 +210,7 @@ export class Game {
     this.applyQuality(this.settings.quality);
     this.excavator.controlScheme = ['pro', 'assist'].includes(this.settings.scheme) ? this.settings.scheme : 'simple';
     this.crane.controlScheme = this.settings.scheme === 'pro' ? 'pro' : 'simple';
+    this.bindContextEvents();
     this.bindGlobalEvents();
     this.onResize();
     bootProgress(1, t('Ready!'));
@@ -224,7 +225,7 @@ export class Game {
     while (paintNextSurface()) await new Promise((r) => later(r, 0));
     await Promise.race([compiled, new Promise((r) => later(r, 6000))]);
     if (this.disposed) return;
-    this.post.render(this.scene, this.camera, 0, this.sky.sunDir);
+    if (!this.contextLost) this.post.render(this.scene, this.camera, 0, this.sky.sunDir);
     this.last = performance.now();
     this.renderer.setAnimationLoop((t) => this.frame(t));
     this.ready = true;
@@ -260,6 +261,39 @@ export class Game {
     }, 1200);
   }
 
+  bindContextEvents() {
+    const canvas = this.renderer.domElement;
+    const ui = document.getElementById('ui');
+    listen(canvas, 'webglcontextlost', (event) => {
+      event.preventDefault();
+      if (this.contextLost) return;
+      this.contextLost = true;
+      ui.inert = true;
+      // Release old handles before Three installs a fresh WebGL context.
+      this.post.releaseTargets();
+      this.sky.envTarget.dispose();
+      const shadow = this.sky.sun.shadow;
+      shadow.map?.dispose();
+      shadow.map = null;
+      this.audio.suspend();
+      this.updatePause();
+    });
+    // Three registers its restore handler first. Rebuild GPU-only data after it
+    // has recreated the renderer state, keeping the live world and camera.
+    listen(canvas, 'webglcontextrestored', () => {
+      if (!this.contextLost) return;
+      this.sky.refreshEnvironment(this.scene, this.renderer);
+      this.renderer.shadowMap.needsUpdate = true;
+      this.contextLost = false;
+      this.onResize();
+      this.last = performance.now();
+      this.input.reset();
+      ui.inert = false;
+      if (!this.inactive && !this.adPaused) this.audio.resume();
+      this.updatePause();
+    });
+  }
+
   bindGlobalEvents() {
     listen(window, 'resize', () => this.onResize());
     const unlock = () => this.audio.unlock();
@@ -273,7 +307,7 @@ export class Game {
       if (inactive) {
         this.audio.suspend();
         if (!this.menus.open && !this.sdk.adRunning) this.menus.openPause();
-      } else if (!this.adPaused) this.audio.resume();
+      } else if (!this.contextLost && !this.adPaused) this.audio.resume();
       this.updatePause();
     };
     listen(window, 'blur', () => { this.blurred = true; updateFocus(); });
@@ -298,6 +332,7 @@ export class Game {
   }
 
   onResize() {
+    if (this.contextLost) return;
     const w = window.innerWidth, h = window.innerHeight;
     const prWanted = this.pixelRatio();
     if (Math.abs(this.renderer.getPixelRatio() - prWanted) > 0.01) this.renderer.setPixelRatio(prWanted);
@@ -602,7 +637,7 @@ export class Game {
         end: () => {
           if (!this.adPaused) return; // unavailable before adStarted
           this.audio.adMuted = false;
-          if (!this.inactive && this.audio.suspended) this.audio.resume();
+          if (!this.contextLost && !this.inactive && this.audio.suspended) this.audio.resume();
           else this.audio.applyVolumes();
           this.setPaused(false, true);
         },
@@ -619,7 +654,7 @@ export class Game {
   }
 
   updatePause() {
-    this.paused = !!(this.menuPaused || this.adPaused || this.inactive || this.menus?.open);
+    this.paused = !!(this.contextLost || this.menuPaused || this.adPaused || this.inactive || this.menus?.open);
     this.input?.setPaused(this.paused);
     if (this.paused) this.sdk.gameplayStop();
     else this.sdk.gameplayStart();
@@ -631,6 +666,7 @@ export class Game {
     this.handovers = null;
     this.dirt?.clearConfetti();
     this.renderer.setAnimationLoop(null);
+    if (this.contextLost) document.getElementById('ui').inert = false;
     endSession();
     this.sdk.dispose();
     this.audio.dispose();
@@ -704,6 +740,7 @@ export class Game {
 
   // ---------- loop ----------
   frame(t) {
+    if (this.contextLost) return;
     const elapsed = (t - this.last) / 1000;
     let dt = Math.min(0.1, Math.max(0, elapsed));
     this.last = t;
