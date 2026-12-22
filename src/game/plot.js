@@ -104,7 +104,9 @@ export class Plot {
   startDig() {
     this.state = 'dig';
     this.setOverlay(true);
-    this.buildStringLines();
+    const g = this.strings = this.preparedLines ?? this.buildStringLines();
+    this.preparedLines = null;
+    this.upload(g, () => { if (this.strings === g) this.group.add(g); });
   }
 
   buildStringLines() {
@@ -136,9 +138,7 @@ export class Plot {
     seg(x - hx - m, z + hz, x + hx + m, z + hz);
     seg(x - hx, z - hz - m, x - hx, z + hz + m);
     seg(x + hx, z - hz - m, x + hx, z + hz + m);
-    bake(g);
-    this.strings = g;
-    this.upload(g, () => { if (this.strings === g) this.group.add(g); });
+    return bake(g);
   }
 
   // Let the GPU have new meshes bit by bit before they show; at once while a save is restored.
@@ -424,6 +424,18 @@ export class Plot {
   }
 
   // ---------- finishing ----------
+  // The door is known once the final delivery is on site. Build the resident while
+  // the crane is working, keeping the model hidden until the keys change hands.
+  prepareHome() {
+    this.nextHome = new Home(this.game, this);
+    this.upload(this.nextHome.resident);
+  }
+
+  prepareHouse() {
+    this.nextHouse = this.buildHouse();
+    this.upload(this.nextHouse);
+  }
+
   startFinish() {
     this.state = 'finish';
     this.finishTimer = 0;
@@ -435,19 +447,22 @@ export class Plot {
     this.finishTimer += dt;
     // one job at a time, each in a frame of its own: the picture must not stop just before the party
     if (this.finishTimer > 0.1 && !this.house && !this.nextHouse) {
-      this.nextHouse = this.buildHouse();
-      this.upload(this.nextHouse);
+      this.prepareHouse();
     } else if (this.finishTimer > 0.3 && !this.home && !this.nextHome) {
-      this.nextHome = new Home(this.game, this);
-      this.upload(this.nextHome.resident);
+      this.prepareHome();
     } else if (this.finishTimer > 0.5 && this.finishSteps === 0) {
       this.finishSteps = 1;
       this.levelLot();
-      if (this.game.grass) this.game.grass.dirtyTimer = 0.2; // the ground first, then the blades on it
+      if (this.game.grass) this.game.grass.dirtyTimer = 0.35; // keep texture updates clear of the garden build at 0.7 s
       this.game.dirt.puff(this.def.x, this.slabTop + 1, this.def.z, 14, 3.5, [0.85, 0.85, 0.8], 0.35, 0.8);
     } else if (this.finishSteps === 1 && this.finishTimer > 0.7) {
       this.finishSteps = 2;
       this.addGarden();
+    } else if (this.finishSteps === 2 && this.finishTimer > 1.2 && this.finishTimer < 2.2) {
+      // The boards use the original ground heights. Bake them on a separate frame
+      // from moveIn, but leave the overlay and queued uploads to startDig.
+      const next = this.game.jobs.plots[this.index + 1];
+      if (next && !next.preparedLines) next.preparedLines = next.buildStringLines();
     }
     if (this.finishTimer <= 2.2) return false;
     if (this.finishSteps < 1) this.levelLot(); // only when a few huge steps skipped them
@@ -529,7 +544,16 @@ export class Plot {
   // The placed panels as one mesh per material. The panels themselves stay as they are.
   buildHouse() {
     const house = new THREE.Group();
-    for (const el of this.elements) house.add(el.obj.clone());
+    // The last panels may still be on the bearers or hook. Use the same
+    // transform as place() without moving the live crane load.
+    for (const el of this.elements) {
+      const panel = el.obj.clone(), slot = el.slot;
+      if (el.state !== 'placed') {
+        panel.position.set(slot.x, slot.y, slot.z);
+        panel.rotation.set(0, slot.yaw, 0);
+      }
+      house.add(panel);
+    }
     return bake(house);
   }
 

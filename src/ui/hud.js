@@ -352,10 +352,10 @@ export class Hud {
     const key = JSON.stringify(o);
     if (key !== this.lastItems) {
       this.lastItems = key;
-      this.titleEl.textContent = o.title;
-      this.subEl.textContent = o.sub;
-      this.ratingEl.textContent = o.rating || '';
-      this.streakEl.textContent = o.streak || '';
+      if (this.titleEl.textContent !== o.title) this.titleEl.textContent = o.title;
+      if (this.subEl.textContent !== o.sub) this.subEl.textContent = o.sub;
+      if (this.ratingEl.textContent !== (o.rating || '')) this.ratingEl.textContent = o.rating || '';
+      if (this.streakEl.textContent !== (o.streak || '')) this.streakEl.textContent = o.streak || '';
       // same rows as before: update them in place so the bars animate (and visibly tick) instead
       // of being rebuilt at their new width every time a number changes
       const shape = o.title + '|' + o.items.map((it) => it.text).join('|');
@@ -378,10 +378,13 @@ export class Hud {
       }
       // what the house is worth: the handover price and the rent it pays from then on
       const p = g.jobs.plot;
+      let pay = '';
       if (p && p.design) {
         const v = g.meta.houseValue(p);
-        this.payEl.innerHTML = `${ICON.house}<span>${t('Handover <b>{a}</b> · then <b>+{b}/h</b> rent', { a: formatMoney(v.price), b: formatMoney(v.rent) })}</span>`;
-      } else this.payEl.innerHTML = '';
+        pay = `${ICON.house}<span>${t('Handover <b>{a}</b> · then <b>+{b}/h</b> rent', { a: formatMoney(v.price), b: formatMoney(v.rent) })}</span>`;
+      }
+      // A changing progress bar shouldn't rebuild the house icon and rent line.
+      if (pay !== this._pay) this.payEl.innerHTML = this._pay = pay;
     }
     this.refreshValley();
     // timers

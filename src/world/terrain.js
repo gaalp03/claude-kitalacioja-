@@ -376,13 +376,21 @@ export class Terrain {
     const N = this.N;
     const i0 = clamp(Math.floor(this.gi(x0)), 0, N - 1), i1 = clamp(Math.ceil(this.gi(x1)), 0, N - 1);
     const j0 = clamp(Math.floor(this.gi(z0)), 0, N - 1), j1 = clamp(Math.ceil(this.gi(z1)), 0, N - 1);
+    // Restoring a lot often changes only a strip near the slab. Only send
+    // chunks and grass texels covering changed surface samples.
+    let left = N, top = N, right = -1, bottom = -1;
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
-        const k = j * N + i;
+        const k = j * N + i, height = this.h[k], material = this.mat[k];
         fn(k, this.wx(i), this.wx(j));
+        if (height === this.h[k] && material === this.mat[k]) continue;
+        left = Math.min(left, i);
+        right = Math.max(right, i);
+        top = Math.min(top, j);
+        bottom = j;
       }
     }
-    this.markDirty(i0, j0, i1, j1);
+    if (right >= 0) this.markDirty(left, top, right, bottom);
   }
 
   // Sum over a world rectangle (axis aligned).

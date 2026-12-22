@@ -127,3 +127,24 @@ for (let cycle = 0; cycle < LOOKS.length; cycle++) {
     }
   }
 }
+
+// High can reuse a stable handover shadow for a few frames, never across scene changes.
+{
+  const sky = new Sky(new Scene()), focus = new Vector3(), camera = { position: focus };
+  const garden = {}, house = {}, shadow = sky.sun.shadow;
+  sky.setQuality('high');
+  const refresh = stage => {
+    sky.update(1 / 60, focus, camera, stage);
+    return shadow.autoUpdate;
+  };
+  assert.ok(refresh(garden));
+  shadow.map = { dispose() {} };
+  assert.deepEqual(Array.from({ length: 4 }, () => refresh(garden)), [false, false, false, true]);
+  assert.ok(refresh(house));
+  focus.x++;
+  assert.ok(refresh(house));
+  assert.ok(refresh());
+  sky.setQuality('medium');
+  shadow.map = {};
+  assert.ok(refresh(house) && refresh(house));
+}

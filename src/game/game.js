@@ -840,7 +840,11 @@ export class Game {
     const focus = this.focusInfo();
     if (!this.debugCam) this.rig.update(dt, this.paused ? { dx: 0, dy: 0, wheel: 0 } : mouse, focus, t);
     this.updateCabView(dt);
-    this.sky.update(dt, this.debugFocus || focus.pos, this.camera);
+    const plot = this.jobs.plot;
+    // Leave room in the GPU queue before the last placement, too.
+    const shadowStage = plot?.state === 'finish' ? (plot.garden?.parent ? plot.garden : plot)
+      : this.handovers?.[0]?.plot.house ?? plot?.nextHouse;
+    this.sky.update(dt, this.debugFocus || focus.pos, this.camera, shadowStage);
     FOLIAGE_TIME.value += dt;
     this.guide?.update(dt);
     if (this.grass) {

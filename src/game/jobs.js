@@ -309,6 +309,11 @@ export class Jobs {
             this.game.audio?.play('stageDone', { volume: 0.8 });
           }
           this.game.save?.mark(true);
+        } else if (p.phaseIndex + 1 === p.phases.length && !p.nextHouse) {
+          // Give the delivery, resident and merged panels separate upload windows.
+          p.prepTime = (p.prepTime || 0) + dt;
+          if (!p.nextHome && p.prepTime >= 0.3) p.prepareHome();
+          else if (p.prepTime >= 0.6) p.prepareHouse();
         }
       }
     }

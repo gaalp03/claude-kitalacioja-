@@ -92,6 +92,7 @@ export class Sky {
     this.sun.castShadow = true;
     this.shadowRight = new THREE.Vector3();
     this.shadowUp = new THREE.Vector3();
+    this.shadowPosition = new THREE.Vector3();
     this.setQuality('medium');
     this.sun.layers.enable(1);
     this.sun.layers.enable(2);
@@ -164,7 +165,7 @@ export class Sky {
     this.sun.shadow.radius = q === 'high' ? 2 : 1.35;
   }
 
-  update(dt, focus, camera) {
+  update(dt, focus, camera, handoverStage) {
     this.uniforms.uTime.value += dt;
     this.dome.position.copy(camera.position);
     // Keep the shadow camera around the action, snapped to texels to avoid shimmering.
@@ -175,5 +176,18 @@ export class Sky {
     target.addScaledVector(this.shadowRight, Math.round(x / texel) * texel - x);
     target.addScaledVector(this.shadowUp, Math.round(y / texel) * texel - y);
     this.sun.position.copy(target).addScaledVector(this.sunDir, 96);
+
+    // Keep the full 4K map, but leave GPU time for uploads and the celebration.
+    // A changed focus or new set of casters always gets fresh shadows immediately.
+    const shadow = this.sun.shadow;
+    this.shadowAge = (this.shadowAge || 0) + dt;
+    shadow.autoUpdate = !handoverStage || shadow.mapSize.x < 4096 || !shadow.map ||
+      this.shadowStage !== handoverStage || !this.shadowPosition.equals(this.sun.position) ||
+      this.shadowAge >= 1 / 15;
+    if (shadow.autoUpdate) {
+      this.shadowAge = 0;
+      this.shadowStage = handoverStage;
+      this.shadowPosition.copy(this.sun.position);
+    }
   }
 }

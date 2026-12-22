@@ -201,6 +201,39 @@ for (const live of [true, false]) {
   }
 }
 
+// A live final delivery gives us time to prepare the resident and the next pit.
+{
+  const g = makeGame();
+  const [p, next] = g.jobs.plots;
+  g.jobs.fastForward(p, { ph: p.phases.length - 1 }, false);
+  g.uploads = new Uploads(g.scene);
+  for (let i = 0; i < 30; i++) { g.jobs.update(1 / 60); g.uploads.update(); }
+  const home = p.nextHome;
+  assert.ok(home && !home.resident.visible && !g.uploads.queue.length);
+  for (let i = 0; i < 45; i++) { g.jobs.update(1 / 60); g.uploads.update(); }
+  const house = p.nextHouse;
+  assert.ok(house && !house.parent && p.remaining() > 0);
+  for (const el of p.activeElements()) p.place(el, false);
+  const placed = p.buildHouse();
+  meshes(placed).forEach((m, i) => {
+    const a = m.geometry.attributes.position, b = meshes(house)[i].geometry.attributes.position;
+    assert.equal(a.count, b.count);
+    for (let k = 0; k < a.count; k++) {
+      assert.equal(a.getX(k), b.getX(k));
+      assert.equal(a.getY(k), b.getY(k));
+      assert.equal(a.getZ(k), b.getZ(k));
+    }
+  });
+  for (let i = 0; i < 90; i++) { g.jobs.update(1 / 60); g.uploads.update(); }
+  const lines = next.preparedLines;
+  assert.ok(lines && !lines.parent && !next.strings && next.state === 'locked');
+  for (let i = 0; i < 60; i++) { g.jobs.update(1 / 60); g.uploads.update(); }
+  assert.equal(p.home, home);
+  assert.equal(p.house, house);
+  assert.equal(next.strings, lines);
+  assert.equal(lines.parent, next.group);
+}
+
 // ---------- the new meshes reach the GPU one mesh per frame, before the handover shows them ----------
 for (const fps of [10, 30, 60]) {
   const g = makeGame();

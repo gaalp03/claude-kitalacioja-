@@ -72,6 +72,20 @@ import { Terrain, MAT } from '../src/world/terrain.js';
   assert.equal(new Set(freed).size, 4);
 }
 
+// Only changed surface cells invalidate chunks and the grass texture.
+{
+  const terrain = new Terrain(80, 0.5);
+  const changes = [];
+  terrain.markDirty = (...bounds) => changes.push(bounds);
+  terrain.levelRect(-10, -10, 10, 10, k => { terrain.h[k] = 0; });
+  assert.deepEqual(changes, []);
+  terrain.levelRect(-10, -10, 10, 10, (k, x, z) => {
+    if (x === 1 && z === 2) terrain.mat[k] = MAT.DIRT;
+    if (x === -2 && z === 4) terrain.h[k] = 1;
+  });
+  assert.deepEqual(changes, [[76, 84, 82, 88]]);
+}
+
 // grass: tile lists are rebuilt only when the camera moves or the ground changes
 {
   const T = new Terrain(80, 0.5);
