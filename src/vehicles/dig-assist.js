@@ -80,7 +80,7 @@ export class DigAssist {
       this.holdT = 0;
       return false;
     }
-    this.holding = held;
+    this.holding = held && this.holdT !== -Infinity; // a stop tap can straddle the end of a dump
     this.holdT = held ? this.holdT + dt : 0;
     if (touch && this.holdT > LOCK_S && this.active) this.auto = true;
     // still held after a stick or a mode change ended the cycle: carry on where the arm is

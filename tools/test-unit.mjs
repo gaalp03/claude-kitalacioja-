@@ -1849,6 +1849,12 @@ for (const controlScheme of ['assist', 'manual']) test(controlScheme + ' fill re
         assert.equal(paid, 250);
       };
       check(instruction);
+      if (controlScheme === 'assist') {
+        ex.assist = { auto: true };
+        check(dev === 'touch' ? /Lift your thumb.*STOP.*after this scoop/ : instruction);
+        ex.assist.auto = false;
+        check(instruction);
+      }
       ex.mode = 'drive';
       check({ kb: /Tab/, pad: />X</, touch: /DIG/ }[dev]);
       game.active = game.mixer;

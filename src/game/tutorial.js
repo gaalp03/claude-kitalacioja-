@@ -146,6 +146,14 @@ export class Tutorial {
       ...requiresDig, title: t('Scoop and load'), text: { kb: text },
       kb: () => '', progress: () => fraction,
     });
+    const repeating = () => g.touch && g.active === ex() && assist() && ex().mode === 'dig'
+      && ex().assist?.auto && tr().load() < g.jobs.loadTarget();
+    const repeatCue = {
+      ...requiresDig, title: t('Scoop and load'), touch: () => tBtn('dig', t('Stop')),
+      text: { touch: t('Lift your thumb. Tap <b>STOP</b> to finish after this scoop.') },
+      progress: () => scoopPhases[ex().assist.state]?.progress() ?? 0,
+    };
+    const repeatFill = { ...repeatCue, title: t('Fill the truck'), progress: () => tr().load() / g.jobs.loadTarget() };
     const digging = cycle(t('Digging…'), 0.2);
     const dumping = cycle(t('Dumping into the truck…'), 0.9);
     const scoopPhases = {
@@ -189,18 +197,19 @@ export class Tutorial {
       },
       {
         id: 'auto', ph: 1, title: t('Scoop and load'), wants: 'action', skipIf: () => !assist(), pays: () => g.jobs.starterPay('bucket'),
-        phase: () => scoopPhases[ex().assist?.state],
+        phase: () => repeating() ? repeatCue : scoopPhases[ex().assist?.state],
         progress: () => 0,
         kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
-        text: { kb: t('Press <b>Space</b> or click: the arm digs, swings and loads by itself.'), pad: t('Press <b>A</b>: the arm digs, swings and loads by itself.'), touch: t('Tap <b>SCOOP</b>: the arm digs, swings and loads by itself.') },
+        text: { kb: t('Press <b>Space</b> or click: the arm digs, swings and loads by itself.'), pad: t('Press <b>A</b>: the arm digs, swings and loads by itself.'), touch: t('Tap <b>SCOOP</b> once to dig and load. Hold to repeat.') },
         target: pitTarget,
         ...requiresDig,
         done: () => tr().load() > 0.3,
       },
       {
+        phase: () => repeating() ? repeatFill : null,
         id: 'fillauto', ph: 1, title: t('Fill the truck'), wants: 'action', skipIf: () => !assist(), pays: () => g.jobs.starterPay('load'),
         kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
-        text: { kb: t('Hold <b>Space</b> to keep digging until the bar is full.'), pad: t('Hold <b>A</b> to keep digging until the bar is full.'), touch: t('Hold <b>SCOOP</b> to keep digging until the bar is full.') },
+        text: { kb: t('Hold <b>Space</b> to keep digging until the bar is full.'), pad: t('Hold <b>A</b> to keep digging until the bar is full.'), touch: t('Hold <b>SCOOP</b> to repeat until the bar fills.') },
         ...requiresDig,
         progress: () => tr().load() / g.jobs.loadTarget(),
         done: () => tr().load() >= g.jobs.loadTarget() || g.active === tr() || st() !== 'dig',
@@ -677,6 +686,11 @@ export class Tutorial {
 
   complete(s) {
     this.ensureEl();
+    if (this.dev === 'touch' && (s.id === 'auto' || s.id === 'fillauto')) {
+      // The success card lingers while the player can already stop or switch machines.
+      this.q('.tut-te').innerHTML = s.id === 'auto' ? t('Dumping into the truck…') : t('Complete');
+      this.q('.tut-g').innerHTML = '';
+    }
     this.el.classList.add('ok');
     this.el.classList.remove('nudge');
     this.nudging = false;

@@ -105,9 +105,12 @@ const fill = (g, vol) => { for (let i = 0; i < 45; i++) g.truck.heap.addAt((i % 
   g.run(0.9);
   I.held.clear();
   assert.ok(A().auto);
-  g.run(0.1);
+  g.until(() => A().state === 'dump', 20, 'reach the last dump');
+  I.held.add('action');
   I.hit.add('action');
   g.run(DT);
+  assert.equal(A().holding, false, 'a stop press spanning the dump cannot request another scoop');
+  I.held.clear();
   assert.ok(!A().auto && A().active, 'unlocked, but the bucket is not dropped');
   g.until(() => !A().active, 20, 'and it ends after that cycle');
   // a keyboard has no use for the lock
