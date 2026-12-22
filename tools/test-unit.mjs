@@ -1633,6 +1633,65 @@ for (const controlScheme of ['assist', 'manual']) test(controlScheme + ' fill re
   }
 });
 
+test('first placement survives switching machines and resetting the crane', () => {
+  const previous = globalThis.document;
+  const classList = { add() {}, remove() {}, toggle() {} };
+  globalThis.document = { body: { classList } };
+  try {
+    for (const dev of ['kb', 'pad', 'touch']) {
+      const crane = { mode: 'work', outrig: 1, load: {}, speed: 0, pos: { x: 0, z: 0 } };
+      const game = { crane, active: crane, excavator: {}, playTime: 10, scene: { add() {} },
+        touch: dev === 'touch', input: { keyLabel: k => k, lastDevice: dev === 'pad' ? 'gamepad' : 'keyboard' },
+        jobs: { plot: { state: 'walls', def: { x: 0, z: 0 } }, stats: { lifted: 3 }, money: 0, payMultiplier: () => 1 } };
+      const tut = new Tutorial(game);
+      tut.fresh = true;
+      tut.steps = tut.steps.filter(s => s.ph === 4);
+      tut.el = { classList, querySelectorAll: () => [] };
+      const nodes = {};
+      tut.q = selector => nodes[selector] ||= { style: {} };
+      tut.sync.scan = () => {};
+      const check = (id, button) => {
+        tut.tick();
+        assert.equal(tut.cur.id, 'place');
+        assert.equal(tut.mem.n, 3);
+        assert.equal(tut.prompt.id, id);
+        assert.equal(tut.wants('mode'), button === 'mode');
+        assert.equal(tut.wants('action'), button === 'action');
+      };
+      check('place', 'action');
+      game.active = game.excavator;
+      check('crane');
+      game.active = crane;
+      check('place', 'action');
+      Object.assign(crane, { mode: 'drive', outrig: 0, load: null });
+      crane.pos.x = 40;
+      check('park');
+      crane.pos.x = 5;
+      check('setup', 'mode');
+      crane.mode = 'work';
+      check('setup');
+      assert.match(nodes['.tut-te'].innerHTML, /Setting up outriggers/);
+      crane.outrig = 1;
+      check('hook', 'action');
+      crane.load = {};
+      check('place', 'action');
+      crane.load = null;
+      game.jobs.stats.lifted++;
+      tut.tick();
+      assert.ok(tut.done.has('place'));
+      for (let i = 0; i < 2; i++) {
+        tut.okTimer = 0;
+        tut.tick();
+        assert.ok(tut.finished);
+        assert.equal(game.jobs.money, 500);
+      }
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});
+
 test('manual dump retries keep course progress and first bucket pay across devices', () => {
   const previous = globalThis.document;
   const classList = { add() {}, remove() {}, toggle() {} };

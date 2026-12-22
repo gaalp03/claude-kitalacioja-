@@ -325,7 +325,8 @@ export class Tutorial {
         id: 'setup', ph: 4, title: t('Set up the crane'), wants: 'mode',
         kb: () => keys(I, 'Tab'), pad: () => pad('X'), touch: () => tBtn('setup', t('Set up')),
         text: { kb: t('Press <b>Tab</b> to put the outriggers down. No driving while they are out.'), pad: t('Press <b>X</b> to put the outriggers down.'), touch: t('Tap <b>SET UP</b> to put the outriggers down.') },
-        pre: () => g.active === cr(), alt: back('crane', '4'),
+        pre: () => g.active === cr() && cr().mode === 'drive',
+        alt: dev => g.active !== cr() ? back('crane', '4')(dev) : t('Setting up outriggers…'),
         done: () => cr().mode === 'work' && cr().outrig > 0.98,
       },
       {
@@ -390,7 +391,7 @@ export class Tutorial {
 
   // touch buttons ask this to pulse the one the current step needs
   wants(btn) {
-    return !this.off && !!this.cur && this.cur.wants === btn && this.okTimer <= 0;
+    return !this.off && !!this.cur && this.preOk && this.prompt?.wants === btn && this.okTimer <= 0;
   }
 
   // is this step still to come (or on screen right now)?
@@ -556,6 +557,14 @@ export class Tutorial {
     if (next.id === 'plant' || next.id === 'pour') {
       if (g.active !== g.mixer) prompt = this.steps.find(s => s.id === 'mixer');
       else if (needsConcrete(g.mixer)) prompt = this.steps.find(s => s.id === 'plant');
+    } else if (next.id === 'place') {
+      // Only change the instructions. Keep the original placement counter and pay.
+      if (g.active !== g.crane) prompt = this.steps.find(s => s.id === 'crane');
+      else if (!g.crane.load) {
+        const park = this.steps.find(s => s.id === 'park');
+        const setup = this.steps.find(s => s.id === 'setup');
+        prompt = !park.done() ? park : !setup.done() ? setup : this.steps.find(s => s.id === 'hook');
+      }
     } else if (next.id === 'dump') {
       const ex = g.excavator;
       const refilling = this.cur === next && this.prompt?.id === 'scoop';
