@@ -152,7 +152,7 @@ export class Crane extends Vehicle {
     stripe.position.set(0, 0.7, -3.63);
     stripe.rotation.y = Math.PI;
     hs.add(stripe);
-    cylX(0.42, 1.2, 16, dark, hs, -0.25, 1.45, -2.55); // winch drum
+    this.winch = keep(cylX(0.42, 1.2, 16, dark, hs, -0.25, 1.45, -2.55));
     // operator cab (left of the boom)
     const oc = new THREE.Group();
     oc.position.set(0.95, 0.25, 0.65);
@@ -192,6 +192,12 @@ export class Crane extends Vehicle {
       }
       this.sections.push(sec);
     }
+    // Intermediate telescoping sleeve and its exposed locking collar.
+    this.sleeve = keep(new THREE.Group());
+    boom.add(this.sleeve);
+    box(0.62, 0.67, BASE_LEN, M.steel, this.sleeve, 0, 0, BASE_LEN / 2);
+    box(1.02, 1.12, 0.55, dark, this.sleeve, 0, 0, BASE_LEN - 0.15);
+    this.sleeve.visible = false;
     // boom head with sheaves (on the last section)
     const head = new THREE.Group();
     this.sections[SECTIONS].add(head);
@@ -249,8 +255,20 @@ export class Crane extends Vehicle {
   applyBoom() {
     this.house.rotation.y = this.slew;
     this.boom.rotation.x = -this.luff;
-    const per = this.ext / SECTIONS;
+    const per = this.ext / (SECTIONS + Number(this.sleeve.visible));
     for (let i = 1; i <= SECTIONS; i++) this.sections[i].position.z = per * i;
+    if (this.sleeve.visible) {
+      this.sleeve.position.z = per * SECTIONS;
+      this.sections[SECTIONS].position.z = this.ext;
+    }
+  }
+
+  setUpgradeVisuals({ winch = 0, boom = 0 }) {
+    const radius = 1 + winch * 0.38;
+    this.winch.scale.set(1 + winch * 0.35, radius, radius);
+    this.winch.position.y = 1.45 + winch * 0.16;
+    this.sleeve.visible = boom > 0;
+    this.applyBoom();
   }
 
   tipWorld(out = this._t) {

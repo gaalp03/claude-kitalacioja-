@@ -406,6 +406,9 @@ export class Game {
     this.mixer.capacity = u.drum;
     this.crane.winchBoost = u.winch;
     this.crane.boomBoost = u.boom;
+    for (const machine of [this.excavator, this.truck, this.mixer, this.crane]) {
+      machine.setUpgradeVisuals?.(this.upgrades);
+    }
   }
 
   // ---------- machines ----------

@@ -91,6 +91,21 @@ export function buildTruckBase(v, cabMat, opts = {}) {
   cyl(0.08, 0.08, 1.7, 10, M.steel, b, -1.05, 2.7, 2.15);
   v.exhaust = { pos: new THREE.Vector3(-1.05, 3.6, 2.15), parent: null };
   cyl(0.16, 0.16, 0.9, 12, M.black, b, 1.05, 2.9, 2.15);
+  // One merged pair of turbo pipes, anchored below the stock outlets.
+  const pipes = keep(new THREE.Group());
+  b.add(pipes);
+  pipes.position.set(0, 3.1, 2.15);
+  for (const x of [-1.05, 1.05]) {
+    cyl(0.13, 0.13, 1, 12, M.chrome, pipes, x, 0.5);
+    cyl(0.16, 0.16, 0.09, 12, M.chrome, pipes, x, 0.94);
+  }
+  bake(pipes);
+  pipes.visible = false;
+  v.setTurbo = (level) => {
+    pipes.visible = level > 0;
+    pipes.scale.y = 0.55 + 0.65 * level;
+    v.exhaust.pos.y = level ? pipes.position.y + pipes.scale.y : 3.6;
+  };
   // brand decal on the doors
   const decal = new THREE.MeshStandardMaterial({ map: decalTexture(opts.brand || 'HARDHAT', { color: opts.brandColor || '#1b1b1b', font: '900 70px Arial Black, Arial, sans-serif' }), transparent: true, roughness: 0.5 });
   for (const s of [1, -1]) {
@@ -161,15 +176,18 @@ export class DumpTruck extends Vehicle {
     const L = 5.35, W = 2.38, H = 1.2;
     this.bedDim = { L, W, H, floor: 0.12 };
     box(W, 0.12, L, M.steelDark, bed, 0, 0.06, L / 2);
+    const walls = this.walls = keep(new THREE.Group());
+    bed.add(walls);
     for (const s of [1, -1]) {
-      box(0.08, H, L, steel, bed, s * (W / 2 - 0.04), H / 2 + 0.1, L / 2);
-      box(0.14, 0.12, L, steel, bed, s * (W / 2 + 0.02), H + 0.12, L / 2);
-      for (let i = 1; i < 6; i++) box(0.06, H - 0.2, 0.08, steel, bed, s * (W / 2 + 0.03), H / 2 + 0.1, i * (L / 6));
+      box(0.08, H, L, steel, walls, s * (W / 2 - 0.04), H / 2 + 0.1, L / 2);
+      box(0.14, 0.12, L, steel, walls, s * (W / 2 + 0.02), H + 0.12, L / 2);
+      for (let i = 1; i < 6; i++) box(0.06, H - 0.2, 0.08, steel, walls, s * (W / 2 + 0.03), H / 2 + 0.1, i * (L / 6));
     }
-    box(W, H + 0.25, 0.1, steel, bed, 0, (H + 0.25) / 2 + 0.1, L - 0.05);
+    box(W, H + 0.25, 0.1, steel, walls, 0, (H + 0.25) / 2 + 0.1, L - 0.05);
     // cab protector (canopy over the cab back)
-    box(W, 0.08, 0.7, steel, bed, 0, H + 0.38, L + 0.3);
+    box(W, 0.08, 0.7, steel, walls, 0, H + 0.38, L + 0.3);
     // sub-frame under the body
+    bake(walls);
     for (const x of [0.48, -0.48]) box(0.16, 0.16, L, M.steelDark, bed, x, -0.08, L / 2);
     // tailgate (hangs from the top rear edge, swings open when tipping)
     const gate = new THREE.Group();
@@ -195,6 +213,16 @@ export class DumpTruck extends Vehicle {
     this._ramB = new THREE.Vector3();
     this._inv = new THREE.Matrix4();
     this._lp = new THREE.Vector3();
+  }
+
+  setUpgradeVisuals({ engine = 0, body: level = 0 }) {
+    this.setTurbo(engine);
+    // Keep the floor and heap fixed. Raise the hinge with the side rails.
+    const height = 1.2 + 0.32 * level;
+    this.bedDim.H = height;
+    this.walls.scale.y = (height + 0.1) / 1.3;
+    this.gate.position.y = height + 0.1;
+    this.gate.scale.y = height / 1.2;
   }
 
   // Receiver for falling material

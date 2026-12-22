@@ -58,6 +58,14 @@ export class Mixer extends Vehicle {
     this.build();
   }
 
+  setUpgradeVisuals({ engine = 0, drum = 0 }) {
+    this.setTurbo(engine);
+    // Expand radially so the discharge mouth stays aligned with the hopper.
+    const radius = 1 + drum * 0.12;
+    this.drum.scale.set(radius, radius, 1);
+    this.drum.parent.position.y = 2.55 + drum * 0.12;
+  }
+
   build() {
     const M = mats();
     buildTruckBase(this, M.paintWhite, { brand: 'VALLEY MIX', brandColor: '#2f5fa8', rimMat: M.rim });

@@ -81,6 +81,11 @@ export class Excavator extends Vehicle {
     if (this.bucket) this.bucket.scale.x = v / STOCK_BUCKET;
   }
 
+  setUpgradeVisuals({ hydraulics = 0 }) {
+    const width = 1 + hydraulics * 0.4;
+    for (const ram of Object.values(this.rams)) ram.group.scale.set(width, width, 1);
+  }
+
   build() {
     const M = mats();
     const paint = M.paintYellow;

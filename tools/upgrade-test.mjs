@@ -167,3 +167,24 @@ for (const [level, least] of [[1, 1.28], [2, 1.55]]) {
     globalThis.setTimeout = realTimeout;
   }
 }
+
+// A taller box must retain a full load and discharge it through the moving gate.
+for (const body of [1, 2]) {
+  const g = makeSite({ body, engine: body, drum: body, hydraulics: body });
+  const { truck, input } = g;
+  const { heap, capacity } = truck;
+  g.applyUpgrades(); // reapplying a save must not compound the scales
+  assert.equal(truck.gate.position.y, truck.bedDim.H + 0.1);
+  assert.equal(truck.walls.parent, truck.bed);
+  assert.equal(g.mixer.drum.scale.x, 1 + body * 0.12);
+  assert.equal(g.excavator.rams.stick.group.scale.x, 1 + body * 0.4);
+  assert.equal(truck.exhaust.pos.y, g.mixer.exhaust.pos.y);
+  heap.h.fill(capacity / (heap.h.length * heap.cell ** 2));
+  assert.ok(heap.h[0] < truck.bedDim.H);
+  for (let i = 0; i < 60; i++) truck.update(DT, input);
+  assert.ok(Math.abs(truck.load() - capacity) < 0.001);
+  input.tool.y = 1;
+  for (let i = 0; i < 1500; i++) truck.update(DT, input);
+  assert.ok(truck.gate.rotation.x > 0.9);
+  assert.ok(truck.load() < 0.05);
+}
