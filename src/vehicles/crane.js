@@ -294,6 +294,8 @@ export class Crane extends Vehicle {
     return Math.hypot(this.hook.x - c.x, this.hook.z - c.z);
   }
 
+  get pivotZ() { return UPPER.z; }
+
   capacityAt(r) {
     const t = this.capacityTable;
     return clamp(t.k / Math.pow(Math.max(r, 2.5), t.p), 0.5, t.max);
@@ -371,7 +373,7 @@ export class Crane extends Vehicle {
         brake = input.down('action') || input.fleetIndex != null;
       } else {
         if (this.controlScheme === 'simple') {
-          hookMove = { x: mv.x, y: mv.y };
+          hookMove = mv;
         } else {
           slewIn = -mv.x;
           luffIn = mv.y;
@@ -473,7 +475,8 @@ export class Crane extends Vehicle {
     const sp = 3.2 * this.winchBoost;
     const Lmin = BASE_LEN + 0.35, Lmax = BASE_LEN + 0.35 + maxExt;
     let rMax = (Lmax - 1.9) * 0.97;
-    if (this.overload) rMax = Math.min(rMax, this.radius());
+    // Never integrate the hook's swing or the sheave offset back into the target.
+    if (this.overload) rMax = Math.min(rMax, this.reach ?? tipR);
     const r = this.reach = clamp((this.reach ?? tipR) + (mv ? mv.y : 0) * sp * dt, 3.5, rMax);
     // boom geometry for this radius: tip about 10.5 m above the pivot (clears a two-storey roof
     // with slings), so the hook never ends up 20 m in the air
@@ -487,6 +490,11 @@ export class Crane extends Vehicle {
     const tipH0 = (BASE_LEN + this.ext) * Math.sin(this.luff);
     this.luff = approach(this.luff, a, 0.16 * dt);
     this.ext = approach(this.ext, clamp(L - Lmin, 0, maxExt), 1.6 * dt);
+    // Also stop pending outward motion from a previous command.
+    if (this.overload) {
+      this.luff = Math.max(prevL, this.luff);
+      this.ext = Math.min(prevE, this.ext);
+    }
     // once the boom has swung up into its working pose the hook keeps its height while the
     // boom moves (the winch pays out or takes in); during set-up it rises with the boom
     const tipH1 = (BASE_LEN + this.ext) * Math.sin(this.luff);
@@ -496,7 +504,7 @@ export class Crane extends Vehicle {
     v.luff = (this.luff - prevL) / dt;
     v.ext = (this.ext - prevE) / dt;
     // keep the target from running far ahead of the real boom
-    this.reach = clamp(r, tipR - 3, tipR + 3);
+    this.reach = this.overload ? Math.min(r, tipR) : clamp(r, tipR - 3, tipR + 3);
   }
 
   updateHook(dt, rotIn) {

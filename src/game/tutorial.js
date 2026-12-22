@@ -312,7 +312,7 @@ export class Tutorial {
         id: 'park', ph: 4, title: t('Park by the house'),
         kb: () => wasd(I), pad: () => pad('LS'), touch: () => tStick('up', t('left stick')),
         text: { kb: t('Drive next to the slab — close enough to reach both the panels and the walls.'), pad: t('Drive next to the slab — close enough to reach both the panels and the walls.'), touch: t('Drive next to the slab — close enough to reach both the panels and the walls.') },
-        target: () => { const p = plot(); return p ? { x: p.def.x, z: p.def.z, r: 5 } : null; },
+        target: () => { const p = plot(); return p?.parking && cr().mode === 'drive' ? p.parking : p ? { x: p.def.x, z: p.def.z, r: 5 } : null; },
         pre: () => g.active === cr(), alt: back('crane', '4'),
         done: () => cr().mode === 'work' || (plot() && d2(cr().pos, plot().def) < 15 && Math.abs(cr().speed) < 0.6),
       },

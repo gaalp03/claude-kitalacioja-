@@ -7,6 +7,11 @@ import { CameraRig } from '../src/core/camera.js';
 import { Crane } from '../src/vehicles/crane.js';
 import { Terrain, MAT } from '../src/world/terrain.js';
 
+import { Plot } from '../src/game/plot.js';
+import { PLOTS } from '../src/world/layout.js';
+import { Guide } from '../src/game/guide.js';
+import { Jobs } from '../src/game/jobs.js';
+
 const ctx = new Proxy({}, { get: (_, key) => key === 'getImageData'
   ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
   : () => ctx });
@@ -128,4 +133,118 @@ for (const scheme of ['simple', 'pro']) {
     for (const look of looks) seen.add(look);
   }
   assert.ok(seen.size > 20, 'the camera really looked elsewhere');
+}
+
+const guide = new Guide(g);
+g.dirt.impact = g.dirt.puff = () => {};
+crane.controlScheme = 'simple';
+crane.winchBoost = 1;
+const unit = x => Math.max(-1, Math.min(1, x));
+for (const fps of [30, 60]) for (const def of PLOTS) {
+  const plot = new Plot(g, def, PLOTS.indexOf(def));
+  g.jobs = Object.assign(Object.create(Jobs.prototype), {
+    game: g, current: 0, plots: [plot], plotNear: () => plot,
+    onHook() {}, onRelease(el) {
+      assert.ok(plot.checkSlot(el).ok);
+      plot.place(el, true);
+    },
+  });
+  for (let i = 0; i < plot.phases.length; i++) {
+    plot.startElements(i);
+    crane.resetTools();
+    const spot = g.jobs.waypoint();
+    assert.equal(g.jobs.waypoint(), spot, 'same parking object for the phase');
+    guide.update(1 / fps);
+    assert.ok(guide.parking.visible && guide.parking.isMesh && !guide.parking.geometry.groups.length);
+    const name = def.id + '/' + i + ' at ' + fps;
+    assert.equal(spot?.count, plot.remaining(), name);
+    crane.place(spot.x, spot.z, spot.heading);
+    for (const col of crane.colliders) {
+      const p = crane.toWorld(col.x, col.z, {});
+      assert.ok(!plot.inPit(p.x, p.z, col.r), name);
+      for (const part of plot.activeElements()) {
+        const c = Math.cos(part.yaw), s = Math.sin(part.yaw);
+        const x = p.x - part.pos.x, z = p.z - part.pos.z;
+        assert.ok(Math.abs(x * c - z * s) > part.built.half[0] + col.r ||
+          Math.abs(x * s + z * c) > part.built.half[1] + col.r, name);
+      }
+    }
+    crane.setMode('work');
+    guide.update(1 / fps);
+    assert.equal(guide.parking.visible, false);
+    crane.reach = null;
+    crane.overload = false;
+    crane.resetHook();
+    const centre = crane.toWorld(0, crane.pivotZ, {});
+    function swing(rotation) {
+      crane.updateHook(1 / fps, rotation);
+      if (crane.load) assert.ok(crane.load.e.weight < crane.capacityAt(crane.radius()), name + ' overload ' + crane.radius());
+    }
+    // Steer the real boom toward each lug, then wait for the pendulum to settle.
+    function move(p, yaw, lift, height) {
+      const dx = p.x + lift.z * Math.sin(yaw) - centre.x;
+      const dz = p.z + lift.z * Math.cos(yaw) - centre.z;
+      const r = Math.hypot(dx, dz);
+      const bearing = Math.atan2(dx, dz) + Math.asin(.25 / r);
+      for (let frame = 0; frame < 32 * fps; frame++) {
+        const d = crane.heading + crane.slew - bearing;
+        const dr = r - .15 - (crane.reach ?? crane.radius());
+        const x = unit(Math.atan2(Math.sin(d), Math.cos(d)) * 18);
+        crane.simpleControl(1 / fps, { x, y: unit(dr * 4) }, 17.4);
+        crane.applyBoom();
+        const dy = crane.tipWorld().y - height - crane.ropeLen;
+        crane.ropeLen = Math.max(1.2, crane.ropeLen + unit(dy * 5) * 2.6 / fps);
+        swing(0);
+        if (Math.abs(x) < .01 && Math.abs(dr) < .01 && Math.abs(dy) < .03 &&
+            Math.hypot(crane.hook.x - centre.x - dx, crane.hook.z - centre.z - dz) < .12) return;
+      }
+      assert.fail(name + ' failed approach ' + JSON.stringify([r, crane.radius(), height, crane.hook.y]));
+    }
+    for (const el of plot.activeElements().reverse()) {
+      const { lift } = el.built, s = el.slot;
+      move(el.pos, el.yaw, lift, 12);
+      move(el.pos, el.yaw, lift, el.pos.y + lift.y + 1);
+      crane.toggleHook();
+      assert.ok(crane.load === el, name + ' pickup');
+      move(el.bearer.pos, el.yaw, lift, 12);
+      move(s, s.yaw, lift, 12);
+      for (let f = 0; f < fps * 13; f++) swing(unit((s.yaw - el.yaw) * 2));
+      move(s, s.yaw, lift, s.y + lift.y + crane.rigging);
+      for (let f = 0; f < fps * 9; f++) swing(0);
+      assert.ok(plot.checkSlot(el).ok, name + JSON.stringify(plot.checkSlot(el)));
+      crane.toggleHook();
+    }
+    assert.equal(plot.remaining(), 0);
+  }
+}
+
+// An unchanged overload must not turn a sheave offset into a fresh W command.
+for (const fps of [30, 60]) for (const winch of [1, 1.35, 1.7]) for (const boom of [0, 6]) {
+  crane.resetTools();
+  crane.place(0, 0, 0);
+  crane.setMode('work');
+  crane.winchBoost = winch;
+  crane.boomBoost = boom;
+  crane.overload = false;
+  crane.reach = 8;
+  const tick = move => {
+    crane.simpleControl(1 / fps, move, 17.4 + boom);
+    crane.applyBoom();
+    crane.updateHook(1 / fps, 0);
+    return crane.radius();
+  };
+  for (let i = 0; i < fps * 12; i++) tick(still);
+  const el = g.jobs.plot.elements[0];
+  crane.load = el;
+  el.e.weight = 9;
+  crane.capacityTable.k = 0;
+  crane.overload = el.e.weight >= crane.capacityAt(crane.radius());
+  const start = crane.radius();
+  for (let i = 0; i < fps * 20; i++) assert.ok(tick(W) <= start + .3);
+  const angle = crane.slew;
+  for (let i = 0; i < fps; i++) tick(D);
+  assert.ok(crane.slew < angle - .2);
+  for (let i = 0; i < fps * 2; i++) tick(S);
+  assert.ok(crane.radius() < start - 1);
+  crane.load = null;
 }

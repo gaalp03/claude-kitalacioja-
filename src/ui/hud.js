@@ -617,7 +617,9 @@ export class Hud {
     // keep clear of the bottom panels (controls, machine card, machine buttons)
     const bottom = H * 0.7;
     const off = behind || x < m || x > W - m || yy < m + 60 || yy > bottom;
-    if (dist < 7 && !off && w.label !== 'Target' && w.label !== 'Next element') {
+    // Give the parking outline room once the driver can see it under the boom.
+    const hideAt = w === g.jobs.plot?.parking ? 15 : 7;
+    if (dist < hideAt && !off && w.label !== 'Target' && w.label !== 'Next element') {
       this.wpShow(false);
       return;
     }

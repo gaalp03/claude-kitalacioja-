@@ -77,6 +77,38 @@ export class Guide {
     this.beam.renderOrder = 5;
     this.beam.visible = false;
     game.scene.add(this.beam);
+    // A single ground decal. +Z is the cab end of the carrier.
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 768;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'rgba(57,36,0,.4)';
+    ctx.fillRect(18, 30, 220, 708);
+    ctx.beginPath();
+    ctx.rect(18, 30, 220, 708);
+    ctx.moveTo(52, 583);
+    ctx.lineTo(128, 666);
+    ctx.lineTo(204, 583);
+    ctx.moveTo(128, 666);
+    ctx.lineTo(128, 525);
+    ctx.moveTo(128, 314);
+    ctx.arc(128, 384, 70, -Math.PI / 2, Math.PI * 1.5);
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#301e00';
+    ctx.lineWidth = 28;
+    ctx.stroke();
+    ctx.strokeStyle = '#ffcb28';
+    ctx.lineWidth = 17;
+    ctx.stroke();
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    this.parking = new THREE.Mesh(new THREE.PlaneGeometry(4, 12), new THREE.MeshBasicMaterial({
+      map, transparent: true, depthWrite: false, toneMapped: false, opacity: .9,
+    }));
+    this.parking.visible = false;
+    this.parking.renderOrder = 29;
+    this.parking.layers.set(1);
+    game.scene.add(this.parking);
     this.alpha = 0;
     this.beamAlpha = 0;
   }
@@ -84,6 +116,10 @@ export class Guide {
   // the tutorial's target while it is running, otherwise the job's next stop
   target() {
     const g = this.game;
+    if (g.active?.type === 'crane' && g.active.mode === 'drive') {
+      const spot = g.jobs?.waypoint();
+      if (spot?.heading != null) return spot;
+    }
     const tut = g.tutorial;
     if (tut && !tut.off && !tut.finished && tut.cur && tut.prompt?.target && tut.preOk !== false) {
       const t = tut.prompt.target();
@@ -99,11 +135,18 @@ export class Guide {
     const t = g.menus?.open ? null : this.target();
     const v = g.active;
     const f = v ? v.pos : g.player.pos;
+    this.parking.visible = t?.heading != null && v?.type === 'crane' && v.mode === 'drive';
+    if (this.parking.visible) {
+      this.parking.position.set(t.x, g.world.terrain.heightAt(t.x, t.z) + .11, t.z);
+      this.parking.rotation.set(-Math.PI / 2, t.heading, 0, 'YXZ');
+    }
     let dist = 0, dx = 0, dz = 0;
     if (t) {
       dx = t.x - f.x;
       dz = t.z - f.z;
       dist = Math.hypot(dx, dz);
+      // The stowed boom blocks the centre of the bay on a straight approach.
+      if (this.parking.visible) this.parking.material.depthTest = dist > 20;
     }
     // arrow over the head / cab while the destination is a fair way off
     const wantA = t && dist > 14 ? 1 : 0;

@@ -1,3 +1,4 @@
+import { craneParking } from './parking.js';
 import { placementScore, starBonus } from './placement-score.js';
 // Contracts: which plot is being built, what has to be done next, and the money.
 import * as THREE from 'three';
@@ -512,6 +513,17 @@ export class Jobs {
     }
     // element phases: crane at the plot
     if (!a || a.type !== 'crane') return { x: p.def.x, z: p.def.z, label: p.def.name };
+    if (a.mode === 'drive' && p.phases?.[p.phaseIndex]?.id === p.state) {
+      if (p.parkingPhase !== p.phaseIndex) {
+        p.parkingPhase = p.phaseIndex;
+        p.parking = craneParking(p, a);
+        if (p.parking) {
+          p.parking.label = tk('Park by the house');
+          p.parking.y = p.lotLevel + 4.5;
+        }
+      }
+      if (p.parking) return p.parking;
+    }
     if (a.load) return { x: a.load.slot.x, z: a.load.slot.z, y: a.load.slot.y, label: tk('Target') };
     const next = p.activeElements().find((e) => e.state !== 'placed');
     if (next) return { x: next.pos.x, z: next.pos.z, y: next.pos.y + next.built.lift.y, label: tk('Next element') };
