@@ -157,6 +157,8 @@ export class Vehicle {
   }
 
   // ---------- driving ----------
+  get reversing() { return this.speed < -0.15 && this.type !== 'excavator'; }
+
   driveWheeled(dt, throttle, steerIn, brakeIn) {
     const d = this.drive;
     const surf = this.surfaceAt();
@@ -165,11 +167,12 @@ export class Vehicle {
     const prevSpeed = this.speed;
     let a = 0;
     const moving = Math.abs(this.speed) > 0.3;
+    const counterBraking = moving && throttle * Math.sign(this.speed) < -0.02;
     if (throttle > 0.02) {
-      if (this.speed < -0.3) a = d.brake * throttle;
+      if (counterBraking) a = d.brake * throttle;
       else a = d.accel * throttle * clamp(1.15 - this.speed / d.maxSpeed, 0, 1);
     } else if (throttle < -0.02) {
-      if (this.speed > 0.3) a = -d.brake * -throttle;
+      if (counterBraking) a = -d.brake * -throttle;
       else a = -d.accel * 0.8 * -throttle * clamp(1.1 + this.speed / d.reverseSpeed, 0, 1);
     }
     // crawler gear: plenty of pull at walking pace, so heaps, ramps and pit edges can be climbed
@@ -202,6 +205,11 @@ export class Vehicle {
     const sp = Math.abs(this.speed);
     let g = 1;
     while (g < gears.length - 1 && sp > gears[g]) g++;
+    if (this.brakeLens) {
+      // Ignore the automatic parking hold on unattended machines.
+      this.brakeLens.emissiveIntensity = this.occupied && (brakeIn || counterBraking) ? 24 : 0.6;
+      this.reverseLens.emissiveIntensity = this.engineOn && this.reversing ? 4 : 0;
+    }
     this.gear = this.speed < -0.1 ? -1 : g;
     const lo = gears[g - 1], hi = gears[g];
     const frac = clamp((sp - lo) / (hi - lo), 0, 1);

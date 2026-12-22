@@ -313,8 +313,7 @@ export class AudioSystem {
     if (moving) voice.wasMoving = true;
     else if (Math.abs(v.speed) < 0.05) voice.wasMoving = false;
     // reverse beeper
-    const rev = v.speed < -0.15 && v.type !== 'excavator';
-    this.updateBeeper(voice, rev && on, pos);
+    this.updateBeeper(voice, v.reversing && on, pos);
   }
 
   updateBeeper(voice, on, pos) {

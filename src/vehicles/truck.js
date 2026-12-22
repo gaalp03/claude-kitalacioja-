@@ -45,8 +45,17 @@ export function buildTruckBase(v, cabMat, opts = {}) {
   cylZ(0.15, 0.9, 10, M.steelDark, chassis, -0.75, 0.86, -0.6);
   // rear bumper / underrun bar and tail lights
   box(2.3, 0.12, 0.12, M.steelDark, chassis, 0, 0.62, -3.95);
-  for (const x of [0.95, -0.95]) {
-    box(0.3, 0.12, 0.05, M.tailLens, chassis, x, 0.85, -4.0);
+  // Each pair bakes together, with independent materials for each truck.
+  v.brakeLens = M.tailLens.clone();
+  v.reverseLens = M.lightLens.clone();
+  v.reverseLens.color.setHex(0x9299a1);
+  v.reverseLens.emissive.setHex(0xffffff);
+  v.reverseLens.emissiveIntensity = 0;
+  for (const s of [-1, 1]) {
+    const x = s * 0.95;
+    box(0.56, 0.22, 0.1, M.black, chassis, s * 0.85, 0.85, -3.98);
+    box(0.32, 0.16, 0.05, v.brakeLens, chassis, x, 0.85, -4.05);
+    box(0.16, 0.16, 0.05, v.reverseLens, chassis, s * 0.69, 0.85, -4.05);
     box(0.05, 0.3, 0.05, M.steelDark, chassis, x * 0.6, 0.75, -3.95);
   }
   // cab
@@ -317,7 +326,7 @@ export class DumpTruck extends Vehicle {
     const eb = this.engineBoost || 1;
     this.drive.accel = (2.5 * eb * eb) / (1 + loadV / 14); // drag grows with speed²: so does the pull
     this.drive.maxSpeed = this.tip > 0.06 ? 2.2 : 15 * eb;
-    this.driveWheeled(dt, thr, st, brake || (!this.occupied && true));
+    this.driveWheeled(dt, thr, st, brake || !this.occupied);
     // tipping
     this.tipVel = approach(this.tipVel, tipIn * (tipIn > 0 ? 0.24 : 0.36), 1.5 * dt);
     const prevTip = this.tip;
