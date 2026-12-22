@@ -142,3 +142,6 @@ try {
     else delete globalThis[name];
   }
 }
+
+// every menu with nothing but a gamepad
+await import('./pad-menu-test.mjs');

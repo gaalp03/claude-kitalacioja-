@@ -735,7 +735,9 @@ body.portrait .prompt { max-width: 92vw; }
 .modal header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 18px; border-bottom: 1px solid #ffffff20; }
 .modal header h2 { margin: 0; line-height: 1.08; }
 .modal-close { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; background: #394451; border: 0; border-radius: 10px; color: white; font: inherit; cursor: pointer; }
-.modal-close span { font-size: 28px; }
+.modal-close > b { font-weight: inherit; }
+.modal-close > i { font-size: 28px; font-style: normal; }
+.modal-close .pb { display: none; }
 .modal-close:hover { background: #505d6b; }
 .modal-body { overflow: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 10px 24px 20px; }
 .modal .mbtn { min-height: 44px; }
@@ -799,6 +801,24 @@ body.portrait .prompt { max-width: 92vw; }
 .house-card.valley > div > span { display: block; }
 .modal .mbtn .pb { margin-right: 8px; vertical-align: middle; }
 .modal .mbtn:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+/* ---------- menus on a gamepad: focus ring, A on the control it is on, B on the close button ---------- */
+.modal-wrap.pad .modal-close > b { display: none; }
+.modal-wrap.pad .modal-close .pb { display: inline-grid; }
+.modal-wrap.pad .mbtn:focus-visible:not(.pad-focus) { outline: none; }
+.modal-wrap.pad .pad-focus { position: relative; outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 7px rgba(255,194,26,.55), 0 0 22px rgba(255,194,26,.5); }
+.modal-wrap.pad .pad-focus:disabled { opacity: .7; }
+.modal-wrap.pad .setting.pad-focus { border-radius: 4px; outline-offset: 4px; background: rgba(255,194,26,.1); box-shadow: 0 0 18px rgba(255,194,26,.35); }
+.modal-wrap.pad button.pad-focus:not(:disabled):not(.modal-close)::after, .modal-wrap.pad .setting.pick > span:first-child::after {
+  content: 'A'; display: grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%;
+  border: 2px solid #45d872; background: #1e242c; color: #45d872; font: 800 13px/1 'Barlow Condensed', Arial, sans-serif; letter-spacing: 0;
+}
+.modal-wrap.pad button.pad-focus::after { position: absolute; top: -9px; left: -7px; }
+.modal-wrap.pad .setting.pad-focus > span:first-child::after { margin-left: 10px; content: '◂ ▸'; color: var(--acc); }
+.modal-wrap.pad .setting.pick > span:first-child::after { display: inline-grid; content: 'A'; color: #45d872; }
+/* long texts keep their one button in view, so the ring is always on screen */
+.modal-wrap.pad .foot { position: sticky; bottom: -20px; z-index: 1; padding: 8px 8px 20px; margin: 14px -8px -20px; background: #1c2128; border-radius: 12px 12px 0 0; box-shadow: 0 -10px 16px #1c2128; }
+@media (max-width: 600px), (max-height: 540px) { .modal-wrap.pad .foot { bottom: -14px; padding-bottom: 14px; margin-bottom: -14px; } }
 body.np-contract #ui .valley-card { display: none; }
 body.portrait #ui .valley-card { margin-top: 8px; padding: 6px 10px 8px; }
 body.portrait .valley-card > b { font-size: 18px; }

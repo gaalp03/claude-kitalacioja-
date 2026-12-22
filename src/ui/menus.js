@@ -5,6 +5,7 @@ import { formatMoney } from '../core/util.js';
 import { ICON, pad } from './glyphs.js';
 import { houseSketch } from './blueprint.js';
 import { nextValley, valleyCard } from './valley-card.js';
+import { PadNav } from './pad-nav.js';
 import { STREAK } from '../game/meta.js';
 import { EXTRAS } from '../game/extras.js';
 import { t, tk, LANGS, lang } from '../core/i18n.js';
@@ -76,7 +77,7 @@ export class Menus {
     this.game = game;
     const wrap = document.createElement('div');
     wrap.className = 'modal-wrap';
-    wrap.innerHTML = '<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header><button class="modal-close" aria-keyshortcuts="Escape">Esc <span aria-hidden="true">×</span></button></header><div class="modal-body"></div></div>';
+    wrap.innerHTML = `<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header><button class="modal-close" aria-keyshortcuts="Escape"><b>Esc</b>${pad('B')}<i aria-hidden="true">×</i></button></header><div class="modal-body"></div></div>`;
     document.body.appendChild(wrap);
     this.wrap = wrap;
     this.box = wrap.querySelector('.modal-body');
@@ -84,6 +85,7 @@ export class Menus {
     this.dismissButton = wrap.querySelector('.modal-close');
     this.dismissButton.onclick = () => this.dismiss();
     this.open = null;
+    this.nav = new PadNav(this);
     listen(wrap, 'pointerdown', (e) => e.stopPropagation());
     listen(wrap, 'click', (e) => {
       if (e.target === wrap && this.open !== 'result') this.dismiss();
@@ -94,11 +96,12 @@ export class Menus {
 
   show(name, html) {
     const g = this.game;
-    if (!this.open) {
+    const fromPlay = !this.open, fresh = this.open !== name;
+    if (fromPlay) {
       g.setPaused(true);
       g.audio?.play('uiOpen');
     }
-    const scroll = this.open === name ? this.box.scrollTop : 0;
+    const scroll = fresh ? 0 : this.box.scrollTop;
     this.open = name;
     this.box.innerHTML = html;
     const title = this.box.querySelector('h2');
@@ -109,6 +112,7 @@ export class Menus {
       ? this.box.querySelector('#m-next').textContent : t('Close'));
     this.wrap.classList.add('show');
     this.box.scrollTop = scroll;
+    this.nav.opened(name, fresh, fromPlay);
   }
 
   dismiss() {
@@ -151,10 +155,9 @@ export class Menus {
     const v = nextValley(this.game);
     if (!v || this.payoutPending || this.game.adPending) return;
     this.leaveValley = back;
-    const gp = this.game.input?.lastDevice === 'gamepad';
     this.show('valley', `<h2>${t('Start the next valley?')}</h2>${valleyCard(v)}
       <p>${t('The houses you built here stay behind, but they keep paying rent. Six new plots are waiting.')}</p>
-      <div class="mbtns"><button class="mbtn primary" id="m-start">${gp ? pad('A') : ''}${t('Start the next valley')}</button><button class="mbtn" id="m-no">${gp ? pad('B') : ''}${t('Keep playing')}</button></div>`);
+      <div class="mbtns"><button class="mbtn primary" id="m-start">${t('Start the next valley')}</button><button class="mbtn" id="m-no">${t('Keep playing')}</button></div>`);
     this.bind('#m-start', () => this.startValley());
     this.bind('#m-no', () => back());
     if (!this.game.touch) this.box.querySelector('#m-start').focus({ preventScroll: true });
@@ -245,7 +248,7 @@ export class Menus {
   }
 
   openCredits(back = 'settings') {
-    this.show('credits', `<h2>${t('Credits')}</h2>${creditsHtml()}<div class="mbtns"><button class="mbtn" id="m-back">${t('Back')}</button></div>`);
+    this.show('credits', `<h2>${t('Credits')}</h2>${creditsHtml()}<div class="mbtns foot"><button class="mbtn" id="m-back">${t('Back')}</button></div>`);
     this.bind('#m-back', () => (back === 'pause' ? this.openPause() : this.openSettings()));
   }
 
@@ -270,7 +273,7 @@ export class Menus {
         <h3>${t('Crane')}</h3>${row(k('Tab'), 'Outriggers')}${row(k('KeyA') + k('KeyD'), 'Slew')}${row(k('KeyW') + k('KeyS'), 'Boom up / down')}${row(k('ArrowLeft') + k('ArrowRight'), 'Telescope')}${row(k('ArrowUp') + k('ArrowDown'), 'Hoist')}${row(k('KeyQ') + k('KeyE'), 'Turn load')}${row(k('Space'), 'Hook / release')}${row(k('KeyC'), 'Hook camera')}
       </div>
       <p class="small">${t('Gamepad: left stick drives, right stick works the tool, A = action, Y = get in/out, X = mode, B = camera.')}</p>
-      <div class="mbtns row2"><button class="mbtn primary" id="m-back">${t('Got it')}</button><button class="mbtn" id="m-train2">${t('Replay training')}</button></div>`);
+      <div class="mbtns row2 foot"><button class="mbtn primary" id="m-back">${t('Got it')}</button><button class="mbtn" id="m-train2">${t('Replay training')}</button></div>`);
     this.bind('#m-back', () => this.close());
     this.bind('#m-train2', () => { this.game.tutorial.restart(); this.close(); });
   }
@@ -402,7 +405,7 @@ export class Menus {
       <div class="rk-line"><div class="rk-big"><b>${r.level}</b></div><div class="rk-info"><div class="rk-name"><b>${t(r.name)}</b><span>${t('level {n}', { n: r.level })}</span></div><div class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, r.progress)) * 100)}%"></i></div><div class="small">${t('{v} more earnings to level {n}', { v: formatMoney(Math.max(0, r.next - g.jobs.earned)), n: r.level + 1 })}</div></div></div>
       <button class="medal-link" id="d-medals">${ICON.star}<span>${t('Medals')} <b>${M.ach.length} / ${M.achievementList().length}</b></span><i>›</i></button>
       <div class="rent-info">${ICON.house}<span>${rph > 0 ? t('Your houses pay <b>{v}/h</b> in rent, even while you are away (up to 10 hours).', { v: formatMoney(rph) }) : t('Every house you hand over pays rent from then on — even while you are away.')}</span></div>
-      <div class="mbtns"><button class="mbtn" id="d-close">${total > 0 ? t('Later') : t('Back to work')}</button></div>`);
+      <div class="mbtns${total > 0 ? '' : ' foot'}"><button class="mbtn" id="d-close">${total > 0 ? t('Later') : t('Back to work')}</button></div>`);
     const collect = (times) => {
       M.claimDaily(times);
       if (rentNow > 0) M.collectRent(times, t('Rent while you were away'));
@@ -428,7 +431,7 @@ export class Menus {
     const list = M.achievementList();
     const tiles = list.map((a) => `<div class="md ${a.got ? 'got' : ''}"><div class="md-ic">${ICON[a.icon] || ICON.star}</div><div class="md-tx"><b>${a.title}</b><span>${a.desc}</span>${a.got ? '' : `<div class="bar"><i style="width:${Math.round(a.progress * 100)}%"></i></div>`}</div><div class="md-r">${a.got ? ICON.check : '+' + formatMoney(a.reward)}</div></div>`).join('');
     this.show('medals', `<h2>${t('Medals')}</h2><p>${t('{a} of {b} unlocked. Each one pays once.', { a: M.ach.length, b: list.length })}</p><div class="md-list">${tiles}</div>
-      <div class="mbtns"><button class="mbtn" id="m-back">${t('Back')}</button></div>`);
+      <div class="mbtns foot"><button class="mbtn" id="m-back">${t('Back')}</button></div>`);
     this.bind('#m-back', () => this.openDaily());
   }
 

@@ -6,7 +6,8 @@ import { listen, later } from './session.js';
 // Buttons: action (Space)  interact (F)  mode (Tab)  camera (C)  horn (H)  run (Shift)
 //          pause (P / Esc)  map (M)  help (F1 / ?)  tap (click / tap on the open screen)
 //          valley (N)  view (the gamepad's Back button, which is also reset)
-// While a menu is open only pause gets through, and from a gamepad confirm (A) and back (B).
+// While a menu is open only pause gets through, and from a gamepad confirm (A) and back (B); the menus
+// read its D-pad and left stick from `pad` (src/ui/pad-nav.js).
 
 const KEY_AXES = {
   KeyW: ['move', 'y', 1], KeyS: ['move', 'y', -1], KeyA: ['move', 'x', -1], KeyD: ['move', 'x', 1],
@@ -21,6 +22,7 @@ const KEY_BUTTONS = {
   Digit5: 'v5', KeyO: 'shop', KeyN: 'valley', Digit0: 'shop', // the letter O reads like a zero next to the machines' 1 - 4
 };
 const MENU_PAD = { 0: 'confirm', 1: 'back', 9: 'pause' };
+const MENU_HELD = [0, 1, 9, 12, 13, 14, 15]; // still down when a menu closes, these do nothing until let go
 // a press on the open screen that is shorter and moves less than this is a tap, not a camera drag
 const TAP_MS = 350, TAP_PX = 8;
 const PREVENT = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F1', 'Slash']);
@@ -42,6 +44,7 @@ export class Input {
     this.resetHandlers = [];
     this.layoutMap = null;
     this.gamepadPrev = {};
+    this.padMuted = new Set();
     this.pad = { connected: false, buttons: [], axes: [0, 0, 0, 0] }; // raw state, for on-screen glyphs
     this._bind();
     if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
@@ -53,6 +56,7 @@ export class Input {
     if (this.enabled === !paused) return;
     this.enabled = !paused;
     this.reset();
+    if (!paused) for (const i of MENU_HELD) if (this.pad.buttons[i]) this.padMuted.add(i);
   }
 
   reset() {
@@ -74,6 +78,13 @@ export class Input {
       const b = e.target && e.target.closest && e.target.closest('button');
       if (b) later(() => b.blur(), 0);
     }, true);
+    // in a menu, any use of the mouse, a finger or a key hides the gamepad's focus ring
+    const offPad = (e) => {
+      if (this.enabled || this.lastDevice !== 'gamepad') return;
+      if (e.type === 'pointermove' && !e.movementX && !e.movementY) return; // the page moved, not the mouse
+      this.lastDevice = e.pointerType === 'touch' ? 'touch' : 'keyboard';
+    };
+    for (const type of ['pointerdown', 'pointermove', 'keydown']) listen(window, type, offPad, true);
     listen(window, 'keydown', (e) => {
       if (!this.enabled && KEY_BUTTONS[e.code] !== 'pause') return;
       if (PREVENT.has(e.code)) e.preventDefault();
@@ -211,22 +222,29 @@ export class Input {
         this.pad.buttons.length = 0;
         this.pad.axes.fill(0);
         this.gamepadPrev = {};
+        this.padMuted.clear();
       }
       if (this.lastDevice === 'gamepad') this.lastDevice = 'keyboard';
       return;
     }
     for (let i = 0; i < 16; i++) this.pad.buttons[i] = !!(gp.buttons[i] && gp.buttons[i].pressed);
     for (let i = 0; i < 4; i++) this.pad.axes[i] = Math.abs(gp.axes[i] || 0) < 0.15 ? 0 : gp.axes[i];
+    for (const i of this.padMuted) if (!this.pad.buttons[i]) this.padMuted.delete(i);
     // Keep edge history current in menus so holding Start cannot immediately reopen them.
     if (!this.enabled) {
       for (const i in MENU_PAD) if (this.pad.buttons[i] && !this.gamepadPrev[i]) this.pressedSet.add(MENU_PAD[i]);
-      for (let i = 0; i < 16; i++) this.gamepadPrev[i] = this.pad.buttons[i];
+      let used = Math.abs(this.pad.axes[0]) > 0.5 || Math.abs(this.pad.axes[1]) > 0.5;
+      for (let i = 0; i < 16; i++) {
+        used ||= this.pad.buttons[i] && !this.gamepadPrev[i];
+        this.gamepadPrev[i] = this.pad.buttons[i];
+      }
+      if (used) this.lastDevice = 'gamepad';
       return;
     }
     const dz = (v) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
     const lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
     const ax = this.axes;
-    if (lx || ly || rx || ry || this.pad.buttons.includes(true)) {
+    if (lx || ly || rx || ry || this.pad.buttons.some((down, i) => down && !this.padMuted.has(i))) {
       this.hasPlayed = true;
       this.lastDevice = 'gamepad';
     }
@@ -234,7 +252,7 @@ export class Input {
     ax.move.y = clamp1(ax.move.y - ly);
     ax.tool.x = clamp1(ax.tool.x + rx);
     ax.tool.y = clamp1(ax.tool.y - ry);
-    const btn = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
+    const btn = (i) => this.pad.buttons[i] && !this.padMuted.has(i);
     const map = { 0: 'action', 3: 'interact', 2: 'mode', 1: 'camera', 9: 'pause', 8: 'reset', 10: 'run', 11: 'horn' };
     for (const i in map) {
       const p = btn(+i);
@@ -243,8 +261,8 @@ export class Input {
         if (!this.gamepadPrev[i]) { this.pressedSet.add(map[i]); this.lastDevice = 'gamepad'; }
       }
       if (+i === 8 && p && !this.gamepadPrev[i]) this.pressedSet.add('view');
-      this.gamepadPrev[i] = p;
     }
+    for (let i = 0; i < 16; i++) this.gamepadPrev[i] = this.pad.buttons[i];
     // Bumpers = aux axis, triggers scale throttle on the move axis when sticks are idle.
     if (btn(4)) ax.aux.x -= 1;
     if (btn(5)) ax.aux.x += 1;

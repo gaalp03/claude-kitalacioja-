@@ -14,10 +14,8 @@ import { houseSketch } from '../src/ui/blueprint.js';
 import { Terrain, MAT } from '../src/world/terrain.js';
 import { LOOKS } from '../src/world/looks.js';
 import { mats, setHouseColors } from '../src/world/materials.js';
+import { makeDocument } from './mini-dom.mjs';
 
-const ctx = new Proxy({}, { get: (_, key) => key === 'getImageData'
-  ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
-  : () => ctx });
 const saved = new Map();
 const pad = { connected: true, axes: [0, 0, 0, 0], buttons: [] };
 const css = (hex) => '#' + hex.toString(16).padStart(6, '0');
@@ -54,7 +52,7 @@ function makeGame(cycle) {
 try {
   for (const [name, value] of Object.entries({
     window: new EventTarget(), navigator: { getGamepads: () => [pad] },
-    document: Object.assign(new EventTarget(), { createElement: () => ({ getContext: () => ctx }) }),
+    document: makeDocument(),
   })) {
     saved.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     Object.defineProperty(globalThis, name, { value, configurable: true });
@@ -135,6 +133,8 @@ try {
 
   // ---------- keyboard and gamepad reach it from the HUD ----------
   const g = makeGame(0);
+  g.menus = new Menus(g);
+  g.menus.box.view = 360;
   const frame = () => { // the part of Game.frame() that reads the buttons
     g.input.update();
     if (!g.menus.open) g.handleGlobalInput();
@@ -154,7 +154,8 @@ try {
   assert.equal(g.menus.open, null);
   press(8);
   assert.deepEqual([g.menus.open, g.recovered, g.tried], ['valley', 1, 0]);
-  assert.match(g.menus.box.html, /data-pad="0"[\s\S]*data-pad="1"/, 'the question names the two buttons');
+  assert.ok(g.menus.wrap.classList.contains('pad') && g.menus.dismissButton.querySelector('.pb-B'), 'the question shows B for the way back');
+  assert.equal(g.menus.box.querySelector('.pad-focus').id, 'm-start', 'and the ring on the start button');
   press(1);
   assert.deepEqual([g.menus.open, g.tried], [null, 0]);
   press(8);

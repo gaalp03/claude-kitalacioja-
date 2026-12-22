@@ -922,10 +922,7 @@ export class Game {
   handleMenuInput() {
     const inp = this.input;
     if (inp.pressed('pause')) this.menus.dismiss();
-    else if (this.menus.open === 'valley') { // the one question a gamepad answers
-      if (inp.pressed('confirm')) this.menus.startValley();
-      else if (inp.pressed('back')) this.menus.dismiss();
-    }
+    else this.menus.nav?.update(inp);
   }
 
   handleGlobalInput() {
