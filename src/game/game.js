@@ -16,6 +16,7 @@ import { lotHalf, segDist } from '../world/world.js';
 import { applyGrime, syncMachineColor, setCabGlass } from '../vehicles/grime.js';
 import { Cockpit } from '../core/cockpit.js';
 import { World } from '../world/world.js';
+import { showOutside } from '../world/geo.js';
 import { Sky } from '../world/sky.js';
 import { initMaterials, mats, setHouseColors, setSurfaceDetail } from '../world/materials.js';
 import { lookFor } from '../world/looks.js';
@@ -1005,6 +1006,9 @@ export class Game {
     if (key !== this._cabKey) {
       this._cabKey = key;
       setCabGlass(on);
+      if (this._cabShell) showOutside(this._cabShell, true);
+      this._cabShell = on ? a.cabShell : null;
+      if (on) showOutside(this._cabShell, false);
       this.camera.near = on ? 0.45 : 0.22;
       this.camera.updateProjectionMatrix();
       this.cockpit.show(on, a && a.type, a && a.mode);

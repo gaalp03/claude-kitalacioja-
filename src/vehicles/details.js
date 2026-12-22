@@ -1,4 +1,4 @@
-import { box, cyl, keep } from '../world/geo.js';
+import { box, cyl, keep, outside } from '../world/geo.js';
 import { mats } from '../world/materials.js';
 
 // Keep the rotor separate from the baked cab. An off-axis reflector makes
@@ -26,13 +26,13 @@ export function operatorCab(v, cab, roof, front) {
   const M = mats();
   for (const s of [-1, 1]) {
     const x = s * 0.32;
-    box(0.26, 0.17, 0.16, M.black, cab, x, roof, front);
-    box(0.21, 0.115, 0.035, lights(v), cab, x, roof, front + 0.09);
+    outside(box(0.26, 0.17, 0.16, M.black, cab, x, roof, front));
+    outside(box(0.21, 0.115, 0.035, lights(v), cab, x, roof, front + 0.09));
     box(0.12, 0.14, 0.56, M.seat, cab, x, 0.64, -0.1);
     cyl(0.023, 0.03, 0.21, 8, M.black, cab, x, 0.8, 0.12);
     cyl(0.045, 0.04, 0.085, 8, M.steel, cab, x, 0.92, 0.12);
   }
-  box(0.32, 0.04, 0.04, M.black, cab, 0.59, 1.4, front - 0.1);
+  outside(box(0.32, 0.04, 0.04, M.black, cab, 0.59, 1.4, front - 0.1));
   box(0.18, 0.31, 0.06, M.black, cab, 0.73, 1.28, front - 0.1);
   box(0.15, 0.28, 0.02, M.chrome, cab, 0.73, 1.28, front - 0.14);
   box(0.23, 0.05, 0.64, M.steel, cab, 0.57, 0.04, 0);

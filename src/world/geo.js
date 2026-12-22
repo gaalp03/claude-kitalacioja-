@@ -169,7 +169,8 @@ export class Ram {
 Ram.Z = new THREE.Vector3(0, 0, 1);
 
 // Merge all meshes under `root` that share a material into one mesh per material.
-// Keeps children that are flagged userData.keep (moving parts).
+// Keeps children that are flagged userData.keep (moving parts). Parts flagged outside() go to the end of
+// their mesh, so the view from the seat can leave them out without a mesh (and a draw call) of their own.
 export function bake(root) {
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
@@ -187,20 +188,23 @@ export function bake(root) {
     const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
     g.applyMatrix4(m);
     const key = o.material;
-    if (!byMat.has(key)) byMat.set(key, { geos: [], shadow: false });
+    if (!byMat.has(key)) byMat.set(key, { geos: [], outside: [], shadow: false });
     const e = byMat.get(key);
     // normalise attributes so geometries merge
     for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv' && !(name === 'color' && key.vertexColors)) g.deleteAttribute(name);
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    e.geos.push(g.index ? g.toNonIndexed() : g);
+    (o.userData.outside ? e.outside : e.geos).push(g.index ? g.toNonIndexed() : g);
     e.shadow = e.shadow || o.castShadow;
     remove.push(o);
   });
   for (const o of remove) o.parent.remove(o);
   for (const [mat, e] of byMat) {
+    const inside = e.geos.reduce((n, g) => n + g.attributes.position.count, 0);
+    e.geos.push(...e.outside);
     const merged = mergeGeometries(e.geos, false);
     if (!merged) continue;
     const m = new THREE.Mesh(merged, mat);
+    if (e.outside.length) m.userData.inside = inside; // vertices to draw from the seat
     m.castShadow = e.shadow;
     m.receiveShadow = true;
     root.add(m);
@@ -222,6 +226,19 @@ export function tint(root, shared, spared) {
     o.material = shared;
   });
   return root;
+}
+
+// A part on the outside of a cab that would hang in the driver's picture: visor, roof lights, window posts.
+export function outside(o) {
+  o.userData.outside = true;
+  return o;
+}
+
+// Draw the outside parts of the machine (or half machine) baked under `root`, or leave them out.
+export function showOutside(root, on) {
+  root.traverse((o) => {
+    if (o.userData.inside !== undefined) o.geometry.setDrawRange(0, on ? Infinity : o.userData.inside);
+  });
 }
 
 export function keep(o) {

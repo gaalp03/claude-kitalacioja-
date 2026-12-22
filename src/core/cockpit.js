@@ -3,10 +3,14 @@
 // so the view from the seat is framed like a real cab instead of staring at the inside of the model.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const D = 0.9; // distance of the dashboard plane from the eye
+const SWITCHES = 0.34; // middle of the switch panel, right of the dials
+const LAMP_OFF = 0.13;
 
-function dialTexture(label, max, red) {
+// `caption`: one or two short lines in the free space under the needle, clear of the first and last number
+function dialTexture(caption, max, red) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const x = c.getContext('2d');
@@ -43,11 +47,66 @@ function dialTexture(label, max, red) {
   x.fillStyle = '#ffc21a';
   x.font = 'bold 20px Arial';
   x.textAlign = 'center';
-  x.fillText(label, 128, 178);
+  caption.forEach((line, i) => x.fillText(line, 128, 176 - (caption.length - 1 - i) * 19));
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+// share of the dial (as drawn) -> needle roll
+const roll = (f) => -(Math.PI * (0.75 + 1.5 * Math.min(1, Math.max(0, f))) + Math.PI / 2);
+
+// Tell-tale lamps side by side: engine, reverse, raised body. Dark symbols on a coloured lens.
+const LAMPS = 3;
+function lampTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128 * LAMPS;
+  c.height = 128;
+  const x = c.getContext('2d');
+  const shape = (...p) => {
+    x.beginPath();
+    for (let i = 0; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]);
+    x.closePath();
+    x.fill();
+  };
+  ['#4dff7c', '#ffd23c', '#ff5a3c'].forEach((color, i) => {
+    x.fillStyle = color;
+    x.fillRect(i * 128, 0, 128, 128);
+  });
+  x.strokeStyle = x.fillStyle = '#0b0d10';
+  x.lineWidth = 12;
+  for (let i = 0; i < LAMPS; i++) {
+    x.beginPath();
+    x.arc(i * 128 + 64, 64, 58, 0, Math.PI * 2);
+    x.stroke();
+  }
+  // engine block with its fan and filler cap
+  shape(38, 50, 52, 50, 58, 42, 82, 42, 88, 52, 98, 52, 98, 82, 86, 82, 78, 90, 50, 90, 38, 78);
+  x.fillRect(24, 52, 8, 26);
+  x.fillRect(24, 61, 16, 8);
+  x.fillRect(56, 30, 26, 7);
+  x.fillRect(65, 34, 8, 10);
+  x.font = 'bold 78px Arial';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.fillText('R', 192, 68);
+  // tipper with its body up
+  shape(280, 62, 324, 30, 336, 46, 292, 76);
+  x.fillRect(280, 78, 76, 7);
+  shape(338, 58, 350, 58, 358, 70, 358, 85, 338, 85);
+  for (const wx of [294, 344]) {
+    x.beginPath();
+    x.arc(wx, 91, 8, 0, Math.PI * 2);
+    x.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// one geometry out of many boxes [w, h, d, x, y, z, tilt]
+const boxes = (list) => mergeGeometries(list.map(([w, h, d, x, y, z, tilt = 0]) =>
+  new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z)));
 
 export class Cockpit {
   constructor(camera) {
@@ -72,13 +131,23 @@ export class Cockpit {
     // dashboard: a wide rounded slab across the bottom, its top just visible
     this.dash = mk(new RoundedBoxGeometry(3.2, 0.5, 0.6, 3, 0.08), plastic, 60);
     this.root.add(this.dash);
+    // on its top: a padded edge under the windscreen with a stitched seam, air vents, a switch panel
+    const top = 0.25;
+    const dark = [[3.2, 0.03, 0.1, 0, top, -0.225], [3.2, 0.004, 0.005, 0, top + 0.002, -0.162], [0.24, 0.012, 0.13, SWITCHES, top + 0.004, -0.075]];
+    const light = [];
+    for (let i = 0; i < 80; i++) light.push([0.022, 0.003, 0.004, (i - 39.5) * 0.04, top + 0.016, -0.19]);
+    for (let i = 0; i < 5; i++) {
+      if (i < 4) light.push([0.036, 0.014, 0.07, SWITCHES + (i - 1.5) * 0.054, top + 0.014, -0.075, i % 2 ? 0.16 : -0.16]);
+      for (const x of [-0.84, 0.84]) dark.push([0.3, 0.008, 0.011, x, top + 0.004, -0.12 + i * 0.024]);
+    }
+    this.dash.add(mk(boxes(dark), trim, 60.2), mk(boxes(light), plasticHi, 60.4));
     // instrument hood with two dials in front of the driver
     this.hood = new THREE.Group();
     this.root.add(this.hood);
     this.hood.add(mk(new RoundedBoxGeometry(0.62, 0.2, 0.22, 3, 0.06), plasticHi, 61));
     const dialGeo = new THREE.CircleGeometry(0.085, 32);
-    this.speedDial = mk(dialGeo, new THREE.MeshBasicMaterial({ map: dialTexture('km/h', 60, false), ...opts, toneMapped: true }), 62);
-    this.rpmDial = mk(dialGeo, new THREE.MeshBasicMaterial({ map: dialTexture('x100 rpm', 24, true), ...opts }), 62);
+    this.speedDial = mk(dialGeo, new THREE.MeshBasicMaterial({ map: dialTexture(['km/h'], 60, false), ...opts, toneMapped: true }), 62);
+    this.rpmDial = mk(dialGeo, new THREE.MeshBasicMaterial({ map: dialTexture(['x100', 'rpm'], 24, true), ...opts }), 62);
     this.speedDial.position.set(-0.11, 0.0, 0.112);
     this.rpmDial.position.set(0.11, 0.0, 0.112);
     this.hood.add(this.speedDial, this.rpmDial);
@@ -90,6 +159,19 @@ export class Cockpit {
     this.speedNeedle.position.set(-0.11, 0, 0.115);
     this.rpmNeedle.position.set(0.11, 0, 0.115);
     this.hood.add(this.speedNeedle, this.rpmNeedle);
+    // tell-tales beside the dials, dim until the machine does what they stand for
+    const lampMap = lampTexture();
+    this.lamps = [];
+    for (let i = 0; i < LAMPS; i++) {
+      const geo = new THREE.CircleGeometry(0.021, 24);
+      const uv = geo.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setX(k, (uv.getX(k) + i) / LAMPS);
+      const lamp = mk(geo, new THREE.MeshBasicMaterial({ map: lampMap, ...opts }), 62);
+      lamp.position.set(0.24, 0.054 - i * 0.049, 0.112);
+      lamp.material.color.setScalar(LAMP_OFF);
+      this.lamps.push(lamp);
+      this.hood.add(lamp);
+    }
     // steering wheel (wheeled machines)
     this.wheel = new THREE.Group();
     const rim = mk(new THREE.TorusGeometry(0.175, 0.019, 12, 48), leather, 64);
@@ -122,10 +204,10 @@ export class Cockpit {
     }
     this.root.add(this.sticks);
     // pillars and roof edge (placed per aspect ratio in layout())
-    this.pillarL = mk(new THREE.BoxGeometry(0.09, 2.2, 0.06), trim, 60);
-    this.pillarR = mk(new THREE.BoxGeometry(0.09, 2.2, 0.06), trim, 60);
+    this.pillarL = mk(new THREE.BoxGeometry(0.09, 2.2, 0.06), trim, 60.6);
+    this.pillarR = mk(new THREE.BoxGeometry(0.09, 2.2, 0.06), trim, 60.6);
     this.roof = mk(new THREE.BoxGeometry(4, 0.09, 0.1), trim, 60);
-    this.visor = mk(new THREE.BoxGeometry(0.7, 0.12, 0.02), glassTint, 59);
+    this.visor = mk(new THREE.BoxGeometry(4, 0.12, 0.02), glassTint, 59); // shade band along the top of the windscreen
     this.root.add(this.pillarL, this.pillarR, this.roof, this.visor);
     this.aspect = 0;
     this.lean = new THREE.Vector2();
@@ -139,10 +221,14 @@ export class Cockpit {
     // dashboard top a fifth of the way up the screen, slab tilted so its top shows
     this.dash.position.set(0, -h - 0.25 + h * 0.42, -D);
     this.dash.rotation.x = 0.32;
-    this.hood.position.set(-w * 0.18, -h + h * 0.5, -D + 0.12);
+    // a tall narrow screen gets smaller dials, in the middle and higher up, clear of the machine panel
+    const room = w * (1 - 0.12 / D) * 0.98, size = Math.min(1, room / 0.31);
+    const x = -Math.min(w * 0.18, Math.max(0, room - 0.31 * size));
+    this.hood.scale.setScalar(size);
+    this.hood.position.set(x, -h * 0.5 + (1 - size) * h * 0.55, -D + 0.12);
     this.hood.rotation.x = -0.25;
     // wheel low, so the dials show above its rim and the road stays clear
-    this.wheel.position.set(-w * 0.18, -h * 0.79, -D + 0.34);
+    this.wheel.position.set(x, -h * 0.79, -D + 0.34);
     this.wheel.rotation.x = -0.62;
     // diggers: floor-to-ceiling glass, just the two joysticks low in the corners
     this.sticks.position.set(0, -h * 0.86, -D + 0.3);
@@ -152,7 +238,7 @@ export class Cockpit {
     this.pillarL.rotation.z = -0.14;
     this.pillarR.rotation.z = 0.14;
     this.roof.position.set(0, h - 0.02, -D);
-    this.visor.position.set(-w * 0.18, h - 0.16, -D + 0.05);
+    this.visor.position.set(0, h - 0.16, -D + 0.05);
   }
 
   show(on, type, mode) {
@@ -164,6 +250,7 @@ export class Cockpit {
     this.hood.visible = !digger;
     this.visor.visible = !digger;
     this.sticks.visible = digger;
+    this.lamps[2].visible = type === 'truck'; // the only one with a body to raise
     this.layout();
   }
 
@@ -171,18 +258,25 @@ export class Cockpit {
     if (!this.root.visible || !v) return;
     if (this.camera.aspect !== this.aspect) this.layout();
     const kmh = Math.abs(v.speed || 0) * 3.6;
-    // dial angle a (as drawn) -> needle roll
-    const roll = (f) => -(Math.PI * (0.75 + 1.5 * Math.min(1, Math.max(0, f))) + Math.PI / 2);
     this.speedNeedle.rotation.z = roll(kmh / 60);
     this.rpmNeedle.rotation.z = roll((v.rpm || 0) / 2400);
     if (this.wheel.visible) this.wheel.rotation.z = (v.steer || 0) * 6;
+    this.light(0, v.engineOn);
+    this.light(1, v.engineOn && v.reversing);
+    this.light(2, v.tip > 0.01);
     if (this.sticks.visible && input) {
-      const axes = [input.axis('move'), input.axis('tool')];
-      this.stickPivots.forEach((pv, i) => {
-        const ax = axes[i];
-        pv.rotation.x += (-ax.y * 0.35 - pv.rotation.x) * Math.min(1, dt * 12);
-        pv.rotation.z += (-ax.x * 0.35 - pv.rotation.z) * Math.min(1, dt * 12);
-      });
+      this.tilt(this.stickPivots[0], input.axis('move'), dt);
+      this.tilt(this.stickPivots[1], input.axis('tool'), dt);
     }
+  }
+
+  light(i, on) {
+    this.lamps[i].material.color.setScalar(on ? 1 : LAMP_OFF);
+  }
+
+  tilt(stick, ax, dt) {
+    const k = Math.min(1, dt * 12);
+    stick.rotation.x += (-ax.y * 0.35 - stick.rotation.x) * k;
+    stick.rotation.z += (-ax.x * 0.35 - stick.rotation.z) * k;
   }
 }

@@ -4,7 +4,7 @@ import { beacon, lights } from './details.js';
 import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
 import { mats } from '../world/materials.js';
-import { box, rbox, cyl, cylX, cylZ, mesh, wheel, bake, keep, Ram } from '../world/geo.js';
+import { box, rbox, cyl, cylX, cylZ, mesh, wheel, bake, keep, outside, Ram } from '../world/geo.js';
 import { decalTexture } from '../world/textures.js';
 import { clamp, damp, approach } from '../core/util.js';
 import { Heap, dustColor } from '../game/dirt.js';
@@ -87,13 +87,13 @@ export function buildTruckBase(v, cabMat, opts = {}) {
     box(0.18, 0.1, 0.06, M.beacon, cab, s * 1.12, 1.02, 1.06);
   }
   // sun visor, roof lights, beacon
-  box(2.3, 0.06, 0.32, cabMat, cab, 0, 3.32, 1.0).rotation.x = -0.15;
+  outside(box(2.3, 0.06, 0.32, cabMat, cab, 0, 3.32, 1.0)).rotation.x = -0.15;
   for (const s of [-1, 1]) {
     beacon(v, cab, s * 0.6, 3.36, -0.3);
     box(0.05, 0.48, 0.24, M.chrome, cab, s * 1.59, 2.75, 0.85);
-    box(0.075, 1.02, 0.075, M.black, cab, s * 1.12, 2.86, 0.96);
+    outside(box(0.075, 1.02, 0.075, M.black, cab, s * 1.12, 2.86, 0.96));
     box(0.08, 0.055, 0.34, M.black, cab, s * 1.3, 1.05, 0.3);
-    box(0.25, 0.12, 0.12, lights(v), cab, s * 0.86, 3.33, 0.78);
+    outside(box(0.25, 0.12, 0.12, lights(v), cab, s * 0.86, 3.33, 0.78));
   }
   cyl(0.11, 0.11, 0.08, 12, M.chrome, b, -1.05, 3.53, 2.15);
   // exhaust stack and air intake behind the cab

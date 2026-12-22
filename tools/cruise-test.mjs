@@ -1,7 +1,7 @@
 // The chase camera opens up at speed: lower, further back, wider. Drives the real machines on flat ground
 // and checks the camera and the guide arrow, without a renderer. Run from tools/test-unit.mjs.
 import assert from 'node:assert/strict';
-import { PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three';
+import { Object3D, PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three';
 import { CameraRig } from '../src/core/camera.js';
 import { Game } from '../src/game/game.js';
 import { Guide } from '../src/game/guide.js';
@@ -19,7 +19,7 @@ const PITCH = 0.42, DIST = 13;
 // a wheeled machine with the drive train of the loaded truck
 function machine(drive = { maxSpeed: 15, reverseSpeed: 4.5, accel: 1.5, brake: 7, wheelbase: 4.75, maxSteer: 0.6, steerRate: 1.6 }, type = 'truck') {
   const v = Object.assign(Object.create(Vehicle.prototype), {
-    type, game: { world: { terrain: flat } }, drive, pos: new Vector3(), heading: 0, speed: 0, steer: 0, yawRate: 0, accel: 0, y: 0, distance: 0,
+    type, body: new Object3D(), game: { world: { terrain: flat } }, drive, pos: new Vector3(), heading: 0, speed: 0, steer: 0, yawRate: 0, accel: 0, y: 0, distance: 0,
     groundSlope: 0, engineLoad: 0, engineOn: true, camHeight: 2.8, camDist: DIST, bumpCooldown: 0, extent: { x: 1, z0: -3.8, z1: 4.3 },
     resolveCollisions: () => false, cabWorld() { return { pos: new Vector3(this.pos.x, 2.5, this.pos.z), quat: new Quaternion() }; },
   });

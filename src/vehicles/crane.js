@@ -4,7 +4,7 @@ import { beacon, lights, operatorCab } from './details.js';
 import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
 import { mats } from '../world/materials.js';
-import { box, rbox, cyl, cylX, cylZ, mesh, wheel, bake, keep, Ram } from '../world/geo.js';
+import { box, rbox, cyl, cylX, cylZ, mesh, wheel, bake, keep, outside, Ram } from '../world/geo.js';
 import { decalTexture } from '../world/textures.js';
 import { clamp, damp, approach, angleDiff } from '../core/util.js';
 import { t } from '../core/i18n.js';
@@ -84,10 +84,10 @@ export class Crane extends Vehicle {
     // carrier cab (front left)
     const cab = new THREE.Group();
     cab.position.set(0.6, 1.85, 4.25);
-    car.add(cab);
+    b.add(cab); // baked once, with the body: the outside parts stay at the end of their mesh
     box(1.15, 1.45, 1.9, M.glassDark, cab, 0, 0.72, 0);
-    rbox(1.2, 0.12, 1.98, 0.04, paint, cab, 0, 1.47, 0);
-    for (const [x, z] of [[0.55, 0.92], [-0.55, 0.92], [0.55, -0.92], [-0.55, -0.92]]) box(0.07, 1.45, 0.07, paint, cab, x, 0.72, z);
+    outside(rbox(1.2, 0.12, 1.98, 0.04, paint, cab, 0, 1.47, 0));
+    for (const [x, z] of [[0.55, 0.92], [-0.55, 0.92], [0.55, -0.92], [-0.55, -0.92]]) outside(box(0.07, 1.45, 0.07, paint, cab, x, 0.72, z));
     box(1.2, 0.4, 1.96, paint, cab, 0, 0.2, 0);
     // front bumper and lights
     box(2.6, 0.45, 0.3, dark, car, 0, 1.0, 5.25);
@@ -166,8 +166,8 @@ export class Crane extends Vehicle {
     oc.position.set(0.95, 0.25, 0.65);
     hs.add(oc);
     box(0.92, 1.55, 1.7, M.glassDark, oc, 0, 0.78, 0);
-    rbox(0.98, 0.1, 1.76, 0.03, paint, oc, 0, 1.58, 0);
-    for (const [x, z] of [[0.43, 0.82], [-0.43, 0.82], [0.43, -0.82], [-0.43, -0.82]]) box(0.06, 1.55, 0.06, paint, oc, x, 0.78, z);
+    outside(rbox(0.98, 0.1, 1.76, 0.03, paint, oc, 0, 1.58, 0));
+    for (const [x, z] of [[0.43, 0.82], [-0.43, 0.82], [0.43, -0.82], [-0.43, -0.82]]) outside(box(0.06, 1.55, 0.06, paint, oc, x, 0.78, z));
     box(0.96, 0.35, 1.74, paint, oc, 0, 0.17, 0);
     beacon(this, oc, 0, 1.72, -0.5);
     operatorCab(this, oc, 1.58, 0.88);
@@ -254,6 +254,11 @@ export class Crane extends Vehicle {
     this.hookMarker = shadowRing;
     bake(hb);
     bake(b);
+  }
+
+  // up in the operator's cab at work, the roof of the empty one down on the carrier stays on
+  get cabShell() {
+    return this.mode === 'work' ? this.house : this.body;
   }
 
   boomLen() {

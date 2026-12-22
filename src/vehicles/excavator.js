@@ -5,7 +5,7 @@ import { dustColor, SOIL_VY } from '../game/dirt.js';
 import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
 import { mats } from '../world/materials.js';
-import { box, rbox, cyl, cylX, cylZ, mesh, profileX, Ram, bake, keep, surfaceUV } from '../world/geo.js';
+import { box, rbox, cyl, cylX, cylZ, mesh, profileX, Ram, bake, keep, outside, surfaceUV } from '../world/geo.js';
 import { decalTexture } from '../world/textures.js';
 import { clamp, damp, approach } from '../core/util.js';
 import { MAT } from '../world/terrain.js';
@@ -166,10 +166,10 @@ export class Excavator extends Vehicle {
     shell.add(cab);
     box(0.98, 1.62, 1.48, M.glassDark, cab, 0, 0.83, 0);
     const posts = [[0.47, 0.72], [-0.47, 0.72], [0.47, -0.72], [-0.47, -0.72]];
-    for (const [x, z] of posts) box(0.07, 1.64, 0.07, paint, cab, x, 0.83, z);
-    rbox(1.04, 0.12, 1.56, 0.04, paint, cab, 0, 1.68, -0.02);
+    for (const [x, z] of posts) outside(box(0.07, 1.64, 0.07, paint, cab, x, 0.83, z));
+    outside(rbox(1.04, 0.12, 1.56, 0.04, paint, cab, 0, 1.68, -0.02));
     box(1.0, 0.36, 1.5, paint, cab, 0, 0.18, 0);
-    box(0.07, 0.07, 1.46, paint, cab, 0.47, 1.0, 0);
+    outside(box(0.07, 0.07, 1.46, paint, cab, 0.47, 1.0, 0));
     // door handle + steps
     box(0.02, 0.05, 0.2, M.steel, cab, 0.5, 0.95, 0.2);
     box(0.3, 0.05, 0.25, M.steel, shell, 1.32, 0.05, 0.6);

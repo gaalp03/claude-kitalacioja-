@@ -385,6 +385,9 @@ export class Vehicle {
     return { x: w.x, z: w.z };
   }
 
+  // what the driver sits in: its outside parts are left out of the cab view (see showOutside)
+  get cabShell() { return this.body; }
+
   cabWorld() {
     this.root.updateMatrixWorld(true);
     const pos = this.seatObject ? this.seatObject.getWorldPosition(new THREE.Vector3()) : this.root.localToWorld(this.seat.clone());
