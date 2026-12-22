@@ -4,7 +4,7 @@
 import { tk } from '../core/i18n.js';
 
 // The sun's compass direction also decides how much of the site its shadow pass draws: these three
-// cost no more than the golden hour.
+// average no more draw calls than the golden hour (a few views draw slightly more, others fewer).
 export const LOOKS = [
   {
     id: 'golden', title: tk('Golden hour'),

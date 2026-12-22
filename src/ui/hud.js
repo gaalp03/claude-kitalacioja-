@@ -674,6 +674,10 @@ export class Hud {
     const card = box(tut);
     if (portrait && panel) this.medalTop = Math.round(Math.max(panel.bottom + 8, Math.min(panel.bottom + 78, (this.lane?.top ?? Infinity) - 72)));
     else if (card && card.right > window.innerWidth - 300 && this.medalTop < card.bottom) this.medalTop = Math.round(card.bottom + 8);
+    // a banner that reaches into their column ("A new valley" comes with a medal) stays readable
+    const news = !portrait && this.bannerTimer > 0 && box(this.bannerEl);
+    const pop = news && this.root.querySelector('.medal-pop');
+    if (pop && news.right > window.innerWidth - pop.offsetWidth - 22) this.medalTop = Math.max(this.medalTop, Math.round(news.bottom + 8));
     if (this.medalTop !== this._medalTop) {
       this._medalTop = this.medalTop;
       this.root.style.setProperty('--medal-top', this.medalTop + 'px');
