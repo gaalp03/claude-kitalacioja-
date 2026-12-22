@@ -323,6 +323,14 @@ export class Crane extends Vehicle {
     this.hookInit = true;
   }
 
+  // The outriggers reach well past the carrier, and so does the boom. Once raised, traffic fits under it.
+  outline() {
+    super.outline();
+    this.outlineBox(1, BOOM_FOOT.x, 0.55, 0, this.luff < 0.1 ? BOOM_FOOT.z + BASE_LEN + this.ext + 0.6 : 0, this.slew, UPPER.z);
+    if (this.outrig > 0) this._outline[0].hx = Math.max(this.plan.x, 1.6 + clamp(this.outrig * 1.6, 0, 1) * 2.05);
+    return this._outline;
+  }
+
   resetTools() {
     const el = this.load;
     if (el) {

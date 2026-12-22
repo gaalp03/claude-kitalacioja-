@@ -49,6 +49,14 @@ export class Vehicle {
       this.extent.z0 = Math.min(this.extent.z0, c.z - c.r * 0.8);
       this.extent.z1 = Math.max(this.extent.z1, c.z + c.r * 0.8);
     }
+    // the full ground plan, corners included: what traffic keeps clear of (see outline())
+    this.plan = { x: 0, z0: 0, z1: 0 };
+    for (const c of this.colliders) {
+      this.plan.x = Math.max(this.plan.x, Math.abs(c.x) + c.r);
+      this.plan.z0 = Math.min(this.plan.z0, c.z - c.r);
+      this.plan.z1 = Math.max(this.plan.z1, c.z + c.r);
+    }
+    this._outline = [];
     this.contacts = opts.contacts || [{ x: 1, z: 2 }, { x: -1, z: 2 }, { x: 1, z: -2 }, { x: -1, z: -2 }];
     this.drive = Object.assign({ maxSpeed: 12, reverseSpeed: 4, accel: 2.6, brake: 7, wheelbase: 4, maxSteer: 0.6, steerRate: 1.8, climb: 0.7, mass: 14 }, opts.drive || {});
     this.seat = opts.seat || new THREE.Vector3(0.4, 2.4, 1.5); // local, for the cab camera
@@ -82,6 +90,24 @@ export class Vehicle {
   }
   forward() {
     return { x: Math.sin(this.heading), z: Math.cos(this.heading) };
+  }
+
+  // The ground this machine covers right now, as boxes in world coordinates (pooled).
+  outline() {
+    this.outlineBox(0, 0, this.plan.x, this.plan.z0, this.plan.z1);
+    return this._outline;
+  }
+  // Box `i`: `hx` to both sides of local `x`, from `z0` to `z1`, all turned by `turn` about a pivot
+  // `pz` ahead of the centre.
+  outlineBox(i, x, hx, z0, z1, turn = 0, pz = 0) {
+    const o = this._outline[i] || (this._outline[i] = { x: 0, z: 0, s: 0, c: 1, hx: 0, hz: 0 });
+    const s = Math.sin(this.heading + turn), c = Math.cos(this.heading + turn), z = (z0 + z1) / 2;
+    o.x = this.pos.x + pz * Math.sin(this.heading) + x * c + z * s;
+    o.z = this.pos.z + pz * Math.cos(this.heading) - x * s + z * c;
+    o.s = s;
+    o.c = c;
+    o.hx = hx;
+    o.hz = (z1 - z0) / 2;
   }
 
   place(x, z, heading) {

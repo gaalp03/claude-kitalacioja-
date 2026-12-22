@@ -976,10 +976,14 @@ export class Game {
       this.hud.toast(t(names[this.rig.mode]), this.touch ? t('tap CAMERA to switch') : t('press C to switch'));
     }
     if (inp.pressed('horn') && this.active) {
-      this.audio.play('horn', { pos: this.active.pos, volume: 0.9, vary: false });
-      for (const p of this.jobs.plots) p.home?.hearHorn(this.active.pos);
+      this.soundHorn(this.active.pos);
     }
     if (inp.pressed('reset')) this.recoverVehicle();
+  }
+
+  soundHorn(pos) {
+    this.audio.play('horn', { pos, volume: 0.9, vary: false });
+    for (const p of this.jobs.plots) p.home?.hearHorn(pos);
   }
 
   // ---------- cab view ----------
@@ -1032,17 +1036,24 @@ export class Game {
           Math.abs(v.pos.z - plot.def.z) > plot.lot.hz + reach) continue;
       // Stage behind the lot, away from the driveway and prefab delivery route.
       const origin = plot.toWorld(v.type === 'truck' ? 7 : -7, -plot.def.lotD / 2 - 9);
-      const spot = this.findSafeSpot(v, origin, 6);
-      if (!spot) continue;
-      v.accel = v.steer = v.yawRate = 0;
-      v.place(spot.x, spot.z, spot.heading);
-      v.resetTools();
+      if (!this.moveAside(v, origin)) continue;
       if (this.active === v) {
         this.stuckT = 0;
         this.stuck = false;
         this.rig.snap();
       }
     }
+  }
+
+  // Park a machine at least `clearance` off the roads, driveways and lots, with its tools folded.
+  // Returns false if there is no room.
+  moveAside(v, origin = v.pos, clearance = 6) {
+    const spot = this.findSafeSpot(v, origin, clearance);
+    if (!spot) return false;
+    v.accel = v.steer = v.yawRate = 0;
+    v.place(spot.x, spot.z, spot.heading);
+    v.resetTools();
+    return true;
   }
 
   // a flat, free spot near the machine, facing the same way

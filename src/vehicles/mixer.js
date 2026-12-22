@@ -187,6 +187,13 @@ export class Mixer extends Vehicle {
     this.swingRam.set(this.ramBase, this.ramPin, 0.82);
   }
 
+  // the chute sticks out behind
+  outline() {
+    super.outline();
+    this.outlineBox(1, 0, 0.35, -2.5, 0, this.chuteYaw, this.chutePivot.position.z);
+    return this._outline;
+  }
+
   resetTools() {
     this.chuteVel = this.chuteYaw = this.pour = this.pourAcc = this.bayTimer = 0;
     this.poseChute();

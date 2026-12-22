@@ -305,6 +305,16 @@ export class Excavator extends Vehicle {
     this.bucket.rotation.x = this.bucketAng;
   }
 
+  // tracks, the swinging house, and the arm with its bucket
+  outline() {
+    super.outline();
+    const elbow = L1 * Math.cos(this.boomElev);
+    const wrist = elbow + L2 * Math.cos(this.boomElev - this.stickAng);
+    this.outlineBox(1, 0, 1.3, -2.5, 1.4, this.swing);
+    this.outlineBox(2, PIVOT.x, 0.7, 0, PIVOT.z + Math.max(elbow + 0.4, wrist + 1.5), this.swing);
+    return this._outline;
+  }
+
   _updateRams() {
     const r = this.rams, v = this._v;
     this.boom.updateMatrix();

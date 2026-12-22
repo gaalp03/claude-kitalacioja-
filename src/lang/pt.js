@@ -543,4 +543,5 @@ export default {
   "{v}/h rent": "{v}/h de aluguel",
   "Built: {name}": "Construído: {name}",
   "Your houses": "Suas casas",
+  "The delivery truck is waiting: clear the road.": "O caminhão de entrega está esperando: libere a rua.",
 };
