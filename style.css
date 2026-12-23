@@ -334,6 +334,21 @@ body.is-touch .waypoint .wp-label { font-size: 13px; }
 .tg-ic { display: inline-flex; color: var(--acc); } .tg-ic svg { width: 46px; height: 46px; filter: drop-shadow(0 0 8px rgba(255,194,26,.5)); }
 .tg-ic.big svg { width: 58px; height: 58px; animation: spinPop 1s cubic-bezier(.2,1.5,.4,1); }
 @keyframes spinPop { from { transform: scale(0) rotate(-120deg); } to { transform: none; } }
+/* the arm at work during an automatic scoop: arm and soil are layers of their own, moved in percent of the picture */
+.tg-scoop { position: relative; display: block; flex: none; width: 72px; height: 48px; }
+.tg-scoop i, .tg-scoop svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+.ts-site { color: #9aa6b2; } .ts-arm { color: var(--acc); filter: drop-shadow(0 0 4px rgba(255,194,26,.45)); }
+.ts-dirt { fill: #d08c4a; opacity: 0; } .ts-load { fill: #d08c4a; }
+.tg-scoop.cut .ts-arm { transform: translate(0, 38%); animation: tsCut 1.5s ease-in-out infinite; }
+.tg-scoop.lift .ts-arm { transform: translate(0, 6%); animation: tsLift 1.5s ease-in-out infinite; }
+.tg-scoop.swing .ts-arm { transform: translate(14%, -11%); animation: tsSwing 1.6s ease-in-out infinite; }
+.tg-scoop.dump .ts-arm { transform: translate(36%, -14%); }
+.tg-scoop.dump .ts-dirt { opacity: 1; animation: tsFall .9s ease-in infinite; }
+@keyframes tsCut { 50% { transform: translate(-3%, 30%); } }
+@keyframes tsLift { 50% { transform: translate(0, -6%); } }
+@keyframes tsSwing { 50% { transform: translate(26%, -13%); } }
+@keyframes tsFall { 0% { transform: translate(0, -14%); opacity: 0; } 30% { opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(0, 10%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tg-scoop i { animation: none !important; } }
 .tg-plus { font-style: normal; font-size: 20px; font-weight: 800; color: var(--mute); margin: 0 1px; }
 .tg-stick, .tg-btn { position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
 .tg-stick::before { content: ''; width: 44px; height: 44px; border-radius: 50%; background: rgba(16,20,26,.6); border: 2px solid rgba(255,255,255,.3); }
@@ -529,6 +544,7 @@ body.is-touch .rescue { font-size: 16px; padding: 8px 14px; }
   .tut-g .kcl .kc { min-width: 24px; height: 23px; font-size: 12px; }
   .tut-g .ms svg { width: 28px; height: 34px; } .tut-g .pst { width: 32px; height: 32px; }
   .tg-stick::before { width: 36px; height: 36px; } .tg-stick i { top: 18px; width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+  .tg-scoop { width: 60px; height: 40px; }
   .tg-btn > i { width: 36px; height: 36px; } .tg-ic svg { width: 36px; height: 36px; }
   .tut-ti { font-size: 19px; } .tut-te { font-size: 14px; }
   .tut-pr { margin-top: 7px; height: 5px; }
@@ -621,7 +637,7 @@ body.portrait .hud-tr { right: 8px; top: max(8px, env(safe-area-inset-top)); }
 body.portrait #minimap { display: none; }
 body.portrait .tr-buttons { transform: none; gap: 4px; }
 body.portrait .tut { top: var(--header-end); width: calc(100vw - 16px); max-width: none; }
-body.portrait .tut-g { min-width: 70px; }
+body.portrait .tut-g { min-width: 70px; } body.portrait .tg-scoop { width: 51px; height: 34px; }
 body.portrait.is-touch .hud-br { top: var(--header-end); }
 body.portrait .float-money.streak { font-size: 26px; }
 body.portrait .toasts { width: max-content; max-width: calc(100vw - 16px); }
@@ -757,6 +773,7 @@ body.portrait .prompt { max-width: 92vw; }
   body.is-touch:not(.portrait) #minimap, body.is-touch:not(.portrait) .tut-seg { display: none; }
   body.is-touch:not(.portrait) .tut-body { margin-top: 3px; }
   body.is-touch:not(.portrait) .tut-g { min-width: 62px; min-height: 44px; padding: 2px 6px; }
+  body.is-touch:not(.portrait) .tg-scoop { width: 48px; height: 32px; }
 }
 
 /* Keep dismissal reachable while the dialog body scrolls. */

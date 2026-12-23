@@ -3,6 +3,9 @@
 
 const S = (d, vb = '0 0 24 24') => `<svg viewBox="${vb}" aria-hidden="true">${d}</svg>`;
 const ST = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
+// drawings that are also parts of the scoop pictures below
+const ARM = '<path d="M5 9l6-5 5 3-2 2.5-3.5-2L8 11z" fill="currentColor"/><path d="M14 9.5l4 7.5-6 .5z" fill="currentColor"/>';
+const TRUCK = '<path d="M2 7h12v9H2zM14 10h4l3 3.5V16h-7z" fill="currentColor"/><circle cx="6" cy="17.5" r="2" fill="currentColor"/><circle cx="17" cy="17.5" r="2" fill="currentColor"/>';
 
 export const ICON = {
   up: S('<path d="M12 6l6.5 9h-13z" fill="currentColor"/>'),
@@ -17,7 +20,7 @@ export const ICON = {
   hook: S(`<path d="M12 2.5V10" ${ST}/><path d="M12 10a4.6 4.6 0 1 1-4.6 4.6" ${ST}/><path d="M7.4 14.6l-1.9-1.4" ${ST}/><rect x="9" y="2" width="6" height="3" rx="1" fill="currentColor"/>`),
   brake: S(`<circle cx="12" cy="12" r="6.5" ${ST}/><path d="M5 6.5a9 9 0 0 0 0 11M19 6.5a9 9 0 0 1 0 11" ${ST}/><path d="M12 8.6v4.2" ${ST}/><circle cx="12" cy="15.6" r="1.2" fill="currentColor"/>`),
   jump: S(`<path d="M6 14l6-6 6 6M6 20l6-6 6 6" ${ST}/>`),
-  dig: S(`<path d="M3 20h18" ${ST}/><path d="M5 9l6-5 5 3-2 2.5-3.5-2L8 11z" fill="currentColor"/><path d="M14 9.5l4 7.5-6 .5z" fill="currentColor"/>`),
+  dig: S(`<path d="M3 20h18" ${ST}/>${ARM}`),
   drive: S(`<circle cx="12" cy="12" r="8.5" ${ST}/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M3.8 10.5c3 .9 5.6.9 8.2.9s5.2 0 8.2-.9M12 14.2v6" ${ST}/>`),
   setup: S(`<path d="M7 10h10v5H7z" fill="currentColor"/><path d="M7 13L3 18M17 13l4 5M2 19h4M18 19h4" ${ST}/><path d="M12 10V4l7 2" ${ST}/>`),
   stow: S(`<path d="M4 16h16M6 16l2-5h8l2 5" ${ST}/><path d="M12 11V5M9 8l3-3 3 3" ${ST}/>`),
@@ -35,7 +38,7 @@ export const ICON = {
   close: S(`<path d="M6 6l12 12M18 6L6 18" ${ST}/>`),
   run: S(`<circle cx="14.5" cy="4.5" r="2" fill="currentColor"/><path d="M8 21l3-6 3 2.5V21M10.5 10.5l2.5-2 3 3 3 .5M5 12l4-3.5 2.5 2" ${ST}/>`),
   look: S(`<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" ${ST}/><circle cx="12" cy="12" r="3" fill="currentColor"/>`),
-  truck: S('<path d="M2 7h12v9H2zM14 10h4l3 3.5V16h-7z" fill="currentColor"/><circle cx="6" cy="17.5" r="2" fill="currentColor"/><circle cx="17" cy="17.5" r="2" fill="currentColor"/>'),
+  truck: S(TRUCK),
   target: S(`<circle cx="12" cy="12" r="8" ${ST}/><circle cx="12" cy="12" r="3" fill="currentColor"/>`),
   star: S('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="currentColor"/>'),
   umbrella: S(`<path d="M3 12.5a9 9 0 0 1 18 0z" ${ST}/><path d="M12 3.5V2M12 12.5v6.2a2.2 2.2 0 0 0 4.4 0" ${ST}/>`),
@@ -57,6 +60,17 @@ export const ICON = {
   crystal: S('<path d="M12 2l3.5 5v14h-7V7zM7 10.5V21H3.5v-7.5zM17 10.5V21h3.5v-7.5z" fill="currentColor"/>'),
   crown: S('<path d="M3 7l4.8 4L12 4.5 16.2 11 21 7l-1.8 10H4.8zM4.8 18.5h14.4v2H4.8z" fill="currentColor"/>'),
 };
+
+// One phase of an automatic scoop: 'cut', 'lift', 'swing' or 'dump'. The arm of the dig icon works between
+// the pit and the truck of the truck icon. Three layers, so only the arm and the soil move (see .tg-scoop).
+const layer = (cls, d) => `<i class="${cls}">${S(d, '0 0 48 32')}</i>`;
+export function scoopArt(phase) {
+  const soil = phase === 'cut' || phase === 'dump' ? '' : '<circle class="ts-load" cx="14.8" cy="14.4" r="2.4"/>';
+  return `<span class="tg-scoop ${phase}">${
+    layer('ts-site', `<path d="M1.2 29H6l2.6 2.8h10.8L22 29h24.8" ${ST}/><g transform="translate(25.5 8.5)">${TRUCK}</g>`)}${
+    layer('ts-dirt', '<circle cx="30.8" cy="17" r="1.6"/><circle cx="34" cy="18.6" r="2"/><circle cx="36.8" cy="16.6" r="1.5"/>')}${
+    layer('ts-arm', `<g transform="translate(-3.4 -4) scale(1.3)">${ARM}${soil}</g>`)}</span>`;
+}
 
 const ARROWS = { ArrowUp: ICON.up, ArrowDown: ICON.down, ArrowLeft: ICON.left, ArrowRight: ICON.right };
 // the arrow keys share their job with I J K L, up and down with Z X as well

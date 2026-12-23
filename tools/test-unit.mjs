@@ -1170,6 +1170,9 @@ test('Help, close button and turning hints name the keys, gamepad buttons or tou
 test('Auto / Manual digging: the switch, no automatic scoop by hand, a full cycle on Auto, legend and training', async () => {
   await import('./manual-test.mjs');
 });
+test('training card: a picture in every phase, numbers 1 to the total on Auto and by hand, also after a reload', async () => {
+  await import('./training-test.mjs');
+});
 test('chase camera: gives way to finished, half-built and neighbouring houses, unchanged in the open', async () => {
   await import('./camera-test.mjs');
 });
@@ -1837,7 +1840,7 @@ test('first assisted scoop waits for receipt on every device and demo', () => {
         if (state === 'lift') ex.fill = 1;
         tut.tick();
         assert.match(hint()[0], label);
-        assert.equal(hint()[1], '');
+        assert.match(hint()[1], new RegExp(`tg-scoop ${{ aim: 'cut', scoop: 'cut' }[state] || state}"`));
         assert.equal(tut.wants('action'), false);
         assert.equal(nodes['.tut-pr i'].style.width, width);
         assert.ok(!tut.done.has('auto'));
@@ -2010,7 +2013,7 @@ test('manual dump retries keep course progress and first bucket pay across devic
         assert.equal(tut.prompt.target().x, id === 'scoop' ? 2 : 8);
         assert.equal(nodes['.tut-te'].innerHTML, prompt.text[dev]);
         assert.equal(nodes['.tut-g'].innerHTML, prompt[dev]());
-        assert.equal(nodes['.tut-n'].textContent, '3 / 3');
+        assert.equal(nodes['.tut-n'].textContent, '1 / 1'); // scooped and over the truck before the first card
         assert.match(nodes['.tut-pay'].textContent, /250/);
       };
       check('dump');

@@ -6,7 +6,7 @@ import { listen, later, cancel } from '../core/session.js';
 // precondition breaks (bucket emptied, mixer out of concrete...) the card says how to recover.
 // Steps that end in a payout say so up front (pays), so the next reward is always in sight.
 import * as THREE from 'three';
-import { keyLabels, ICON, wasd, either, keys, pad, mouse, GlyphSync } from '../ui/glyphs.js';
+import { keyLabels, ICON, scoopArt, wasd, either, keys, pad, mouse, GlyphSync } from '../ui/glyphs.js';
 import { ZONES, PLANT_BAY } from '../world/layout.js';
 import { wrapAngle, formatMoney } from '../core/util.js';
 import { PRICES, concreteGoal, needsConcrete } from './jobs.js';
@@ -71,6 +71,7 @@ export class Tutorial {
   constructor(game) {
     this.game = game;
     this.done = new Set();
+    this.seen = new Set(); // steps this player has had a card for: the counter counts these
     this.off = false;
     this.finished = false;
     this.cur = null;
@@ -142,24 +143,25 @@ export class Tutorial {
         : t('Switch to dig mode with {key}.', { key: modeKey(dev, 'Tab', 'X', tk('DIG')) }),
     };
     // Keep phase prompts stable between ticks. Only complete() fills the last 10%.
-    const cycle = (text, fraction) => ({
+    // hold: the card keeps the size it had with the button on it, so nothing jumps while the arm works.
+    const cycle = (text, art, fraction) => ({
       ...requiresDig, title: t('Scoop and load'), text: { kb: text },
-      kb: () => '', progress: () => fraction,
+      kb: () => scoopArt(art), progress: () => fraction, hold: true,
     });
     const repeating = () => g.touch && g.active === ex() && assist() && ex().mode === 'dig'
       && ex().assist?.auto && tr().load() < g.jobs.loadTarget();
     const repeatCue = {
       ...requiresDig, title: t('Scoop and load'), touch: () => tBtn('dig', t('Stop')),
       text: { touch: t('Lift your thumb. Tap <b>STOP</b> to finish after this scoop.') },
-      progress: () => scoopPhases[ex().assist.state]?.progress() ?? 0,
+      progress: () => scoopPhases[ex().assist.state]?.progress() ?? 0, hold: true,
     };
     const repeatFill = { ...repeatCue, title: t('Fill the truck'), progress: () => tr().load() / g.jobs.loadTarget() };
-    const digging = cycle(t('Digging…'), 0.2);
-    const dumping = cycle(t('Dumping into the truck…'), 0.9);
+    const digging = cycle(t('Digging…'), 'cut', 0.2);
+    const dumping = cycle(t('Dumping into the truck…'), 'dump', 0.9);
     const scoopPhases = {
       aim: digging, cut: digging, scoop: digging,
-      lift: cycle(t('Lifting the bucket…'), 0.5),
-      swing: cycle(t('Swinging to the truck…'), 0.75),
+      lift: cycle(t('Lifting the bucket…'), 'lift', 0.5),
+      swing: cycle(t('Swinging to the truck…'), 'swing', 0.75),
       dump: dumping, rest: dumping,
     };
     const steps = [
@@ -196,7 +198,7 @@ export class Tutorial {
         done: () => ex().mode === 'dig',
       },
       {
-        id: 'auto', ph: 1, title: t('Scoop and load'), wants: 'action', skipIf: () => !assist(), pays: () => g.jobs.starterPay('bucket'),
+        id: 'auto', ph: 1, title: t('Scoop and load'), wants: 'action', way: 'auto', pays: () => g.jobs.starterPay('bucket'),
         phase: () => repeating() ? repeatCue : scoopPhases[ex().assist?.state],
         progress: () => 0,
         kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
@@ -207,7 +209,7 @@ export class Tutorial {
       },
       {
         phase: () => repeating() ? repeatFill : null,
-        id: 'fillauto', ph: 1, title: t('Fill the truck'), wants: 'action', skipIf: () => !assist(), pays: () => g.jobs.starterPay('load'),
+        id: 'fillauto', ph: 1, title: t('Fill the truck'), wants: 'action', way: 'auto', pays: () => g.jobs.starterPay('load'),
         kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
         text: { kb: t('Hold <b>Space</b> to keep digging until the bar is full.'), pad: t('Hold <b>A</b> to keep digging until the bar is full.'), touch: t('Hold <b>SCOOP</b> to repeat until the bar fills.') },
         ...requiresDig,
@@ -215,7 +217,7 @@ export class Tutorial {
         done: () => tr().load() >= g.jobs.loadTarget() || g.active === tr() || st() !== 'dig',
       },
       {
-        id: 'lower', ph: 1, skipIf: assist, title: t('Lower the bucket'),
+        id: 'lower', ph: 1, way: 'hand', title: t('Lower the bucket'),
         kb: () => keys(I, 'KeyS') + plus + either(I, ['ArrowUp'], ['KeyI']), pad: () => pad('LS') + plus + pad('RS'), touch: () => tStick('down', t('left')) + plus + tStick('up', t('right')),
         text: { get kb() { return t('Hold <b>{KeyS}</b> to lower the arm and <b>{up}</b> to reach out, until the bucket bites into the <b>orange</b> area.', ijkl()); }, pad: t('Left stick <b>down</b> lowers the arm, right stick <b>up</b> reaches out. Dig into the <b>orange</b> area.'), touch: t('Left stick <b>down</b> lowers the arm, right stick <b>up</b> reaches out. Dig into the <b>orange</b> area.') },
         target: pitTarget,
@@ -223,7 +225,7 @@ export class Tutorial {
         done: () => (g.active === ex() && ex().mode === 'dig' && ex()._before && ex()._before.want > 0.02) || ex().fill > 0.05 || tr().load() > 0.3,
       },
       {
-        id: 'scoop', ph: 1, skipIf: assist, title: t('Scoop it up'),
+        id: 'scoop', ph: 1, way: 'hand', title: t('Scoop it up'),
         kb: () => either(I, ['ArrowDown'], ['KeyK']) + plus + either(I, ['ArrowLeft'], ['KeyJ']), pad: () => pad('RS'), touch: () => tStick('left', t('right stick')),
         text: { get kb() { return t('Pull the bucket toward you with <b>{down}</b> and curl it with <b>{left}</b> to fill it.', ijkl()); }, pad: t('Right stick <b>down</b> pulls in, <b>left</b> curls the bucket to fill it.'), touch: t('Right stick <b>down</b> pulls in, <b>left</b> curls the bucket to fill it.') },
         target: pitTarget,
@@ -232,7 +234,7 @@ export class Tutorial {
         done: () => ex().fill >= ex().capacity * 0.55 || tr().load() > 0.3,
       },
       {
-        id: 'swing', ph: 1, skipIf: assist, title: t('Swing over the truck'),
+        id: 'swing', ph: 1, way: 'hand', title: t('Swing over the truck'),
         kb: () => keys(I, 'KeyW') + plus + either(I, ['ArrowUp'], ['KeyI']) + plus + keys(I, 'KeyA', 'KeyD'), pad: () => pad('LS') + plus + pad('RS'), touch: () => tStick('up', t('left')) + plus + tStick('up', t('right')),
         text: { get kb() { return t('Lift with <b>{KeyW}</b>, reach out with <b>{up}</b> and swing with <b>{KeyA}</b> / <b>{KeyD}</b> until the bucket is over the truck body.', ijkl()); }, pad: t('Left stick <b>up</b> lifts, right stick <b>up</b> reaches out, left stick <b>sideways</b> swings. Get the bucket over the truck body.'), touch: t('Left stick <b>up</b> lifts, right stick <b>up</b> reaches out, left stick <b>sideways</b> swings. Get the bucket over the truck body.') },
         target: bedWorld,
@@ -241,7 +243,7 @@ export class Tutorial {
         done: () => tr().load() > 0.3 || ex().predictsCatch(tr()),
       },
       {
-        id: 'dump', ph: 1, skipIf: assist, title: t('Dump it in the truck'), pays: () => g.jobs.starterPay('bucket'),
+        id: 'dump', ph: 1, way: 'hand', title: t('Dump it in the truck'), pays: () => g.jobs.starterPay('bucket'),
         kb: () => either(I, ['ArrowRight'], ['KeyL']), pad: () => pad('RS'), touch: () => tStick('right', t('right stick')),
         text: { get kb() { return t('Open the bucket with <b>{right}</b> to drop the dirt into the body.', ijkl()); }, pad: t('Right stick <b>right</b> opens the bucket.'), touch: t('Right stick <b>right</b> opens the bucket.') },
         target: bedWorld,
@@ -251,7 +253,7 @@ export class Tutorial {
         done: (m) => tr().load() > Math.max(0.3, (m.load || 0) + 0.25),
       },
       {
-        id: 'fill', ph: 1, skipIf: assist, title: t('Fill the truck'), pays: () => g.jobs.starterPay('load'),
+        id: 'fill', ph: 1, way: 'hand', title: t('Fill the truck'), pays: () => g.jobs.starterPay('load'),
         kb: () => `<span class="tg-ic">${ICON.truck}</span>`, pad: () => `<span class="tg-ic">${ICON.truck}</span>`, touch: () => `<span class="tg-ic">${ICON.truck}</span>`,
         text: {
           kb: t('Dig, swing, dump — again, until the bar is full. One trip does the job.'),
@@ -435,6 +437,7 @@ export class Tutorial {
       <div class="tut-pr"><i></i></div>
       <div class="tut-ok">${ICON.check}</div>`;
     document.getElementById('ui').appendChild(el);
+    listen(window, 'resize', () => this.holdSize(false));
     const skip = el.querySelector('.tut-skip');
     listen(skip, 'pointerdown', (e) => {
       e.stopPropagation();
@@ -475,6 +478,7 @@ export class Tutorial {
   restart() {
     this.fresh = false;
     this.done.clear();
+    this.seen.clear();
     this.off = false;
     this.finished = false;
     this.okTimer = 0;
@@ -496,12 +500,12 @@ export class Tutorial {
     this.prompt = prompt;
     const dev = this.device();
     this.dev = dev;
+    this.holdSize(!!prompt.hold && step === this.drawn);
+    this.drawn = step;
     this.labelVersion = this.game.input.labelVersion;
     const ok = !prompt.pre || prompt.pre();
     this.preOk = ok;
     this.q('.tut-ph').textContent = t(PHASES[step.ph]);
-    const idx = this.steps.indexOf(step);
-    this.q('.tut-n').textContent = `${idx + 1} / ${this.steps.length}`;
     this.q('.tut-ti').textContent = prompt.title;
     const pays = step.pays ? step.pays() : 0;
     this.q('.tut-pay').textContent = pays ? '+' + formatMoney(pays) : '';
@@ -520,6 +524,38 @@ export class Tutorial {
       s.classList.toggle('cur', i === step.ph);
       s.querySelector('b').style.width = Math.round((n / inPh.length) * 100) + '%';
     });
+  }
+
+  // Keep picture and text at least as large as they are now (on), or let them fit their content again.
+  holdSize(on) {
+    if (on === !!this.held) return;
+    const pic = this.q('.tut-g'), body = this.q('.tut-body');
+    let size = ['', '', ''];
+    if (on && pic.offsetWidth) { // computed, not offset sizes: those are rounded, and the card would grow by a pixel
+      const p = getComputedStyle(pic);
+      size = [p.width, p.height, getComputedStyle(body).height];
+    }
+    [pic.style.minWidth, pic.style.minHeight, body.style.minHeight] = size;
+    this.held = on;
+  }
+
+  // "3 / 16" on this player's own path: the cards already behind them, this one, and those still to come.
+  // Steps that were done before their card came up, and the other way of digging, are not on it.
+  countText() {
+    const at = this.steps.indexOf(this.cur);
+    let n = 1, left = 0;
+    this.steps.forEach((s, i) => {
+      if (i === at) return;
+      const done = this.done.has(s.id);
+      if (this.seen.has(s.id) && (done || i < at)) n++;
+      else if (!done && i > at) left++;
+    });
+    return `${n} / ${n + left}`;
+  }
+
+  // taught only to those who dig the other way (Auto or by hand)
+  otherWay(s, scheme = this.game.excavator?.controlScheme) {
+    return !!s.way && (s.way === 'auto') !== (scheme === 'assist');
   }
 
   update(dt, cameraInput) {
@@ -598,8 +634,13 @@ export class Tutorial {
   digSchemeChanged(auto) {
     const open = (id) => !this.done.has(id);
     const bucket = open('auto') || open('dump'), load = open('fillauto') || open('fill');
-    if (bucket) for (const id of auto ? ['auto'] : ['lower', 'scoop', 'swing', 'dump']) this.done.delete(id);
-    if (load) this.done.delete(auto ? 'fillauto' : 'fill');
+    const again = [];
+    if (bucket) again.push(...(auto ? ['auto'] : ['lower', 'scoop', 'swing', 'dump']));
+    if (load) again.push(auto ? 'fillauto' : 'fill');
+    for (const id of again) {
+      this.done.delete(id);
+      this.seen.delete(id);
+    }
   }
 
   tick() {
@@ -611,6 +652,12 @@ export class Tutorial {
     let next = null;
     for (const s of this.steps) {
       if (this.done.has(s.id)) continue;
+      if (this.otherWay(s)) {
+        this.done.add(s.id);
+        this.seen.delete(s.id); // its card gives way to those of the way switched on now
+        if (s === this.cur) this.cur = null;
+        continue;
+      }
       if (s.skipIf && s.skipIf()) {
         this.done.add(s.id);
         if (s === this.cur) this.cur = null;
@@ -659,6 +706,8 @@ export class Tutorial {
     }
     if (next !== this.cur) {
       this.cur = next;
+      this.seen.add(next.id);
+      this.drawn = null;
       this.stepTime = 0;
       this.mem = next.start ? next.start() : {};
       if (next.id === 'hook') this.mem.lifted0 = g.jobs.stats.lifted;
@@ -681,6 +730,9 @@ export class Tutorial {
       const altNow = !ok && typeof prompt.alt === 'function' ? prompt.alt(this.device()) : '';
       if (prompt !== this.prompt || ok !== this.preOk || this.device() !== this.dev || this.labelVersion !== g.input.labelVersion || altNow !== this.altShown) this.render(next, prompt);
     }
+    // also while a card stays up: switching between Auto and Manual changes what is still to come
+    const count = this.countText();
+    if (count !== this.counted) this.q('.tut-n').textContent = this.counted = count;
     const pr = prompt.progress ? Math.max(0, Math.min(1, prompt.progress(this.mem))) : 0;
     this.q('.tut-pr i').style.width = Math.round(pr * 100) + '%';
   }
@@ -690,7 +742,7 @@ export class Tutorial {
     if (this.dev === 'touch' && (s.id === 'auto' || s.id === 'fillauto')) {
       // The success card lingers while the player can already stop or switch machines.
       this.q('.tut-te').innerHTML = s.id === 'auto' ? t('Dumping into the truck…') : t('Complete');
-      this.q('.tut-g').innerHTML = '';
+      this.q('.tut-g').innerHTML = s.id === 'auto' ? scoopArt('dump') : `<span class="tg-ic">${ICON.truck}</span>`;
     }
     this.el.classList.add('ok');
     this.el.classList.remove('nudge');
@@ -712,7 +764,8 @@ export class Tutorial {
     const g = this.game;
     this.ensureEl();
     this.q('.tut-ph').textContent = t('Complete');
-    this.q('.tut-n').textContent = '';
+    this.q('.tut-n').textContent = this.counted = '';
+    this.holdSize(false);
     this.q('.tut-ti').textContent = t('Training complete!');
     this.q('.tut-pay').textContent = '';
     this.q('.tut-te').innerHTML = t('You can dig, haul, pour and lift. The valley is yours — <b>+$500</b> training bonus.');
@@ -730,13 +783,18 @@ export class Tutorial {
   }
 
   serialize() {
-    return { d: [...this.done], off: this.off, fin: this.finished };
+    return { d: [...this.done], s: [...this.seen], off: this.off, fin: this.finished };
   }
   restore(s) {
     if (!s) return;
     this.done = new Set(s.d || []);
     // Older saves completed haul on approach, even with the rear outside.
     if (!this.done.has('tip')) this.done.delete('haul');
+    // Saves from before the counter followed the player: a first game starts in the cab in dig mode, so
+    // take it that the cards after that were shown. (The excavator gets its setting only after the restore.)
+    const scheme = this.game.settings?.scheme;
+    const shown = (x) => this.done.has(x.id) && x.ph > 0 && x.id !== 'digmode' && !this.otherWay(x, scheme);
+    this.seen = new Set(Array.isArray(s.s) ? s.s : this.steps.filter(shown).map((x) => x.id));
     this.off = !!s.off;
     this.finished = !!s.fin;
     this.fresh = this.done.size === 0;

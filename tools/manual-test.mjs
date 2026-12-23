@@ -148,11 +148,12 @@ const still = (ex, from, what) => pose(ex).forEach((v, i) => assert.ok(Math.abs(
 
 // ---------- the training teaches the way of digging that is switched on ----------
 {
-  const cards = (...ids) => Object.assign(Object.create(Tutorial.prototype), { done: new Set(ids) });
+  const cards = (...ids) => Object.assign(Object.create(Tutorial.prototype), { done: new Set(ids), seen: new Set(ids) });
   const byHand = ['lower', 'scoop', 'swing', 'dump', 'fill'];
   let tut = cards('auto-is-next', ...byHand);
   tut.digSchemeChanged(false);
   assert.deepEqual([...tut.done], ['auto-is-next'], 'Manual before the first bucket: every movement');
+  assert.deepEqual([...tut.seen], ['auto-is-next'], 'and each counts again');
   tut = cards('auto', ...byHand);
   tut.digSchemeChanged(false);
   assert.deepEqual([...tut.done], ['auto', 'lower', 'scoop', 'swing', 'dump'], 'after it: only the truck load');
