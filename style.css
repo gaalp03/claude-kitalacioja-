@@ -955,6 +955,8 @@ body.hud-tight #keys .lg-k { min-height: 27px; }
 .legend .lg-k .pst i { width: 18px; height: 18px; margin: 0; inset: 0; margin: auto; }
 /* messages stay beside the legend */
 @media (max-width: 1240px) { body:not(.is-touch) #ui:has(#keys.legend) .hint { max-width: calc(100vw - 712px); box-sizing: border-box; } }
+/* between the contract card and the buttons */
+@media (min-width: 860px) and (max-width: 1100px) { body:not(.is-touch):not(.portrait):not(.tut-on) .hint { left: calc(50% + 5px); width: max-content; max-width: calc(100vw - 530px); box-sizing: border-box; } }
 @media (max-width: 1000px) { body:not(.is-touch) #ui:has(#keys.legend) .hint { max-width: calc(100vw - 580px); } }
 
 /* arrows and the letters that do the same on small keyboards */
