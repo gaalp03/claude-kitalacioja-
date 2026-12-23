@@ -3,7 +3,7 @@ import { listen, later, endSession } from '../core/session.js';
 import { disposeTree } from '../world/dispose.js';
 // The game: owns the renderer, the world, the machines, the jobs and the main loop.
 import * as THREE from 'three';
-import { Input } from '../core/input.js';
+import { Input, deviceInUse } from '../core/input.js';
 import { CameraRig } from '../core/camera.js';
 import { AudioSystem } from '../core/audio.js';
 import { Sdk } from '../core/sdk.js';
@@ -44,6 +44,7 @@ import { Crane } from '../vehicles/crane.js';
 import { Hud } from '../ui/hud.js';
 import { Menus, UPGRADES, PAINTS, levelLocked } from '../ui/menus.js';
 import { TouchControls } from '../ui/touch.js';
+import { pad } from '../ui/glyphs.js';
 import * as L from '../world/layout.js';
 import { t, tk, setLang, pickLang } from '../core/i18n.js';
 import { formatMoney } from '../core/util.js';
@@ -1081,7 +1082,8 @@ export class Game {
       this.rig.mode = modes[(i + 1) % modes.length];
       this.rig.snap();
       const names = { orbit: tk('Chase camera'), cab: tk('Cab view'), hook: tk('Hook camera') };
-      this.hud.toast(t(names[this.rig.mode]), this.touch ? t('tap CAMERA to switch') : t('press C to switch'));
+      const device = deviceInUse(this);
+      this.hud.toast(t(names[this.rig.mode]), device === 'touch' ? t('tap CAMERA to switch') : t('press {key} to switch', { key: device === 'gamepad' ? pad('B') : this.input.keyLabel('KeyC') }));
     }
     if (inp.pressed('horn') && this.active) {
       this.soundHorn(this.active.pos);

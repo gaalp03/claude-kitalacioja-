@@ -98,7 +98,7 @@ export default {
   "Cab view": "Vista de cabina",
   "Hook camera": "Cámara del gancho",
   "tap CAMERA to switch": "toca CÁMARA para cambiar",
-  "press C to switch": "pulsa C para cambiar",
+  "press {key} to switch": "pulsa {key} para cambiar",
   "No free spot nearby — try reversing out.": "No hay sitio libre cerca: intenta salir marcha atrás.",
   "The supplier is bringing the wall panels.": "El proveedor trae los paneles de pared.",
   "The wall panels have arrived. Set them with the crane.": "Han llegado los paneles de pared. Colócalos con la grúa.",

@@ -8,6 +8,7 @@ import { ICON, keycap, pad } from './glyphs.js';
 import { FINDS, SHOW_S } from '../game/finds.js';
 import { nextValley, valleyText } from './valley-card.js';
 import { ControlsPanel } from './controls.js';
+import { deviceInUse } from '../core/input.js';
 import { t, tk } from '../core/i18n.js';
 import { nextGoal } from '../game/goals.js';
 import { concreteGoal, needsConcrete } from '../game/jobs.js';
@@ -464,9 +465,12 @@ export class Hud {
   updatePrompt() {
     const g = this.game;
     let txt = '';
-    const k = (c) => keycap(g.input, c);
+    const device = deviceInUse(g);
+    // the key or gamepad button for it; a finger has the button's name in the text instead
+    const glyph = (code, button) => (device === 'touch' ? '' : device === 'gamepad' ? pad(button) : keycap(g.input, code));
+    const press = (code, button, text, tap = text) => (device === 'touch' ? tap : glyph(code, button) + ' ' + text);
     if (g.active && g.stuck) {
-      txt = `<button class="rescue" id="rescue">${g.touch ? '' : k('KeyR')}<span>${t('Stuck? <b>Free the machine</b>')}</span></button>`;
+      txt = `<button class="rescue" id="rescue">${glyph('KeyR', 'Back')}<span>${t('Stuck? <b>Free the machine</b>')}</span></button>`;
       if (txt !== this._prompt) {
         this._prompt = txt;
         this.promptEl.innerHTML = txt;
@@ -477,13 +481,12 @@ export class Hud {
     this.promptEl.classList.remove('has-btn');
     if (!g.active) {
       const v = g.nearestVehicle();
-      if (v) txt = (g.touch ? '' : k('KeyF') + ' ') + t('Get in the {name}', { name: t(NAMES[v.type] || v.name) });
+      if (v) txt = press('KeyF', 'Y', t('Get in the {name}', { name: t(NAMES[v.type] || v.name) }));
     } else {
       const a = g.active;
       if (a.type === 'excavator' && a.mode === 'dig' && g.jobs.plot?.stand) {
-        const key = (kb, btn) => (g.input.lastDevice === 'gamepad' ? pad(btn) : k(kb)) + ' ';
-        if (a.assist?.movesOn) txt = g.touch ? t('Tap SCOOP to move to the next digging spot') : key('Space', 'A') + t('Move to the next digging spot');
-        else if (a.controlScheme !== 'assist') txt = g.touch ? t('Tap DRIVE and go to the yellow outline') : key('Tab', 'X') + t('Drive to the yellow outline');
+        if (a.assist?.movesOn) txt = press('Space', 'A', t('Move to the next digging spot'), t('Tap SCOOP to move to the next digging spot'));
+        else if (a.controlScheme !== 'assist') txt = press('Tab', 'X', t('Drive to the yellow outline'), t('Tap DRIVE and go to the yellow outline'));
       }
       if (a.type === 'mixer') {
         const h = a.hud();
@@ -494,14 +497,13 @@ export class Hud {
       if (a.type === 'crane' && a.mode === 'work' && a.outrig < 0.98) txt = t('Setting up outriggers…');
       if (a.type === 'crane' && a.mode === 'work' && a.outrig >= 0.98 && !a.load) {
         const c = g.jobs.pickupCandidate(a.hook);
-        if (c) txt = g.touch ? t('Tap HOOK to hook on') : k('Space') + ' ' + t('Hook on');
+        if (c) txt = press('Space', 'A', t('Hook on'), t('Tap HOOK to hook on'));
       }
       if (a.type === 'crane' && a.load) {
         const h = a.hud();
-        const action = g.input.lastDevice === 'gamepad' ? pad('A') : k('Space');
         if (h.slot?.heightHint) txt = h.slot.heightHint;
-        else if (h.slot?.ok) txt = g.touch ? t('Tap RELEASE - it fits!') : action + ' ' + t('Release - it fits!');
-        else if (h.resting) txt = g.touch ? t('Not in place yet - tap RELEASE to put it down') : action + ' ' + t('Put it down - not in place yet');
+        else if (h.slot?.ok) txt = press('Space', 'A', t('Release - it fits!'), t('Tap RELEASE - it fits!'));
+        else if (h.resting) txt = press('Space', 'A', t('Put it down - not in place yet'), t('Not in place yet - tap RELEASE to put it down'));
       }
     }
     if (txt !== this._prompt) {

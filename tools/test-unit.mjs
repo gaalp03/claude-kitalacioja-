@@ -1167,6 +1167,9 @@ test('keys without arrows: Z X and I J K L work every tool, clash with nothing, 
 test('Help, close button and turning hints name the keys, gamepad buttons or touch buttons in use, in six languages', async () => {
   await import('./device-help-test.mjs');
 });
+test('prompts and the camera message name the key, gamepad button or touch button in use, also after a change of hands', async () => {
+  await import('./prompt-test.mjs');
+});
 test('Auto / Manual digging: the switch, no automatic scoop by hand, a full cycle on Auto, legend and training', async () => {
   await import('./manual-test.mjs');
 });

@@ -98,7 +98,7 @@ export default {
   "Cab view": "Kabinensicht",
   "Hook camera": "Hakenkamera",
   "tap CAMERA to switch": "KAMERA tippen zum Wechseln",
-  "press C to switch": "C drücken zum Wechseln",
+  "press {key} to switch": "{key} drücken zum Wechseln",
   "No free spot nearby — try reversing out.": "Kein freier Platz in der Nähe – versuch, rückwärts rauszufahren.",
   "The supplier is bringing the wall panels.": "Der Lieferant bringt die Wandelemente.",
   "The wall panels have arrived. Set them with the crane.": "Die Wandelemente sind da. Setz sie mit dem Kran.",
