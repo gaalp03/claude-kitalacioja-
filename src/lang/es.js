@@ -356,6 +356,7 @@ export default {
   "Stuck? <b>Free the machine</b>": "¿Atascado? <b>Libera la máquina</b>",
   "Get in the {name}": "Subir: {name}",
   "Loading concrete…": "Cargando hormigón…",
+  "Enough for the slab - drive to the formwork": "Suficiente para la losa: ve al encofrado",
   "Drum full - drive to the formwork": "Tambor lleno: ve al encofrado",
   "Setting up outriggers…": "Bajando estabilizadores…",
   "Tap HOOK to hook on": "Toca ENGANCHAR para engancharlo",

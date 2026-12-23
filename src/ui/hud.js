@@ -10,6 +10,7 @@ import { nextValley, valleyText } from './valley-card.js';
 import { ControlsPanel } from './controls.js';
 import { t, tk } from '../core/i18n.js';
 import { nextGoal } from '../game/goals.js';
+import { concreteGoal, needsConcrete } from '../game/jobs.js';
 import { tomorrowItems } from './menus.js';
 
 const ARC = 'M16.7 85 A50 50 0 1 1 103.3 85';
@@ -474,8 +475,9 @@ export class Hud {
       }
       if (a.type === 'mixer') {
         const h = a.hud();
-        if (h.loading) txt = t('Loading concrete…') + ' ' + Math.round((h.load / a.capacity) * 100) + '%';
-        else if (h.inBay && h.load >= a.capacity - 0.01) txt = t('Drum full - drive to the formwork');
+        if (h.loading && needsConcrete(a, g.jobs.plot)) txt = t('Loading concrete…') + ' ' + Math.floor(h.load / concreteGoal(a, g.jobs.plot) * 100) + '%';
+        else if (h.loading) txt = t('Enough for the slab - drive to the formwork');
+        else if (h.inBay && h.load >= a.capacity) txt = t('Drum full - drive to the formwork');
       }
       if (a.type === 'crane' && a.mode === 'work' && a.outrig < 0.98) txt = t('Setting up outriggers…');
       if (a.type === 'crane' && a.mode === 'work' && a.outrig >= 0.98 && !a.load) {

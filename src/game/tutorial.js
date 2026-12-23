@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { keyLabels, ICON, wasd, either, keys, pad, mouse, GlyphSync } from '../ui/glyphs.js';
 import { ZONES, PLANT_BAY } from '../world/layout.js';
 import { wrapAngle, formatMoney } from '../core/util.js';
-import { PRICES, needsConcrete } from './jobs.js';
+import { PRICES, concreteGoal, needsConcrete } from './jobs.js';
 import { nextGoal } from './goals.js';
 import { t, tk } from '../core/i18n.js';
 
@@ -323,9 +323,10 @@ export class Tutorial {
         kb: () => wasd(I), pad: () => pad('LS'), touch: () => tStick('up', t('left stick')),
         text: { kb: t('Drive <b>under the chute</b> at the Concrete Plant and stop. The drum fills itself.'), pad: t('Drive <b>under the chute</b> at the Concrete Plant and stop.'), touch: t('Drive <b>under the chute</b> at the Concrete Plant and stop.') },
         target: () => ({ x: PLANT_BAY.x, z: PLANT_BAY.z, r: 3.2 }),
-        progress: () => mx().load / mx().capacity,
+        progress: () => mx().load / concreteGoal(mx(), plot()),
         pre: () => g.active === mx(), alt: back('mixer', '3'),
-        done: () => mx().load >= mx().capacity * 0.95 || (plot() && plot().poured > 0.3) || after('pour'),
+        skipIf: () => st() === 'pour' && !needsConcrete(mx(), plot()),
+        done: () => after('pour'),
       },
       {
         id: 'pour', ph: 3, title: t('Pour the slab'), pays: base(PRICES.slabDone),
@@ -638,7 +639,7 @@ export class Tutorial {
     let prompt = next.phase?.() || next;
     if (next.id === 'plant' || next.id === 'pour') {
       if (g.active !== g.mixer) prompt = this.steps.find(s => s.id === 'mixer');
-      else if (needsConcrete(g.mixer)) prompt = this.steps.find(s => s.id === 'plant');
+      else if (needsConcrete(g.mixer, g.jobs.plot)) prompt = this.steps.find(s => s.id === 'plant');
     } else if (next.id === 'place') {
       // Only change the instructions. Keep the original placement counter and pay.
       if (g.active !== g.crane) prompt = this.steps.find(s => s.id === 'crane');

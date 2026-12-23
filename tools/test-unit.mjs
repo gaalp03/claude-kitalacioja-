@@ -1227,6 +1227,9 @@ test('result card: a clear photo of the whole house, stars and money end on what
 test('machine sound: silent on every pause, back without a restart, digging rhythm independent of FPS', async () => {
   await import('./audio-test.mjs');
 });
+test('mixer trips: load what the slab still needs, never back to the plant for a splash', async () => {
+  await import('./mixer-test.mjs');
+});
 test('finishdig restores either quota and Jobs pays once at the slack boundary', () => {
   const previous = globalThis.document;
   const classList = { add() {}, remove() {}, toggle() {} };
@@ -1464,7 +1467,10 @@ test('plant refills animate one persistent mesh between outlet and hopper withou
       mixer.update(0.65);
       assert.ok(stream.visible);
       mixer.load = 5.98;
+      mixer.update(0.01);
+      assert.ok(mixer.loading && mixer.load < mixer.capacity, "keep filling the last fraction");
       mixer.update(0.02);
+      assert.equal(mixer.load, mixer.capacity);
       assert.equal(stream.visible, false);
       mixer.load = 0;
       mixer.update(0.65);
@@ -1694,17 +1700,21 @@ test('pour recovery keeps the slab and routes controls and guide through mixer a
       tut.sync.scan = () => {};
       const check = (id, dest, width) => {
         tut.tick();
-        assert.equal(tut.cur.id, 'pour');
+        assert.equal(tut.cur.id, tut.done.has('plant') ? 'pour' : 'plant');
         assert.equal(tut.prompt.id, id);
         assert.equal(nodes['.tut-g'].innerHTML, tut.prompt[dev]());
         assert.equal(nodes['.tut-te'].innerHTML, tut.prompt.text[dev]);
         const { x, z } = Guide.prototype.target.call({ game });
         assert.deepEqual([x, z], [dest.x, dest.z]);
+        if (game.active === mixer) {
+          const waypoint = game.jobs.waypoint();
+          assert.deepEqual([waypoint.x, waypoint.z], [dest.x, dest.z]);
+        }
         if (width) assert.equal(nodes['.tut-pr i'].style.width, width);
       };
       check('pour', plot.def, '10%');
       mixer.load = 0.49;
-      check('plant', PLANT_BAY, '8%');
+      check('plant', PLANT_BAY, '14%');
       mixer.load = 0;
       game.active = {};
       check('mixer', mixer.pos);
@@ -1712,12 +1722,39 @@ test('pour recovery keeps the slab and routes controls and guide through mixer a
       check('plant', PLANT_BAY, '0%');
       mixer.loading = true;
       mixer.load = 3;
-      check('plant', PLANT_BAY, '50%');
+      check('plant', PLANT_BAY, '83%');
       mixer.load = 6;
       check('pour', plot.def, '10%');
       mixer.loading = false;
       mixer.load = 0.5;
       check('pour', plot.def, '10%');
+      mixer.capacity = 8;
+      plot.poured = 0;
+      plot.pourTarget = 6;
+      for (const departure of [6, 3]) {
+        tut.done.delete('plant');
+        mixer.loading = true;
+        mixer.load = 3;
+        check('plant', PLANT_BAY, '50%');
+        mixer.load = departure;
+        mixer.loading = departure === 6;
+        check('pour', plot.def, '0%');
+      }
+      plot.pourTarget = 11;
+      mixer.loading = true;
+      mixer.load = 7.8;
+      check('plant', PLANT_BAY, '98%');
+      mixer.load = 8;
+      check('pour', plot.def);
+      plot.poured = 8;
+      mixer.load = 1.5;
+      check('plant', PLANT_BAY, '50%');
+      mixer.load = 3;
+      check('pour', plot.def);
+      plot.poured = 10.8;
+      mixer.loading = false;
+      mixer.load = 0.3;
+      check('pour', plot.def);
       plot.poured = plot.pourTarget;
       plot.state = 'cure';
       tut.tick();

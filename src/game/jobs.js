@@ -49,9 +49,18 @@ export const STARTERS = { bucket: 250, load: 250 };
 const SPOIL_SLACK = 0.2; // m³ lost on the way that nobody has to drive back for
 const SPOIL_PAY_S = 1.4; // a long tip pays out in slices this far apart
 
+const SLAB_SLACK = 0.04; // m³ a slab may lack: the card already reads 6.0 / 6, and nobody drives back for a splash
+
+// How much the drum should hold for this slab. Concrete still falling from the chute counts as poured.
+export function concreteGoal(mixer, plot) {
+  if (plot?.state !== 'pour') return mixer.capacity;
+  return Math.min(mixer.capacity, Math.max(0, plot.pourTarget - plot.poured - (mixer.airborne || 0)));
+}
+
 // Stay at the chute during automatic filling, but allow a usable partial load to leave.
-export function needsConcrete(mixer) {
-  return mixer.load < 0.5 || (mixer.loading && mixer.load < mixer.capacity * 0.95);
+export function needsConcrete(mixer, plot) {
+  const goal = concreteGoal(mixer, plot);
+  return mixer.loading ? mixer.load < goal : mixer.load < Math.min(0.5, goal - SLAB_SLACK / 2);
 }
 
 // The flatbed with the parts for the next crane phase sets off when this many are left to set.
@@ -407,7 +416,8 @@ export class Jobs {
       }
       case 'pour':
         p.updatePour(dt);
-        if (p.poured >= p.pourTarget) {
+        if (p.poured >= p.pourTarget - SLAB_SLACK) {
+          p.poured = Math.max(p.poured, p.pourTarget);
           p.startCure();
           this.game.audio?.play('stageDone', { volume: 0.8 });
         }
@@ -591,7 +601,7 @@ export class Jobs {
       return { x: p.def.x, z: p.def.z, label: tk('Pit') };
     }
     if (p.state === 'pour') {
-      if (a && a.type === 'mixer' && needsConcrete(a)) return { x: PLANT_BAY.x, z: PLANT_BAY.z, label: tk('Concrete Plant') };
+      if (a && a.type === 'mixer' && needsConcrete(a, p)) return { x: PLANT_BAY.x, z: PLANT_BAY.z, label: tk('Concrete Plant') };
       return { x: p.def.x, z: p.def.z, label: tk('Formwork') };
     }
     if (p.state === 'cure' || p.state === 'finish') return null;

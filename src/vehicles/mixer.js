@@ -223,12 +223,12 @@ export class Mixer extends Vehicle {
     // loading at the plant
     const hp = this.toWorld(0, -3.55);
     const inBay = Math.hypot(hp.x - PLANT_BAY.x, hp.z - PLANT_BAY.z) < 3.2;
-    if (inBay && Math.abs(this.speed) < 0.3 && this.load < this.capacity - 0.01) this.bayTimer += dt;
+    if (inBay && Math.abs(this.speed) < 0.3 && this.load < this.capacity) this.bayTimer += dt;
     else this.bayTimer = 0;
     this.loading = this.bayTimer > 0.6;
     if (this.loading) {
       this.load = Math.min(this.capacity, this.load + 1.5 * dt);
-      this.loading = this.load < this.capacity - 0.01;
+      this.loading = this.load < this.capacity;
     }
     this.inBay = inBay;
     // pouring
@@ -267,6 +267,11 @@ export class Mixer extends Vehicle {
     shot.age = 0;
     if (this.pourAcc > 0.03 || this.load === 0) this.flushPour();
     if (this.aimRing.visible) this.predictLanding(Object.assign(this._landing, shot));
+  }
+
+  // m³ that have left the drum and not landed yet
+  get airborne() {
+    return this.pourAcc + this.game.dirt.falling('concrete');
   }
 
   flushPour() {

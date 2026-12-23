@@ -124,6 +124,13 @@ export class DirtSystem {
     }
   }
 
+  // m³ of one material in the air
+  falling(mat) {
+    let vol = 0;
+    for (let i = 0; i < this.packetCount; i++) if (this.packets[i].mat === mat) vol += this.packets[i].vol;
+    return vol;
+  }
+
   _catch(p) {
     this._falling = p;
     this._caught = false;
