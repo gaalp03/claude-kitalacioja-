@@ -1230,6 +1230,9 @@ test('machine sound: silent on every pause, back without a restart, digging rhyt
 test('mixer trips: load what the slab still needs, never back to the plant for a splash', async () => {
   await import('./mixer-test.mjs');
 });
+test('unloading: a full slab shuts the chute without waste, one arrow change and one message per tip', async () => {
+  await import('./unload-test.mjs');
+});
 test('finishdig restores either quota and Jobs pays once at the slack boundary', () => {
   const previous = globalThis.document;
   const classList = { add() {}, remove() {}, toggle() {} };

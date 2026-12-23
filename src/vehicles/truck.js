@@ -306,6 +306,18 @@ export class DumpTruck extends Vehicle {
     this.body.position.y = TRUCK.axles[0] * Math.sin(angle);
   }
 
+  // m³ that have left the body and not landed yet
+  get airborne() {
+    let vol = this.game.dirt.fallingFrom(this);
+    for (const spill of this.spills) vol += spill.vol;
+    return vol;
+  }
+
+  // Soil is running out of the raised body or still falling. The last crumbs don't count.
+  get unloading() {
+    return (this.tip > 0.2 && this.load() > 0.05) || this.game.dirt.fallingFrom(this) > 0;
+  }
+
   // Tipping by itself pays here: a load on, and the back of the body inside the Spoil Yard.
   canTip() {
     const back = this.toWorld(0, -4.6);
@@ -325,7 +337,8 @@ export class DumpTruck extends Vehicle {
       if (Math.abs(this.speed) > 0.2) return 0;
       // fully up with only crumbs left: they trickle for seconds and are not worth the wait
       if (this.tip > 0.88) this.tipT += dt;
-      if (load > 0.05 && (this.tip < 0.88 || (load > 0.25 && this.tipT < 5))) return 1;
+      // ...nor is a long tail, unless the plot still needs it: that would take a second tip
+      if (load > 0.05 && (this.tip < 0.88 || (load > 0.25 && (this.tipT < 5 || this.game.jobs?.yardNeeds?.() > 0)))) return 1;
       this.autoTip = 'down';
     }
     if (this.tip === 0) this.autoTip = '';

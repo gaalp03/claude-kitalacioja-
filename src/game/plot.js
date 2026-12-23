@@ -224,6 +224,12 @@ export class Plot {
     return p.y <= this.concreteSurface() + 0.2;
   }
 
+  // Concrete coming down on the finished slab: too much, but not beside the formwork.
+  isSurplus(p) {
+    if (['locked', 'dig', 'pour'].includes(this.state) || p.mat !== 'concrete') return false;
+    return this.inPit(p.x, p.z, -0.05) && p.y <= this.slabTop + 0.2;
+  }
+
   catchPacket(p) {
     if (!this.canCatchPacket(p)) return false;
     const surf = this.concreteSurface();
@@ -643,7 +649,7 @@ export class Plot {
       st: this.state,
       ...(this.wish && { wish: { ...this.wish } }),
       ph: this.state === 'delivery' ? this.pendingPhase : this.phaseIndex,
-      sp: +this.spoil.toFixed(2),
+      sp: this.spoil,
       dv: +(this.dugVol || 0).toFixed(2),
       ...(this.found && { fd: 1 }),
       ...(this.heapTold && { hp: 1 }),

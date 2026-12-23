@@ -196,6 +196,7 @@ export class Mixer extends Vehicle {
 
   resetTools() {
     this.chuteVel = this.chuteYaw = this.pour = this.pourAcc = this.bayTimer = 0;
+    this.filling = null;
     this.poseChute();
     this.loading = false;
     this.stream.visible = false;
@@ -232,6 +233,7 @@ export class Mixer extends Vehicle {
     }
     this.inBay = inBay;
     // pouring
+    if (this.slabFull(pourIn > 0)) this.pour = pourIn = 0;
     this.pour = damp(this.pour, this.load > 0 && pourIn > 0 ? pourIn : 0, 5, dt);
     const flowing = this.pour > 0.02 && this.load > 0;
     if (flowing) {
@@ -269,6 +271,15 @@ export class Mixer extends Vehicle {
     if (this.aimRing.visible) this.predictLanding(Object.assign(this._landing, shot));
   }
 
+  // The slab fills up while POUR is held: the chute shuts until the control is let go, and the rest
+  // stays in the drum.
+  slabFull(held) {
+    const plot = this.game.jobs?.plot;
+    if (!held) this.filling = null;
+    else if (plot?.state === 'pour' || plot?.state === 'cure') this.filling = plot;
+    return !!this.filling && this.filling.state !== 'pour';
+  }
+
   // m³ that have left the drum and not landed yet
   get airborne() {
     return this.pourAcc + this.game.dirt.falling('concrete');
@@ -284,7 +295,7 @@ export class Mixer extends Vehicle {
   predictLanding(shot) {
     const land = this.game.dirt.previewPour(shot);
     this.hitMarker.visible = land.hit;
-    this.missMarker.visible = !land.hit;
+    this.missMarker.visible = !land.hit && !land.surplus; // a full slab needs no mark at all
     this.aimRing.scale.setScalar(0.055 * (1 + this.pour * 0.08 * Math.sin(this.game.time * 9)));
     this.aimRing.position.set(land.x, land.y + 0.05, land.z);
   }

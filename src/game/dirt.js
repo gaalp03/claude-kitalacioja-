@@ -131,6 +131,13 @@ export class DirtSystem {
     return vol;
   }
 
+  // m³ in the air that came out of one machine
+  fallingFrom(source) {
+    let vol = 0;
+    for (let i = 0; i < this.packetCount; i++) if (this.packets[i].source === source) vol += this.packets[i].vol;
+    return vol;
+  }
+
   _catch(p) {
     this._falling = p;
     this._caught = false;
@@ -259,7 +266,7 @@ export class DirtSystem {
   }
 
   previewPour(p) {
-    p.hit = false;
+    p.hit = p.surplus = false;
     while (!this._stepPacket(p, POUR_STEP, true)) { /* advance to first contact */ }
     return p;
   }
@@ -292,6 +299,10 @@ export class DirtSystem {
         return true;
       }
     } else if (this._catch(p)) return true;
+    if (p.mat === 'concrete' && this.game.jobs?.plot?.isSurplus?.(p)) {
+      if (preview) p.surplus = true;
+      return true; // neither poured nor wasted
+    }
     const g = this.game.world.terrain.heightAt(p.x, p.z);
     if (p.y > g + 0.05 && p.age <= 6) return false;
     p.y = g;

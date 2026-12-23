@@ -47,6 +47,7 @@ export const streakRate = (run) => 2 ** (streakStep(run) / 12);
 // money starts moving seconds into the first job, long before the first trip to the yard.
 export const STARTERS = { bucket: 250, load: 250 };
 const SPOIL_SLACK = 0.2; // m³ lost on the way that nobody has to drive back for
+const SPOIL_SCRAP = 0.2; // m³: crumbs that trickle out late are added to the next delivery message
 const SPOIL_PAY_S = 1.4; // a long tip pays out in slices this far apart
 
 const WISHES = PLOTS.length - 1; // wishes in a full valley: every plot but the first
@@ -130,6 +131,30 @@ export class Jobs {
   spoilNeeded(p) {
     // Remove subtraction noise so an exact final load meets the target.
     return Math.max(0, Math.round((p.spoilTarget - SPOIL_SLACK - p.spoil) * 1e10) / 1e10);
+  }
+
+  // The truck's back is where its soil counts as delivered (see onDeposit()).
+  truckAtYard() {
+    const tr = this.game.truck;
+    if (!tr?.pos || !tr.spills) return false;
+    const back = tr.toWorld(0, -4.6);
+    return this.inSpoilYard(back.x, back.z, 4);
+  }
+
+  // What the yard still needs from this plot, once the soil in the air has landed there.
+  yardNeeds() {
+    const p = this.plot;
+    if (p?.state !== 'dig') return 0;
+    return Math.max(0, this.spoilNeeded(p) - (this.truckAtYard() ? this.game.truck.airborne : 0));
+  }
+
+  // The truck has enough aboard to go to the yard. Once there, the arrow stays until the tip has ended.
+  yardTrip() {
+    const needed = this.yardNeeds(), load = this.game.active.heap.volume();
+    const enough = needed > 0 && (load > 4 || load >= needed);
+    // (undefined after a reload: the tip that was running goes on)
+    this._yardTrip = enough || (this._yardTrip !== false && this.truckAtYard() && this.game.truck.unloading);
+    return this._yardTrip;
   }
 
   // Spoil the truck should carry on this trip: what the plot still needs, or a full body.
@@ -383,11 +408,13 @@ export class Jobs {
         // Clear before credit marks the save so a paid slice can never replay.
         this.pendingSpoil = null;
         const tip = this._tip || (this._tip = { paid: 0, vol: 0, idle: 0 });
-        tip.paid += this.pay(slice.base, '', slice.pos);
+        const due = slice.base * this.payMultiplier() + (this.spoilDue || 0), paid = Math.round(due);
+        this.spoilDue = Math.max(0, due - paid); // what rounding took off comes with the next slice
+        if (paid) tip.paid += this.credit(paid, '', slice.pos);
         tip.vol += slice.vol;
         tip.idle = 0;
       }
-    } else if (this._tip && (this._tip.idle += dt) > 0.6) {
+    } else if (this._tip?.vol > SPOIL_SCRAP && !(this.truckAtYard() && this.game.truck.unloading) && (this._tip.idle += dt) > 0.6) {
       this.game.hud?.toast('+' + formatMoney(this._tip.paid), t('{v} m³ of spoil delivered', { v: this._tip.vol.toFixed(1) }), 'money');
       this._tip = null;
     }
@@ -602,15 +629,9 @@ export class Jobs {
     const g = this.game;
     if (!p) return null;
     const a = g.active;
+    if (a?.type === 'truck' && this.yardTrip()) return { x: ZONES.spoil.x, z: ZONES.spoil.z, label: tk('Spoil Yard') };
     if (p.state === 'dig') {
       if (a?.type === 'excavator' && p.stand) return p.stand;
-      if (a?.type === 'truck') {
-        const needed = this.spoilNeeded(p);
-        const load = a.heap.volume();
-        if (needed > 0 && (load > 4 || load >= needed)) {
-          return { x: ZONES.spoil.x, z: ZONES.spoil.z, label: tk('Spoil Yard') };
-        }
-      }
       return { x: p.def.x, z: p.def.z, label: tk('Pit') };
     }
     if (p.state === 'pour') {
@@ -655,13 +676,18 @@ export class Jobs {
       priorBest: this.priorBest ?? 0,
       priorWishes: this.priorWishes,
       pendingSpoil: this.pendingSpoil && { ...this.pendingSpoil },
+      tip: this._tip ? { paid: this._tip.paid, vol: this._tip.vol } : undefined, // paid, not announced yet
+      spoilDue: this.spoilDue || undefined,
       delivery: this.plot?.state === 'delivery' || this.plot?.shipment ? this.game.delivery?.serialize?.() : undefined,
       plots: this.plots.map((p) => p.serialize()) };
   }
 
   restore(s) {
     if (!s) return;
-    this._tip = null;
+    const { tip, spoilDue } = s;
+    this._tip = tip && tip.paid >= 0 && tip.vol > 0 ? { paid: tip.paid, vol: tip.vol, idle: 0 } : null;
+    this.spoilDue = spoilDue > 0 && spoilDue <= 0.5 ? spoilDue : 0;
+    this._yardTrip = undefined;
     const slice = s.pendingSpoil;
     this.pendingSpoil = slice && [slice.base, slice.vol, slice.age, slice.remaining,
       slice.pos?.x, slice.pos?.y, slice.pos?.z].every(Number.isFinite) &&
