@@ -621,4 +621,9 @@ export default {
   "Good timing!": "Gutes Timing!",
   "Good timing x{n}": "Gutes Timing x{n}",
   "Dig faster: let go of {key} and press it just as the ring turns green.": "Schneller graben: Lass {key} los und drück erneut, sobald der Ring grün wird.",
+  "Like clockwork": "Wie ein Uhrwerk",
+  "Time 8 scoops well in a row": "Triff 8 Schaufeln in Folge im richtigen Moment",
+  "Time {n} scoops well": "Triff {n} Schaufeln im richtigen Moment",
+  "On Auto, press {key} just as the ring turns green: the next scoop is faster.": "Auf Auto: Drück {key} genau dann, wenn der Ring grün wird, dann geht die nächste Schaufel schneller.",
+  "Tap <b>SCOOP</b> just as the ring turns green: the next scoop is faster.": "<b>SCHAUFELN</b> antippen, sobald der Ring grün wird: Die nächste Schaufel geht schneller.",
 };

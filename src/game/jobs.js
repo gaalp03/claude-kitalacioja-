@@ -77,7 +77,7 @@ export class Jobs {
     this.current = 0;
     this.money = 0;
     this.earned = 0;
-    this.stats = { dug: 0, hauled: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, bestValleyStars: 0, bestValleyWishes: 0, built: 0 };
+    this.stats = { dug: 0, hauled: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, timed: 0, bestTimedRow: 0, bestValleyStars: 0, bestValleyWishes: 0, built: 0 };
     this.priorWishes = 0; // the wishes to beat in this valley
     this.perfectRun = 0; // perfect fits in a row, across phases, plots and valleys
     this.cycle = 0;
@@ -726,6 +726,7 @@ export class Jobs {
     this.perfectRun = Number.isInteger(s.pr) && s.pr > 0 ? s.pr : 0;
     const best = this.stats.bestPerfectRun;
     this.stats.bestPerfectRun = Number.isSafeInteger(best) ? Math.max(best, this.perfectRun) : this.perfectRun;
+    for (const k of ['timed', 'bestTimedRow']) if (!(Number.isSafeInteger(this.stats[k]) && this.stats[k] >= 0)) this.stats[k] = 0; // none in older saves
     // careers from before the starter bonuses (or a new valley) are past their first job
     this.starters = Array.isArray(s.st) ? s.st : this.stats.hauled > 0 || this.current || this.cycle ? Object.keys(STARTERS) : [];
     this.finds = FINDS.map((f) => f.id).filter((id) => Array.isArray(s.fi) && s.fi.includes(id)); // none in older saves

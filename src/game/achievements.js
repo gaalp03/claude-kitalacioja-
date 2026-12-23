@@ -16,6 +16,7 @@ export const ACHIEVEMENTS = [
   { id: 'perfect5', icon: 'target', title: tk('Laser eye'), desc: tk('Set 5 elements perfectly'), reward: 800, check: (g) => [g.jobs.stats.perfect, 5] },
   { id: 'upg3', icon: 'wrench', title: tk('Kitted out'), desc: tk('Buy 3 upgrades'), reward: 1000, check: (g) => [up(g), 3] },
   { id: 'streak3', icon: 'calendar', title: tk('Regular'), desc: tk('Play 3 days in a row'), reward: 1000, check: (g) => [g.meta.daily.streak, 3] },
+  { id: 'timed8', icon: 'dig', title: tk('Like clockwork'), desc: tk('Time 8 scoops well in a row'), reward: 1500, check: (g) => [g.jobs.stats.bestTimedRow || 0, 8] },
   { id: 'houses3', icon: 'house', title: tk('Street builder'), desc: tk('Finish 3 houses'), reward: 2000, check: (g) => [g.jobs.stats.built, 3] },
   { id: 'dug100', icon: 'dig', title: tk('Mole'), desc: tk('Dig 100 m³'), reward: 1500, check: (g) => [g.jobs.stats.dug, 100] },
   { id: 'haul100', icon: 'truck', title: tk('Haulage king'), desc: tk('Haul 100 m³ of spoil'), reward: 1500, check: (g) => [g.jobs.stats.hauled, 100] },

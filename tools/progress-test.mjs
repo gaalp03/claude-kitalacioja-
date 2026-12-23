@@ -996,6 +996,125 @@ const roundTrip = (g) => {
   assert.equal(M.wantsWelcome(), false, 'never on the very first visit');
 }
 
+// ---------- well timed scoops: the daily job, the medal and the record ----------
+{
+  const REAL = Date, HOUR = 3.6e6;
+  let shift = 0;
+  globalThis.Date = class extends REAL { constructor(...a) { super(...(a.length ? a : [REAL.now() + shift])); } static now() { return REAL.now() + shift; } };
+  const store = globalThis.location;
+  try {
+    const g = makeGame(), M = g.meta, J = g.jobs;
+    g.tutorial = { off: false, finished: false, serialize: () => ({ d: [] }), restore() {} };
+    const days = Array.from({ length: 60 }, (_, i) => dayKey(new Date(2027, 0, 1 + i)));
+    const drawn = () => days.map((d) => { M.makeJobs(d); assert.equal(M.jobs.list.length, 3); return M.jobs.list; });
+    const offers = () => drawn().filter((l) => l[0].id === 'timed').length;
+    // training and plot A of the first valley: never
+    assert.equal(offers(), 0, 'training');
+    const before = drawn().map((l) => l.slice(1).map((j) => j.id + j.target));
+    g.tutorial.finished = true;
+    assert.equal(offers(), 0, 'plot A');
+    J.current = 1;
+    const some = offers();
+    assert.ok(some > 5 && some < 40, some + ' of 60 days');
+    assert.deepEqual(drawn().map((l) => l.slice(1).map((j) => j.id + j.target)), before, 'the other two jobs of a day stay the same');
+    g.tutorial.finished = false;
+    assert.equal(offers(), 0, 'training replayed on plot B');
+    g.tutorial.off = true;
+    J.current = 0;
+    J.cycle = 1;
+    assert.equal(offers(), some, 'plot A of the second valley');
+    J.cycle = 0;
+
+    // Announced on plot A, drawn on plot B: the pay is the one that was named.
+    shift = 0;
+    const dayOf = (id) => { J.current = 1; for (let i = 0; i < 60; i++, shift += 24 * HOUR) { M.makeJobs(dayKey()); if (M.jobs.list[0].id === id) return; } assert.fail(); };
+    dayOf('timed');
+    shift -= 24 * HOUR;
+    M.daily = { last: dayKey(), streak: 1, claimed: true };
+    J.current = 0;
+    M.makeJobs(dayKey());
+    const named = M.tomorrow().jobs;
+    J.current = 1;
+    shift += 24 * HOUR;
+    M.makeJobs(dayKey());
+    assert.equal(M.jobs.list[0].id, 'timed');
+    assert.equal(named, M.jobs.list.reduce((sum, j) => sum + M.jobInfo(j).reward, M.allBonus()));
+
+    // hits count, one by one; the job can be swapped until the first one, and is never swapped in
+    J.stats.timed = 40;
+    M.makeJobs(dayKey());
+    const job = M.jobs.list[0], swap = M.earthworksOffer();
+    assert.equal(swap.next.id, 'haul');
+    assert.match(M.jobInfo(job).text, new RegExp(`^Time ${job.target} scoops well$`));
+    const assist = new DigAssist({ game: Object.assign(g, { hud: null }) });
+    assist.scoreHit();
+    assist.scoreHit();
+    assert.deepEqual([J.stats.timed, J.stats.bestTimedRow, M.jobInfo(job).have], [42, 2, 2]);
+    assert.equal(M.earthworksOffer(), null, 'started: no swap any more');
+    assert.ok(g.save.dirty);
+
+    // reload in the middle of the job
+    M.today = dayKey();
+    M.jobs.list = [job];
+    M.checkJobs();
+    g.save.write();
+    const load = (edit = () => {}) => {
+      const next = makeGame(), data = JSON.parse(JSON.stringify(g.save.load()));
+      edit(data);
+      next.tutorial = g.tutorial;
+      next.store.clear();
+      for (const [k, v] of g.store) next.store.set(k, v);
+      assert.deepEqual(next.restore(data), []);
+      next.meta.checkDay();
+      return next;
+    };
+    const again = load(), left = again.meta.jobs.list[0];
+    assert.deepEqual([left.id, left.target, left.base, again.meta.jobInfo(left).have], ['timed', job.target, 40, 2]);
+    const money = again.jobs.money, more = new DigAssist({ game: again });
+    for (let i = 2; i < job.target - 1; i++) more.scoreHit();
+    again.meta.checkJobs();
+    assert.ok(!left.done);
+    more.scoreHit();
+    again.meta.checkJobs();
+    again.meta.checkJobs();
+    assert.ok(left.done);
+    assert.equal(again.jobs.money, money + 2000 + again.meta.allBonus(), 'paid once');
+
+    // a new valley keeps the count, the record and the job
+    again.trackMarks = null;
+    globalThis.location = { reload() {} };
+    const { timed, bestTimedRow } = again.jobs.stats;
+    assert.ok(again.newValley());
+    const moved = makeGame();
+    for (const [k, v] of again.store) moved.store.set(k, v);
+    moved.tutorial = g.tutorial;
+    assert.deepEqual(moved.restore(moved.save.load()), []);
+    assert.deepEqual([moved.jobs.cycle, moved.jobs.stats.timed, moved.jobs.stats.bestTimedRow, moved.meta.jobs.list[0].done], [1, timed, bestTimedRow, true]);
+
+    // older and damaged saves: 0
+    const old = load((d) => { delete d.jobs.stats.timed; delete d.jobs.stats.bestTimedRow; });
+    assert.deepEqual([old.jobs.stats.timed, old.jobs.stats.bestTimedRow], [0, 0]);
+    for (const bad of [-3, 'x', null, 1.5]) assert.deepEqual([load((d) => { d.jobs.stats.timed = d.jobs.stats.bestTimedRow = bad; }).jobs.stats].map((s) => [s.timed, s.bestTimedRow]), [[0, 0]]);
+
+    // the medal: eight in a row, not eight in all
+    const medal = ACHIEVEMENTS.find((a) => a.id === 'timed8');
+    assert.deepEqual(medal.check(old), [0, 8]);
+    const a = new DigAssist({ game: old });
+    for (let i = 0; i < 7; i++) a.scoreHit();
+    a.endRow();
+    a.scoreHit();
+    old.meta.checkAchievements(true);
+    assert.deepEqual([old.jobs.stats.timed, medal.check(old), old.meta.ach.includes('timed8')], [8, [7, 8], false]);
+    a.endRow();
+    for (let i = 0; i < 8; i++) a.scoreHit();
+    old.meta.checkAchievements(true);
+    assert.ok(old.meta.ach.includes('timed8'));
+  } finally {
+    globalThis.Date = REAL;
+    if (store) globalThis.location = store; else delete globalThis.location;
+  }
+}
+
 // ---------- reasons to come back: what tomorrow brings ----------
 {
   const DAY = 86400000;

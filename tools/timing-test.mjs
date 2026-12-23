@@ -10,7 +10,7 @@ for (const [name, value] of Object.entries({ window: new EventTarget(), document
   Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
 }
 try {
-  const { boot } = await import('./stand-world.mjs');
+  const { boot, fitAll } = await import('./stand-world.mjs');
   const { Input } = await import('../src/core/input.js');
   const { streakRate } = await import('../src/game/jobs.js');
   const HELD_S = 52.6; // six scoops with the button held, before there was a timing bonus
@@ -105,6 +105,10 @@ try {
   played.fills.forEach((f, i) => assert.ok(Math.abs(f - held.fills[i]) < 0.05, `scoop ${i}: ${f} m³ in the bucket, held ${held.fills[i]}`));
   played.loads.forEach((f, i) => assert.ok(Math.abs(f - held.loads[i]) < 0.08, `scoop ${i}: ${f} m³ in the truck, held ${held.loads[i]}`));
 
+  // every hit counts towards the medal and the daily job, a held button never does
+  assert.deepEqual([held.g.jobs.stats.timed, held.g.jobs.stats.bestTimedRow], [0, 0]);
+  assert.deepEqual([played.g.jobs.stats.timed, played.g.jobs.stats.bestTimedRow], [7, 7]);
+
   // ---------- told once, and not during the training ----------
   const told = (g) => g.told.filter((s) => /ring turns green/.test(s));
   assert.equal(told(held.g).length, 1);
@@ -121,6 +125,7 @@ try {
   const fresh = () => {
     refill();
     a.cancel();
+    a.kept = 0;
     g.pops.length = 0;
     g.press(false);
     ex.fill = ex.spillAcc = 0;
@@ -242,6 +247,7 @@ try {
   g.tutorial.off = false;
   g.jobs.stats.timingTold = 0;
   g.told.length = 0;
+  const before = g.jobs.stats.timed;
   fresh();
   g.tap();
   g.until(() => a.greenT >= 0.1);
@@ -250,6 +256,70 @@ try {
   assert.ok(!a.hit && a.queued);
   assert.deepEqual(told(g), []);
   g.tutorial.off = true;
+
+  assert.equal(g.jobs.stats.timed, before, 'the training counts nothing');
+
+  // ---------- a full truck does not end a row ----------
+  // A big bucket fills the stock body in fewer than eight scoops.
+  {
+    const g = pit(), ex = g.excavator, a = ex.assist, T = g.world.terrain, plot = g.jobs.plot, S = g.jobs.stats;
+    const ground = T.h.slice(), { dugVol } = plot, heap = g.truck.heap, empty = heap.clear.bind(heap);
+    fitAll(g, 3);
+    g.truck.capacity = 10;
+    g.jobs.spoilNeeded = () => 30;
+    heap.clear = () => {}; // tick() would empty the truck in the middle of a load
+    const scoop = (press = true) => {
+      T.h.set(ground);
+      plot.dugVol = dugVol;
+      g.until(() => a.greenT >= 0.1);
+      if (press) g.tap();
+      g.until(() => a.greenT < 0 || !a.active);
+    };
+    const load = () => { let n = 0; g.tap(); while (a.active) { scoop(); n++; } return n; };
+    const drive = () => { g.active = g.truck; g.tick(); };
+    const back = () => { empty(); g.active = ex; ex.setMode('dig'); g.wait(0.1); };
+    const first = load();
+    if (report) console.log('hits in one truck load', first, heap.volume());
+    assert.ok(first >= 4 && first < 8, first + ' hits fill the truck');
+    assert.deepEqual([a.row, a.kept, S.bestTimedRow], [0, first, first]);
+    drive();
+    Object.assign(g.sdk, { gameplayStop() {}, gameplayStart() {} });
+    g.menuPaused = true;
+    g.updatePause(); // a look at the menu on the way
+    g.menuPaused = false;
+    g.resetFps = () => {};
+    g.updatePause();
+    back();
+    g.tap();
+    g.until(() => a.state === 'cut');
+    assert.equal(a.pace, 1, 'the arm starts at its usual pace again');
+    while (a.active) scoop();
+    assert.ok(S.bestTimedRow >= 8, 'the medal is within reach: ' + S.bestTimedRow);
+    assert.equal(g.pops.at(-1), 'Good timing x' + S.bestTimedRow);
+    assert.equal(S.timed, S.bestTimedRow);
+    // the truck has its load and the player leaves without another press: no miss either
+    const best = S.bestTimedRow;
+    back();
+    g.tap();
+    scoop();
+    g.jobs.spoilNeeded = () => 1;
+    scoop(false);
+    assert.deepEqual([a.row, a.kept], [0, best + 1]);
+    drive();
+    assert.equal(a.kept, best + 1);
+    // leaving in the middle of a scoop ends it, and so does a scoop without a press
+    back();
+    g.tap();
+    g.until(() => a.state === 'cut');
+    drive();
+    assert.equal(a.kept, 0);
+    back();
+    g.jobs.spoilNeeded = () => 30;
+    g.tap();
+    scoop();
+    scoop(false);
+    assert.deepEqual([a.row, a.kept], [0, 0], 'a missed scoop');
+  }
 
   // reload in the middle of a row
   g.jobs.stats.timingTold = 1;
@@ -262,6 +332,7 @@ try {
   const again = pit(disk);
   assert.deepEqual([again.jobs.current, again.excavator.assist.row, again.excavator.assist.pace], [1, 0, 1]);
   assert.equal(again.jobs.stats.timingTold, 1);
+  assert.deepEqual([again.jobs.stats.timed, again.jobs.stats.bestTimedRow], [g.jobs.stats.timed, g.jobs.stats.bestTimedRow]);
   again.active = again.excavator;
   again.excavator.setMode('dig');
   again.tap();

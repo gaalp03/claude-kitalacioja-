@@ -621,4 +621,9 @@ export default {
   "Good timing!": "Na hora certa!",
   "Good timing x{n}": "Na hora certa x{n}",
   "Dig faster: let go of {key} and press it just as the ring turns green.": "Cave mais rápido: solte {key} e aperte de novo assim que o anel ficar verde.",
+  "Like clockwork": "Como um relógio",
+  "Time 8 scoops well in a row": "Acerte 8 escavadas na hora certa em sequência",
+  "Time {n} scoops well": "Acerte {n} escavadas na hora certa",
+  "On Auto, press {key} just as the ring turns green: the next scoop is faster.": "No Auto, aperte {key} assim que o anel ficar verde: a próxima escavada será mais rápida.",
+  "Tap <b>SCOOP</b> just as the ring turns green: the next scoop is faster.": "Toque em <b>ESCAVAR</b> assim que o anel ficar verde: a próxima escavada será mais rápida.",
 };

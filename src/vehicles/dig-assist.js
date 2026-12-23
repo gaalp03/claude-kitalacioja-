@@ -7,6 +7,7 @@
 // a pause in between. On a touchscreen a long press locks the button until the truck has its load.
 // A fresh press just as the marker turns green (hitT) makes the next cycle faster, more so with every
 // hit in a row. Any other press, or none, only ends the row: the arm is never slower than its usual pace.
+// A row waits while a full truck is emptied, or a big bucket could never make a long one.
 // Also owns the truck-body marker (shown while the bucket is loaded, green when over the body),
 // the forgiving auto-aim while dumping, and the "soil spilled" nudge, in every control scheme.
 // Once the plot needs no more spoil hauled, a truck that is full or out of reach is left alone: the
@@ -31,6 +32,13 @@ const HIT_S = 0.6; // after the marker turns green, a press within this time is 
 const EARLY_S = 0.08; // ...and so is one this much before it
 const HIT_PACE = 1.25, ROW_PACE = 0.05, MAX_PACE = 1.4; // arm speed after a hit, more per hit in a row, at most
 
+// Is there more to scooping than the button? Not on the first plot of a career, nor during the training,
+// which explains one thing at a time.
+export function timingOpen(g) {
+  const J = g.jobs, tut = g.tutorial;
+  return (J?.current > 0 || J?.cycle > 0) && (!tut || !!(tut.off || tut.finished));
+}
+
 export class DigAssist {
   constructor(ex) {
     this.ex = ex;
@@ -44,6 +52,7 @@ export class DigAssist {
     this.sticksOff = false; // a stick already pushed when the button was pressed: ignored until let go
     this.told = ''; // the hint about them
     this.row = 0; // well timed presses in a row
+    this.kept = 0; // the row so far, for the next hit after a trip or a move to the next stand
     this.pace = 1; // of the arm in this cycle
     this.openLoad();
     this._v = new THREE.Vector3();
@@ -65,10 +74,10 @@ export class DigAssist {
   }
 
   cancel() {
+    this.endRow();
     this.state = 'idle';
     this.heap = null;
     this.queued = this.auto = false;
-    this.endRow();
   }
 
   // ---------- timing ----------
@@ -79,6 +88,7 @@ export class DigAssist {
   }
 
   endRow() {
+    if (this.active && this.state !== 'rest') this.kept = 0; // between two scoops there is nothing to miss
     this.row = 0;
     this.pace = 1;
     this.openLoad();
@@ -100,12 +110,17 @@ export class DigAssist {
   judge() {
     if (this.hitOpen) this.scoreHit();
     else if (this.greenT < 0 && this.earlyT < 0 && (this.state === 'lift' || this.state === 'swing')) this.earlyT = 0;
-    else if (this.greenT < 0 && this.earlyT < 0) this.row = 0;
+    else if (this.greenT < 0 && this.earlyT < 0) this.row = this.kept = 0;
   }
 
   scoreHit() {
-    const g = this.game, n = ++this.row;
+    const g = this.game, S = g.jobs?.stats, n = this.row = (this.row || this.kept) + 1;
     this.hit = true;
+    if (S) {
+      S.timed = (S.timed || 0) + 1;
+      S.bestTimedRow = Math.max(S.bestTimedRow || 0, n);
+      g.save?.mark();
+    }
     g.hud?.clearHint?.(this.told);
     g.hud?.floatText?.(n > 1 ? t('Good timing x{n}', { n }) : t('Good timing!'), this.ring.position, 'float-money streak', 1.2);
     g.audio?.play('perfect', { volume: 0.55, rate: streakRate(n), vary: false });
@@ -127,10 +142,10 @@ export class DigAssist {
     }
   }
 
-  // once in a career, on the way to a loaded bucket of the second plot or later
+  // once in a career, on the way to a loaded bucket
   tellTiming() {
     const g = this.game, J = g.jobs;
-    if (!this.timed || !J?.stats || J.stats.timingTold || !(J.current > 0)) return;
+    if (!timingOpen(g) || !J.stats || J.stats.timingTold) return;
     J.stats.timingTold = 1;
     this.hintT = g.time;
     const dev = deviceInUse(g), key = dev === 'touch' ? t('Scoop').toUpperCase() : dev === 'gamepad' ? 'A' : g.input.keyLabel('Space');
@@ -415,8 +430,12 @@ export class DigAssist {
         o.curl = Math.max(o.curl, 0.6);
         if ((ex.fill < 0.01 && this.t > 0.5) || this.t > 3.5) {
           next('rest');
+          const loaded = g.truck && g.jobs?.loadTarget && g.truck.load() >= g.jobs.loadTarget();
+          // no press is no miss once the truck has its load
+          const flawless = this.hit || (loaded && !this.queued && !this.holding && !this.auto);
+          this.kept = flawless ? this.row || this.kept : 0;
           // locked on: the truck has what this trip needs, so the player is up again
-          if (this.auto && !this.quotaMet && g.truck && g.jobs?.loadTarget && g.truck.load() >= g.jobs.loadTarget()) this.auto = false;
+          if (this.auto && !this.quotaMet && loaded) this.auto = false;
           else if (this.queued || this.holding || this.auto) this.start();
           if (this.state === 'rest') this.endRow();
         }

@@ -621,4 +621,9 @@ export default {
   "Good timing!": "Ottimo tempismo!",
   "Good timing x{n}": "Ottimo tempismo x{n}",
   "Dig faster: let go of {key} and press it just as the ring turns green.": "Scava più in fretta: lascia {key} e premi di nuovo appena l’anello diventa verde.",
+  "Like clockwork": "Come un orologio",
+  "Time 8 scoops well in a row": "Azzecca il momento per 8 palate di fila",
+  "Time {n} scoops well": "Azzecca il momento per {n} palate",
+  "On Auto, press {key} just as the ring turns green: the next scoop is faster.": "In Auto, premi {key} appena l'anello diventa verde: la prossima palata sarà più veloce.",
+  "Tap <b>SCOOP</b> just as the ring turns green: the next scoop is faster.": "Tocca <b>SCAVA</b> appena l'anello diventa verde: la prossima palata sarà più veloce.",
 };

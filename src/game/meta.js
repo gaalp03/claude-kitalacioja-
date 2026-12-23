@@ -6,6 +6,7 @@ import { makeRng, formatMoney } from '../core/util.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { PAINTS } from '../ui/menus.js';
 import { EXTRA_RENT } from './extras.js';
+import { timingOpen } from '../vehicles/dig-assist.js';
 import { t, tk } from '../core/i18n.js';
 
 // day 1..7 (7 repeats). Day 2 makes the big jump, enough for a machine upgrade: it pays for the
@@ -33,11 +34,13 @@ function hash(s) {
   return h >>> 0;
 }
 
-// three groups so a day always mixes earthworks, building and money
+// Three groups so a day always mixes earthworks, building and money. A job with `when` is only drawn
+// while that holds; it has to pay what its group pays, as tomorrow's pay is announced the day before.
 const JOBS = [
   [
     { id: 'haul', stat: 'hauled', unit: 'm³', targets: [6, 10, 14], reward: 2000, text: (n) => t('Haul {n} m³ of spoil', { n }) },
     { id: 'dig', stat: 'dug', unit: 'm³', targets: [10, 15, 20], reward: 2000, text: (n) => t('Dig {n} m³ of ground', { n }) },
+    { id: 'timed', stat: 'timed', unit: '', targets: [5, 8, 12], reward: 2000, when: timingOpen, text: (n) => t('Time {n} scoops well', { n }) },
   ],
   [
     { id: 'pour', stat: 'poured', unit: 'm³', targets: [6, 10, 14], reward: 2500, text: (n) => t('Pour {n} m³ of concrete', { n }) },
@@ -52,10 +55,11 @@ const JOBS = [
 const ALL_JOBS = JOBS.flat();
 const ALL_BONUS = 3000;
 
-// A day's three jobs are drawn from its date: the same for everyone, and known the day before.
-function drawJobs(day) {
+// A day's three jobs are drawn from its date: the same for everyone who knows all of them.
+function drawJobs(day, g) {
   const rng = makeRng(hash('hv' + day));
-  return JOBS.map((group) => {
+  return JOBS.map((all) => {
+    const group = all.filter((d) => !d.when || d.when(g));
     const def = group[Math.floor(rng() * group.length)];
     return { def, target: def.targets[Math.floor(rng() * def.targets.length)] };
   });
@@ -187,7 +191,7 @@ export class Meta {
     const { last, streak, claimed } = this.daily;
     const day = last >= next ? streak : streak + 1;
     const bonus = last > next || (last === next && claimed) ? 0 : this.streakReward(day);
-    const jobs = this.jobs?.day >= next ? [] : drawJobs(next);
+    const jobs = this.jobs?.day >= next ? [] : drawJobs(next, this.game);
     return {
       day,
       bonus,
@@ -213,7 +217,7 @@ export class Meta {
   }
 
   makeJobs(day) {
-    const list = drawJobs(day).map(({ def, target }) => ({ id: def.id, target, base: this.statNow(def.stat), done: false }));
+    const list = drawJobs(day, this.game).map(({ def, target }) => ({ id: def.id, target, base: this.statNow(def.stat), done: false }));
     this.jobs = { day, list, all: false };
   }
 

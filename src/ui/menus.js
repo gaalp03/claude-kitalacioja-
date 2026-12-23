@@ -313,6 +313,7 @@ export class Menus {
     const or = '<i class="kor">/</i>';
     const upDown = k('ArrowUp') + k('ArrowDown') + or + k('KeyI') + k('KeyK') + or + k('KeyZ') + k('KeyX');
     const row = (a, b) => `<div class="krow"><span>${t(b)}</span><span>${a}</span></div>`;
+    const timing = (key) => `<p class="help-tip">${t('On Auto, press {key} just as the ring turns green: the next scoop is faster.', { key })}</p>`;
     this.show('help', `<h2>${t('How to build')}</h2>
       <p>${t('1. Dig the pit with the <b>excavator</b> and load the <b>dump truck</b>. 2. Tip the spoil at the <b>Spoil Yard</b>. 3. Fetch concrete with the <b>mixer</b> and pour the slab. 4. Set the walls and roof with the <b>crane</b>.')}</p>
       ${device === 'touch' ? touchHelp(g) : device === 'gamepad' ? `
@@ -320,13 +321,13 @@ export class Menus {
       <p>${t('Hold <b>Y</b>, choose with ← →, then release <b>Y</b>.')} ${t('Use the D-pad or left stick. B cancels.')}</p>
       <div class="help-grid">
         ${row('LS', tk('Walk'))}${row('Y', tk('Get in / out'))}${row('RS', tk('Camera'))}${row('B', tk('Chase / cab / hook camera'))}${row('Back', tk('Free a stuck machine'))}${row('Start', tk('Paused'))}
-        <h3>${t('Excavator')}</h3>${row('X', tk('Drive / Dig mode'))}${row('A / RS ←', tk('Scoop'))}${row('LS ↕', tk('Arm up / down'))}${row('LS ↔', tk('Swing'))}${row('RS ↕', tk('Reach out / in'))}${row('RS →', tk('Dump'))}${row('L3', tk('Auto / Manual digging'))}${row('LB / RB', tk('Camera'))}
+        <h3>${t('Excavator')}</h3>${row('X', tk('Drive / Dig mode'))}${row('A / RS ←', tk('Scoop'))}${row('LS ↕', tk('Arm up / down'))}${row('LS ↔', tk('Swing'))}${row('RS ↕', tk('Reach out / in'))}${row('RS →', tk('Dump'))}${row('L3', tk('Auto / Manual digging'))}${row('LB / RB', tk('Camera'))}${timing('<b>A</b>')}
         <h3>${t('Trucks')}</h3>${row('LS / RT / LT', tk('Drive'))}${row('A', tk('Brake'))}${row('RS ↕', tk('Tip body'))}${row('RS ↑', tk('Pour (mixer)'))}${row('LB / RB', tk('Swing chute'))}${row('R3', tk('Horn'))}
         <h3>${t('Crane')}</h3>${row('X', tk('Outriggers'))}${row('LS ↔', tk('Slew'))}${row('LS ↕', tk('Boom up / down'))}${row('RS ↔', tk('Telescope'))}${row('RS ↕', tk('Hoist'))}${row('LB / RB', tk('Turn load'))}${row('A', tk('Hook / release'))}${row('B', tk('Hook camera'))}
       </div>` : `
       <div class="help-grid">
         <h3>${t('On foot')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), tk('Walk'))}${row(k('KeyF'), tk('Get in / out'))}${row(k('Digit1') + ' – ' + k('Digit4'), tk('Call a machine'))}${row(t('Drag / wheel'), tk('Camera'))}${row(k('KeyR'), tk('Free a stuck machine'))}${row(k('KeyC'), tk('Chase / cab / hook camera'))}
-        <h3>${t('Excavator')}</h3>${row(k('Tab'), tk('Drive / Dig mode'))}${row(k('KeyW') + k('KeyS'), tk('Arm up / down'))}${row(k('KeyA') + k('KeyD'), tk('Swing'))}${row(upDown, tk('Reach out / in'))}${row(k('ArrowLeft') + or + k('KeyJ'), tk('Scoop'))}${row(k('ArrowRight') + or + k('KeyL'), tk('Dump'))}${row(k('KeyT'), tk('Auto / Manual digging'))}${row(k('KeyQ') + k('KeyE'), tk('Camera'))}
+        <h3>${t('Excavator')}</h3>${row(k('Tab'), tk('Drive / Dig mode'))}${row(k('KeyW') + k('KeyS'), tk('Arm up / down'))}${row(k('KeyA') + k('KeyD'), tk('Swing'))}${row(upDown, tk('Reach out / in'))}${row(k('ArrowLeft') + or + k('KeyJ'), tk('Scoop'))}${row(k('ArrowRight') + or + k('KeyL'), tk('Dump'))}${row(k('KeyT'), tk('Auto / Manual digging'))}${row(k('KeyQ') + k('KeyE'), tk('Camera'))}${timing(k('Space'))}
         <h3>${t('Trucks')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), tk('Drive'))}${row(k('Space'), tk('Brake'))}${row(upDown, tk('Tip body'))}${row(k('ArrowUp') + or + k('KeyI') + or + k('KeyZ'), tk('Pour (mixer)'))}${row(k('KeyQ') + k('KeyE'), tk('Swing chute'))}${row(k('KeyH'), tk('Horn'))}
         <h3>${t('Crane')}</h3>${row(k('Tab'), tk('Outriggers'))}${row(k('KeyA') + k('KeyD'), tk('Slew'))}${row(k('KeyW') + k('KeyS'), tk('Boom up / down'))}${row(k('ArrowLeft') + k('ArrowRight') + or + k('KeyJ') + k('KeyL'), tk('Telescope'))}${row(upDown, tk('Hoist'))}${row(k('KeyQ') + k('KeyE'), tk('Turn load'))}${row(k('Space'), tk('Hook / release'))}${row(k('KeyC'), tk('Hook camera'))}
       </div>

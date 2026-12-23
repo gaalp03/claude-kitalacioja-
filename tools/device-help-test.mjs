@@ -53,6 +53,7 @@ try {
     assert.equal(g.hints.length, 2);
     return [...g.hints];
   };
+  const plain = (html) => html.replace(/<[^>]*>/g, ''), timing = (key) => t('On Auto, press {key} just as the ring turns green: the next scoop is faster.', { key });
   const names = (root) => root.querySelectorAll('.hb').map((b) => b.textContent);
   for (const [lang] of LANGS) for (const byHand of ['simple', 'pro']) {
     setLang(lang);
@@ -86,8 +87,14 @@ try {
     for (const h of hints()) assert.doesNotMatch(h, /Q \/ E|\bLB\b|[{}]/, what);
     assert.ok(hints()[1].includes(t('Turn')), what + ': the name on the turn buttons');
 
+    const tip = touch.querySelectorAll('.krow').filter((r) => r.textContent.includes(plain(t('Tap <b>SCOOP</b> just as the ring turns green: the next scoop is faster.'))));
+    assert.equal(tip.length, 1, what + ': timing');
+    assert.ok(tip[0].textContent.toLowerCase().includes(t('Scoop').toLowerCase()), what + ': the name on the button');
+
     input.lastDevice = 'gamepad';
     const pad = help();
+    assert.equal(pad.querySelectorAll('.help-tip').length, 1);
+    assert.equal(pad.querySelector('.help-tip').textContent, timing('A'), what);
     assert.ok(pad.textContent.includes('LB / RB') && !names(pad).length, what);
     assert.ok(!menus.wrap.classList.contains('by-touch'));
     for (const h of hints()) assert.ok(h.includes('LB / RB') && !/[{}]/.test(h), what + ': ' + h);
@@ -96,7 +103,9 @@ try {
     for (const [layout, pair] of [[null, 'Q / E'], [new Map([['KeyQ', 'a'], ['KeyW', 'z'], ['KeyA', 'q'], ['KeyE', 'e']]), 'A / E']]) {
       input.layoutMap = layout;
       const keys = help();
-      assert.equal(keys.querySelectorAll('kbd').length, 69, what + ': keyboard Help as before');
+      assert.equal(keys.querySelectorAll('kbd').length, 70, what + ': keyboard Help');
+      assert.equal(keys.querySelector('.help-tip').textContent, timing(input.keyLabel('Space')), what);
+      assert.equal(keys.querySelectorAll('.help-tip').length, 1);
       assert.equal(keys.querySelector('[data-code="KeyQ"]').textContent, pair[0]);
       assert.ok(!names(keys).length && !menus.wrap.classList.contains('by-touch'));
       for (const h of hints()) assert.ok(h.includes(pair) && !/[{}]/.test(h), what + ': ' + h);

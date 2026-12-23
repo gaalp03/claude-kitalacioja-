@@ -621,4 +621,9 @@ export default {
   "Good timing!": "¡Buen ritmo!",
   "Good timing x{n}": "Buen ritmo x{n}",
   "Dig faster: let go of {key} and press it just as the ring turns green.": "Excava más rápido: suelta {key} y vuelve a pulsar justo cuando el anillo se ponga verde.",
+  "Like clockwork": "Como un reloj",
+  "Time 8 scoops well in a row": "Clava el momento en 8 paladas seguidas",
+  "Time {n} scoops well": "Clava el momento en {n} paladas",
+  "On Auto, press {key} just as the ring turns green: the next scoop is faster.": "En Auto, pulsa {key} justo cuando el anillo se ponga verde: la siguiente palada será más rápida.",
+  "Tap <b>SCOOP</b> just as the ring turns green: the next scoop is faster.": "Toca <b>CARGAR</b> justo cuando el anillo se ponga verde: la siguiente palada será más rápida.",
 };

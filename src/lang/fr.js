@@ -621,4 +621,9 @@ export default {
   "Good timing!": "Bon timing !",
   "Good timing x{n}": "Bon timing x{n}",
   "Dig faster: let go of {key} and press it just as the ring turns green.": "Creuse plus vite : relâche {key} et rappuie dès que l’anneau devient vert.",
+  "Like clockwork": "Réglé comme une horloge",
+  "Time 8 scoops well in a row": "Réussis 8 coups de godet au bon moment d'affilée",
+  "Time {n} scoops well": "Réussis {n} coups de godet au bon moment",
+  "On Auto, press {key} just as the ring turns green: the next scoop is faster.": "En Auto, appuie sur {key} dès que l'anneau devient vert : le prochain coup de godet sera plus rapide.",
+  "Tap <b>SCOOP</b> just as the ring turns green: the next scoop is faster.": "Touche <b>CREUSER</b> dès que l'anneau devient vert : le prochain coup de godet sera plus rapide.",
 };
