@@ -12,7 +12,9 @@ import { wrapAngle, formatMoney } from '../core/util.js';
 import { PRICES, concreteGoal, needsConcrete } from './jobs.js';
 import { nextGoal } from './goals.js';
 import { t, tk } from '../core/i18n.js';
+import { deviceInUse } from '../core/input.js';
 
+const DEVICE = { keyboard: 'kb', gamepad: 'pad', touch: 'touch' }; // the name of its words and pictures on a card
 const DEMO_S = 9; // seconds of nobody touching the first card before the excavator demonstrates it
 
 const PHASES = [tk('On foot'), tk('Digging'), tk('Hauling'), tk('Concrete'), tk('Crane')];
@@ -148,7 +150,7 @@ export class Tutorial {
       ...requiresDig, title: t('Scoop and load'), text: { kb: text },
       kb: () => scoopArt(art), progress: () => fraction, hold: true,
     });
-    const repeating = () => g.touch && g.active === ex() && assist() && ex().mode === 'dig'
+    const repeating = () => this.device() === 'touch' && g.active === ex() && assist() && ex().mode === 'dig'
       && ex().assist?.auto && tr().load() < g.jobs.loadTarget();
     const repeatCue = {
       ...requiresDig, title: t('Scoop and load'), touch: () => tBtn('dig', t('Stop')),
@@ -491,9 +493,7 @@ export class Tutorial {
   onEnter() {}
 
   device() {
-    const g = this.game;
-    if (g.touch) return 'touch';
-    return g.input.lastDevice === 'gamepad' ? 'pad' : 'kb';
+    return DEVICE[deviceInUse(this.game)];
   }
 
   render(step, prompt) {

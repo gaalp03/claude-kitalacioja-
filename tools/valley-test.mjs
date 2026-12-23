@@ -262,6 +262,12 @@ try {
   g.input.lastDevice = 'touch';
   g.hud.refreshValley();
   assert.doesNotMatch(g.hud.valleyEl.innerHTML, /data-codes|data-pad/);
+  g.input.lastDevice = 'keyboard';
+  g.hud.refreshValley();
+  assert.match(g.hud.valleyEl.innerHTML, /data-codes="KeyN"/, 'a tablet with a keyboard');
+  g.input.lastDevice = 'gamepad';
+  g.hud.refreshValley();
+  assert.match(g.hud.valleyEl.innerHTML, /data-pad="8"/);
 } finally {
   setHouseColors(LOOKS[0].house);
   for (const [name, descriptor] of saved) {

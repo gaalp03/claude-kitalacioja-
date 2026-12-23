@@ -114,7 +114,7 @@ export class Input {
       if (e.repeat) return;
       if ((e.code === 'Space' || e.code === 'Enter') && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
       if (e.code !== 'Escape' && e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
-      this.lastDevice = 'keyboard';
+      if (KEY_AXES[e.code] || KEY_BUTTONS[e.code]) this.lastDevice = 'keyboard'; // not a phone's volume or back key
       if (!this.keys.has(e.code)) {
         const b = KEY_BUTTONS[e.code];
         if (b) this.pressedSet.add(b);

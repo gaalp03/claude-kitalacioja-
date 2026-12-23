@@ -1,6 +1,7 @@
 // The controls card (bottom left): what every key does right now, drawn as real keycaps that
 // light up while held. Switches to gamepad glyphs as soon as a pad is used.
 import { keyLabels, ICON, wasd, arrows, either, keys, pad, mouse, GlyphSync } from './glyphs.js';
+import { deviceInUse } from '../core/input.js';
 import { t, tk } from '../core/i18n.js';
 
 const NAMES = { excavator: tk('Excavator'), truck: tk('Dump Truck'), mixer: tk('Mixer'), crane: tk('Crane') };
@@ -96,9 +97,9 @@ export class ControlsPanel {
       }
       return;
     }
-    const gp = g.input.lastDevice === 'gamepad';
+    const device = deviceInUse(g), gp = device === 'gamepad', touch = device === 'touch';
     const a = g.active;
-    const key = [a ? a.type : 'foot', a ? a.mode : '', a ? a.controlScheme : '', g.touch ? 'touch' : gp ? 'gp' : 'kb', used ? 1 : 0, g.input.labelVersion].join('|');
+    const key = [a ? a.type : 'foot', a ? a.mode : '', a ? a.controlScheme : '', device, used ? 1 : 0, g.input.labelVersion].join('|');
     if (key !== this.key) {
       this.key = key;
       const c = controlRows(g);
@@ -109,8 +110,11 @@ export class ControlsPanel {
       };
       this.el.classList.toggle('legend', manual);
       const arrow = (names) => names.map((n) => ICON[n]).join('');
-      const legend = () => manualRows(g.input).map(({ stick, rows }) => `<div class="lg-g">${g.touch ? `<em>${t(stick)}</em>` : ''}${rows.map((r) =>
-        `<div class="lg-r"><span class="lg-k">${g.touch ? '' : gp ? r.gp : r.kb}${gp || g.touch ? `<i class="lg-a">${arrow(r.arrows)}</i>` : ''}</span><b>${t(r.t)}</b></div>`).join('')}</div>`).join('');
+      // between the touch controls there is little room: there the gamepad's stick is drawn once per group
+      const head = (stick, rows) => (touch ? `<em>${t(stick)}</em>` : gp && g.touch ? `<em>${rows[0].gp}</em>` : '');
+      const glyph = (r) => (touch || (gp && g.touch) ? '' : gp ? r.gp : r.kb) + (gp || touch ? `<i class="lg-a">${arrow(r.arrows)}</i>` : '');
+      const legend = () => manualRows(g.input).map(({ stick, rows }) => `<div class="lg-g">${head(stick, rows)}${rows.map((r) =>
+        `<div class="lg-r"><span class="lg-k">${glyph(r)}</span><b>${t(r.t)}</b></div>`).join('')}</div>`).join('');
       this.el.innerHTML = manual ? `
         <div class="ch"><span class="ch-t">${t('Manual digging')}</span></div>
         <div class="lgs">${legend()}</div>

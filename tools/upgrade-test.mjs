@@ -217,7 +217,14 @@ for (const body of [1, 2, 3]) {
   input.layoutMap = new Map([['KeyO', 'p']]);
   assert.match(hint(), />P<\/span>/);
   input.lastDevice = 'touch';
+  assert.match(hint(), />P<\/span>/, 'a computer whose screen was touched keeps its key');
+  // with the touch controls on the screen: the key or button of the device in use, none for a finger
+  game.touch = true;
   assert.equal(hint(), keyboard.split(' <span')[0]);
+  input.lastDevice = 'keyboard';
+  assert.match(hint(), />P<\/span>/);
+  input.lastDevice = 'gamepad';
+  assert.match(hint(), /data-pad="9">Start<\/span> → Upgrades/);
   assert.equal(chimes, 1);
 }
 

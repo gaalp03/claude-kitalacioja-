@@ -1032,3 +1032,31 @@ body.portrait.is-touch .hud-br .cgrid { flex: 1; display: grid; grid-template-co
 .hb i { flex: none; width: 20px; height: 20px; } .hb i svg { width: 20px; height: 20px; display: block; }
 .hs i { width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: radial-gradient(circle, #ffc21a 42%, transparent 46%); }
 .hd { padding: 3px; gap: 2px; border-color: rgba(255,194,26,.55); } .hd b { padding: 3px 9px; border-radius: 12px; } .hd b:first-child { background: #ffc21a; color: #1b1b1b; }
+
+/* a tablet with a gamepad or keyboard: the glyphs of that device in the room of the touch layout */
+body.is-touch .digsw .ds-k:not(:empty) { padding: 0; }
+body.is-touch .digsw .ds-k:not(:empty) ~ .ds-o { flex: 1 1 auto; font-size: 13px; }
+body.is-touch .ds-k .kc, body.is-touch .ds-k .pb { min-width: 20px; height: 22px; padding: 0 3px; margin: 0; box-sizing: border-box; font-size: 12px; }
+body.is-touch .legend .lg-r:has(.kc) { grid-template-columns: 38px auto; }
+body.is-touch .legend .lg-g:has(.kor) .lg-r { grid-template-columns: 74px auto; }
+body.is-touch .legend .lg-r:has(.kc) .lg-k { min-height: 20px; gap: 1px; }
+body.is-touch .legend .lg-r .kc { min-width: 16px; height: 18px; padding: 0 2px; margin: 0; box-sizing: border-box; font-size: 11px; border-radius: 4px; }
+body.is-touch .legend .lg-r .kc svg { width: 10px; height: 10px; }
+body.is-touch .legend .lg-g em .pst { position: relative; width: 22px; height: 22px; margin: 0; }
+body.is-touch .legend .lg-g em .pst i { inset: 0; width: 18px; height: 18px; margin: auto; }
+body.is-touch .legend .lg-g em .pst em { inset: 0; display: grid; place-items: center; transform: none; font-size: 10px; line-height: 1; letter-spacing: 0; color: #14181e; }
+body.is-touch .v-go .kc, body.is-touch .v-go .pb { height: 18px; margin: 0; }
+@media (max-width: 759px) and (orientation: landscape) {
+  body.is-touch .legend .lgs:has(.kc) { gap: 4px; }
+  body.is-touch .legend .lg-r:has(.kc) { grid-template-columns: 30px auto; }
+  body.is-touch .legend .lg-g:has(.kor) .lg-r { grid-template-columns: 62px auto; }
+  body.is-touch .legend .lg-r:has(.kc) .lg-k { gap: 0; }
+  body.is-touch .legend .lg-r .kc { min-width: 14px; padding: 0 1px; }
+  body.is-touch.tut-on #ui .goal:has(.g-route) { padding-top: 2px; padding-bottom: 3px; }
+  body.is-touch.tut-on .goal:has(.g-route) .bar { margin-top: 2px; }
+}
+@media (max-height: 430px) and (orientation: landscape) { /* clear of the stick below: the question that follows says the rest */
+  body.is-touch #ui .valley-card:has(.kc), body.is-touch #ui .valley-card:has(.pb) { margin-top: 6px; padding: 5px 10px 7px; font-size: 14px; }
+  body.is-touch .valley-card:has(.kc) > span:last-of-type, body.is-touch .valley-card:has(.pb) > span:last-of-type { display: none; }
+  body.is-touch .v-go:has(.kc), body.is-touch .v-go:has(.pb) { margin-top: 4px; padding: 4px 6px; font-size: 15px; gap: 6px; }
+}

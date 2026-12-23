@@ -89,6 +89,27 @@ try {
     if (lang === 'en') assert.equal(plain(camera('keyboard')), 'press C to switch');
   }
 
+  // the key on the Auto / Manual switch
+  {
+    hud.digEl = Object.assign(document.createElement('button'), { setAttribute: nop });
+    hud.digEl.append(...['ds-k', 'ds-o', 'ds-o'].map((c) => Object.assign(document.createElement('span'), { className: c })));
+    g.active = { type: 'excavator', mode: 'dig', manual: false };
+    const label = () => { hud.updateDigSwitch(); return hud.digEl.children[0].textContent; };
+    for (const [device, text] of [['touch', ''], ['keyboard', 'T'], ['gamepad', 'L3'], ['touch', '']]) {
+      use[device]();
+      assert.equal(label(), text, device + ' on the switch');
+    }
+    g.touch = false;
+    assert.equal(label(), 'T', 'a computer with a touch screen');
+    g.touch = true;
+  }
+  // a phone's own keys are no keyboard
+  use.touch();
+  for (const code of ['', 'AudioVolumeUp', 'BrowserBack']) {
+    window.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code, key: 'Unidentified' }));
+    assert.equal(input.lastDevice, 'touch', code);
+  }
+
   // a computer never talks of buttons it does not show, whatever touched it last
   setLang('en');
   g.touch = false;

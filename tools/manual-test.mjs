@@ -171,13 +171,17 @@ const still = (ex, from, what) => pose(ex).forEach((v, i) => assert.ok(Math.abs(
   const labels = () => el.querySelectorAll('.lg-r').length;
   panel.update();
   assert.equal(labels(), 0, 'Auto needs none');
-  for (const [device, touch] of [['keyboard', false], ['gamepad', false], ['touch', true]]) {
+  for (const [device, touch] of [['keyboard', false], ['gamepad', false], ['touch', true], ['keyboard', true], ['gamepad', true], ['touch', false]]) {
     g.input.lastDevice = device;
     g.touch = touch;
     g.excavator.setScheme('simple');
     panel.update();
     assert.equal(labels(), 5, `swing, boom, stick, scoop and dump on ${device}, however often it was used`);
     assert.ok(el.classList.contains('legend'));
+    const caps = el.querySelectorAll('.kc').length, sticks = el.querySelectorAll('.pst').length, by = `${device}, touch controls ${touch}`;
+    assert.equal(caps > 0, device === 'keyboard' || (device === 'touch' && !touch), by);
+    assert.equal(sticks > 0, device === 'gamepad', by);
+    assert.equal(el.querySelectorAll('.lg-a').length, caps ? 0 : 5, by + ': arrows for sticks');
     g.excavator.setScheme('assist');
     panel.update();
     assert.ok(!el.classList.contains('legend') && !labels(), 'gone in Auto');

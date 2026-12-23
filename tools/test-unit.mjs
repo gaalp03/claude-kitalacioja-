@@ -1303,7 +1303,7 @@ test('first haul follows rear readiness and keeps unloading through the last tri
     const run = (initial, remainder, device, drive, tip) => {
       const plot = { state: 'dig', spoil: 0 };
       const game = { jobs: { plot, spoilNeeded: Jobs.prototype.spoilNeeded, inSpoilYard: Jobs.prototype.inSpoilYard }, scene: { add() {} },
-        playTime: 10, input: { keyLabel: k => k, lastDevice: device === 'pad' ? 'gamepad' : 'keyboard' }, touch: device === 'touch' };
+        playTime: 10, input: { keyLabel: k => k, lastDevice: device === 'pad' ? 'gamepad' : device === 'touch' ? 'touch' : 'keyboard' }, touch: device === 'touch' };
       const yard = ZONES.spoil;
       let load = initial;
       const truck = game.active = game.truck = Object.assign(Object.create(DumpTruck.prototype), {
@@ -1705,7 +1705,7 @@ test('pour recovery keeps the slab and routes controls and guide through mixer a
       const plot = { state: 'pour', poured: 0.4, pourTarget: 4, def: { x: 1, z: 2 } };
       const game = { playTime: 10, mixer, active: mixer, scene: { add() {} }, touch: dev === 'touch',
         world: { terrain: { heightAt: () => 0 } },
-        input: { keyLabel: k => k, lastDevice: dev === 'pad' ? 'gamepad' : 'keyboard' } };
+        input: { keyLabel: k => k, lastDevice: { kb: 'keyboard', pad: 'gamepad', touch: 'touch' }[dev] } };
       game.jobs = { game, plot, payMultiplier: () => 1, waypoint: Jobs.prototype.waypoint };
       const tut = game.tutorial = new Tutorial(game);
       tut.steps = tut.steps.filter(s => ['mixer', 'plant', 'pour'].includes(s.id));
@@ -1811,7 +1811,7 @@ test('first assisted scoop waits for receipt on every device and demo', () => {
       let load = 0, paid = 0;
       const ex = { mode: 'dig', controlScheme: 'assist', capacity: 1, fill: 0 };
       const game = { active: ex, mixer: {}, excavator: ex, scene: { add() {} }, touch: dev === 'touch',
-        input: { keyLabel: k => k, lastDevice: dev === 'pad' ? 'gamepad' : 'keyboard' },
+        input: { keyLabel: k => k, lastDevice: { kb: 'keyboard', pad: 'gamepad', touch: 'touch' }[dev] },
         truck: { pos: { x: 0, z: 0 }, canTip: () => false, load: () => load, toWorld: () => ({ x: 8, z: 0 }), y: 0 } };
       game.jobs = { starterPay: Jobs.prototype.starterPay, payStarters: Jobs.prototype.payStarters, game, starters: [],
         plot: { state: 'dig', def: { x: 2, z: 0 } }, payMultiplier: () => 1,
@@ -1878,7 +1878,7 @@ for (const controlScheme of ['assist', 'manual']) test(controlScheme + ' fill re
       let load = 2, paid = 0;
       const ex = { mode: 'dig', controlScheme };
       const game = { active: ex, mixer: {}, excavator: ex, scene: { add() {} }, touch: dev === 'touch',
-        input: { keyLabel: Input.prototype.keyLabel, learnedLabels: new Map(), lastDevice: dev === 'pad' ? 'gamepad' : 'keyboard' },
+        input: { keyLabel: Input.prototype.keyLabel, learnedLabels: new Map(), lastDevice: { kb: 'keyboard', pad: 'gamepad', touch: 'touch' }[dev] },
         truck: { pos: { x: 0, z: 0 }, canTip: () => false, load: () => load, toWorld: () => ({ x: 8, z: 0 }), y: 0 } };
       game.jobs = { starterPay: Jobs.prototype.starterPay, payStarters: Jobs.prototype.payStarters, game, starters: [],
         plot: { state: 'dig', def: { x: 2, z: 0 } }, payMultiplier: () => 1,
@@ -1941,7 +1941,7 @@ test('first placement survives switching machines and resetting the crane', () =
     for (const dev of ['kb', 'pad', 'touch']) {
       const crane = { mode: 'work', outrig: 1, load: {}, speed: 0, pos: { x: 0, z: 0 } };
       const game = { crane, active: crane, excavator: {}, playTime: 10, scene: { add() {} },
-        touch: dev === 'touch', input: { keyLabel: k => k, lastDevice: dev === 'pad' ? 'gamepad' : 'keyboard' },
+        touch: dev === 'touch', input: { keyLabel: k => k, lastDevice: { kb: 'keyboard', pad: 'gamepad', touch: 'touch' }[dev] },
         jobs: { plot: { state: 'walls', def: { x: 0, z: 0 } }, stats: { lifted: 3 }, money: 0, payMultiplier: () => 1 } };
       const tut = new Tutorial(game);
       tut.fresh = true;
@@ -2001,7 +2001,7 @@ test('manual dump retries keep course progress and first bucket pay across devic
       let aligned = true, load = 0, paid = 0;
       const ex = { mode: 'dig', capacity: 1, fill: 1, predictsCatch: () => aligned };
       const game = { active: ex, excavator: ex, scene: { add() {} }, touch: dev === 'touch',
-        input: { keyLabel: k => k, lastDevice: dev === 'pad' ? 'gamepad' : 'keyboard' },
+        input: { keyLabel: k => k, lastDevice: { kb: 'keyboard', pad: 'gamepad', touch: 'touch' }[dev] },
         truck: { load: () => load, toWorld: () => ({ x: 8, z: 0 }), y: 0 } };
       game.jobs = { starterPay: Jobs.prototype.starterPay, payStarters: Jobs.prototype.payStarters, game, starters: [],
         plot: { state: 'dig', def: { x: 2, z: 0 } }, payMultiplier: () => 1,

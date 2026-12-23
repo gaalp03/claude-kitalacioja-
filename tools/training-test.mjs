@@ -6,6 +6,7 @@ import { makeDocument, El } from './mini-dom.mjs';
 import { Tutorial } from '../src/game/tutorial.js';
 import { Jobs } from '../src/game/jobs.js';
 import { ZONES } from '../src/world/layout.js';
+import { setLang, LANGS } from '../src/core/i18n.js';
 
 const before = { document: globalThis.document, window: globalThis.window };
 globalThis.window = { addEventListener() {} };
@@ -20,7 +21,7 @@ function makeGame(dev, scheme) {
   const at = (x, z) => ({ x, z });
   const g = {
     touch: dev === 'touch', playTime: 10, scene: { add() {} }, settings: { scheme }, hud: { toast() {}, bannerTimer: 0 }, upgrades: {},
-    input: { lastDevice: dev === 'pad' ? 'gamepad' : 'keyboard', keyLabel: (c) => c.replace(/^(Key|Digit)/, ''), keys: new Set(), labelVersion: 0 },
+    input: { lastDevice: { kb: 'keyboard', pad: 'gamepad', touch: 'touch' }[dev], keyLabel: (c) => c.replace(/^(Key|Digit)/, ''), keys: new Set(), labelVersion: 0 },
     rig: { yaw: 0 }, player: { pos: at(30, 30) },
     excavator: { type: 'excavator', pos: at(0, 0), mode: 'dig', controlScheme: scheme, capacity: 1, fill: 0, over: false, predictsCatch() { return this.over; }, assist: { state: 'idle', auto: false } },
     truck: { type: 'truck', pos: at(8, 0), y: 0, soil: 0, capacity: 8, tip: 0, inYard: false, load() { return this.soil; }, canTip() { return this.inYard; }, toWorld: () => at(8, 0) },
@@ -212,6 +213,93 @@ try {
     assert.equal(g.tutorial.off, s.off);
     assert.equal(g.tutorial.finished, !!s.fin);
   }
+
+  // ---------- a tablet with a keyboard or a gamepad ----------
+  // Every step in the words of what the player has in hand, also when that changes in the middle of it.
+  const DEVICES = { kb: 'keyboard', pad: 'gamepad', touch: 'touch' };
+  const TAP = { en: /\b(tap|swipe|thumb)\b/i, de: /\b(tipp|antipp|wisch|daumen)/i, es: /\b(toca|desliza|dedo)\b/i, fr: /\b(touche|doigt|pouce)\b/i, it: /\b(tocca|scorri|dito|pollice)\b/i, pt: /\b(toque|deslize|dedo)\b/i };
+  const OWN = { kb: ['.kc', '.kcl', '.ms'], pad: ['.pb', '.pst'], touch: ['.tg-btn', '.tg-stick'] };
+  const bar = () => el('.tut-pr').querySelector('i').style.width;
+  let switched = 0;
+  const drawn = (e) => e.className + '(' + e.nodes.map((n) => (n instanceof El ? drawn(n) : n)).join('|') + ')';
+  // the card as it stands, on each device in turn, and back on the one it was on
+  const eachDevice = (g, what) => {
+    const T = g.tutorial, cur = T.cur, mem = T.mem, was = g.input.lastDevice, state = [el('.tut-n').textContent, bar(), el('.tut-ti').textContent, el('.tut-pay').textContent, JSON.stringify(mem), T.preOk, T.stepTime];
+    const cards = {};
+    for (const dev of lang === 'en' ? ['touch', 'kb', 'pad', 'touch', 'pad', 'kb', 'touch'] : ['kb', 'pad', 'touch']) { // every change once
+      g.input.lastDevice = DEVICES[dev];
+      T.tick();
+      const at = `${what}, ${dev}`, pic = el('.tut-g'), text = el('.tut-te').textContent;
+      assert.equal(T.cur, cur, at);
+      assert.equal(T.mem, mem, at + ': what was done so far');
+      assert.deepEqual([el('.tut-n').textContent, bar(), el('.tut-ti').textContent, el('.tut-pay').textContent, JSON.stringify(mem), T.preOk, T.stepTime], state, at);
+      picture(at);
+      for (const [other, marks] of Object.entries(OWN)) if (other !== dev) for (const m of marks) assert.equal(pic.querySelectorAll(m).length, 0, `${at}: ${m} of ${other}`);
+      assert.doesNotMatch(text, /[{}]|undefined/, at);
+      if (dev !== 'touch') assert.doesNotMatch(text, TAP[lang], at);
+      else assert.doesNotMatch(text, /\bTab\b|\b(LB|RB|LT|RT|Y|X)\b/, at);
+      const card = drawn(pic) + drawn(el('.tut-te'));
+      if (cards[dev]) assert.equal(card, cards[dev], at + ': the same card again');
+      cards[dev] = card;
+    }
+    if (new Set(Object.values(cards)).size > 1) switched++;
+    g.input.lastDevice = was;
+    T.tick();
+  };
+  let lang;
+  for ([lang] of LANGS) for (const scheme of ['assist', 'simple']) for (const dev of lang === 'en' ? ['kb', 'pad', 'touch'] : ['touch']) {
+    setLang(lang);
+    const g = makeGame(dev, scheme), seen = new Set();
+    g.touch = true;
+    Object.assign(g, { active: null, player: { pos: { x: 30, z: 30 } } });
+    g.excavator.mode = 'drive';
+    for (let turn = 0; !g.tutorial.finished; turn++) {
+      const T = g.tutorial;
+      assert.ok(turn < 60, 'the training ends');
+      T.okTimer = 0;
+      T.tick();
+      if (T.finished) break;
+      const { id } = T.cur, what = `${lang} ${scheme} ${id}`;
+      seen.add(id);
+      eachDevice(g, what);
+      // out of the machine, or in another one: how to get back
+      const { active } = g;
+      for (const other of [null, g.mixer]) if ((active || id === 'getin') && active !== other && !['totruck', 'crane', 'wait', 'upgrade', 'mixer', 'digmode', 'fillauto', 'fill'].includes(id)) {
+        g.active = other;
+        T.tick();
+        if (T.cur?.id === id) eachDevice(g, what + (other ? ' in the mixer' : ' on foot'));
+        g.active = active;
+        if (other && !seen.has('mixer')) T.done.delete('mixer'); // sitting in it counted as its step
+        T.tick();
+      }
+      for (const act of ACTS[id]) {
+        act(g);
+        T.tick();
+        if (T.cur?.id === id) eachDevice(g, `${what} after ${act}`);
+      }
+    }
+    assert.deepEqual([...seen], ['look', 'walk', 'getin', 'digmode', ...(scheme === 'assist' ? AUTO : HAND), ...REST]);
+  }
+  assert.ok(switched > 500, switched + ' cards that differ by device');
+  // the arm locked on by a thumb: STOP is a button for fingers only
+  setLang(lang = 'en');
+  {
+    const g = makeGame('touch', 'assist');
+    play(g, { stop: (id) => id === 'fillauto' });
+    Object.assign(g.excavator.assist, { state: 'cut', auto: true });
+    g.tutorial.tick();
+    assert.match(el('.tut-te').textContent, /Tap STOP/);
+    for (const [device, text] of [['gamepad', /^Hold A /], ['keyboard', /^Hold Space /], ['touch', /Tap STOP/]]) {
+      g.input.lastDevice = device;
+      g.tutorial.tick();
+      assert.match(el('.tut-te').textContent, text);
+    }
+    // a computer whose screen was touched has no such buttons
+    g.touch = false;
+    g.tutorial.tick();
+    assert.match(el('.tut-te').textContent, /^Hold Space /);
+  }
 } finally {
+  setLang('en');
   Object.assign(globalThis, before);
 }

@@ -177,9 +177,9 @@ export class Hud {
     if (!g.meta || !E) return;
     const o = nextGoal(g), was = this.goal;
     this.goal = o;
-    const device = g.input.lastDevice;
+    const device = deviceInUse(g);
     const controller = o.ready && device === 'gamepad';
-    const binding = o.ready && !controller && !g.touch && device !== 'touch' ? g.input.keyLabel('KeyO') : '';
+    const binding = o.ready && device === 'keyboard' ? g.input.keyLabel('KeyO') : '';
     const key = `${o.kind} ${o.id} ${o.have} ${o.need} ${controller} ${binding}`;
     if (key === this._goalKey) return;
     this._goalKey = key;
@@ -206,13 +206,13 @@ export class Hud {
 
   // all plots done: the next valley's card takes the place of the contract
   refreshValley() {
-    const g = this.game, on = g.valleyReady;
-    const key = on ? `${g.jobs.cycle} ${g.input.lastDevice} ${g.input.keyLabel('KeyN')}` : '';
+    const g = this.game, on = g.valleyReady, device = deviceInUse(g);
+    const key = on ? `${g.jobs.cycle} ${device} ${g.input.keyLabel('KeyN')}` : '';
     if (key === this._valleyKey) return;
     this._valleyKey = key;
     this.contractEl.hidden = on;
     this.valleyEl.hidden = !on;
-    const button = g.input.lastDevice === 'gamepad' ? pad('Back') : g.touch ? '' : keycap(g.input, 'KeyN');
+    const button = device === 'gamepad' ? pad('Back') : device === 'touch' ? '' : keycap(g.input, 'KeyN');
     this.valleyEl.innerHTML = on ? `${valleyText(nextValley(g))}<i class="v-go">${button}${t('Start the next valley')}</i>` : '';
   }
 
@@ -520,8 +520,8 @@ export class Hud {
   // Auto / Manual: there whenever the player digs, whatever else is on the screen
   updateDigSwitch() {
     const g = this.game, a = g.active;
-    const on = a?.type === 'excavator' && a.mode === 'dig';
-    const key = on ? `${a.manual ? 'manual' : 'auto'} ${g.touch ? '' : g.input.lastDevice === 'gamepad' ? 'pad' : g.input.keyLabel('KeyT')}` : '';
+    const on = a?.type === 'excavator' && a.mode === 'dig', device = deviceInUse(g);
+    const key = on ? `${a.manual ? 'manual' : 'auto'} ${device} ${g.input.keyLabel('KeyT')}` : '';
     if (key === this._digKey) return;
     this._digKey = key;
     this._stackT = 0; // the legend comes or goes with it
@@ -529,7 +529,7 @@ export class Hud {
     el.hidden = !on;
     if (!on) return;
     const [k, auto, manual] = el.children;
-    k.innerHTML = g.touch ? '' : g.input.lastDevice === 'gamepad' ? pad('L3') : keycap(g.input, 'KeyT');
+    k.innerHTML = device === 'touch' ? '' : device === 'gamepad' ? pad('L3') : keycap(g.input, 'KeyT');
     auto.classList.toggle('on', !a.manual);
     manual.classList.toggle('on', a.manual);
     el.setAttribute('aria-checked', String(!a.manual));
@@ -734,7 +734,11 @@ export class Hud {
     const tut = document.querySelector('.tut.show');
     // phones held upright get their own layout (see body.portrait in style.css)
     const portrait = !!this.game.touch && window.innerHeight > window.innerWidth && window.innerWidth < 760;
-    if (portrait !== this._portrait) { this._portrait = portrait; document.body.classList.toggle('portrait', portrait); }
+    if (portrait !== this._portrait) {
+      this._portrait = portrait;
+      document.body.classList.toggle('portrait', portrait);
+      this.game.tutorial?.holdSize?.(false); // a card that keeps its size may have taken it before the turn
+    }
     // small screens: at most two panels at once (training > contract > machine > controls)
     // the legend of manual digging was asked for: it stays (on touch it has a place of its own)
     const small = window.innerWidth < 1000;
