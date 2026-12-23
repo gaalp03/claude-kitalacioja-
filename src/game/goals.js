@@ -1,7 +1,7 @@
 // The one thing to save up for next, for the HUD's goal chip: the cheapest upgrade that is left,
 // then the cheapest paint job or extra for a finished house, then the next builder level - so there is
 // always a goal on screen.
-import { UPGRADES, PAINTS } from '../ui/menus.js';
+import { UPGRADES, PAINTS, levelLocked } from '../ui/menus.js';
 import { EXTRAS } from './extras.js';
 
 // a need of 0 (or none) means there is nothing to buy
@@ -11,7 +11,11 @@ const cheapest = (list) => list.reduce((best, it) => (it.need > 0 && !(best?.nee
 //      place (extra: the plot's name, English key), have, need, progress 0..1, ready }
 export function nextGoal(game) {
   const money = game.jobs.money, up = game.upgrades || {}, owned = game.ownedPaints || [];
-  const goal = cheapest(UPGRADES.map((u) => ({ kind: 'upgrade', id: u.id, title: u.title, need: u.prices[up[u.id] || 0] }))) || cheapest([
+  const upgrade = (u) => {
+    const lv = up[u.id] || 0;
+    return { kind: 'upgrade', id: u.id, title: u.title, need: levelLocked(lv, game.jobs.cycle) ? 0 : u.prices[lv] };
+  };
+  const goal = cheapest(UPGRADES.map(upgrade)) || cheapest([
     ...PAINTS.map((p) => ({ kind: 'paint', id: p.id, title: p.title, need: owned.includes(p.id) ? 0 : p.price })),
     ...game.jobs.plots.map((p) => ({ kind: 'extra', id: p.id, title: EXTRAS[p.extras]?.title, place: p.def.name, need: game.jobs.extraPrice(p) })),
   ]);

@@ -10,9 +10,10 @@ try {
   const { needsConcrete, concreteGoal } = await import('../src/game/jobs.js');
   const { PLANT_BAY } = await import('../src/world/layout.js');
   const DT = 1 / 60;
-  const g = boot({}), m = g.mixer, p = g.jobs.plot;
+  const g = boot({}), m = g.mixer;
+  let p = g.jobs.plot;
   const tool = { x: 0, y: 0 }, idle = { x: 0, y: 0 };
-  g.input = { fleetIndex: null, axis: (n) => (n === 'tool' ? tool : idle), down: () => false, consume: () => false };
+  g.input = { fleetIndex: null, axis: (n) => (n === 'tool' ? tool : idle), down: () => false, consume: () => false, keyLabel: (code) => code };
   g.clearExcavation(p);
   p.startPour();
   g.active = m;
@@ -22,7 +23,7 @@ try {
 
   const fill = (until) => {
     m.place(PLANT_BAY.x, PLANT_BAY.z + 3.55, 0);
-    for (let i = 0; i < 60 * 8 && !until(); i++) step();
+    for (let i = 0; i < 60 * 12 && !until(); i++) step();
     assert.ok(until(), 'the drum fills by itself');
   };
   // Back at the formwork, pour until the drum is empty and everything has landed.
@@ -32,7 +33,7 @@ try {
     tool.y = 1;
     let turns = 0, was = atPlant();
     assert.equal(was, false, label + ': starts at the formwork');
-    for (let i = 0; i < 60 * 12 && p.state === 'pour' && (m.load > 0 || m.airborne > 0); i++) {
+    for (let i = 0; i < 60 * 20 && p.state === 'pour' && (m.load > 0 || m.airborne > 0); i++) {
       step();
       if (atPlant() !== was) { was = !was; turns++; }
     }
@@ -90,5 +91,27 @@ try {
   }
   start(11, 10.8, 0.1);
   assert.ok(atPlant(), 'too little for the rest');
+
+  // the largest drum (14 m³) on every slab of the valley: one trip each while the slab fits into it
+  m.capacity = 14;
+  m.setUpgradeVisuals({ drum: 3 });
+  for (const [i, plot] of g.jobs.plots.entries()) {
+    g.dirt.receivers.delete(p);
+    g.jobs.current = i;
+    p = plot;
+    if (i) p.startDig();
+    g.clearExcavation(p);
+    p.startPour();
+    const slab = p.pourTarget;
+    start(slab, 0, 0);
+    let trips = 0;
+    while (p.state === 'pour' && trips < 4) {
+      const goal = concreteGoal(m, p);
+      assert.ok(Math.abs(goal - Math.min(14, slab - p.poured)) < 0.01, `${p.id}: load ${goal}`);
+      fill(() => !atPlant());
+      pour(`${p.id} trip ${++trips}`);
+    }
+    assert.deepEqual([p.state, trips], ['cure', Math.ceil(slab / 14)], `${p.id}: ${slab} m³`);
+  }
 } finally { globalThis.document = previous; }
 console.log('mixer trips passed');

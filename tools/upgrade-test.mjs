@@ -85,13 +85,13 @@ function scoop(upgrades) {
 }
 const stock = scoop({});
 assert.ok(stock.share > 0.95, 'the stock arm hits the truck');
-for (const [level, most] of [[1, 0.84], [2, 0.72]]) {
+for (const [level, most] of [[1, 0.84], [2, 0.72], [3, 0.66]]) {
   const s = scoop({ hydraulics: level });
   assert.ok(s.time < stock.time * most, `hydraulics ${level}: ${s.time.toFixed(1)} s a scoop, stock ${stock.time.toFixed(1)} s`);
   assert.ok(s.share > 0.95, `hydraulics ${level}: the faster arm still hits the truck (${s.share.toFixed(2)})`);
 }
-for (const [level, least] of [[1, 1.28], [2, 1.55]]) {
-  const s = scoop({ bucket: level });
+for (const [level, least] of [[1, 1.28], [2, 1.55], [3, 1.8]]) {
+  const s = scoop({ bucket: level, body: level === 3 ? 3 : 0 }); // the third one also over the highest sides
   assert.ok(s.vol > stock.vol * least, `bucket ${level}: ${s.vol.toFixed(2)} m³ a scoop, stock ${stock.vol.toFixed(2)} m³`);
   assert.ok(s.time < stock.time * 1.15, `bucket ${level}: filling the wider bucket takes about as long`);
   assert.ok(s.share > 0.95, `bucket ${level}: the load lands in the truck (${s.share.toFixed(2)})`);
@@ -104,14 +104,14 @@ for (const [level, least] of [[1, 1.28], [2, 1.55]]) {
   g.input.move.y = 1;
   for (const v of [g.truck, g.mixer]) {
     seat(g, v);
-    const [v0, v1, v2] = [0, 1, 2].map((level) => {
+    const [v0, v1, v2, v3] = [0, 1, 2, 3].map((level) => {
       g.upgrades.engine = level;
       g.applyUpgrades();
       v.speed = 0;
       for (let i = 0; i < 15 * 60; i++) v.update(DT, g.input);
       return v.speed;
     });
-    assert.ok(v1 > v0 * 1.2 && v2 > v0 * 1.4, `${v.type}: ${[v0, v1, v2].map((s) => Math.round(s * 3.6)).join(' / ')} km/h`);
+    assert.ok(v1 > v0 * 1.2 && v2 > v0 * 1.4 && v3 > v0 * 1.6, `${v.type}: ${[v0, v1, v2, v3].map((s) => Math.round(s * 3.6)).join(' / ')} km/h`);
   }
 }
 
@@ -173,7 +173,7 @@ for (const [level, least] of [[1, 1.28], [2, 1.55]]) {
 }
 
 // A taller box must retain a full load and discharge it through the moving gate.
-for (const body of [1, 2]) {
+for (const body of [1, 2, 3]) {
   const g = makeSite({ body, engine: body, drum: body, hydraulics: body });
   const { truck, input } = g;
   const { heap, capacity } = truck;
@@ -181,7 +181,12 @@ for (const body of [1, 2]) {
   assert.equal(truck.gate.position.y, truck.bedDim.H + 0.1);
   assert.equal(truck.walls.parent, truck.bed);
   assert.equal(g.mixer.drum.scale.x, 1 + body * 0.12);
-  assert.equal(g.excavator.rams.stick.group.scale.x, 1 + body * 0.4);
+  assert.equal(g.excavator.rams.stick.group.scale.x, 1 + Math.min(body, 2) * 0.4);
+  // the third level has a part of its own on each machine, one mesh without a shadow
+  for (const part of [truck.rails, g.mixer.bands, g.excavator.accumulators]) {
+    assert.deepEqual([part.visible, part.children.length, part.children[0].castShadow], [body === 3, 1, false]);
+  }
+  assert.equal(g.excavator.armour.visible, false, 'the bucket was not bought');
   assert.equal(truck.exhaust.pos.y, g.mixer.exhaust.pos.y);
   heap.h.fill(capacity / (heap.h.length * heap.cell ** 2));
   assert.ok(heap.h[0] < truck.bedDim.H);

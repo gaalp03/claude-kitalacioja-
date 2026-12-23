@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { Scene, Vector3 } from 'three';
 import { Game } from '../src/game/game.js';
+import { UPGRADES } from '../src/ui/menus.js';
 import { Jobs } from '../src/game/jobs.js';
 import { DirtSystem } from '../src/game/dirt.js';
 import { SaveSystem } from '../src/core/save.js';
@@ -51,6 +52,12 @@ export function boot(disk) {
   if (g.jobs.upNext) g.startDigging();
   else g.resumeSeat(g.restoredSeat);
   return g;
+}
+
+// every machine upgrade at `level`, or at its last one below that
+export function fitAll(g, level) {
+  g.upgrades = Object.fromEntries(UPGRADES.map((u) => [u.id, Math.min(level, u.prices.length)]));
+  g.applyUpgrades();
 }
 
 // excavator and truck stand off the pit, roads, props and each other

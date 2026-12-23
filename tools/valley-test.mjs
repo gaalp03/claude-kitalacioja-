@@ -172,6 +172,7 @@ try {
       assert.ok(html.includes(`<b>${title}</b>`), `${label} ${where}: look`);
       assert.ok(html.includes(`<b>${pay}%</b> (now ${now}%)`), `${label} ${where}: pay`);
       assert.ok(html.includes('Cash, machines and upgrades come along'), `${label} ${where}: luggage`);
+      assert.equal(html.includes('Unlocks <b>level 3</b> for your machines'), cycle === 0, `${label} ${where}: news of the second valley only`);
       if (where === 'hud') continue;
       const card = html.slice(html.indexOf('house-card valley'), html.indexOf('m-valley'));
       for (const m of [wallMat, roofMat]) {

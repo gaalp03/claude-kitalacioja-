@@ -8,6 +8,7 @@ import { Game } from '../src/game/game.js';
 import { placementScore } from '../src/game/placement-score.js';
 import { Jobs, PRICES, STARTERS, streakBonus, streakRate } from '../src/game/jobs.js';
 import { nextGoal } from '../src/game/goals.js';
+import { ACHIEVEMENTS } from '../src/game/achievements.js';
 import { DigAssist } from '../src/vehicles/dig-assist.js';
 import { Meta, STREAK, rankFor, dayKey, daysBetween } from '../src/game/meta.js';
 import { houseSketch } from '../src/ui/blueprint.js';
@@ -56,6 +57,7 @@ function makeGame() {
   return game;
 }
 
+const up = (g) => Object.values(g.upgrades).reduce((a, b) => a + b, 0);
 const spoilPos = { x: ZONES.spoil.x, z: ZONES.spoil.z };
 
 // Dig the pit and haul its spoil; returns what the plot paid.
@@ -799,12 +801,29 @@ const roundTrip = (g) => {
   assert.equal(g.buyUpgrade('nope'), false, 'unknown upgrade');
   assert.equal(J.money, afterMax);
   for (const u of UPGRADES) while (g.buyUpgrade(u.id));
-  const spent = UPGRADES.reduce((a, u) => a + u.prices.reduce((x, y) => x + y, 0), 0);
-  assert.equal(J.money, 100000 - spent, 'every level costs exactly its listed price');
-  assert.deepEqual(g.upgrades, Object.fromEntries(UPGRADES.map((u) => [u.id, u.prices.length])));
+  assert.equal(J.money, 100000 - 76500, 'the first valley sells two levels, at the prices it always had');
+  assert.deepEqual(g.upgrades, { engine: 2, winch: 2, bucket: 2, hydraulics: 2, drum: 2, body: 2, boom: 1 });
   assert.deepEqual([g.excavator.speedBoost, g.truck.capacity, g.truck.engineBoost, g.mixer.capacity, g.mixer.engineBoost, g.crane.boomBoost],
     [1.5, 16, 1.5, 12, 1.5, 6]);
   assert.ok(Math.abs(g.crane.winchBoost - 1.7) < 1e-9);
+  // the third one opens with the second valley
+  const THIRD = { engine: 14000, winch: 15000, bucket: 16500, hydraulics: 18000, drum: 20000, body: 22000 };
+  J.money = 200000;
+  for (const id in THIRD) assert.equal(g.buyUpgrade(id), false, id + ' is locked in the first valley');
+  assert.deepEqual([J.money, up(g)], [200000, 13]);
+  J.cycle = 1;
+  for (const id in THIRD) {
+    J.money = THIRD[id] - 1;
+    assert.equal(g.buyUpgrade(id), false, id + ': a dollar short');
+    J.money++;
+    assert.equal(g.buyUpgrade(id), true);
+    assert.deepEqual([J.money, g.upgrades[id], g.buyUpgrade(id)], [0, 3, false], id + ' costs what it says, once');
+  }
+  J.money = 100000;
+  assert.equal(g.buyUpgrade('boom'), false, 'the boom has one level');
+  assert.deepEqual([g.excavator.speedBoost, g.truck.capacity, g.truck.engineBoost, g.mixer.capacity, g.mixer.engineBoost, g.crane.boomBoost],
+    [1.75, 19, 1.75, 14, 1.75, 6]);
+  assert.ok(Math.abs(g.excavator.capacity - 2.4) < 1e-9 && Math.abs(g.crane.winchBoost - 2.05) < 1e-9);
   // the upgrade survives a save and applies on load
   assert.ok(g.save.marks >= 1);
 
@@ -822,6 +841,72 @@ const roundTrip = (g) => {
   J.money = 0;
   assert.equal(g.buyPaint('black'), false);
   assert.equal(g.paint, 'orange');
+}
+
+// ---------- the third level: shop, goal chip, reload and the way into the second valley ----------
+{
+  const full = { engine: 2, winch: 2, bucket: 2, hydraulics: 2, drum: 2, body: 2, boom: 1 };
+  const location = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  Object.defineProperty(globalThis, 'location', { value: { reload() {} }, configurable: true });
+  const shop = (g) => {
+    let html = '';
+    const menus = Object.assign(Object.create(Menus.prototype), { game: g, box: { querySelector: () => null, querySelectorAll: () => [] }, show(name, h) { html = h; }, bind() {} });
+    menus.openShop();
+    return Object.fromEntries(UPGRADES.map((u) => {
+      const at = html.indexOf(`data-up="${u.id}"`), row = html.slice(html.lastIndexOf('<div class="shop-item', at), html.indexOf('</button>', at));
+      return [u.id, { row, button: row.slice(row.lastIndexOf('>') + 1), disabled: / disabled>/.test(row) }];
+    }));
+  };
+  // a save from before the third level, everything bought
+  let g = makeGame();
+  g.upgrades = { ...full };
+  g.jobs.money = 300000;
+  g = roundTrip(g).g2;
+  assert.deepEqual(g.upgrades, full);
+  let rows = shop(g);
+  for (const [id, now, next] of [['engine', '+50%', '+75%'], ['winch', '+70%', '+105%'], ['bucket', '2 m³', '2.4 m³'], ['hydraulics', '+50%', '+75%'], ['drum', '12 m³', '14 m³'], ['body', '16 m³', '19 m³']]) {
+    assert.deepEqual([rows[id].button, rows[id].disabled], ['Unlocks in valley 2', true], id);
+    assert.ok(rows[id].row.includes(`Level 2 / 3<span class="si-st">${now} → <b>${next}</b>`), id + ' shows what comes next');
+  }
+  assert.equal(rows.boom.button, 'Maxed');
+  assert.equal(nextGoal(g).kind, 'paint', 'the chip skips what is not for sale yet');
+  g.upgrades.winch = 1;
+  assert.deepEqual([nextGoal(g).id, nextGoal(g).need, shop(g).winch.button], ['winch', 6500, '$6,500'], 'and still names what is');
+  g.upgrades.winch = 2;
+  // into the second valley: cash and levels come along, and the lock is off
+  g.tutorial = { serialize: () => ({ d: [] }) };
+  assert.equal(g.newValley(), true);
+  const reload = (from) => {
+    const next = makeGame();
+    next.sdk = from.sdk;
+    next.tutorial = { serialize: () => ({ d: [] }), restore() {} };
+    assert.deepEqual(next.restore(next.save.load()), []);
+    delete next.tutorial;
+    return next;
+  };
+  const g2 = reload(g);
+  assert.deepEqual([g2.jobs.cycle, g2.jobs.money, g2.upgrades], [1, 300000, full]);
+  rows = shop(g2);
+  assert.deepEqual([rows.engine.button, rows.engine.disabled, rows.body.button], ['$14,000', false, '$22,000']);
+  g2.jobs.money = 13999;
+  assert.deepEqual([nextGoal(g2).kind, nextGoal(g2).id, nextGoal(g2).need, nextGoal(g2).ready], ['upgrade', 'engine', 14000, false]);
+  assert.ok(shop(g2).engine.disabled, 'not enough money yet');
+  g2.jobs.money = 14000;
+  assert.equal(nextGoal(g2).ready, true);
+  Object.assign(g2, { excavator: {}, truck: {}, mixer: {}, crane: {} });
+  assert.equal(g2.buyUpgrade('engine'), true);
+  const medal = ACHIEVEMENTS.find((a) => a.id === 'upg3');
+  assert.deepEqual([medal.check(g2), medal.check({ upgrades: { engine: 2 } })], [[14, 3], [2, 3]], 'the medal still counts every level bought');
+  // it survives a reload and the next valley
+  let g3 = roundTrip(g2).g2;
+  assert.deepEqual([g3.upgrades, g3.jobs.money, shop(g3).engine.button], [{ ...full, engine: 3 }, 0, 'Maxed']);
+  assert.equal(nextGoal(g3).id, 'winch');
+  g3.tutorial = g.tutorial;
+  assert.equal(g3.newValley(), true);
+  const third = reload(g3);
+  assert.deepEqual([third.jobs.cycle, third.upgrades.engine, shop(third).winch.button], [2, 3, '$15,000']);
+  if (location) Object.defineProperty(globalThis, 'location', location);
+  else delete globalThis.location;
 }
 
 // ---------- daily streak, rent and rank ----------

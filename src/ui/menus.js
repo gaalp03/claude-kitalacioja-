@@ -40,17 +40,20 @@ export function creditsHtml() {
 // The shop's machine upgrades, cheapest first: the goal chip points at the cheapest one left, so the
 // order follows the job - engines for the first concrete run, the winch for the first lifts, then the
 // excavator for the next, bigger pit. at(level) is what the machines get and what the card shows.
+// The third level is what a new valley is worth moving on for: levelLocked() until then.
 const pct = (v) => '+' + Math.round((v - 1) * 100) + '%';
 const m3 = (v) => +v.toFixed(1) + ' m³';
 export const UPGRADES = [
-  { id: 'engine', title: tk('Turbo engines'), desc: tk('Trucks and mixer: 25% faster, with more pull'), prices: [2000, 7000], at: (n) => 1 + 0.25 * n, show: pct, on: ['truck', 'mixer'] },
-  { id: 'winch', title: tk('Crane winch & slew motors'), desc: tk('Hoist and slew 35% faster'), prices: [2500, 6500], at: (n) => 1 + 0.35 * n, show: pct, on: ['crane'] },
-  { id: 'bucket', title: tk('Bigger bucket'), desc: tk('A wider bucket: +0.4 m³ per scoop'), prices: [3000, 7500], at: (n) => 1.2 + 0.4 * n, show: m3, on: ['excavator'] },
-  { id: 'hydraulics', title: tk('Hydraulic pump'), desc: tk('Excavator arm moves 25% faster'), prices: [3500, 8000], at: (n) => 1 + 0.25 * n, show: pct, on: ['excavator'] },
-  { id: 'drum', title: tk('Large mixer drum'), desc: tk('+2 m³ of concrete per trip'), prices: [4500, 8500], at: (n) => 8 + 2 * n, show: m3, on: ['mixer'] },
-  { id: 'body', title: tk('Truck body extension'), desc: tk('+3 m³ per load'), prices: [5000, 9500], at: (n) => 10 + 3 * n, show: m3, on: ['truck'] },
+  { id: 'engine', title: tk('Turbo engines'), desc: tk('Trucks and mixer: 25% faster, with more pull'), prices: [2000, 7000, 14000], at: (n) => 1 + 0.25 * n, show: pct, on: ['truck', 'mixer'] },
+  { id: 'winch', title: tk('Crane winch & slew motors'), desc: tk('Hoist and slew 35% faster'), prices: [2500, 6500, 15000], at: (n) => 1 + 0.35 * n, show: pct, on: ['crane'] },
+  { id: 'bucket', title: tk('Bigger bucket'), desc: tk('A wider bucket: +0.4 m³ per scoop'), prices: [3000, 7500, 16500], at: (n) => 1.2 + 0.4 * n, show: m3, on: ['excavator'] },
+  { id: 'hydraulics', title: tk('Hydraulic pump'), desc: tk('Excavator arm moves 25% faster'), prices: [3500, 8000, 18000], at: (n) => 1 + 0.25 * n, show: pct, on: ['excavator'] },
+  { id: 'drum', title: tk('Large mixer drum'), desc: tk('+2 m³ of concrete per trip'), prices: [4500, 8500, 20000], at: (n) => 8 + 2 * n, show: m3, on: ['mixer'] },
+  { id: 'body', title: tk('Truck body extension'), desc: tk('+3 m³ per load'), prices: [5000, 9500, 22000], at: (n) => 10 + 3 * n, show: m3, on: ['truck'] },
   { id: 'boom', title: tk('Extra boom section'), desc: tk('+6 m of reach'), prices: [9000], at: (n) => 6 * n, show: (v) => '+' + v + ' m', on: ['crane'] },
 ];
+// Is the step up from level `lv` still out of reach in this valley (cycle 0 is the first one)?
+export const levelLocked = (lv, cycle) => lv >= 2 && !(cycle >= 1);
 
 export const PAINTS = [
   { id: 'yellow', title: tk('Hardhat Yellow'), color: 0xf0b21a, price: 0 },
@@ -344,10 +347,11 @@ export class Menus {
       const lv = up[u.id] || 0;
       const max = lv >= u.prices.length;
       const price = max ? 0 : u.prices[lv];
-      const can = !max && g.jobs.money >= price;
+      const locked = !max && levelLocked(lv, g.jobs.cycle);
+      const can = !max && !locked && g.jobs.money >= price;
       const gain = `<span class="si-st">${u.show(u.at(lv))}${max ? '' : ` → <b>${u.show(u.at(lv + 1))}</b>`}</span>`;
       return `<div class="shop-item${u.id === bought ? ' bought' : ''}"><div><div class="si-t">${t(u.title)}</div><div class="si-d">${t(u.desc)}</div><div class="si-lv">${t('Level {a} / {b}', { a: lv, b: u.prices.length })}${gain}</div>${u.id === bought ? `<div class="si-ok">${ICON.check}${t('Upgrade installed')}</div>` : ''}</div>
-        <button class="mbtn ${can ? 'primary' : ''}" data-up="${u.id}" ${can ? '' : 'disabled'}>${max ? t('Maxed') : formatMoney(price)}</button></div>`;
+        <button class="mbtn ${can ? 'primary' : locked ? 'locked' : ''}" data-up="${u.id}" ${can ? '' : 'disabled'}>${max ? t('Maxed') : locked ? t('Unlocks in valley {n}', { n: 2 }) : formatMoney(price)}</button></div>`;
     }).join('');
     // the finished houses of this valley, each with its next extra
     const houses = g.jobs.plots.filter((p) => p.state === 'done').map((p) => {

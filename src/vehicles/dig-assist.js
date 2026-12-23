@@ -24,6 +24,7 @@ const TEETH_BELOW_PIVOT = 1.4; // bucket pivot to teeth with the bucket at the c
 const HEAP_DROP = 2.6; // bucket pivot above a heap while the soil runs out, clear of it with the bucket open
 const OVER_HEAPS = 3.8; // bucket pivot above the lot on the way between the pit and a heap
 const DROP_AHEAD = 0.35; // the soil leaves the bucket this far beyond its pivot
+const STOCK_SIDES = 1.2, ARM_CLEARS = 1.84; // m, height of the truck body's sides
 const TAKEOVER_S = 0.2; // a stick has to be pushed for this long to end a running cycle
 const LOCK_S = 0.7; // holding the touch button this long locks it
 const HIT_S = 0.6; // after the marker turns green, a press within this time is well timed...
@@ -213,7 +214,9 @@ export class DigAssist {
     const tr = this.game.truck;
     if (!tr) return null;
     const w = tr.toWorld(0, -1.2);
-    return { x: w.x, z: w.z, y: tr.y + 2.6, tr };
+    const h = tr.bedDim?.H ?? STOCK_SIDES;
+    // the arm clears the sides of the first two extensions as it is, and goes higher for the third
+    return { x: w.x, z: w.z, y: tr.y + 2.6 + Math.max(0, h - ARM_CLEARS), rim: tr.y + 2.75 + h - STOCK_SIDES, tr };
   }
   overBed(x, z, slack = 0) {
     const tr = this.game.truck;
@@ -462,7 +465,7 @@ export class DigAssist {
     } else if (show && !heaping) {
       const b = this.bed();
       const over = this.overBed(dp.x, dp.z);
-      this.ring.position.set(b.x, b.y + 0.15, b.z);
+      this.ring.position.set(b.x, b.rim, b.z);
       this.ring.rotation.z = -b.tr.heading;
       this.paintRing(green = over);
       // forgiving aim: opening the bucket near the body pulls the swing onto it

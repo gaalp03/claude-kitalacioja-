@@ -140,7 +140,9 @@ g.dirt.impact = g.dirt.puff = () => {};
 crane.controlScheme = 'simple';
 crane.winchBoost = 1;
 const unit = x => Math.max(-1, Math.min(1, x));
-for (const fps of [30, 60]) for (const def of PLOTS) {
+// by the stock winch, and by the fastest one
+for (const [fps, winch] of [[30, 1], [60, 1], [60, 2.05]]) for (const def of PLOTS) {
+  crane.winchBoost = winch;
   const plot = new Plot(g, def, PLOTS.indexOf(def));
   g.jobs = Object.assign(Object.create(Jobs.prototype), {
     game: g, current: 0, plots: [plot], plotNear: () => plot,
@@ -156,7 +158,7 @@ for (const fps of [30, 60]) for (const def of PLOTS) {
     assert.equal(g.jobs.waypoint(), spot, 'same parking object for the phase');
     guide.update(1 / fps);
     assert.ok(guide.parking.visible && guide.parking.isMesh && !guide.parking.geometry.groups.length);
-    const name = def.id + '/' + i + ' at ' + fps;
+    const name = def.id + '/' + i + ' at ' + fps + ', winch ' + winch;
     assert.equal(spot?.count, plot.remaining(), name);
     crane.place(spot.x, spot.z, spot.heading);
     for (const col of crane.colliders) {
@@ -193,7 +195,7 @@ for (const fps of [30, 60]) for (const def of PLOTS) {
         crane.simpleControl(1 / fps, { x, y: unit(dr * 4) }, 17.4);
         crane.applyBoom();
         const dy = crane.tipWorld().y - height - crane.ropeLen;
-        crane.ropeLen = Math.max(1.2, crane.ropeLen + unit(dy * 5) * 2.6 / fps);
+        crane.ropeLen = Math.max(1.2, crane.ropeLen + unit(dy * 5) * 2.6 * winch / fps);
         swing(0);
         if (Math.abs(x) < .01 && Math.abs(dr) < .01 && Math.abs(dy) < .03 &&
             Math.hypot(crane.hook.x - centre.x - dx, crane.hook.z - centre.z - dz) < .12) return;
@@ -219,7 +221,7 @@ for (const fps of [30, 60]) for (const def of PLOTS) {
 }
 
 // An unchanged overload must not turn a sheave offset into a fresh W command.
-for (const fps of [30, 60]) for (const winch of [1, 1.35, 1.7]) for (const boom of [0, 6]) {
+for (const fps of [30, 60]) for (const winch of [1, 1.35, 1.7, 2.05]) for (const boom of [0, 6]) {
   crane.resetTools();
   crane.place(0, 0, 0);
   crane.setMode('work');

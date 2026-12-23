@@ -42,7 +42,7 @@ import { DumpTruck } from '../vehicles/truck.js';
 import { Mixer } from '../vehicles/mixer.js';
 import { Crane } from '../vehicles/crane.js';
 import { Hud } from '../ui/hud.js';
-import { Menus, UPGRADES, PAINTS } from '../ui/menus.js';
+import { Menus, UPGRADES, PAINTS, levelLocked } from '../ui/menus.js';
 import { TouchControls } from '../ui/touch.js';
 import * as L from '../world/layout.js';
 import { t, tk, setLang, pickLang } from '../core/i18n.js';
@@ -445,7 +445,7 @@ export class Game {
   buyUpgrade(id) {
     const u = UPGRADES.find((x) => x.id === id);
     const lv = this.upgrades[id] || 0;
-    if (!u || lv >= u.prices.length) return false;
+    if (!u || lv >= u.prices.length || levelLocked(lv, this.jobs.cycle)) return false;
     const price = u.prices[lv];
     if (this.jobs.money < price) return false;
     this.jobs.money -= price;

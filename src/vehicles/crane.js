@@ -4,7 +4,7 @@ import { beacon, lights, operatorCab } from './details.js';
 import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
 import { mats } from '../world/materials.js';
-import { box, rbox, cyl, cylX, cylZ, mesh, wheel, bake, keep, outside, Ram } from '../world/geo.js';
+import { box, rbox, cyl, cylX, cylZ, mesh, wheel, bake, keep, outside, extra, bakeExtra, Ram } from '../world/geo.js';
 import { decalTexture } from '../world/textures.js';
 import { clamp, damp, approach, angleDiff } from '../core/util.js';
 import { t } from '../core/i18n.js';
@@ -162,6 +162,14 @@ export class Crane extends Vehicle {
     stripe.rotation.y = Math.PI;
     hs.add(stripe);
     this.winch = keep(cylX(0.42, 1.2, 16, dark, hs, -0.25, 1.45, -2.55));
+    // level 3: flanges and a motor at both ends of the big drum
+    this.winchMotors = extra(house);
+    for (const s of [1, -1]) {
+      cylX(0.9, 0.1, 24, M.paintBlue, this.winchMotors, -0.25 + s * 1.06, 1.77, -2.55);
+      cylX(0.4, 0.34, 16, M.paintBlue, this.winchMotors, -0.25 + s * 1.25, 1.77, -2.55);
+      for (let i = 0; i < 6; i++) cylX(0.07, 0.16, 8, M.paintBlue, this.winchMotors, -0.25 + s * 1.1, 1.77 + Math.sin(i * Math.PI / 3) * 0.68, -2.55 + Math.cos(i * Math.PI / 3) * 0.68);
+    }
+    bakeExtra(this.winchMotors);
     // operator cab (left of the boom)
     const oc = new THREE.Group();
     oc.position.set(0.95, 0.25, 0.65);
@@ -278,9 +286,10 @@ export class Crane extends Vehicle {
   }
 
   setUpgradeVisuals({ winch = 0, boom = 0 }) {
-    const radius = 1 + winch * 0.38;
-    this.winch.scale.set(1 + winch * 0.35, radius, radius);
-    this.winch.position.y = 1.45 + winch * 0.16;
+    const size = Math.min(winch, 2), radius = 1 + size * 0.38;
+    this.winch.scale.set(1 + size * 0.35, radius, radius);
+    this.winch.position.y = 1.45 + size * 0.16;
+    this.winchMotors.visible = winch > 2;
     this.sleeve.visible = boom > 0;
     this.applyBoom();
   }

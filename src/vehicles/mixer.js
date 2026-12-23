@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
 import { buildTruckBase, truckColliders, truckContacts } from './truck.js';
 import { mats } from '../world/materials.js';
-import { box, cyl, cylZ, mesh, bake, keep, Ram } from '../world/geo.js';
+import { box, cyl, cylZ, mesh, bake, keep, extra, bakeExtra, Ram } from '../world/geo.js';
 import { clamp, damp, approach } from '../core/util.js';
 import { PLANT_BAY } from '../world/layout.js';
 
@@ -98,6 +98,7 @@ export class Mixer extends Vehicle {
     const radius = 1 + drum * 0.12;
     this.drum.scale.set(radius, radius, 1);
     this.drum.parent.position.y = 2.55 + drum * 0.12;
+    this.bands.visible = drum > 2;
   }
 
   build() {
@@ -118,6 +119,10 @@ export class Mixer extends Vehicle {
     dmat.map.repeat.set(2, 1);
     this.drum = mesh(dg, dmat, pivot);
     keep(this.drum);
+    // level 3: steel bands around the drum that turn with it
+    this.bands = extra(this.drum);
+    for (const [r, z] of [[1.18, -0.9], [1.2, 0.2], [1.05, 1.3]]) mesh(new THREE.TorusGeometry(r, 0.055, 6, 28), M.paintOrange, this.bands, 0, 0, z);
+    bakeExtra(this.bands);
     // rollers and frame
     box(0.3, 1.2, 0.3, M.steelDark, b, 0.9, 1.7, 1.5);
     box(0.3, 1.2, 0.3, M.steelDark, b, -0.9, 1.7, 1.5);

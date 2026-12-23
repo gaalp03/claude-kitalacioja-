@@ -1,10 +1,10 @@
 // Once the plot needs no more spoil hauled, a full truck (or one out of reach) no longer stops the
 // digging: SCOOP empties the bucket on heaps beside the pit, which the crew clears before the pour.
-// Run from tools/test-unit.mjs (plain Node, no renderer) for plot E; `BCDEF 02 --report` digs all pits
-// that way, at stock and full upgrades, and prints the heaps (`--full`: with nothing dug before).
+// Run from tools/test-unit.mjs (plain Node, no renderer) for plot E; `BCDEF 023 --report` digs all pits
+// that way, at stock, a first valley's and full upgrades, and prints the heaps (`--full`: with nothing dug before).
 import assert from 'node:assert/strict';
 import { makeDocument } from './mini-dom.mjs';
-import { boot } from './stand-world.mjs';
+import { boot, fitAll } from './stand-world.mjs';
 import { heapSpot } from '../src/game/parking.js';
 import { ROADS } from '../src/world/layout.js';
 import { segDist } from '../src/world/world.js';
@@ -30,8 +30,8 @@ function pit(id, level, needed, load) {
   g.crane.place(20, 0, 0);
   g.bringMachines();
   g.startDigging();
-  g.excavator.capacity = 1.2 + 0.4 * level;
-  g.excavator.speedBoost = 1 + 0.25 * level;
+  fitAll(g, level);
+  if (level < 3) g.truck.capacity = 10;
   g.finds = null;
   J.plot.found = true;
   J.starters = ['bucket', 'load'];
@@ -157,9 +157,9 @@ function check(id, { g, p, seen, before, heaps }) {
 }
 
 const ids = process.argv.find((a) => /^[A-F]+$/.test(a)) || 'E';
-const levels = (process.argv.find((a) => /^[012]+$/.test(a)) || '2').split('').map(Number);
+const levels = (process.argv.find((a) => /^[0123]+$/.test(a)) || '23').split('').map(Number);
 for (const id of ids) for (const level of levels) {
-  const run = await digAll(id, level, 11);
+  const run = await digAll(id, level, level < 3 ? 11 : 20.9);
   if (!report) { check(id, run); assert.ok(Math.abs(run.g.truck.load() - run.before.load) < 1e-6, 'the full truck is left alone'); }
   else try { check(id, run); } catch (e) { console.log('FAIL', id, level, e.message); }
 }

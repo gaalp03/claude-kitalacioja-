@@ -254,6 +254,19 @@ export function keep(o) {
   return o;
 }
 
+// The part that shows an upgrade's third level: one hidden mesh on `parent`, without a shadow of its own,
+// so that it costs a single draw call. Build it from one material, then bakeExtra().
+export function extra(parent) {
+  const g = keep(new THREE.Group());
+  g.visible = false;
+  parent.add(g);
+  return g;
+}
+export function bakeExtra(g) {
+  bake(g);
+  for (const m of g.children) m.castShadow = false;
+}
+
 // Wheel: tire + rim + hub, axis along X. Returns a group that spins about X.
 export function wheel(mats, r, w, opts = {}) {
   const g = new THREE.Group();

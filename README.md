@@ -29,7 +29,9 @@ plot, until the whole valley is built.
   raise dust and beep when they reverse.
 - **More valleys**: when all six plots are built you can start a new valley, keeping your cash,
   upgrades and paint, with every contract paying 25% more each time. Each one has its own light, sky
-  and house colours: golden hour, summer noon, evening glow, and round again.
+  and house colours: golden hour, summer noon, evening glow, and round again. The second one also
+  puts a third level of six machine upgrades on sale ($105,500 together), each with a part of its own
+  on the machine; the shop and the next-valley card announce it in the first valley.
 - **Careful crane work pays**: perfect fits earn 1 to 3 stars per house. Two stars add 10% of the
   contract at the handover, three add 25%; the contract card shows what the next star is worth.
   Perfect fits in a row pay up to $250 more each, with a higher sound and more gold sparks every time.

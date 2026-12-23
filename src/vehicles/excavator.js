@@ -5,7 +5,7 @@ import { dustColor, SOIL_VY } from '../game/dirt.js';
 import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
 import { mats } from '../world/materials.js';
-import { box, rbox, cyl, cylX, cylZ, mesh, profileX, Ram, bake, keep, outside, surfaceUV } from '../world/geo.js';
+import { box, rbox, cyl, cylX, cylZ, mesh, profileX, Ram, bake, keep, outside, extra, bakeExtra, surfaceUV } from '../world/geo.js';
 import { decalTexture } from '../world/textures.js';
 import { clamp, damp, approach } from '../core/util.js';
 import { MAT } from '../world/terrain.js';
@@ -81,9 +81,11 @@ export class Excavator extends Vehicle {
     if (this.bucket) this.bucket.scale.x = v / STOCK_BUCKET;
   }
 
-  setUpgradeVisuals({ hydraulics = 0 }) {
-    const width = 1 + hydraulics * 0.4;
+  setUpgradeVisuals({ hydraulics = 0, bucket = 0 }) {
+    const width = 1 + Math.min(hydraulics, 2) * 0.4; // any thicker and the rams sink into the boom
     for (const ram of Object.values(this.rams)) ram.group.scale.set(width, width, 1);
+    this.accumulators.visible = hydraulics > 2;
+    this.armour.visible = bucket > 2;
   }
 
   build() {
@@ -186,6 +188,16 @@ export class Excavator extends Vehicle {
     this.seatObject = new THREE.Object3D();
     this.seatObject.position.set(0.72, 1.56, 0.58);
     house.add(this.seatObject);
+    // level 3 of the pump: a bank of pressure bottles on the deck behind the cab
+    this.accumulators = extra(house);
+    for (const x of [0.48, 0.84, 1.2 - 0.02]) {
+      cyl(0.15, 0.15, 0.95, 14, M.paintBlue, this.accumulators, x, 0.72, -0.95);
+      const cap = new THREE.SphereGeometry(0.15, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+      mesh(cap, M.paintBlue, this.accumulators, x, 1.195, -0.95);
+      cyl(0.045, 0.045, 0.16, 8, M.paintBlue, this.accumulators, x, 1.4, -0.95);
+    }
+    for (const y of [0.5, 0.95]) box(1.06, 0.07, 0.36, M.paintBlue, this.accumulators, 0.83, y, -0.95);
+    bakeExtra(this.accumulators);
     // boom foot bracket
     box(0.7, 0.5, 0.6, M.steelDark, shell, PIVOT.x, PIVOT.y - 0.15, PIVOT.z - 0.1);
     bake(shell);
@@ -263,6 +275,18 @@ export class Excavator extends Vehicle {
       const tooth = box(0.09, 0.07, 0.26, M.steelWorn, g, -0.46 + i * 0.23, 0.0, LB + 0.1);
       tooth.scale.set(1, 1, 1);
     }
+    // Level 3: wear straps over the back and cutters on the sides. The bucket is twice as wide by then,
+    // so everything is half as wide here.
+    this.armour = extra(g);
+    for (let i = 1; i < 6; i++) {
+      const [z0, y0] = curve[i], [z1, y1] = curve[i + 1], l = Math.hypot(z1 - z0, y1 - y0);
+      for (const x of [-0.4, 0, 0.4]) {
+        const strap = box(0.07, 0.06, l + 0.04, M.steel, this.armour, x, (y0 + y1) / 2 + 0.03 * (z1 - z0) / l, (z0 + z1) / 2 - 0.03 * (y1 - y0) / l);
+        strap.rotation.x = -Math.atan2(y1 - y0, z1 - z0);
+      }
+    }
+    for (const s of [-1, 1]) box(0.03, 0.3, 0.34, M.steel, this.armour, s * (w / 2 + 0.05), 0.14, LB - 0.1);
+    bakeExtra(this.armour);
     // ears for the pins
     for (const s of [-1, 1]) box(0.05, 0.4, 0.4, M.steelDark, g, s * 0.2, 0.15, 0.02);
     cylX(0.1, 0.5, 10, M.steelDark, g, 0, 0, 0);

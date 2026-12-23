@@ -1,10 +1,10 @@
 // A pit too big for one stand: once nothing is left in reach, the next free stand is outlined on the
 // ground and one press of SCOOP takes excavator and truck there, until the pit is dug.
 // Run from tools/test-unit.mjs (plain Node, no renderer) for the widest pit, which always needs a second
-// stand; `BCDEF 02 --report` digs all of them, at stock and full upgrades, and prints every move.
+// stand; `BCDEF 023 --report` digs all of them, at stock, a first valley's and full upgrades, and prints every move.
 import assert from 'node:assert/strict';
 import { makeDocument } from './mini-dom.mjs';
-import { boot, checkClear } from './stand-world.mjs';
+import { boot, checkClear, fitAll } from './stand-world.mjs';
 import { Guide } from '../src/game/guide.js';
 import { soilInReach } from '../src/game/parking.js';
 
@@ -25,8 +25,7 @@ const tick = (g) => { g.step(DT); g.jobs.update(DT); };
 // the pit of plot `id`, machines parked by the crew
 function pit(id, level, scheme = 'assist') {
   const g = boot({}), J = g.jobs;
-  g.excavator.capacity = 1.2 + 0.4 * level;
-  g.excavator.speedBoost = 1 + 0.25 * level;
+  fitAll(g, level);
   for (const p of J.plots) {
     if (p.id === id) break;
     p.state = 'finish';
@@ -99,7 +98,7 @@ async function digAll(id, level) {
 }
 
 const ids = process.argv.find((a) => /^[B-F]+$/.test(a)) || 'E';
-const levels = (process.argv.find((a) => /^[012]+$/.test(a)) || '2').split('').map(Number);
+const levels = (process.argv.find((a) => /^[0123]+$/.test(a)) || '23').split('').map(Number);
 for (const id of ids) for (const level of levels) {
   const n = await digAll(id, level);
   if (id === 'E' || id === 'F') assert.ok(n >= 1, id + ' needs a second stand');

@@ -4,7 +4,7 @@ import { beacon, lights } from './details.js';
 import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
 import { mats } from '../world/materials.js';
-import { box, rbox, cyl, cylX, cylZ, mesh, wheel, bake, keep, outside, Ram } from '../world/geo.js';
+import { box, rbox, cyl, cylX, cylZ, mesh, wheel, bake, keep, outside, extra, bakeExtra, Ram } from '../world/geo.js';
 import { decalTexture } from '../world/textures.js';
 import { clamp, damp, approach } from '../core/util.js';
 import { Heap, dustColor } from '../game/dirt.js';
@@ -110,9 +110,23 @@ export function buildTruckBase(v, cabMat, opts = {}) {
   }
   bake(pipes);
   pipes.visible = false;
+  // Level 3 swaps them for twin stacks of the same height with heat shields: still one mesh.
+  const twins = keep(new THREE.Group());
+  b.add(twins);
+  twins.position.copy(pipes.position);
+  for (const s of [-1, 1]) {
+    for (const x of [1.02, 1.32]) {
+      cyl(0.12, 0.12, 1.85, 12, M.chrome, twins, s * x, 0.925);
+      cyl(0.17, 0.12, 0.16, 12, M.chrome, twins, s * x, 1.8);
+    }
+    for (const y of [0.3, 0.75, 1.2]) rbox(0.62, 0.26, 0.32, 0.06, M.chrome, twins, s * 1.17, y);
+  }
+  bake(twins);
+  twins.visible = false;
   v.setTurbo = (level) => {
-    pipes.visible = level > 0;
-    pipes.scale.y = 0.55 + 0.65 * level;
+    twins.visible = level > 2;
+    pipes.visible = level > 0 && !twins.visible;
+    pipes.scale.y = 0.55 + 0.65 * Math.min(level, 2);
     v.exhaust.pos.y = level ? pipes.position.y + pipes.scale.y : 3.6;
   };
   // brand decal on the doors
@@ -198,6 +212,11 @@ export class DumpTruck extends Vehicle {
     box(W, H + 0.25, 0.1, steel, walls, 0, (H + 0.25) / 2 + 0.1, L - 0.05);
     // cab protector (canopy over the cab back)
     box(W, 0.08, 0.7, steel, walls, 0, H + 0.38, L + 0.3);
+    // Level 3: striped guard rails along the top of the sides, set to its height
+    const rails = this.rails = extra(bed);
+    for (const s of [1, -1]) box(0.1, 0.3, L - 0.1, M.hazard, rails, s * (W / 2 + 0.11), 2.2, L / 2);
+    box(W + 0.1, 0.3, 0.08, M.hazard, rails, 0, 2.62, L + 0.66);
+    bakeExtra(rails);
     // sub-frame under the body
     bake(walls);
     for (const x of [0.48, -0.48]) box(0.16, 0.16, L, M.steelDark, bed, x, -0.08, L / 2);
@@ -235,6 +254,7 @@ export class DumpTruck extends Vehicle {
     this.walls.scale.y = (height + 0.1) / 1.3;
     this.gate.position.y = height + 0.1;
     this.gate.scale.y = height / 1.2;
+    this.rails.visible = level > 2;
   }
 
   // Receiver for falling material
