@@ -5,12 +5,16 @@
 // through the normal physics. A deliberate push on a stick takes over; a brush against one does not.
 // Pressing again during a cycle (or holding the button) runs the next one straight after it, without
 // a pause in between. On a touchscreen a long press locks the button until the truck has its load.
+// A fresh press just as the marker turns green (hitT) makes the next cycle faster, more so with every
+// hit in a row. Any other press, or none, only ends the row: the arm is never slower than its usual pace.
 // Also owns the truck-body marker (shown while the bucket is loaded, green when over the body),
 // the forgiving auto-aim while dumping, and the "soil spilled" nudge, in every control scheme.
 // Once the plot needs no more spoil hauled, a truck that is full or out of reach is left alone: the
 // bucket is emptied on a heap beside the pit, which the crew clears before the pour.
 import * as THREE from 'three';
 import { t, tk } from '../core/i18n.js';
+import { deviceInUse } from '../core/input.js';
+import { streakRate } from '../game/jobs.js';
 import { canReach, heapSpot, FOOT } from '../game/parking.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -22,6 +26,9 @@ const OVER_HEAPS = 3.8; // bucket pivot above the lot on the way between the pit
 const DROP_AHEAD = 0.35; // the soil leaves the bucket this far beyond its pivot
 const TAKEOVER_S = 0.2; // a stick has to be pushed for this long to end a running cycle
 const LOCK_S = 0.7; // holding the touch button this long locks it
+const HIT_S = 0.6; // after the marker turns green, a press within this time is well timed...
+const EARLY_S = 0.08; // ...and so is one this much before it
+const HIT_PACE = 1.25, ROW_PACE = 0.05, MAX_PACE = 1.4; // arm speed after a hit, more per hit in a row, at most
 
 export class DigAssist {
   constructor(ex) {
@@ -34,6 +41,10 @@ export class DigAssist {
     this.auto = false; // locked on: keeps going without a finger on the button
     this.holdT = this.pushT = this.retryT = 0;
     this.sticksOff = false; // a stick already pushed when the button was pressed: ignored until let go
+    this.told = ''; // the hint about them
+    this.row = 0; // well timed presses in a row
+    this.pace = 1; // of the arm in this cycle
+    this.openLoad();
     this._v = new THREE.Vector3();
     this._d = new THREE.Vector3();
     // marker over the truck body
@@ -56,6 +67,74 @@ export class DigAssist {
     this.state = 'idle';
     this.heap = null;
     this.queued = this.auto = false;
+    this.endRow();
+  }
+
+  // ---------- timing ----------
+  // a new bucket load: nothing pressed for it yet
+  openLoad() {
+    this.hit = false;
+    this.greenT = this.earlyT = -1; // seconds since the marker turned green, and since a press before that
+  }
+
+  endRow() {
+    this.row = 0;
+    this.pace = 1;
+    this.openLoad();
+  }
+
+  // the training explains one thing at a time, and this is not one of them
+  get timed() {
+    const tut = this.game.tutorial;
+    return !tut || !!(tut.off || tut.finished);
+  }
+
+  // the marker is freshly green and a press would count
+  get hitOpen() {
+    return this.timed && !this.hit && this.earlyT < 0 && this.greenT >= 0 && this.greenT <= HIT_S;
+  }
+
+  // The button was pressed during a cycle. On the way to the truck only the first press counts, or
+  // hammering the button would always hit.
+  judge() {
+    if (this.hitOpen) this.scoreHit();
+    else if (this.greenT < 0 && this.earlyT < 0 && (this.state === 'lift' || this.state === 'swing')) this.earlyT = 0;
+    else if (this.greenT < 0 && this.earlyT < 0) this.row = 0;
+  }
+
+  scoreHit() {
+    const g = this.game, n = ++this.row;
+    this.hit = true;
+    g.hud?.clearHint?.(this.told);
+    g.hud?.floatText?.(n > 1 ? t('Good timing x{n}', { n }) : t('Good timing!'), this.ring.position, 'float-money streak', 1.2);
+    g.audio?.play('perfect', { volume: 0.55, rate: streakRate(n), vary: false });
+  }
+
+  // every frame, once the marker is painted
+  watchTiming(dt, green) {
+    if (this.greenT >= 0) this.greenT += dt;
+    else if (green && (this.state === 'swing' || this.state === 'dump')) {
+      this.greenT = 0;
+      if (this.earlyT >= 0 && this.earlyT <= EARLY_S && this.timed) this.scoreHit();
+    } else if (this.earlyT >= 0) this.earlyT += dt;
+    // the ring closes in while a press counts
+    const open = this.hitOpen;
+    this.ring.scale.setScalar(open ? 1.4 - 0.4 * (this.greenT / HIT_S) : 1);
+    if (open) {
+      this.ring.material.color.setRGB(0.05, 1.7, 0.16);
+      this.ring.material.opacity = 1;
+    }
+  }
+
+  // once in a career, on the way to a loaded bucket of the second plot or later
+  tellTiming() {
+    const g = this.game, J = g.jobs;
+    if (!this.timed || !J?.stats || J.stats.timingTold || !(J.current > 0)) return;
+    J.stats.timingTold = 1;
+    this.hintT = g.time;
+    const dev = deviceInUse(g), key = dev === 'touch' ? t('Scoop').toUpperCase() : dev === 'gamepad' ? 'A' : g.input.keyLabel('Space');
+    this.told = t('Dig faster: let go of {key} and press it just as the ring turns green.', { key });
+    g.hud?.hint(this.told, 7);
   }
 
   // Once per step while the player digs with the assist on: pressed = the button (or a tap on the open
@@ -70,6 +149,7 @@ export class DigAssist {
         this.holdT = -Infinity;
       } else {
         this.holdT = 0;
+        if (this.active) this.judge();
         this.start(true);
       }
     }
@@ -229,6 +309,9 @@ export class DigAssist {
     }
     this.t = 0;
     this.heap = null;
+    if (!this.hit) this.row = 0;
+    this.pace = this.row ? Math.min(MAX_PACE, HIT_PACE + ROW_PACE * (this.row - 1)) : 1;
+    this.openLoad();
     this.game.audio?.play('lever', { volume: 0.5 });
   }
 
@@ -270,13 +353,16 @@ export class DigAssist {
         const o = this.steer(s.x, depth + TEETH_BELOW_PIVOT, s.z, PHI_CUT);
         o.swing *= 0.5;
         if (ex.fill >= ex.capacity * 0.95) next('lift');
-        else if (o.err.y < 0.15 || this.t > 2.2) next('scoop');
+        else if (o.err.y < 0.15 || this.t > 2.2) {
+          next('scoop');
+          this.tellTiming();
+        }
         return o;
       }
       case 'scoop': {
         // drag the teeth toward the cab at cutting depth, curling as the bucket fills
         const s = this.spot, pv = this.pivot();
-        const k = Math.min(1, (this.t * (ex.speedBoost || 1)) / 2.4);
+        const k = Math.min(1, (this.t * (ex.speedBoost || 1) * this.pace) / 2.4);
         const d = Math.hypot(s.x - pv.x, s.z - pv.z) || 1;
         const pull = Math.max(0, d - 2.6 * k) / d;
         const depth = Math.max(s.floor - 0.45, T.heightAt(s.x, s.z) - 0.55) + 0.25 * k;
@@ -295,7 +381,7 @@ export class DigAssist {
         // clear of the pit the swing can start: the rest of the lift happens on the way to the truck
         if (top - pv.y - f.y < (this.heap ? 0.8 : 1.5) || this.t > 3) {
           if (this.heap) { next('swing'); return o; }
-          if (!b) { next('idle'); return none; }
+          if (!b) { this.cancel(); return none; }
           if (!this.inReach(b)) {
             this.hint(tk('Bring the dump truck within reach of the arm - the bucket waits for it.'));
             if (this.t > 3) this.t = 2.5;
@@ -314,7 +400,7 @@ export class DigAssist {
           return o;
         }
         const b = this.bed();
-        if (!b) { next('idle'); return none; }
+        if (!b) { this.cancel(); return none; }
         const o = this.steer(b.x, b.y + 1.9, b.z, PHI_HOLD);
         const dp = ex.dropPoint(this._d);
         if ((this.overBed(dp.x, dp.z, -0.3) && o.err.yaw < 0.12) || this.t > 5) next('dump');
@@ -329,6 +415,7 @@ export class DigAssist {
           // locked on: the truck has what this trip needs, so the player is up again
           if (this.auto && !this.quotaMet && g.truck && g.jobs?.loadTarget && g.truck.load() >= g.jobs.loadTarget()) this.auto = false;
           else if (this.queued || this.holding || this.auto) this.start();
+          if (this.state === 'rest') this.endRow();
         }
         return o;
       }
@@ -366,18 +453,18 @@ export class DigAssist {
     // no marker over a truck that cannot take the bucket
     const heaping = !!this.heap || ((show || ex.spillRate > 0.01) && this.heaping);
     this.ring.visible = !!show && (!heaping || !!this.heap);
-    let dp = null;
+    let dp = null, green = false;
     if (show || ex.spillRate > 0.01) dp = ex.dropPoint(this._d);
     if (show && this.heap) {
       const h = this.heap, over = Math.hypot(dp.x - h.x, dp.z - h.z) < 0.8;
       this.ring.position.set(h.x, g.world.terrain.heightAt(h.x, h.z) + 0.15, h.z);
-      this.paintRing(over);
+      this.paintRing(green = over);
     } else if (show && !heaping) {
       const b = this.bed();
       const over = this.overBed(dp.x, dp.z);
       this.ring.position.set(b.x, b.y + 0.15, b.z);
       this.ring.rotation.z = -b.tr.heading;
-      this.paintRing(over);
+      this.paintRing(green = over);
       // forgiving aim: opening the bucket near the body pulls the swing onto it
       if (armInput && armInput.curl > 0.3 && !over && this.overBed(dp.x, dp.z, 1.4)) {
         const pv = this.pivot();
@@ -385,6 +472,7 @@ export class DigAssist {
         armInput.swing = clamp(armInput.swing + clamp(e * 2.5, -0.6, 0.6), -1, 1);
       }
     }
+    this.watchTiming(dt, green);
     // soil leaving the bucket outside the body and outside the pit
     if (ex.spillRate > 0.01 && dp) {
       const p = g.jobs?.plot;

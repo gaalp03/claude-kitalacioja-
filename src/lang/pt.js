@@ -616,4 +616,7 @@ export default {
   "Telescope": "Telescópio",
   "Turn load": "Girar a carga",
   "Hook / release": "Enganchar / soltar",
+  "Good timing!": "Na hora certa!",
+  "Good timing x{n}": "Na hora certa x{n}",
+  "Dig faster: let go of {key} and press it just as the ring turns green.": "Cave mais rápido: solte {key} e aperte de novo assim que o anel ficar verde.",
 };

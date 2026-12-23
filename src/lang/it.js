@@ -616,4 +616,7 @@ export default {
   "Telescope": "Telescopio",
   "Turn load": "Ruota il carico",
   "Hook / release": "Aggancia / rilascia",
+  "Good timing!": "Ottimo tempismo!",
+  "Good timing x{n}": "Ottimo tempismo x{n}",
+  "Dig faster: let go of {key} and press it just as the ring turns green.": "Scava più in fretta: lascia {key} e premi di nuovo appena l’anello diventa verde.",
 };

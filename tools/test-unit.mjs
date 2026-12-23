@@ -1236,6 +1236,9 @@ test('machine sound: silent on every pause, back without a restart, digging rhyt
 test('mixer trips: load what the slab still needs, never back to the plant for a splash', async () => {
   await import('./mixer-test.mjs');
 });
+test('timed scoops: a press as the ring turns green speeds up the next scoop, holding stays as it was', async () => {
+  await import('./timing-test.mjs');
+});
 test('unloading: a full slab shuts the chute without waste, one arrow change and one message per tip', async () => {
   await import('./unload-test.mjs');
 });

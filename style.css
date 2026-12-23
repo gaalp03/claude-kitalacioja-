@@ -371,6 +371,7 @@ body.is-touch .tut-top { font-size: 11px; }
 body.tut-on .toasts { top: 168px; }
 body.is-touch.tut-on .toasts { top: 120px; }
 body.tut-on .hint { top: 31%; }
+body.portrait .hint { width: max-content; max-width: 88vw; box-sizing: border-box; }
 .stick .lbl { top: auto; bottom: -27px; }
 body.is-touch .tut { width: min(400px, 46vw); }
 body.is-touch.tut-on .hud-br { opacity: 0; pointer-events: none; }

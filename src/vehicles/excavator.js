@@ -449,7 +449,7 @@ export class Excavator extends Vehicle {
     this.trackOffR += (this.trackR || 0) * dt;
     if (Math.abs(this.trackL || 0) + Math.abs(this.trackR || 0) > 0.01) this._layTracks();
     // ---------- arm ----------
-    const boost = this.speedBoost || 1; // the hydraulic pump: swing and every joint
+    const boost = (this.speedBoost || 1) * this.assist.pace; // the hydraulic pump and a well timed scoop: swing and every joint
     const slow = (1 - this.resist * 0.6) * boost;
     const acc = 5 * boost * dt;
     const vel = this.vel;

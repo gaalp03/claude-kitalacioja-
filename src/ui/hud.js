@@ -281,7 +281,12 @@ export class Hud {
         continue;
       }
       const sc = f.t < 0.15 ? 0.6 + f.t / 0.15 * 0.5 : 1.1 - Math.min(0.1, (f.t - 0.15));
-      f.el.style.transform = `translate(${(p.x * 0.5 + 0.5) * W}px, ${(-p.y * 0.5 + 0.5) * H}px) translate(-50%, -50%) scale(${sc.toFixed(3)})`;
+      let x = (p.x * 0.5 + 0.5) * W;
+      if (x > 0 && x < W) { // a place at the edge of a phone: the whole label stays on the screen
+        const half = (f.half ??= f.el.offsetWidth / 2) * 1.1 + 6;
+        x = Math.max(half, Math.min(W - half, x));
+      }
+      f.el.style.transform = `translate(${x}px, ${(-p.y * 0.5 + 0.5) * H}px) translate(-50%, -50%) scale(${sc.toFixed(3)})`;
       f.el.style.opacity = String(Math.max(0, Math.min(1, (1.6 - f.t) / 0.4)));
     }
   }
@@ -368,6 +373,13 @@ export class Hud {
     this.hintEl.textContent = text;
     this.hintEl.classList.add('show');
     this.hintTimer = time;
+  }
+
+  // the player did what this hint asks for: away with it, unless another one took its place
+  clearHint(text) {
+    if (!text || this.hintEl.textContent !== text) return;
+    this.hintTimer = 0;
+    this.hintEl.classList.remove('show');
   }
 
   fade(on) {

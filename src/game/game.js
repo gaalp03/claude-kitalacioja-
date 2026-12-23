@@ -803,6 +803,7 @@ export class Game {
     if (before && !this.paused) this.resetFps(); // also after a restored WebGL context
     this.input?.setPaused(this.paused);
     this.audio?.setWorldPaused(this.paused);
+    if (this.paused) this.excavator?.assist?.endRow();
     if (this.paused) this.sdk.gameplayStop();
     else this.sdk.gameplayStart();
   }

@@ -616,4 +616,7 @@ export default {
   "Telescope": "Teleskop",
   "Turn load": "Last drehen",
   "Hook / release": "Anhängen / lösen",
+  "Good timing!": "Gutes Timing!",
+  "Good timing x{n}": "Gutes Timing x{n}",
+  "Dig faster: let go of {key} and press it just as the ring turns green.": "Schneller graben: Lass {key} los und drück erneut, sobald der Ring grün wird.",
 };
