@@ -6,6 +6,8 @@ export default {
   "Keep cones, barriers and reels in place": "No muevas conos, barreras ni bobinas",
   "Concrete waste": "Hormigón perdido",
   "Client wish": "Deseo del cliente",
+  "Client wishes": "Deseos de clientes",
+  "New record!": "¡Nuevo récord!",
   "Digging…": "Excavando…",
   "Lifting the bucket…": "Levantando el cucharón…",
   "Swinging to the truck…": "Girando hacia el camión…",

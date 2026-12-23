@@ -781,7 +781,7 @@ test('result waits for delayed rewarded callbacks before allowing navigation', a
       callbacks = cb;
     } } };
     const game = Object.assign(Object.create(Game.prototype), {
-      sdk, jobs: { earned: 42, stats: { built: 1 }, credit(n) { bonus += n; } },
+      sdk, jobs: { earned: 42, stats: { built: 1 }, valleyWishes: { done: 0, total: 0 }, credit(n) { bonus += n; } },
       audio: { play() {}, applyVolumes() {} },
       setPaused(value, ad) { if (ad) this.adPaused = value; },
       showMidgameAd() { midgames++; }, focusNextPlot() { next++; },
@@ -2433,7 +2433,7 @@ test('client wishes rotate, survive saves and pay once on the result card', () =
       const expected = contract + (stars ? contract / 4 : 0) + (success ? contract / 10 : 0);
       assert.equal(j.money - balance, expected);
       assert.ok(card.includes('class="result-big">+' + formatMoney(expected)));
-      assert.equal(card.includes('Client wish'), success);
+      assert.ok(card.includes(`Client wish ${success ? 1 : 0}/1</span><b>${success ? '+' + formatMoney(contract / 10) : '✗'}</b>`));
       assert.equal(card.includes('Star bonus'), stars);
       assert.deepEqual(notices, [success ? 'Wish fulfilled' : 'Wish missed']);
     }

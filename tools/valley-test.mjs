@@ -88,6 +88,56 @@ try {
     assert.equal(career.stats.bestValleyStars, best);
   }
 
+  // ---------- client wishes: a career record that only a full run of five can set ----------
+  career = { plots: [], stats: {} };
+  // wishes fulfilled, plots without one (started before wishes existed), record before and after
+  for (const [fulfilled, missing, prior, best] of [[3, 2, 0, 0], [4, 0, 0, 4], [4, 0, 4, 4], [3, 2, 4, 4], [5, 0, 4, 5], [2, 0, 5, 5], [5, 0, 5, 5]]) {
+    const total = 5 - missing, record = best > prior;
+    const label = `${fulfilled}/${total} after ${prior}`;
+    let g = makeGame(0);
+    g.jobs.restore(career);
+    assert.deepEqual(g.jobs.valleyWishes, { done: 0, total: 0, record: false }, label);
+    for (let i = 0; i < 6; i++) {
+      const { jobs } = g, p = jobs.plots[i];
+      const wish = p.wish; // fastForward builds the house, the wish stays as assigned
+      assert.equal(!!wish, i > 0, label);
+      jobs.fastForward(p, { pf: Array(40).fill(1) }, true);
+      if (i && i <= missing) p.wish = null;
+      else if (wish) jobs.resolveWish(p, i - missing <= fulfilled);
+      jobs.completePlot(p);
+      const seen = Math.max(0, i - missing), done = Math.min(fulfilled, seen), last = i === 5;
+      // the next plot's open wish is not part of the count yet
+      assert.deepEqual(jobs.valleyWishes, { done, total: seen, record: last && record }, `${label}: plot ${p.id}`);
+      assert.equal(jobs.stats.bestValleyWishes, last ? best : prior, `${label}: plot ${p.id}`);
+      const { plot, pay, bonus } = g.handovers.at(-1);
+      g.menus.openResult(plot, pay, bonus);
+      const html = g.menus.box.html;
+      assert.equal(html.includes(`Client wish ${done}/${seen}</span>`), !!p.wish, `${label}: beside the payout`);
+      assert.equal(html.includes('Client wishes'), last, `${label}: the comparison waits for the last plot`);
+      assert.equal(html.includes('New record!'), last && record, label);
+      if (last) {
+        assert.ok(html.includes(`Client wishes ${fulfilled}/${total} · `), label);
+        assert.ok(html.includes(`Previous best ${prior ? prior + '/5' : '—'}</span></strong>`), label);
+      }
+      // reload after every handover: nothing may add up over the valley
+      const save = JSON.parse(JSON.stringify(g.jobs.serialize()));
+      g = makeGame(0);
+      g.jobs.restore(save);
+      assert.deepEqual(g.jobs.valleyWishes, { done, total: seen, record: last && record }, `${label}: reload`);
+      assert.deepEqual([g.jobs.priorWishes, g.jobs.stats.bestValleyWishes], [prior, last ? best : prior], `${label}: reload`);
+    }
+    g.tutorial = { serialize: () => ({}) };
+    g.save = { store(data) { career = structuredClone(data.jobs); return true; } };
+    assert.equal(Game.prototype.newValley.call(g), true);
+    assert.equal(career.stats.bestValleyWishes, best, label);
+  }
+  // a damaged record is dropped, and a career from before the record starts without one
+  for (const bad of [undefined, null, -1, 6, 2.5, '5']) {
+    const { jobs } = makeGame(0);
+    jobs.restore({ plots: [], stats: { bestValleyWishes: bad }, priorWishes: 9 });
+    assert.deepEqual([jobs.stats.bestValleyWishes, jobs.priorWishes], [0, 0]);
+  }
+
   for (const [cycle, title, pay, now] of [[0, 'Summer noon', 125, 100], [2, 'Golden hour', 175, 150]]) {
     const g = makeGame(cycle), { hud, menus } = g, next = LOOKS[(cycle + 1) % LOOKS.length].house;
     g.input = new Input(new EventTarget());

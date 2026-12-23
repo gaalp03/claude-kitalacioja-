@@ -49,6 +49,8 @@ export const STARTERS = { bucket: 250, load: 250 };
 const SPOIL_SLACK = 0.2; // m³ lost on the way that nobody has to drive back for
 const SPOIL_PAY_S = 1.4; // a long tip pays out in slices this far apart
 
+const WISHES = PLOTS.length - 1; // wishes in a full valley: every plot but the first
+
 const SLAB_SLACK = 0.04; // m³ a slab may lack: the card already reads 6.0 / 6, and nobody drives back for a splash
 
 // How much the drum should hold for this slab. Concrete still falling from the chute counts as poured.
@@ -73,7 +75,8 @@ export class Jobs {
     this.current = 0;
     this.money = 0;
     this.earned = 0;
-    this.stats = { dug: 0, hauled: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, bestValleyStars: 0, built: 0 };
+    this.stats = { dug: 0, hauled: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, bestValleyStars: 0, bestValleyWishes: 0, built: 0 };
+    this.priorWishes = 0; // the wishes to beat in this valley
     this.perfectRun = 0; // perfect fits in a row, across phases, plots and valleys
     this.cycle = 0;
     // a new pit: 'bring' until the crew has brought the machines, 'seat' until the player sits in the excavator
@@ -502,9 +505,19 @@ export class Jobs {
     return this.plots.reduce((sum, p) => sum + (p.state === 'done' ? placementScore(p).stars : 0), 0);
   }
 
+  // Client wishes on the plots handed over so far. Plots without one (the first, and those started
+  // before wishes existed) don't count, and a valley short of wishes never sets a record.
+  get valleyWishes() {
+    const given = this.plots.filter((p) => p.state === 'done' && p.wish);
+    const done = given.filter((p) => p.wish.state === 'done').length;
+    return { done, total: given.length, record: given.length === WISHES && done > this.priorWishes };
+  }
+
   updateValleyRecord() {
     if (this.plots.length && this.plots.every(p => p.state === 'done')) {
       this.stats.bestValleyStars = Math.max(this.stats.bestValleyStars, this.valleyStars);
+      const { done, record } = this.valleyWishes;
+      if (record) this.stats.bestValleyWishes = done;
     }
   }
 
@@ -640,6 +653,7 @@ export class Jobs {
   serialize() {
     return { cur: this.current, money: this.money, earned: this.earned, stats: this.stats, cycle: this.cycle, next: (this.plot?.state === 'dig' && this.upNext) || undefined, st: this.starters, pr: this.perfectRun, fi: this.finds,
       priorBest: this.priorBest ?? 0,
+      priorWishes: this.priorWishes,
       pendingSpoil: this.pendingSpoil && { ...this.pendingSpoil },
       delivery: this.plot?.state === 'delivery' || this.plot?.shipment ? this.game.delivery?.serialize?.() : undefined,
       plots: this.plots.map((p) => p.serialize()) };
@@ -661,6 +675,10 @@ export class Jobs {
     // Keep the score to beat fixed through the final result, even after a record finish.
     this.priorBest = Number.isInteger(s.priorBest) && s.priorBest >= 0 && s.priorBest <= this.stats.bestValleyStars
       ? s.priorBest : this.stats.bestValleyStars;
+    const wishes = this.stats.bestValleyWishes; // none in older saves
+    this.stats.bestValleyWishes = Number.isInteger(wishes) && wishes >= 0 && wishes <= WISHES ? wishes : 0;
+    this.priorWishes = Number.isInteger(s.priorWishes) && s.priorWishes >= 0 && s.priorWishes <= this.stats.bestValleyWishes
+      ? s.priorWishes : this.stats.bestValleyWishes;
     this.current = s.cur || 0;
     this.cycle = s.cycle || 0;
     this.perfectRun = Number.isInteger(s.pr) && s.pr > 0 ? s.pr : 0;

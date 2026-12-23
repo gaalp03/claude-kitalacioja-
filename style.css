@@ -860,7 +860,7 @@ body.portrait .valley-card > b { font-size: 18px; }
 
 /* ---------- the result card: a photo of the house, the stars and the money ---------- */
 .res-photo { --ph: calc((100vh - 432px) * 2); box-sizing: border-box; width: clamp(200px, var(--ph), 100%); margin: 2px auto 10px; padding: 7px 7px 0; border-radius: 4px; background: #f4f0e6; box-shadow: 0 8px 22px rgba(0,0,0,.45); transform: rotate(-.7deg); }
-.res.last .res-photo { --ph: calc((100vh - 510px) * 2); }
+.res.last .res-photo { --ph: calc((100vh - 520px) * 2); }
 .ph { position: relative; aspect-ratio: 2; overflow: hidden; border-radius: 2px; background: linear-gradient(rgba(190,225,255,.1) 1px, transparent 1px) 0 0 / 100% 14px, linear-gradient(90deg, rgba(190,225,255,.1) 1px, transparent 1px) 0 0 / 14px 100%, #1c4675; }
 .ph .bp, .ph canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .ph canvas { animation: develop .4s ease-out; }
