@@ -41,7 +41,7 @@ function makeGame() {
     dirt: { receivers: new Set(), puff() {}, impact() {}, goldSparks() {}, clearConfetti() { this.cleared = true; } },
     audio: { play() {} },
     rig: { shake: 0 },
-    hint() {},
+    hint() {}, input: { keyLabel: (code) => code.slice(3) },
     completed: [],
     upgrades: {}, newKit: {}, paint: 'yellow', ownedPaints: ['yellow'], playTime: 0,
     vehicles: [], active: null, player: { pos: { x: 1.234, z: -5.678 }, setPosition(x, z) { this.pos = { x, z }; } },

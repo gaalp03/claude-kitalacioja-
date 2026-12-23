@@ -22,7 +22,7 @@ try {
   function drive(g, type) {
     const tool = { x: 0, y: 0 }, idle = { x: 0, y: 0 };
     const c = { g, tool, tap: false, toasts: [], marks: [] };
-    g.input = { fleetIndex: null, axis: (n) => (n === 'tool' ? tool : idle), down: () => false,
+    g.input = { fleetIndex: null, keyLabel: (code) => code.slice(3), axis: (n) => (n === 'tool' ? tool : idle), down: () => false,
       consume: (n) => n === 'tip' && c.tap && !(c.tap = false) };
     g.hud = new Proxy({}, { get: (_, k) => (...a) => { if (k === 'toast') c.toasts.push(a); } });
     g.active = g[type];

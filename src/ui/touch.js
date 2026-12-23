@@ -6,6 +6,31 @@ import { t, tk } from '../core/i18n.js';
 
 const ring = '<div class="ring"><i class="chev u"></i><i class="chev d"></i><i class="chev l"></i><i class="chev r"></i></div>';
 
+// Icon and name of every button, here once so that Help shows what is on the screen.
+export const BUTTONS = {
+  enter: ['enter', tk('Get in')], exit: ['exit', tk('Get out')], camera: ['camera', tk('Camera')], jump: ['jump', tk('Jump')],
+  dig: ['dig', tk('Dig')], drive: ['drive', tk('Drive')], scoop: ['dig', tk('Scoop')], stop: ['dig', tk('Stop')],
+  tip: ['tip', tk('Tip')], brake: ['brake', tk('Brake')], setup: ['setup', tk('Set up')], stow: ['stow', tk('Stow')],
+  hook: ['hook', tk('Hook')], release: ['hook', tk('Release')], turnL: ['rotL', tk('Turn')], turnR: ['rotR', tk('Turn')],
+};
+const face = ([icon, label]) => `<i>${ICON[icon]}</i><span>${t(label)}</span>`;
+
+// What stands under the two sticks in a machine ({ type, mode, controlScheme }, null = on foot).
+export function stickNames(a) {
+  const work = a?.mode === 'work', dig = a?.mode === 'dig', simple = a?.controlScheme === 'simple';
+  switch (a?.type) {
+    case 'excavator':
+      if (!dig) return [t('Drive'), t('Boom · Bucket')];
+      return a.controlScheme === 'pro' ? [t('Boom · Swing'), t('Stick · Bucket')] : [t('Arm · Swing'), t('Reach · Bucket')];
+    case 'truck': return [t('Drive'), t('Tip body')];
+    case 'mixer': return [t('Drive'), '↑ ' + t('Pour') + ' · ↔ ' + t('Turn')];
+    case 'crane':
+      if (!work) return [t('Drive'), ''];
+      return simple ? [t('Move hook'), t('Hoist')] : [t('Slew · Boom'), t('Tele · Hoist')];
+  }
+  return [t('Walk'), ''];
+}
+
 const DEAD = 0.14, FULL = 0.92; // share of the travel that counts as neutral / as a full push
 const LEAN = 0.2; // sideways drift that still counts as straight, per unit of push
 const TAP_PX = 14; // a fingertip rolls further than a mouse
@@ -36,8 +61,8 @@ export class TouchControls {
       <div class="stick right" data-axis="tool">${ring}<div class="nub"></div><div class="lbl" id="t-lbl-r"></div></div>
       <button class="tbtn" data-btn="camera"></button>
       <button class="tbtn" data-btn="interact"></button>
-      <button class="tbtn" data-aux="-1"><i>${ICON.rotL}</i><span>${t('Turn')}</span></button>
-      <button class="tbtn" data-aux="1"><i>${ICON.rotR}</i><span>${t('Turn')}</span></button>
+      <button class="tbtn" data-aux="-1">${face(BUTTONS.turnL)}</button>
+      <button class="tbtn" data-aux="1">${face(BUTTONS.turnR)}</button>
       <button class="tbtn" data-btn="mode"></button>
       <button class="tbtn" data-btn="action"></button>
     `;
@@ -216,11 +241,11 @@ export class TouchControls {
   // relabel buttons for the machine in use
   update() {
     const g = this.game, a = g.active;
-    const set = (b, icon, label, vis = true, hot = false) => {
+    const set = (b, name, vis = true, hot = false) => {
       if (!b) return;
-      const key = icon + t(label);
+      const [icon, label] = BUTTONS[name], key = icon + t(label);
       if (b._t !== key) {
-        b.innerHTML = `<i>${ICON[icon]}</i><span>${t(label)}</span>`;
+        b.innerHTML = face(BUTTONS[name]);
         b.classList.toggle('long', t(label).length > 8); // "Aussteigen" has to fit the same circle
         b._t = key;
       }
@@ -230,19 +255,19 @@ export class TouchControls {
     const wants = (btn) => !!g.tutorial?.wants?.(btn);
     const near = !a && g.nearestVehicle();
     this.btn.action._as = '';
-    set(this.btn.interact, a ? 'exit' : 'enter', a ? tk('Get out') : tk('Get in'), !!a || !!near, !!near);
-    if (a && a.type === 'excavator') set(this.btn.mode, a.mode === 'dig' ? 'drive' : 'dig', a.mode === 'dig' ? tk('Drive') : tk('Dig'), true, a.mode !== 'dig' && wants('mode'));
-    else if (a && a.type === 'crane') set(this.btn.mode, a.mode === 'work' ? 'stow' : 'setup', a.mode === 'work' ? tk('Stow') : tk('Set up'), true, a.mode !== 'work' && wants('mode'));
-    else set(this.btn.mode, 'dig', tk('Mode'), false);
-    if (a && a.type === 'crane' && a.mode === 'work') set(this.btn.action, 'hook', a.load ? tk('Release') : tk('Hook'), true, wants('action'));
-    else if (a && a.type === 'excavator' && a.mode === 'dig' && a.controlScheme === 'assist') set(this.btn.action, 'dig', a.assist?.auto ? tk('Stop') : tk('Scoop'), true, !a.assist?.active && (wants('action') || a.fill < 0.05));
+    set(this.btn.interact, a ? 'exit' : 'enter', !!a || !!near, !!near);
+    if (a && a.type === 'excavator') set(this.btn.mode, a.mode === 'dig' ? 'drive' : 'dig', true, a.mode !== 'dig' && wants('mode'));
+    else if (a && a.type === 'crane') set(this.btn.mode, a.mode === 'work' ? 'stow' : 'setup', true, a.mode !== 'work' && wants('mode'));
+    else set(this.btn.mode, 'dig', false);
+    if (a && a.type === 'crane' && a.mode === 'work') set(this.btn.action, a.load ? 'release' : 'hook', true, wants('action'));
+    else if (a && a.type === 'excavator' && a.mode === 'dig' && a.controlScheme === 'assist') set(this.btn.action, a.assist?.auto ? 'stop' : 'scoop', true, !a.assist?.active && (wants('action') || a.fill < 0.05));
     else if (a && a.type === 'truck' && (a.autoTip || a.canTip())) {
       this.btn.action._as = 'tip';
-      set(this.btn.action, 'tip', tk('Tip'), true, !a.autoTip);
+      set(this.btn.action, 'tip', true, !a.autoTip);
     }
-    else if (a) set(this.btn.action, 'brake', tk('Brake'), a.type !== 'excavator');
-    else set(this.btn.action, 'jump', tk('Jump'));
-    set(this.btn.camera, 'camera', tk('Camera'), !!a);
+    else if (a) set(this.btn.action, 'brake', a.type !== 'excavator');
+    else set(this.btn.action, 'jump');
+    set(this.btn.camera, 'camera', !!a);
     this.btn.action.classList.toggle('lock', !!(a && (a.assist?.auto || a.autoTip)));
     const showAux = !!a && a.type === 'crane' && a.mode === 'work';
     for (const b of this.aux) {
@@ -258,18 +283,9 @@ export class TouchControls {
       L: this.root.querySelector('#t-lbl-l'), R: this.root.querySelector('#t-lbl-r'), rs: this.root.querySelector('.stick.right'),
     });
     const L = lbl.L, R = lbl.R;
-    let l = tk('Walk'), r = '';
-    if (a && a.type === 'excavator') { l = a.mode === 'dig' ? tk('Arm · Swing') : tk('Drive'); r = a.mode === 'dig' ? tk('Reach · Bucket') : tk('Boom · Bucket'); }
-    else if (a && a.type === 'crane' && a.mode === 'work' && a.controlScheme === 'simple') { l = tk('Move hook'); r = tk('Hoist'); }
-    else if (a && a.type === 'truck') { l = tk('Drive'); r = tk('Tip body'); }
-    else if (a && a.type === 'mixer') { l = tk('Drive'); r = '↑ ' + t('Pour') + ' · ↔ ' + t('Turn'); }
-    else if (a && a.type === 'crane') { l = a.mode === 'work' ? tk('Slew · Boom') : tk('Drive'); r = a.mode === 'work' ? tk('Tele · Hoist') : ''; }
-    if (a?.type === 'excavator' && a.mode === 'dig' && a.controlScheme === 'pro') {
-      l = tk('Boom · Swing');
-      r = tk('Stick · Bucket');
-    }
-    if (L.textContent !== t(l)) L.textContent = t(l);
-    if (R.textContent !== t(r)) R.textContent = t(r);
+    const [l, r] = stickNames(a);
+    if (L.textContent !== l) L.textContent = l;
+    if (R.textContent !== r) R.textContent = r;
     this.display(lbl.rs, r ? 'block' : 'none');
   }
 }

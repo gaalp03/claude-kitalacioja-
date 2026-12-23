@@ -9,6 +9,7 @@ import { PLOTS, ZONES, PLANT_BAY } from '../world/layout.js';
 import { clamp, formatMoney } from '../core/util.js';
 import { t, tk } from '../core/i18n.js';
 import { later } from '../core/session.js';
+import { deviceInUse } from '../core/input.js';
 
 // what the supplier's flatbed brings, per crane phase (whole sentences, so they translate well)
 const DELIVERY_TEXT = {
@@ -281,7 +282,9 @@ export class Jobs {
     }
     if (!this.notifiedWaste && vol > 0) {
       this.notifiedWaste = true;
-      this.game.hint(t('Concrete is landing outside the formwork - aim the chute with Q / E.'));
+      this.game.hint(deviceInUse(this.game) === 'touch'
+        ? t('Concrete is landing outside the formwork - push the right stick sideways to aim the chute.')
+        : t('Concrete is landing outside the formwork - aim the chute with {a} / {b}.', this.turnKeys()));
     }
   }
 
@@ -349,8 +352,21 @@ export class Jobs {
       p.addCollider(el);
       if (el.ghost) el.ghost.visible = false;
       if (chk.heightHint) this.game.hint(chk.heightHint);
-      else if (chk.dist < 2.5) this.game.hint(chk.dyaw > 0.22 ? t('Not quite - turn the load with Q / E to match the blue outline.') : t('Not quite - line it up with the blue outline.'));
+      else if (chk.dist < 2.5) this.game.hint(chk.dyaw > 0.22 ? this.turnHint() : t('Not quite - line it up with the blue outline.'));
     }
+  }
+
+  // The two keys or bumpers that aim the chute and turn the load.
+  turnKeys() {
+    const g = this.game;
+    if (deviceInUse(g) === 'gamepad') return { a: 'LB', b: 'RB' };
+    return { a: g.input.keyLabel('KeyQ'), b: g.input.keyLabel('KeyE') };
+  }
+
+  turnHint() {
+    return deviceInUse(this.game) === 'touch'
+      ? t('Not quite - turn the load with the "{turn}" buttons to match the blue outline.', { turn: t('Turn') })
+      : t('Not quite - turn the load with {a} / {b} to match the blue outline.', this.turnKeys());
   }
 
   // "Perfect x3", once there is a streak to speak of.

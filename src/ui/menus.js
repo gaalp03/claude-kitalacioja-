@@ -7,6 +7,8 @@ import { houseSketch } from './blueprint.js';
 import { FINDS, FINDS_BONUS } from '../game/finds.js';
 import { nextValley, valleyCard } from './valley-card.js';
 import { PadNav } from './pad-nav.js';
+import { touchHelp } from './touch-help.js';
+import { deviceInUse } from '../core/input.js';
 import { Reveal } from './reveal.js';
 import { STREAK, RAIN_DAYS } from '../game/meta.js';
 import { EXTRAS } from '../game/extras.js';
@@ -302,7 +304,7 @@ export class Menus {
 
   openHelp() {
     if (this.payoutPending) return;
-    const g = this.game;
+    const g = this.game, device = deviceInUse(g);
     const k = (c) => `<kbd data-code="${c}">${g.input.keyLabel(c)}</kbd>`;
     // arrows first, then the letters that do the same on keyboards where the arrows are small or missing
     const or = '<i class="kor">/</i>';
@@ -310,7 +312,7 @@ export class Menus {
     const row = (a, b) => `<div class="krow"><span>${t(b)}</span><span>${a}</span></div>`;
     this.show('help', `<h2>${t('How to build')}</h2>
       <p>${t('1. Dig the pit with the <b>excavator</b> and load the <b>dump truck</b>. 2. Tip the spoil at the <b>Spoil Yard</b>. 3. Fetch concrete with the <b>mixer</b> and pour the slab. 4. Set the walls and roof with the <b>crane</b>.')}</p>
-      ${g.input.lastDevice === 'gamepad' ? `
+      ${device === 'touch' ? touchHelp(g) : device === 'gamepad' ? `
       <h3>${t('Call a machine')}</h3>
       <p>${t('Hold <b>Y</b>, choose with ← →, then release <b>Y</b>.')} ${t('Use the D-pad or left stick. B cancels.')}</p>
       <div class="help-grid">

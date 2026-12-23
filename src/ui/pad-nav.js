@@ -2,6 +2,8 @@
 // sliders and choices, left and right change a slider or choice, A presses and B goes back.
 // The ring goes by where things are on screen, so it follows every layout without a list per menu.
 
+import { deviceInUse } from '../core/input.js';
+
 const STOPS = 'button, .seg, input, select';
 const KEYS = ['id', 'up', 'extra', 'paint', 'key']; // what names a control when a menu is drawn anew
 const FIRST = 0.38, REPEAT = 0.12; // s until a held direction repeats, and between repeats
@@ -41,6 +43,7 @@ export class PadNav {
   show(on) {
     this.shown = on;
     this.menus.wrap.classList.toggle('pad', on);
+    this.menus.wrap.classList.toggle('by-touch', deviceInUse(this.menus.game) === 'touch'); // nothing to press Esc on
   }
 
   // once per frame while a menu is open

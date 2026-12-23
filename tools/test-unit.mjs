@@ -1164,6 +1164,9 @@ test('phones: flat ground stays out of the shadow map, one saver step below low,
 test('keys without arrows: Z X and I J K L work every tool, clash with nothing, shown in six languages', async () => {
   await import('./keys-test.mjs');
 });
+test('Help, close button and turning hints name the keys, gamepad buttons or touch buttons in use, in six languages', async () => {
+  await import('./device-help-test.mjs');
+});
 test('Auto / Manual digging: the switch, no automatic scoop by hand, a full cycle on Auto, legend and training', async () => {
   await import('./manual-test.mjs');
 });
@@ -2376,7 +2379,7 @@ test('client wishes rotate, survive saves and pay once on the result card', () =
       const notices = [];
       let card;
       const game = {
-        hint() {}, dirt: { goldSparks() {}, impact() {} }, sdk: {},
+        hint() {}, input: { keyLabel: (code) => code.slice(3) }, dirt: { goldSparks() {}, impact() {} }, sdk: {},
         hud: { toast(title) { if (title.startsWith('Wish ')) notices.push(title); }, coinBurst() {} },
         onPlotComplete(plot, pay, bonus) {
           const menu = Object.assign(Object.create(Menus.prototype), {

@@ -993,3 +993,18 @@ body.portrait.is-touch .hud-br .dial.lmi .d-num span { display: none; }
 body.portrait.is-touch .hud-br .cgrid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 16px; }
 /* the smallest screens shrink the machine bar further: the buttons themselves stay thumb-sized */
 @media (max-width: 659px) and (orientation: landscape) { body.is-touch:not(.portrait) .fleet-btn { height: 68px; } }
+
+/* Help on phones and tablets: buttons and sticks as they look on the screen */
+.modal-wrap.by-touch .modal-close { min-width: 44px; justify-content: center; }
+.modal-wrap.by-touch .modal-close > b { display: none; }
+.help-grid.by-touch { align-items: start; }
+.by-touch .krow { min-width: 0; min-height: 34px; }
+.by-touch .krow > span:first-child { flex: 1 1 0; min-width: 0; line-height: 1.2; }
+.by-touch .krow > span:last-child { flex: 0 1 auto; max-width: 58%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; white-space: normal; }
+.by-touch .krow em { display: block; font-style: normal; color: var(--mute); }
+.by-touch .krow em::first-letter { text-transform: uppercase; }
+.hw { display: flex; align-items: center; gap: 5px; } .hw i { flex: none; display: inline-flex; color: var(--acc); } .hw svg { width: 14px; height: 14px; display: block; }
+.hb { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 11px 2px 7px; box-sizing: border-box; border-radius: 16px; border: 1.5px solid rgba(255,255,255,.28); background: linear-gradient(180deg, #333b48, #161b22); font-size: 15px; line-height: 1.1; }
+.hb i { flex: none; width: 20px; height: 20px; } .hb i svg { width: 20px; height: 20px; display: block; }
+.hs i { width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: radial-gradient(circle, #ffc21a 42%, transparent 46%); }
+.hd { padding: 3px; gap: 2px; border-color: rgba(255,194,26,.55); } .hd b { padding: 3px 9px; border-radius: 12px; } .hd b:first-child { background: #ffc21a; color: #1b1b1b; }

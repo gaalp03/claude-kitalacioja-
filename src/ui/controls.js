@@ -57,7 +57,7 @@ export function controlRows(g) {
 }
 
 // Digging by hand, one row per movement, grouped by the stick that does it. arrows = for the touch sticks.
-function manualRows(I) {
+export function manualRows(I) {
   const R = (kb, gp, arrows, label) => ({ kb, gp, arrows, t: label });
   const or = '<i class="kor">/</i>';
   return [

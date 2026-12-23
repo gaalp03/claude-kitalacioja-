@@ -153,6 +153,7 @@ export class Game {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.22, 1800);
     this.input = new Input(renderer.domElement);
+    if (this.touch) this.input.startWith('touch');
     this.scene.add(this.camera); // the cab dashboard hangs off the camera
     this.cockpit = new Cockpit(this.camera);
     this.audio = new AudioSystem();

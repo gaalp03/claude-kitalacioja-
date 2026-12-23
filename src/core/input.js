@@ -43,7 +43,7 @@ export class Input {
     this.held = new Set();
     this.pressedSet = new Set();
     this.mouse = { dx: 0, dy: 0, wheel: 0, dragging: false, lastMove: 0 };
-    this.lastDevice = 'keyboard';
+    this.homeDevice = this.lastDevice = 'keyboard';
     this.enabled = true;
     this.resetHandlers = [];
     this.layoutMap = null;
@@ -60,6 +60,11 @@ export class Input {
         this.labelsChanged();
       }).catch(() => {});
     }
+  }
+
+  // What the player has in hand before anything was pressed: a phone starts with its touch controls.
+  startWith(device) {
+    this.homeDevice = this.lastDevice = device;
   }
 
   setPaused(paused) {
@@ -243,7 +248,7 @@ export class Input {
         this.gamepadPrev = {};
         this.padMuted.clear();
       }
-      if (this.lastDevice === 'gamepad') this.lastDevice = 'keyboard';
+      if (this.lastDevice === 'gamepad') this.lastDevice = this.homeDevice;
       return;
     }
     for (let i = 0; i < 16; i++) this.pad.buttons[i] = !!(gp.buttons[i] && gp.buttons[i].pressed);
@@ -375,6 +380,14 @@ export class Input {
     if (code.startsWith('Digit')) return code.slice(5);
     return code;
   }
+}
+
+// Whose controls to name in a text: 'keyboard', 'gamepad' or 'touch'. A tablet gets the keys once one was
+// used, and a computer with a touch screen never gets buttons it does not show.
+export function deviceInUse({ input, touch }) {
+  const last = input?.lastDevice;
+  if (last === 'gamepad') return last;
+  return touch && last !== 'keyboard' ? 'touch' : 'keyboard';
 }
 
 function clamp1(v) {
