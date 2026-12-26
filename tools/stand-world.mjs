@@ -5,6 +5,7 @@ import { Scene, Vector3 } from 'three';
 import { Game } from '../src/game/game.js';
 import { UPGRADES } from '../src/ui/menus.js';
 import { Jobs } from '../src/game/jobs.js';
+import { DeliveryTruck } from '../src/game/delivery.js';
 import { DirtSystem } from '../src/game/dirt.js';
 import { SaveSystem } from '../src/core/save.js';
 import { Excavator } from '../src/vehicles/excavator.js';
@@ -14,7 +15,7 @@ import { Crane } from '../src/vehicles/crane.js';
 import { World, segDist } from '../src/world/world.js';
 import { ROADS, SPAWNS } from '../src/world/layout.js';
 
-function makeGame(disk = {}) {
+function makeGame(disk = {}, flatbed = false) {
   const world = new World();
   world.prepareGround();
   world.build({ capabilities: { getMaxAnisotropy: () => 1 } });
@@ -37,15 +38,16 @@ function makeGame(disk = {}) {
     g.vehicles.push(g[v.type] = v);
     v.place(SPAWNS[v.type].x, SPAWNS[v.type].z, SPAWNS[v.type].yaw);
   }
+  if (flatbed) g.delivery = new DeliveryTruck(g);
   g.excavator.controlScheme = 'assist';
   g.jobs = new Jobs(g);
   g.save = new SaveSystem(g);
   return g;
 }
 
-// what Game.bootGame() does with a save
-export function boot(disk) {
-  const g = makeGame(disk), data = g.save.load();
+// what Game.bootGame() does with a save. `flatbed`: with the real delivery truck
+export function boot(disk, { flatbed = false } = {}) {
+  const g = makeGame(disk, flatbed), data = g.save.load();
   if (data) assert.deepEqual(g.restore(data), []);
   if (!data || g.jobs.plots.every((p) => p.state === 'locked')) g.jobs.start();
   g.bringMachines();

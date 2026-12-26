@@ -1,4 +1,4 @@
-import { t } from '../core/i18n.js';
+import { t, tk } from '../core/i18n.js';
 import { dustColor } from './dirt.js';
 import { disposeTree } from '../world/dispose.js';
 // One building plot: the pit to dig, the slab to pour, the prefab elements to lift, the finished house.
@@ -406,6 +406,12 @@ export class Plot {
     this.game.dirt.puff(c.x, this.lotLevel + 0.3, c.z, 8, 2.5, [0.6, 0.55, 0.48], 0.4, 0.5);
   }
 
+  // Where the crane should park for a phase ({ x, z, heading }), or null if there is no room.
+  setParking(phaseIndex, spot) {
+    this.parkingPhase = phaseIndex;
+    this.parking = spot && { ...spot, label: tk('Park by the house'), y: this.lotLevel + 4.5 };
+  }
+
   activeElements() {
     const ph = this.phases[this.phaseIndex];
     if (!ph) return [];
@@ -654,6 +660,10 @@ export class Plot {
       ...(this.found && { fd: 1 }),
       ...(this.heapTold && { hp: 1 }),
       po: this.poured,
+      // for the first parts, chosen before they arrive: the machines may stand elsewhere by the next visit
+      ...(this.parking && this.parkingPhase === 0 && (this.state === 'delivery' ? this.pendingPhase : this.phaseIndex) === 0 && {
+        pk: [this.parking.x, this.parking.z, this.parking.heading],
+      }),
       cureTimer: this.state === 'cure' ? this.cureTimer : undefined,
       el: this.elements.map((el) => (el.state === 'placed' ? 1 : 0)),
       pf: this.elements.map((el) => (el.perfect ? 1 : 0)),

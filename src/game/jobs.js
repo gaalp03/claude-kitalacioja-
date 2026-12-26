@@ -1,4 +1,4 @@
-import { craneParking, nextStand } from './parking.js';
+import { craneParking, craneStandsWell, nextStand } from './parking.js';
 import { placementScore, starBonus } from './placement-score.js';
 // Contracts: which plot is being built, what has to be done next, and the money.
 import * as THREE from 'three';
@@ -67,6 +67,8 @@ export function needsConcrete(mixer, plot) {
   return mixer.loading ? mixer.load < goal : mixer.load < Math.min(0.5, goal - SLAB_SLACK / 2);
 }
 
+const PARKED_S = 0.5; // s the crane has to stand before it counts as parked: changing gear is no stop
+
 // The flatbed with the parts for the next crane phase sets off when this many are left to set.
 const SEND_AHEAD = 2;
 
@@ -88,6 +90,8 @@ export class Jobs {
     this._measureT = 0;
     this.starters = []; // starter bonuses already paid
     this.finds = []; // ids of the FINDS dug up so far, in every valley
+    this.craneStill = Infinity; // s the crane has stood
+    this._parked = null; // where the crane was last looked at, and whether it stands well there
     this._scoop = null; // where the bucket last cut into the pit, until the next measurement
   }
 
@@ -416,6 +420,7 @@ export class Jobs {
   // ---------- per-frame ----------
   update(dt) {
     const p = this.plot;
+    this.craneStill = Math.abs(this.game.crane?.speed) >= 0.3 ? 0 : this.craneStill + dt;
     const slice = this.pendingSpoil;
     if (slice) {
       slice.remaining -= dt;
@@ -639,6 +644,25 @@ export class Jobs {
     return { title, sub, items, rating, streak, wish };
   }
 
+  // Where the crane has to drive to lift the parts lying at the plot or, before the first delivery, those
+  // still on the flatbed. null: it is set up or stands well already, or there is no room.
+  parkingSpot(crane = this.game.crane) {
+    const p = this.plot;
+    if (!p || crane?.mode !== 'drive') return null;
+    const ahead = p.state === 'delivery' && p.pendingPhase === 0 && !!p.shipment;
+    if (!ahead && (!p.phases?.[p.phaseIndex] || p.phases[p.phaseIndex].id !== p.state)) return null;
+    const phase = ahead ? 0 : p.phaseIndex, parts = () => (ahead ? p.shipment.parts : p.activeElements());
+    if (p.parkingPhase !== phase) p.setParking(phase, craneParking(p, crane, parts()));
+    if (phase === 0 && this.craneStill > PARKED_S) {
+      const { x, z } = crane.pos, at = this._parked;
+      if (!at || at.plot !== p || Math.hypot(at.x - x, at.z - z) > 0.05 || at.heading !== crane.heading) {
+        this._parked = { plot: p, x, z, heading: crane.heading, well: craneStandsWell(p, crane, parts()) };
+      }
+      if (this._parked.well) return null;
+    } else this._parked = null;
+    return p.parking;
+  }
+
   // Where the player should go next (for the waypoint arrow).
   waypoint() {
     const p = this.plot;
@@ -656,22 +680,14 @@ export class Jobs {
     }
     if (p.state === 'cure' || p.state === 'finish') return null;
     if (p.state === 'delivery') {
+      if (a?.type === 'crane' && p.pendingPhase === 0) return this.parkingSpot(a);
       const d = this.game.delivery;
       return d && d.root.visible ? { x: d.pos.x, z: d.pos.z, label: tk('Delivery') } : null;
     }
     // element phases: crane at the plot
     if (!a || a.type !== 'crane') return { x: p.def.x, z: p.def.z, label: p.def.name };
-    if (a.mode === 'drive' && p.phases?.[p.phaseIndex]?.id === p.state) {
-      if (p.parkingPhase !== p.phaseIndex) {
-        p.parkingPhase = p.phaseIndex;
-        p.parking = craneParking(p, a);
-        if (p.parking) {
-          p.parking.label = tk('Park by the house');
-          p.parking.y = p.lotLevel + 4.5;
-        }
-      }
-      if (p.parking) return p.parking;
-    }
+    const spot = this.parkingSpot(a);
+    if (spot) return spot;
     // Both mark the spot for the hook. The chassis stands still from here on, so `dist` counts from the
     // load (as Plot.checkSlot() does) or the hook, and is of no more interest below `near`.
     if (a.load) {
@@ -740,6 +756,10 @@ export class Jobs {
       p.found = !!ps.fd;
       p.heapTold = !!ps.hp;
       p.poured = ps.po || 0;
+      const pk = ps.pk; // none in older saves
+      if (Array.isArray(pk) && pk.length === 3 && pk.every(Number.isFinite) && Math.hypot(pk[0] - p.def.x, pk[1] - p.def.z) < 25) {
+        p.setParking(0, { x: pk[0], z: pk[1], heading: pk[2], ring: false });
+      }
       const st = ps.st;
       if (st === 'done') {
         // rebuild the finished house instantly

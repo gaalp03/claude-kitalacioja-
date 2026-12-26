@@ -1212,6 +1212,9 @@ test('cab view: outside parts leave the picture and come back, lamps follow the 
 test('crane: W/S along the boom, A/D around the crane, the same from every view and camera angle', async () => {
   await import('./crane-test.mjs');
 });
+test('first delivery: the crane finds its parking spot while the flatbed is on the road, and keeps it', async () => {
+  await import('./park-test.mjs');
+});
 test('roof and wall outlines, target distance and release prompt agree on all six plots', async () => {
   await import('./roof-test.mjs');
 });
@@ -1945,7 +1948,7 @@ test('first placement survives switching machines and resetting the crane', () =
       const crane = { mode: 'work', outrig: 1, load: {}, speed: 0, pos: { x: 0, z: 0 } };
       const game = { crane, active: crane, excavator: {}, playTime: 10, scene: { add() {} },
         touch: dev === 'touch', input: { keyLabel: k => k, lastDevice: { kb: 'keyboard', pad: 'gamepad', touch: 'touch' }[dev] },
-        jobs: { plot: { state: 'walls', def: { x: 0, z: 0 } }, stats: { lifted: 3 }, money: 0, payMultiplier: () => 1 } };
+        jobs: { plot: { state: 'walls', def: { x: 0, z: 0 } }, stats: { lifted: 3 }, money: 0, payMultiplier: () => 1, parkingSpot: () => null } };
       const tut = new Tutorial(game);
       tut.fresh = true;
       tut.steps = tut.steps.filter(s => s.ph === 4);

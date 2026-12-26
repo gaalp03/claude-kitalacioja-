@@ -103,6 +103,12 @@ export class Tutorial {
       const i = order.indexOf(st());
       return i === -1 ? true : i > order.indexOf(s);
     };
+    // on the outlined spot or anywhere else that reaches every part; near the house if there is no outline
+    const parked = () => {
+      if (st() !== 'delivery' && !elementPhase()) return false;
+      const spot = g.jobs.parkingSpot();
+      return spot ? d2(cr().pos, spot) < 2 : !!plot().parking || d2(cr().pos, plot().def) < 15;
+    };
     const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
     const vehTarget = (v, h = 4.4) => ({ x: v.pos.x, z: v.pos.z, y: g.world.terrain.heightAt(v.pos.x, v.pos.z) + h, r: 2.6 });
     const pitTarget = () => { const p = plot(); return { x: p.def.x, z: p.def.z, r: 2.4 }; };
@@ -357,9 +363,10 @@ export class Tutorial {
         id: 'park', ph: 4, title: t('Park by the house'),
         kb: () => wasd(I), pad: () => pad('LS'), touch: () => tStick('up', t('left stick')),
         text: { kb: t('Drive next to the slab — close enough to reach both the panels and the walls.'), pad: t('Drive next to the slab — close enough to reach both the panels and the walls.'), touch: t('Drive next to the slab — close enough to reach both the panels and the walls.') },
-        target: () => { const p = plot(); return p?.parking && cr().mode === 'drive' ? p.parking : p ? { x: p.def.x, z: p.def.z, r: 5 } : null; },
+        // the slab still cures for a moment before the spot is known
+        target: () => { const p = plot(); return g.jobs.parkingSpot() || (p && !p.parking ? { x: p.def.x, z: p.def.z, r: 5, label: tk('Park by the house') } : null); },
         pre: () => g.active === cr(), alt: back('crane', '4'),
-        done: () => cr().mode === 'work' || (plot() && d2(cr().pos, plot().def) < 15 && Math.abs(cr().speed) < 0.6),
+        done: () => cr().mode === 'work' || (g.active === cr() && Math.abs(cr().speed) < 0.6 && parked()),
       },
       {
         id: 'setup', ph: 4, title: t('Set up the crane'), wants: 'mode',

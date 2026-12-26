@@ -8,23 +8,32 @@ function lug(p, yaw, lift) {
   return { x: p.x + lift.z * Math.sin(yaw), z: p.z + lift.z * Math.cos(yaw) };
 }
 
-// Search the slewing centre on a half-metre grid. Rank by coverage, then
-// the smallest radial allowance for parking error across both ends of each lift.
-export function craneParking(plot, crane) {
-  const parts = plot.activeElements().filter(el => el.state !== 'placed').map(el => ({
+// What the crane has to reach and keep clear of to lift `elements`, on the ground or still on the flatbed.
+function craneJob(plot, crane, elements) {
+  const parts = elements.filter(el => el.state !== 'placed').map(el => ({
     from: lug(el.pos, el.yaw, el.built.lift), to: lug(el.slot, el.slot.yaw, el.built.lift),
     limit: Math.min(24, Math.pow(crane.capacityTable.k / el.e.weight, 1 / crane.capacityTable.p)),
     pos: el.pos, half: el.built.half, c: Math.cos(el.yaw), s: Math.sin(el.yaw),
   }));
-  if (!parts.length) return null;
   const footprint = crane.colliders.slice();
   for (const o of crane.outriggers) {
     for (const d of [1.8, 2.5, 3.23]) footprint.push({ x: o.s * d, z: o.z + o.s * .13, r: .45 });
   }
-  const game = plot.game, q = {};
-  function clear(x, z, c, s) {
+  // How many parts can be lifted with the slewing centre at x, z, and the smallest radial allowance
+  // for parking error across both ends of each lift.
+  function reach(x, z) {
+    let count = 0, margin = Infinity;
+    for (const a of parts) {
+      const u = Math.hypot(x - a.from.x, z - a.from.z), v = Math.hypot(x - a.to.x, z - a.to.z);
+      const slack = Math.min(u - 3.7, v - 3.7, a.limit - u, a.limit - v);
+      if (slack > 0) { count++; margin = Math.min(margin, slack); }
+    }
+    return { count, margin };
+  }
+  // Is the carrier with its outriggers out off the pit, the parts and the roads?
+  function offSite(x, z, c, s, air) {
     for (const col of footprint) {
-      const px = x + col.x * c + col.z * s, pz = z - col.x * s + col.z * c, r = col.r + .1;
+      const px = x + col.x * c + col.z * s, pz = z - col.x * s + col.z * c, r = col.r + air;
       if (plot.inPit(px, pz, r)) return false;
       for (const a of parts) {
         const dx = px - a.pos.x, dz = pz - a.pos.z;
@@ -36,6 +45,25 @@ export function craneParking(plot, crane) {
             pz >= Math.min(road.z0, road.z1) - m && pz <= Math.max(road.z0, road.z1) + m) return false;
       }
     }
+    return true;
+  }
+  return { parts, footprint, reach, offSite };
+}
+
+// Can the crane lift every one of `elements` from right where it stands?
+export function craneStandsWell(plot, crane, elements) {
+  const { parts, reach, offSite } = craneJob(plot, crane, elements);
+  const c = Math.cos(crane.heading), s = Math.sin(crane.heading), { x, z } = crane.pos;
+  return reach(x + crane.pivotZ * s, z + crane.pivotZ * c).count === parts.length && offSite(x, z, c, s, 0);
+}
+
+// Search the slewing centre on a half-metre grid. Rank by coverage, then by allowance.
+export function craneParking(plot, crane, elements) {
+  const { parts, footprint, reach, offSite } = craneJob(plot, crane, elements);
+  if (!parts.length) return null;
+  const game = plot.game, q = {};
+  function clear(x, z, c, s) {
+    if (!offSite(x, z, c, s, .1)) return false;
     // Only scan the valley colliders after the entire footprint fits locally.
     for (const col of footprint) {
       const r = col.r + .1;
@@ -49,12 +77,7 @@ export function craneParking(plot, crane) {
   for (let i = -14; i <= 14; i += .5) for (let j = 0; j <= 14; j += .5) for (const side of [1, -1]) {
     const p = plot.toWorld(i, j * side);
     if (plot.inPit(p.x, p.z, 1.4)) continue;
-    let count = 0, margin = Infinity;
-    for (const a of parts) {
-      const u = Math.hypot(p.x - a.from.x, p.z - a.from.z), v = Math.hypot(p.x - a.to.x, p.z - a.to.z);
-      const slack = Math.min(u - 3.7, v - 3.7, a.limit - u, a.limit - v);
-      if (slack > 0) { count++; margin = Math.min(margin, slack); }
-    }
+    const { count, margin } = reach(p.x, p.z);
     if (count) candidates.push({ p, count, margin });
   }
   candidates.sort((a, b) => b.count - a.count || b.margin - a.margin);
