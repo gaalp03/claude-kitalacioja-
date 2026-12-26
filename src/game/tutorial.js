@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { keyLabels, ICON, scoopArt, wasd, either, keys, pad, mouse, GlyphSync } from '../ui/glyphs.js';
 import { ZONES, PLANT_BAY } from '../world/layout.js';
 import { wrapAngle, formatMoney } from '../core/util.js';
-import { PRICES, deliveryText, concreteGoal, needsConcrete } from './jobs.js';
+import { PRICES, deliveryText, concreteGoal, needsConcrete, pourProgress } from './jobs.js';
 import { nextGoal } from './goals.js';
 import { t, tk } from '../core/i18n.js';
 import { deviceInUse } from '../core/input.js';
@@ -317,7 +317,9 @@ export class Tutorial {
         phase: () => pitPrompt(),
         progress: () => {
           const p = plot();
-          return Math.min(0.99, (Math.min(1, p.dug / p.digTarget) + 1 - g.jobs.spoilNeeded(p) / p.spoilTarget) / 2);
+          const needed = g.jobs.spoilNeeded(p);
+          if (p.dug >= p.digTarget && needed === 0) return 1;
+          return Math.min(0.99, (Math.min(1, p.dug / p.digTarget) + 1 - needed / p.spoilTarget) / 2);
         },
         done: () => st() !== 'dig',
       },
@@ -354,7 +356,7 @@ export class Tutorial {
         kb: () => either(I, ['ArrowUp'], ['KeyZ']) + plus + keys(I, 'KeyQ', 'KeyE'), pad: () => pad('RS') + plus + pad('LB') + pad('RB'), touch: () => tStick('up', t('pour')) + plus + tStick('right', t('chute')),
         text: { get kb() { return t('Back up to the formwork. Hold <b>{up}</b> to pour, aim the chute with <b>{KeyQ}</b> / <b>{KeyE}</b> — ✓ or ✗ shows where it lands.', zx()); }, pad: t('Back up to the formwork. Right stick <b>up</b> pours, <b>LB</b> / <b>RB</b> aim the chute.'), touch: t('Back up to the formwork. Right stick <b>up</b> pours, <b>sideways</b> aims the chute.') },
         target: pitTarget,
-        progress: () => { const p = plot(); return p ? p.poured / p.pourTarget : 1; },
+        progress: () => { const p = plot(); return p ? pourProgress(p) : 1; },
         done: () => after('pour'),
       },
       {

@@ -60,6 +60,22 @@ const WISH_WASTE = 0.5; // m³ of concrete; the hard wish allows none
 
 const SLAB_SLACK = 0.04; // m³ a slab may lack: the card already reads 6.0 / 6, and nobody drives back for a splash
 
+const slabComplete = p => p.poured >= p.pourTarget - SLAB_SLACK;
+
+// HUD bars round to whole percentages. Only a satisfied quota can fill one.
+function quotaProgress(value, target, complete) {
+  return complete ? 1 : clamp(value / target, 0, 0.99);
+}
+
+export function pourProgress(p) {
+  return quotaProgress(p.poured, p.pourTarget, slabComplete(p));
+}
+
+function volumeItem(text, value, target, progress) {
+  const shown = progress === 1 ? target : Math.min(value, target - 0.1);
+  return { text, progress, label: shown.toFixed(1) + ' / ' + target + ' m³' };
+}
+
 // How much the drum should hold for this slab. Concrete still falling from the chute counts as poured.
 export function concreteGoal(mixer, plot) {
   if (plot?.state !== 'pour') return mixer.capacity;
@@ -545,7 +561,7 @@ export class Jobs {
       }
       case 'pour':
         p.updatePour(dt);
-        if (p.poured >= p.pourTarget - SLAB_SLACK) {
+        if (slabComplete(p)) {
           p.poured = Math.max(p.poured, p.pourTarget);
           p.startCure();
           this.game.audio?.play('stageDone', { volume: 0.8 });
@@ -682,14 +698,17 @@ export class Jobs {
     let rating = '', streak = '';
     let title = t('Plot {id} · {name}', { id: p.id, name: t(p.def.name) }), sub = '';
     switch (p.state) {
-      case 'dig':
+      case 'dig': {
         sub = t('Dig the foundation pit and haul the spoil away');
-        items.push({ text: t('Dig the pit (orange area)'), progress: clamp(p.dug / p.digTarget, 0, 1), label: Math.round(clamp(p.dug / p.digTarget, 0, 1) * 100) + '%' });
-        items.push({ text: t('Haul spoil to the Spoil Yard'), progress: clamp(p.spoil / p.spoilTarget, 0, 1), label: p.spoil.toFixed(1) + ' / ' + p.spoilTarget + ' m³' });
+        const progress = quotaProgress(p.dug, p.digTarget, p.dug >= p.digTarget);
+        items.push({ text: t('Dig the pit (orange area)'), progress, label: Math.round(progress * 100) + '%' });
+        const haul = quotaProgress(p.spoil, p.spoilTarget, this.spoilNeeded(p) === 0);
+        items.push(volumeItem(t('Haul spoil to the Spoil Yard'), p.spoil, p.spoilTarget, haul));
         break;
+      }
       case 'pour':
         sub = t('Load concrete at the plant and pour the slab');
-        items.push({ text: t('Pour the slab'), progress: clamp(p.poured / p.pourTarget, 0, 1), label: p.poured.toFixed(1) + ' / ' + p.pourTarget + ' m³' });
+        items.push(volumeItem(t('Pour the slab'), p.poured, p.pourTarget, pourProgress(p)));
         break;
       case 'delivery':
         sub = t('The prefab elements are on their way…');

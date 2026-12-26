@@ -8,7 +8,7 @@ import { Vehicle } from '../src/vehicles/vehicle.js';
 import { Excavator } from '../src/vehicles/excavator.js';
 import { Object3D, Matrix4, Vector3 } from 'three';
 import { Tutorial } from '../src/game/tutorial.js';
-import { Jobs } from '../src/game/jobs.js';
+import { Jobs, pourProgress } from '../src/game/jobs.js';
 import { DumpTruck } from '../src/vehicles/truck.js';
 import { Guide } from '../src/game/guide.js';
 import { PLANT_BAY, ZONES } from '../src/world/layout.js';
@@ -331,7 +331,8 @@ test('terrain save round-trip', () => {
 
 function spoilJobs(save) {
   const plot = { state: 'dig', spoil: 0, startDig() {}, measurePit() {},
-    serialize() { return { st: this.state, sp: this.spoil }; } };
+    startPour() { this.state = 'pour'; }, updatePour() {},
+    serialize() { return { st: this.state, sp: this.spoil, po: this.poured }; } };
   const jobs = Object.assign(Object.create(Jobs.prototype), {
     game: { world: { terrain: { heightAt: () => 3 } } }, plots: [plot], stats: { hauled: 0 }, _measureT: 0,
   });
@@ -371,6 +372,35 @@ test('truck guidance follows the completion allowance on the last spoil trip', (
 
 const spoilTotals = (j) => [j.money, j.earned, j.stats.hauled, j.plot.spoil];
 const reloadSpoil = (j) => spoilJobs(JSON.parse(JSON.stringify(j.serialize())));
+
+test('contract labels and rounded bars respect completion thresholds across reload', () => {
+  for (const complete of [false, true]) {
+    const jobs = spoilJobs();
+    const spoil = complete ? 2.8 : 2.79, poured = complete ? 5.96 : 5.955;
+    Object.assign(jobs.plot, { spoil, poured });
+    for (const state of ['dig', 'pour']) {
+      jobs.plot.state = state;
+      for (const j of [jobs, reloadSpoil(jobs)]) {
+        // Terrain supplies the measured pit fraction again after loading.
+        Object.assign(j.plot, { def: { name: 'Pit' }, dug: complete ? 1 : 0.996,
+          digTarget: 1, spoilTarget: 3, pourTarget: 6 });
+        const { items } = j.objectives();
+        const labels = state === 'dig'
+          ? [complete ? '100%' : '99%', complete ? '3.0 / 3 m³' : '2.8 / 3 m³']
+          : [complete ? '6.0 / 6 m³' : '5.9 / 6 m³'];
+        assert.deepEqual(items.map(item => item.label), labels);
+        for (const item of items) {
+          assert.equal(item.progress === 1, complete);
+          assert.equal(Math.round(item.progress * 100) === 100, complete);
+        }
+        assert.equal(pourProgress(j.plot) === 1, complete);
+        assert.equal(j.plot.spoil, spoil);
+        assert.equal(j.plot.poured, poured);
+      }
+    }
+  }
+});
+
 
 for (const contact of [1, 17]) {
   test('spoil payment survives two reloads at yard deposit ' + contact, () => {
