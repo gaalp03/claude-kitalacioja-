@@ -51,6 +51,8 @@ export default {
   "Finish {n} houses": "Termine {n} maisons",
   "Mole": "Taupe",
   "Dig {n} m³": "Creuse {n} m³",
+  "Steady driver": "Conduite souple",
+  "Make {n} smooth hauls in a row": "Réussis {n} trajets propres de suite",
   "Haulage king": "Roi du transport",
   "Concrete jungle": "Jungle de béton",
   "Valley maker": "Bâtisseur de vallée",

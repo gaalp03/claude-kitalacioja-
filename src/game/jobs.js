@@ -101,7 +101,7 @@ export class Jobs {
     this.current = 0;
     this.money = 0;
     this.earned = 0;
-    this.stats = { dug: 0, hauled: 0, smoothHauls: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, timed: 0, bestTimedRow: 0, bestValleyStars: 0, bestValleyWishes: 0, hardWishes: 0, built: 0 };
+    this.stats = { dug: 0, hauled: 0, smoothHauls: 0, bestSmoothRun: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, timed: 0, bestTimedRow: 0, bestValleyStars: 0, bestValleyWishes: 0, hardWishes: 0, built: 0 };
     this.priorWishes = 0; // the wishes to beat in this valley
     this.perfectRun = 0; // perfect fits in a row, across phases, plots and valleys
     this.cycle = 0;
@@ -293,6 +293,7 @@ export class Jobs {
   // `run`: how many in a row
   onSmoothHaul(run, v) {
     this.stats.smoothHauls++;
+    this.stats.bestSmoothRun = Math.max(this.stats.bestSmoothRun || 0, run);
     const label = run >= 2 ? t('Smooth haul x{n}', { n: run }) : t('Smooth haul');
     this.pay(haulPay(run), label, { x: v.pos.x, y: v.y + 3.4, z: v.pos.z }, label);
     this.game.audio?.play('perfect', { volume: 0.8, rate: stepRate(haulStep(run)), vary: false });
@@ -842,6 +843,8 @@ export class Jobs {
     this.current = s.cur || 0;
     this.cycle = s.cycle || 0;
     this.perfectRun = Number.isInteger(s.pr) && s.pr > 0 ? s.pr : 0;
+    const smooth = this.stats.bestSmoothRun;
+    this.stats.bestSmoothRun = Math.max(this.haul?.row || 0, Number.isSafeInteger(smooth) ? smooth : 0);
     const best = this.stats.bestPerfectRun;
     this.stats.bestPerfectRun = Number.isSafeInteger(best) ? Math.max(best, this.perfectRun) : this.perfectRun;
     for (const k of ['timed', 'bestTimedRow', 'hardWishes']) if (!(Number.isSafeInteger(this.stats[k]) && this.stats[k] >= 0)) this.stats[k] = 0; // none in older saves

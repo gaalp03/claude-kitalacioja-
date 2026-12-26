@@ -51,6 +51,8 @@ export default {
   "Finish {n} houses": "Stell {n} Häuser fertig",
   "Mole": "Maulwurf",
   "Dig {n} m³": "Grab {n} m³ aus",
+  "Steady driver": "Ruhige Hand",
+  "Make {n} smooth hauls in a row": "Schaffe {n} saubere Fahrten in Folge",
   "Haulage king": "Transportkönig",
   "Concrete jungle": "Betondschungel",
   "Valley maker": "Talbaumeister",

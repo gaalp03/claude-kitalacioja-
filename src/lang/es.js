@@ -51,6 +51,8 @@ export default {
   "Finish {n} houses": "Termina {n} casas",
   "Mole": "Topo",
   "Dig {n} m³": "Excava {n} m³",
+  "Steady driver": "Al volante",
+  "Make {n} smooth hauls in a row": "Haz {n} viajes limpios seguidos",
   "Haulage king": "Rey del transporte",
   "Concrete jungle": "Jungla de hormigón",
   "Valley maker": "Creador de valles",

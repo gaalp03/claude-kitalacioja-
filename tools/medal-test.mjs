@@ -47,11 +47,13 @@ try {
   const set = {
     houses3: (g, v) => { g.jobs.stats.built = v; }, dug100: (g, v) => { g.jobs.stats.dug = v; }, haul100: (g, v) => { g.jobs.stats.hauled = v; },
     pour50: (g, v) => { g.jobs.stats.poured = v; }, perfect25: (g, v) => { g.jobs.stats.perfect = v; }, tycoon: (g, v) => { g.jobs.earned = v; },
+    smoothRun: (g, v) => { g.jobs.stats.bestSmoothRun = v; },
     stars12: (g, v) => { g.jobs.stats.bestValleyStars = v; },
   };
   const PLAN = {
     houses3: [[3, 2000], [12, 4000], [30, 8000]], dug100: [[100, 1500], [400, 3000], [1000, 6000]], haul100: [[100, 1500], [250, 3000], [700, 6000]],
     pour50: [[50, 1500], [200, 3000], [600, 6000]], perfect25: [[25, 3000], [100, 6000], [300, 12000]],
+    smoothRun: [[2, 1500], [4, 3000], [6, 6000]],
     tycoon: [[500000, 10000], [1500000, 20000], [4000000, 40000]], stars12: [[12, 3000], [15, 6000], [18, 12000]],
   };
   assert.deepEqual(ACHIEVEMENTS.filter((a) => a.more).map((a) => a.id).sort(), Object.keys(PLAN).sort());
@@ -177,7 +179,7 @@ try {
     assert.match(dug, /Dig 1,000 m³.*class="t1".*class="t2".*class="".*2 of 3 steps done.*width:82%.*\+\$13,500/);
     assert.match(tiles.find((x) => x.includes('Street builder')), /^ got".*Finish 30 houses.*3 of 3 steps done/);
     assert.ok(!tiles.find((x) => x.includes('Laser eye')).includes('steps'));
-    assert.match(menus.html, /30 of 36 medal steps done/);
+    assert.match(menus.html, /31 of 39 medal steps done/);
 
     const row = () => menus.resultMeta().match(/res-medal">.*?<span>(.*?)<\/span>/)?.[1].replace(/<[^>]+>/g, '|');
     const J = g.jobs;

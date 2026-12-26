@@ -92,6 +92,7 @@ try {
       const trips = J.stats.smoothHauls;
       assert.equal(haul(g, during), 0, label);
       assert.equal(J.stats.smoothHauls, trips);
+      assert.equal(J.stats.bestSmoothRun, 6);
       g.tick(1); // the last slice of the soil's own pay
       assert.ok(Math.abs(J.money - money - (J.stats.hauled - stats) * 45) < 2, label + ': the soil pays as ever');
       assert.equal(J.haul.row, 0, label + ' ends the row');
@@ -243,6 +244,22 @@ try {
     const { Meta, dayKey } = await import('../src/game/meta.js');
     const { LANGS, setLang } = await import('../src/core/i18n.js');
     const disk = {}, g = site({ disk }), M = new Meta(g);
+    const { ACHIEVEMENTS } = await import('../src/game/achievements.js');
+    const medal = ACHIEVEMENTS.find(a => a.id === 'smoothRun');
+    const mixed = site();
+    haul(mixed);
+    const medals = new Meta(mixed);
+    assert.equal(medals.takeSteps(medal), null);
+    pourSite(mixed);
+    fill(mixed, 8);
+    mixed.at(ROAD, mixed.mixer);
+    pour(mixed, 1);
+    assert.equal(medals.takeSteps(medal).need, 2);
+    pour(mixed, 0.7);
+    assert.equal(mixed.jobs.stats.bestSmoothRun, 2);
+    const six = new Meta(one);
+    assert.deepEqual(six.medalState(medal).steps.map(s => s.need), [2, 4, 6]);
+    assert.equal(six.takeSteps(medal).n, 3);
     const days = Array.from({ length: 100 }, (_, i) => dayKey(new Date(2030, 0, i + 1)));
     for (const day of days) {
       M.makeJobs(day);
@@ -261,10 +278,15 @@ try {
     haul(g);
     assert.equal(M.earthworksOffer(), null);
     M.jobs.list[1].done = M.jobs.list[2].done = true;
+    assert.equal(M.takeSteps(medal).need, 2);
     g.meta = M;
     g.save.write();
+    const legacy = JSON.parse(disk.save);
+    delete legacy.jobs.stats.bestSmoothRun;
+    assert.equal(site({ disk: { save: JSON.stringify(legacy) } }).jobs.stats.bestSmoothRun, 2);
     const r = site({ disk }), restored = new Meta(r);
     restored.restore(JSON.parse(disk.save).meta);
+    assert.equal(restored.takeSteps(medal), null);
     assert.equal(restored.jobInfo(restored.jobs.list[0]).have, 1);
     pourSite(r);
     fill(r, 8);
@@ -421,6 +443,7 @@ try {
     g.jobs.haul.row = 4;
     g.save = { store: (d) => { kept = d; return false; } };
     Game.prototype.newValley.call(g);
+    assert.ok(kept.jobs.stats.bestSmoothRun >= 6);
     assert.deepEqual(JSON.parse(JSON.stringify(kept.jobs.haul)), { row: 4 });
     g.save = { mark() {} };
   }
