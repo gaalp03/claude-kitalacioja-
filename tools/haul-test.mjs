@@ -362,10 +362,16 @@ try {
     assert.ok(g.trip().ok);
     const loop = (n) => { for (let i = 0; i < n; i++) J.haul.update(1e-6); };
     loop(20000);
-    gc();
-    const before = process.memoryUsage().heapUsed;
-    loop(20000);
-    const grown = process.memoryUsage().heapUsed - before;
+    // The engine's own work (compiling in the background) shows up in single rounds: what the game
+    // allocates is there in every one.
+    const rounds = [];
+    for (let i = 0; i < 7; i++) {
+      gc();
+      const before = process.memoryUsage().heapUsed;
+      loop(20000);
+      rounds.push(process.memoryUsage().heapUsed - before);
+    }
+    const grown = Math.min(...rounds);
     assert.ok(g.trip().ok && grown < 20000 * 4, `${grown} bytes in 20,000 frames`);
   }
 } finally { globalThis.document = previous; }

@@ -1269,6 +1269,9 @@ test('smooth hauls: driven along the roads from every plot, stock engines make t
 test('unloading: a full slab shuts the chute without waste, one arrow change and one message per tip', async () => {
   await import('./unload-test.mjs');
 });
+test('medal steps: order, pay, older saves, the menu and the result card', async () => {
+  await import('./medal-test.mjs');
+});
 test('finishdig restores either quota and Jobs pays once at the slack boundary', () => {
   const previous = globalThis.document;
   const classList = { add() {}, remove() {}, toggle() {} };
@@ -1807,7 +1810,7 @@ test('handover previews the closest daily goal without awarding it', () => {
     .map(j => ({ ...j, base: 0, done: false }));
   const meta = { jobs: { list }, mult: 2, rentPerHour: () => 0,
     statNow: key => ({ earned: 4000, dug: 7.5, lifted: 1 })[key],
-    jobInfo: Meta.prototype.jobInfo, allBonus: Meta.prototype.allBonus };
+    jobInfo: Meta.prototype.jobInfo, allBonus: Meta.prototype.allBonus, nearestMedal: () => null };
   const menu = Object.assign(Object.create(Menus.prototype), {
     game: { meta, jobs: { plot: { def: { name: "House" } } } }, houseCard: () => '', dailyStrip: () => '',
   });

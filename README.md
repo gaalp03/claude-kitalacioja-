@@ -44,9 +44,10 @@ plot, until the whole valley is built.
   menu, the result screen and the calendar show what tomorrow brings in exact numbers, next to a
   drawing of the house being built or up next; during play it is one line, once per visit, while the
   first delivery is on the road. A builder rank (Apprentice
-  to Tycoon) grows with everything you earn and pays a bonus at every level. 21 medals (first scoop,
-  full load, perfect fits, streaks, a whole valley...) each pay once. Rewards can be doubled with a
-  rewarded ad where the platform offers one.
+  to Tycoon) grows with everything you earn and pays a bonus at every level. 22 medals (first scoop,
+  full load, perfect fits, streaks, a whole valley...) pay once each, and seven of them go on in silver
+  and gold for a longer career; the result screen names the next step when it is close. Rewards can be
+  doubled with a rewarded ad where the platform offers one.
 - **Smooth from the first second**: the first run picks Low / Medium / High from the graphics card
   (phones and Chromebooks start lighter), and the game steps down by itself if the frame rate drops.
   The first house is a short one: three buckets, one trip with the spoil and one drum of concrete.
@@ -151,7 +152,7 @@ src/game/dirt.js         falling soil / concrete with real volume, dust, truck-b
 src/game/delivery.js     the supplier's flatbed
 src/game/tutorial.js     the training course (steps, checks, world arrow)
 src/game/meta.js         daily streak, rent, daily jobs, what tomorrow brings, builder rank
-src/game/achievements.js the 21 medals
+src/game/achievements.js the 22 medals and their steps
 src/vehicles/*.js        vehicle base (driving, suspension, collisions) and the four machines
 src/vehicles/grime.js    clear-coat paint, mud and dust on the machines
 src/world/terrain.js     deformable height field, digging, repose, terrain shader

@@ -573,7 +573,10 @@ body.is-touch .rescue { font-size: 16px; padding: 8px 14px; }
 .mp-tx b { font-size: 20px; color: #fff; }
 .mp-tx em { font-style: normal; font-size: 13px; color: #d9cfae; }
 .mp-r { flex: none; font-size: 18px; font-weight: 800; color: #8dff9f; }
-body.is-touch .medal-pop { width: 270px; transform-origin: top right; }
+body.is-touch .medal-pop { width: 270px; gap: 9px; padding-right: 10px; transform-origin: top right; }
+body.is-touch .mp-ic { width: 40px; height: 40px; } body.is-touch .mp-tx span { letter-spacing: .4px; }
+body.is-touch.portrait .medal-pop { width: min(330px, calc(100vw - 28px)); }
+body.is-touch .mp-tx b { font-size: 18px; } body.is-touch .mp-r { font-size: 16px; }
 .medal-link { pointer-events: auto; display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 10px; padding: 10px 12px; border-radius: 12px; cursor: pointer; border: 1px solid rgba(255,214,90,.35); background: rgba(255,194,26,.08); color: #fff; font: 600 17px 'Barlow Condensed', Arial, sans-serif; text-align: left; }
 .medal-link svg { width: 22px; height: 22px; color: var(--acc); }
 .medal-link span { flex: 1; } .medal-link b { color: var(--acc2); } .medal-link i { font-style: normal; font-size: 22px; color: var(--mute); }
@@ -583,6 +586,16 @@ body.is-touch .medal-pop { width: 270px; transform-origin: top right; }
 .md-ic { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.08); color: #8b95a1; }
 .md.got .md-ic { color: #3a2a00; background: radial-gradient(circle at 38% 32%, #fff3b0, #ffc21a 55%, #b07a00); box-shadow: 0 0 12px rgba(255,194,26,.5); }
 .md-ic svg { width: 22px; height: 22px; }
+.md.part { opacity: 1; border-color: rgba(255,214,90,.25); }
+/* bronze, silver and gold: the steps of a medal */
+.t1 { --metal: radial-gradient(circle at 38% 32%, #ffd9b8, #d98a4e 55%, #8a4a1e); }
+.t2 { --metal: radial-gradient(circle at 38% 32%, #fff, #c3ccd6 55%, #7d8894); }
+.t3 { --metal: radial-gradient(circle at 38% 32%, #fff3b0, #ffc21a 55%, #b07a00); }
+.md .md-ic.t1, .md .md-ic.t2, .md .md-ic.t3, .mp-ic.t1, .mp-ic.t2, .mp-ic.t3 { color: #2c2208; background: var(--metal); }
+.md-st { display: flex; align-items: center; gap: 4px; margin-top: 3px; }
+.md-st i { flex: none; box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(255,255,255,.4); background: var(--metal, none); }
+.md-st i[class^=t] { border-color: transparent; }
+.md-st span { margin-left: 3px; }
 .md-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
 .md-tx b { font-size: 16px; } .md-tx span { font-size: 13px; color: var(--mute); }
 .md-tx .bar { height: 5px; margin-top: 5px; }

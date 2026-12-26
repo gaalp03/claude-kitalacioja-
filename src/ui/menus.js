@@ -82,7 +82,7 @@ export function tomorrowItems(meta) {
 function jobCount({ have, target, unit }) {
   if (unit === '$') return formatMoney(have) + ' / ' + formatMoney(target);
   const suffix = unit ? ' ' + unit : '';
-  return (Number.isInteger(have) ? have : have.toFixed(1)) + suffix + ' / ' + target + suffix;
+  return (Number.isInteger(have) ? have.toLocaleString('en-US') : have.toFixed(1)) + suffix + ' / ' + target.toLocaleString('en-US') + suffix;
 }
 
 export class Menus {
@@ -418,12 +418,13 @@ export class Menus {
     if (!M) return '';
     const remaining = next && M.jobs ? M.jobs.list.map(j => M.jobInfo(j))
       .filter(f => f && !f.done).sort((a, b) => b.progress - a.progress) : [];
-    const job = remaining[0];
+    const job = remaining[0], medal = M.nearestMedal();
     return `<div class="res-meta">
       <div>${ICON.house}<span>${t('Your houses now pay <b>{v}/h</b> in rent — even while you are away.', { v: formatMoney(M.rentPerHour()) })}</span></div>
       ${next ? this.houseCard(next, t('Plot {id} · {name}', { id: next.id, name: t(next.def.name) }), t('Up next')) : ''}
       ${job ? `<div class="res-job">${ICON.calendar}<span><b>${t('Daily jobs')}</b> · ${job.text}<br>${jobCount(job)} · <b>+${formatMoney(job.reward)}</b>
         ${remaining.length === 1 ? '<br>' + t('All three done: <b>+{v}</b>', { v: formatMoney(M.allBonus()) }) : ''}</span></div>` : ''}
+      ${medal ? `<div class="res-job res-medal">${ICON[medal.icon]}<span><b>${t('Medals')}</b> · ${medal.text}<br>${jobCount(medal)} · <b>+${formatMoney(medal.reward)}</b></span></div>` : ''}
       <div id="strip">${this.dailyStrip()}</div>
     </div>`;
   }
@@ -452,7 +453,7 @@ export class Menus {
     }).join('');
     const ms = M.msToNewJobs();
     const hh = Math.floor(ms / 3.6e6), mm = Math.floor(ms / 6e4) % 60;
-    const r = M.rank();
+    const r = M.rank(), medals = M.medalCount();
     const offer = M.dailyOffer(), claimNow = offer.amount;
     const rentNow = welcome || M.pendingRent ? Math.floor(M.rent.bank) : 0;
     const total = claimNow + rentNow, kept = claimNow && M.daily.kept;
@@ -473,7 +474,7 @@ export class Menus {
       <div class="dj">${jobs}</div>
       <div class="dj-all ${M.jobs && M.jobs.all ? 'done' : ''}">${t('All three done: <b>+{v}</b>', { v: formatMoney(M.allBonus()) })}</div>
       <div class="rk-line"><div class="rk-big"><b>${r.level}</b></div><div class="rk-info"><div class="rk-name"><b>${t(r.name)}</b><span>${t('level {n}', { n: r.level })}</span></div><div class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, r.progress)) * 100)}%"></i></div><div class="small">${t('{v} more earnings to level {n}', { v: formatMoney(Math.max(0, r.next - g.jobs.earned)), n: r.level + 1 })}</div></div></div>
-      <button class="medal-link" id="d-medals">${ICON.star}<span>${t('Medals')} <b>${M.ach.length} / ${M.achievementList().length}</b></span><i>›</i></button>
+      <button class="medal-link" id="d-medals">${ICON.star}<span>${t('Medals')} <b>${medals.have} / ${medals.all}</b></span><i>›</i></button>
       <div class="rent-info">${ICON.house}<span>${rph > 0 ? t('Your houses pay <b>{v}/h</b> in rent, even while you are away (up to 10 hours).', { v: formatMoney(rph) }) : t('Every house you hand over pays rent from then on — even while you are away.')}</span></div>
       <div class="mbtns${total > 0 ? '' : ' foot'}"><button class="mbtn" id="d-close">${total > 0 ? t('Later') : t('Back to work')}</button></div>`);
     // pays what the buttons show, whatever came in since the card was drawn
@@ -497,9 +498,11 @@ export class Menus {
 
   openMedals() {
     const g = this.game, M = g.meta;
-    const list = M.achievementList();
-    const tiles = list.map((a) => `<div class="md ${a.got ? 'got' : ''}"><div class="md-ic">${ICON[a.icon] || ICON.star}</div><div class="md-tx"><b>${a.title}</b><span>${a.desc}</span>${a.got ? '' : `<div class="bar"><i style="width:${Math.round(a.progress * 100)}%"></i></div>`}</div><div class="md-r">${a.got ? ICON.check : '+' + formatMoney(a.reward)}</div></div>`).join('');
-    this.show('medals', `<h2>${t('Medals')}</h2><p>${t('{a} of {b} unlocked. Each one pays once.', { a: M.ach.length, b: list.length })}</p><div class="md-list">${tiles}</div>
+    const list = M.achievementList(), count = M.medalCount(list);
+    // a medal with several steps: a pip for each, and its icon in the metal of the last one earned
+    const pips = (a) => `<div class="md-st">${[1, 2, 3].map((n) => `<i class="${n <= a.done ? 't' + n : ''}"></i>`).join('')}<span>${t('{a} of {b} steps done', { a: a.done, b: a.steps })}</span></div>`;
+    const tiles = list.map((a) => `<div class="md${a.got ? ' got' : a.done ? ' part' : ''}"><div class="md-ic${a.steps > 1 && a.done ? ' t' + a.done : ''}">${ICON[a.icon] || ICON.star}</div><div class="md-tx"><b>${a.title}</b><span>${a.desc}</span>${a.steps > 1 ? pips(a) : ''}${a.got ? '' : `<div class="bar"><i style="width:${Math.round(a.progress * 100)}%"></i></div>`}</div><div class="md-r">${a.got ? ICON.check : '+' + formatMoney(a.reward)}</div></div>`).join('');
+    this.show('medals', `<h2>${t('Medals')}</h2><p>${t('{a} of {b} medal steps done. Each one pays once.', { a: count.have, b: count.all })}</p><div class="md-list">${tiles}</div>
       ${this.findsHtml()}
       <div class="mbtns foot"><button class="mbtn" id="m-back">${t('Back')}</button></div>`);
     this.bind('#m-back', () => this.openDaily());

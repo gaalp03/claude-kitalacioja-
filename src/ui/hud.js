@@ -293,7 +293,13 @@ export class Hud {
   }
 
   medal(a, amount) {
-    this.card(a.icon, t('Medal unlocked'), a.title, a.desc, amount);
+    const more = a.steps > 1;
+    this.card(a.icon, more ? t('Medal · step {a} of {b}', { a: a.step, b: a.steps }) : t('Medal unlocked'), a.title, a.desc, amount, more ? ' t' + a.step : '');
+  }
+
+  // several medals at once: an older save catching up
+  medals(n, amount) {
+    this.card('star', t('Medals'), t('{n} steps earned', { n }), t('For everything you have built so far'), amount);
   }
 
   // something came up from the pit; have: how many of the finds the player owns now. The card waits
@@ -303,10 +309,10 @@ export class Hud {
   }
 
   // A card slides in under the minimap. One at a time: the next one waits until it is gone.
-  card(icon, caption, title, desc, amount) {
+  card(icon, caption, title, desc, amount, tier = '') {
     const el = document.createElement('div');
     el.className = 'medal-pop';
-    el.innerHTML = `<div class="mp-ic">${ICON[icon] || ICON.star}</div><div class="mp-tx"><span>${caption}</span><b>${title}</b><em>${desc}</em></div><div class="mp-r">+${formatMoney(amount)}</div>`;
+    el.innerHTML = `<div class="mp-ic${tier}">${ICON[icon] || ICON.star}</div><div class="mp-tx"><span>${caption}</span><b>${title}</b><em>${desc}</em></div><div class="mp-r">+${formatMoney(amount)}</div>`;
     const list = this.cards ??= [];
     if (list.push(el) === 1) this.nextCard();
   }

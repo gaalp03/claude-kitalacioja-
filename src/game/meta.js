@@ -16,6 +16,8 @@ export const RAIN_DAYS = 7; // claimed days until a used rain day (one missed da
 const RENT_RATE = 0.02; // of a house's price, per hour
 const RENT_CAP_H = 10; // the rent box holds this many hours
 const RENT_PAYOUT_S = 240; // while playing, rent is paid out this often
+const NEAR = 0.8; // of a medal step: from here on the result card names it
+const MEDAL_WAIT = 3; // s of play before the first medal, so it does not come up behind the welcome card
 
 const RANK_NAMES = [
   [1, tk('Apprentice')], [2, tk('Labourer')], [4, tk('Operator')], [6, tk('Foreman')], [9, tk('Site Manager')], [12, tk('Contractor')], [16, tk('Developer')], [21, tk('Tycoon')],
@@ -85,7 +87,9 @@ export class Meta {
     this.jobs = null; // { day, list: [{ id, target, base, done }], all }
     this.rankShown = 1;
     this.sessions = 0;
-    this.ach = []; // unlocked medal ids
+    this.ach = []; // medal steps earned, by id (see achievements.js)
+    this.stepsKnown = false; // this career has been paid the further steps it had already passed
+    this.medalWait = MEDAL_WAIT;
     this.today = null;
     this.away = { rent: 0, hours: 0 }; // what came in while the player was gone
     this.pendingRent = false; // that rent still waits in the calendar
@@ -399,34 +403,87 @@ export class Meta {
   }
 
   // ---------- medals ----------
+  // how far a medal is: what its counter says and its steps, first to last
+  medalState(a) {
+    let have = 0, need = 1;
+    try { [have, need] = a.check(this.game); } catch (_) { /* not ready */ }
+    const steps = [[need, a.reward], ...(a.more || [])].map(([goal, reward], i) => {
+      const id = i ? `${a.id}-${i + 1}` : a.id;
+      return { id, need: goal, reward: Math.round(reward * this.mult), got: this.ach.includes(id) };
+    });
+    return { have, steps };
+  }
+
+  medalText(a, need) {
+    return t(a.desc, { n: a.unit === '$' ? formatMoney(need) : need.toLocaleString('en-US') });
+  }
+
+  // One entry per medal: its next step, or the last one when all are done.
   achievementList() {
     return ACHIEVEMENTS.map((a) => {
-      let have = 0, need = 1;
-      try { [have, need] = a.check(this.game); } catch (_) { /* not ready */ }
-      const got = this.ach.includes(a.id);
-      return { ...a, title: t(a.title), desc: t(a.desc), got, progress: got ? 1 : Math.max(0, Math.min(1, have / need)), reward: Math.round(a.reward * this.mult) };
+      const { have, steps } = this.medalState(a);
+      const next = steps.find((s) => !s.got), { need, reward } = next || steps[steps.length - 1];
+      return {
+        ...a, title: t(a.title), desc: this.medalText(a, need), got: !next,
+        steps: steps.length, done: steps.filter((s) => s.got).length,
+        progress: next ? Math.max(0, Math.min(1, have / need)) : 1, reward,
+      };
     });
   }
-  checkAchievementsAll() {
-    for (let i = 0; i < ACHIEVEMENTS.length; i++) this.checkAchievements(true);
+
+  // steps earned so far, of all there are
+  medalCount(list = this.achievementList()) {
+    return list.reduce((sum, a) => ({ have: sum.have + a.done, all: sum.all + a.steps }), { have: 0, all: 0 });
   }
-  checkAchievements(silent = false) {
-    if (!this.game.jobs) return;
+
+  // The open step that is closest to its goal, once it is nearly there. A goal that is already reached
+  // is paid in a moment, so the one after it counts.
+  nearestMedal() {
+    let best = null;
     for (const a of ACHIEVEMENTS) {
-      if (this.ach.includes(a.id)) continue;
-      let ok = false;
-      try { const [have, need] = a.check(this.game); ok = have >= need; } catch (_) { ok = false; }
-      if (!ok) continue;
-      this.ach.push(a.id);
-      if (silent) continue;
-      const amount = Math.round(a.reward * this.mult);
-      this.credit(amount);
-      this.game.hud?.medal?.({ ...a, title: t(a.title), desc: t(a.desc) }, amount);
-      this.game.audio?.play('perfect', { volume: 0.7 });
-      later(() => this.celebratePayment(amount), 500); // the medal card names it
-      this.game.save?.mark(true);
-      break; // one at a time
+      const { have, steps } = this.medalState(a), s = steps.find((x) => !x.got && have < x.need);
+      if (!s || have / s.need < NEAR || (best && have / s.need <= best.progress)) continue;
+      if (a.open && !a.open(this.game, s.need)) continue;
+      best = { icon: a.icon, text: this.medalText(a, s.need), have: Math.floor(have * 10) / 10, target: s.need, unit: a.unit || '', reward: s.reward, progress: have / s.need };
     }
+    return best;
+  }
+
+  // Marks a medal's steps that are reached but not paid yet; returns what they pay together, or null.
+  takeSteps(a) {
+    const { have, steps } = this.medalState(a), due = steps.filter((s) => !s.got && have >= s.need);
+    if (!due.length) return null;
+    this.ach.push(...due.map((s) => s.id));
+    const last = due[due.length - 1];
+    return { n: due.length, amount: due.reduce((sum, s) => sum + s.reward, 0), need: last.need, step: steps.indexOf(last) + 1, steps: steps.length };
+  }
+
+  // Careers from before there were medals: the first steps count as earned, without pay.
+  checkAchievementsAll() {
+    for (const a of ACHIEVEMENTS) {
+      const { have, steps } = this.medalState(a);
+      if (!steps[0].got && have >= steps[0].need) this.ach.push(a.id);
+    }
+  }
+
+  checkAchievements() {
+    if (!this.game.jobs) return;
+    const due = [];
+    for (const a of ACHIEVEMENTS) {
+      const d = this.takeSteps(a);
+      if (d) due.push({ a, ...d });
+      if (d && this.stepsKnown) break; // one at a time
+    }
+    // a save from before the further steps gets everything it is owed at once
+    this.stepsKnown = true;
+    if (!due.length) return;
+    const amount = due.reduce((sum, d) => sum + d.amount, 0), [{ a, need, step, steps }] = due;
+    this.credit(amount);
+    if (due.length > 1) this.game.hud?.medals?.(due.reduce((sum, d) => sum + d.n, 0), amount);
+    else this.game.hud?.medal?.({ ...a, title: t(a.title), desc: this.medalText(a, need), step, steps }, amount);
+    this.game.audio?.play('perfect', { volume: 0.7 });
+    later(() => this.celebratePayment(amount), 500); // the medal card names it
+    this.game.save?.mark(true);
   }
 
   // ---------- lifecycle ----------
@@ -434,6 +491,7 @@ export class Meta {
   start(isNewPlayer) {
     this.sessions++;
     this.fresh = isNewPlayer;
+    if (isNewPlayer) this.stepsKnown = true;
     // what came in while away
     const awayH = Math.max(0, (Date.now() - this.rent.last) / 3.6e6);
     this.accrueRent();
@@ -462,7 +520,8 @@ export class Meta {
     if (this.checkDay()) this.game.hud?.toast(t('A new day!'), t('Fresh daily jobs and your streak bonus are waiting'), 'money');
     this.checkJobs();
     this.checkRank();
-    this.checkAchievements();
+    if (this.medalWait > 0) this.medalWait--;
+    else this.checkAchievements();
     // while playing, rent trickles in every few minutes
     this.payoutT -= 1;
     if (this.payoutT <= 0) {
@@ -472,7 +531,7 @@ export class Meta {
   }
 
   serialize() {
-    return { d: this.daily, r: { b: this.rent.bank, l: this.rent.last, p: this.rent.paid }, pf: this.portfolio, h: this.houses, j: this.jobs, rk: this.rankShown, s: this.sessions, a: this.ach };
+    return { d: this.daily, r: { b: this.rent.bank, l: this.rent.last, p: this.rent.paid }, pf: this.portfolio, h: this.houses, j: this.jobs, rk: this.rankShown, s: this.sessions, a: this.ach, ms: this.stepsKnown };
   }
   restore(s) {
     if (!s) return;
@@ -484,5 +543,6 @@ export class Meta {
     this.rankShown = s.rk || 1;
     this.sessions = s.s || 0;
     this.ach = Array.isArray(s.a) ? s.a : [];
+    this.stepsKnown = s.ms === true; // not in older saves
   }
 }

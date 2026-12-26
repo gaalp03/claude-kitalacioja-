@@ -1103,11 +1103,11 @@ const roundTrip = (g) => {
     for (let i = 0; i < 7; i++) a.scoreHit();
     a.endRow();
     a.scoreHit();
-    old.meta.checkAchievements(true);
+    old.meta.checkAchievementsAll();
     assert.deepEqual([old.jobs.stats.timed, medal.check(old), old.meta.ach.includes('timed8')], [8, [7, 8], false]);
     a.endRow();
     for (let i = 0; i < 8; i++) a.scoreHit();
-    old.meta.checkAchievements(true);
+    old.meta.checkAchievementsAll();
     assert.ok(old.meta.ach.includes('timed8'));
   } finally {
     globalThis.Date = REAL;
