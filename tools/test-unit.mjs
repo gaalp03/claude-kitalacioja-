@@ -1868,6 +1868,14 @@ test('first assisted scoop waits for receipt on every device and demo', () => {
       tut.tick();
       const hint = () => [nodes['.tut-te'].innerHTML, nodes['.tut-g'].innerHTML];
       const idle = hint();
+      game.active = game.truck;
+      tut.tick();
+      assert.match(hint()[1], { kb: /Digit1/, pad: /pb-Y/, touch: /Excavator/ }[dev]);
+      assert.equal(tut.wants('action'), false);
+      assert.ok(tut.awaits('fillauto'));
+      game.active = ex;
+      tut.tick();
+      assert.deepEqual(hint(), idle);
       ex.assist.start();
       tut.tick();
       ex.assist.cancel();
@@ -1952,6 +1960,8 @@ for (const controlScheme of ['assist', 'manual']) test(controlScheme + ' fill re
       check({ kb: /Tab/, pad: />X</, touch: /DIG/ }[dev]);
       game.active = game.mixer;
       check({ kb: />1</, pad: />Y</, touch: /button at the bottom/ }[dev]);
+      assert.match(nodes['.tut-g'].innerHTML, { kb: /Digit1/, pad: /pb-Y/, touch: /Excavator/ }[dev]);
+      assert.equal(tut.wants('action'), false);
       game.active = ex;
       ex.mode = 'dig';
       check(instruction);

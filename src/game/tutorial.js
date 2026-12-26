@@ -233,7 +233,7 @@ export class Tutorial {
         text: { kb: t('Hold <b>Space</b> to keep digging until the bar is full.'), pad: t('Hold <b>A</b> to keep digging until the bar is full.'), touch: t('Hold <b>SCOOP</b> to repeat until the bar fills.') },
         ...requiresDig,
         progress: () => tr().load() / g.jobs.loadTarget(),
-        done: () => tr().load() >= g.jobs.loadTarget() || g.active === tr() || st() !== 'dig',
+        done: () => tr().load() >= g.jobs.loadTarget() || loaded() || st() !== 'dig',
       },
       {
         id: 'lower', ph: 1, way: 'hand', title: t('Lower the bucket'),
@@ -282,14 +282,14 @@ export class Tutorial {
         ...requiresDig,
         // enough for what the plot still needs, never more than the body holds
         progress: () => tr().load() / g.jobs.loadTarget(),
-        done: () => tr().load() >= g.jobs.loadTarget() || g.active === tr() || st() !== 'dig',
+        done: () => tr().load() >= g.jobs.loadTarget() || loaded() || st() !== 'dig',
       },
       {
         id: 'totruck', ph: 2, title: t('Take the truck'),
         kb: () => keys(I, 'Digit2'), pad: () => pad('Y'), touch: () => tBtn('truck', t('Truck')),
         text: { get kb() { return t('Press <b>{Digit2}</b> to jump straight into the dump truck.', keyLabels(I, '2')); }, pad: t('Dump Truck') + ' · ' + shortcut, touch: t('Tap the <b>Dump Truck</b> button at the bottom.') },
         target: () => vehTarget(tr(), 4.6),
-        done: () => g.active === tr() || st() !== 'dig',
+        done: () => loaded() || st() !== 'dig',
       },
       {
         id: 'haul', ph: 2, title: t('Drive to the Spoil Yard'),
@@ -411,6 +411,15 @@ export class Tutorial {
       kb: () => keys(I, 'Digit1'), pad: () => pad('Y'), touch: () => tBtn('dig', t('Excavator')),
       pre: () => false, alt: back('excavator', '1'),
     };
+    // Reuse fleet illustrations without replacing the lesson, progress or starter pay.
+    cards.getin.recovery = () => g.active && g.active !== ex() && enter;
+    for (const step of steps) {
+      if (step.ph === 1) step.recovery = () => g.active !== ex() ? enter : ex().mode !== 'dig' && cards.digmode;
+    }
+    cards.haul.recovery = cards.tip.recovery = () => g.active !== tr() && cards.totruck;
+    cards.plant.recovery = () => g.active !== mx() && cards.mixer;
+    cards.park.recovery = cards.setup.recovery = () => g.active !== cr() && cards.crane;
+    cards.hook.recovery = () => elementPhase() && (g.active !== cr() ? cards.crane : cards.setup);
     let lastAction, lastVolume, lastDig, cached;
     function pitPrompt() {
       const p = plot();
@@ -510,7 +519,7 @@ export class Tutorial {
     this.timer = 0;
   }
 
-  onEnter() {}
+  onEnter() { this.timer = 0; }
 
   device() {
     return DEVICE[deviceInUse(this.game)];
@@ -535,7 +544,8 @@ export class Tutorial {
     const alt = typeof prompt.alt === 'function' ? prompt.alt(dev) : prompt.alt;
     this.altShown = ok ? '' : alt;
     this.q('.tut-te').innerHTML = ok ? prompt.text[dev] || prompt.text.kb : `<span class="tut-alt">${alt}</span>`;
-    this.q('.tut-g').innerHTML = (prompt[dev] || prompt.kb)();
+    const controls = (!ok && step.recovery?.()) || prompt;
+    this.q('.tut-g').innerHTML = (controls[dev] || controls.kb)();
     this.sync.scan(this.q('.tut-g'));
     this.el.classList.toggle('noprog', !prompt.progress);
     this.el.classList.toggle('info', !!step.info);
