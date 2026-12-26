@@ -20,6 +20,10 @@ const SECTIONS = 3;
 const SEC_MAX = 5.8;
 const HANG_SPEED = 1.2; // m/s at which a load hooked on from beside its lugs swings under the hook
 const LIFTED_M = 0.25; // m a load has to rise to count as lifted off
+const STEP_UP = 0.2; // m a load slips up onto something by itself; anything higher holds it back
+const MAX_CLIMB = 0.22; // m a load may rise within one frame, winch included
+const SLANT = 0.6; // m the boom tip may run ahead of a load that hangs against a wall
+const HELD_S = 0.4; // s the cue stays after the last touch
 const SIZES = [[0.92, 1.02], [0.8, 0.88], [0.68, 0.74], [0.56, 0.6]];
 
 const neutral = { color: 0x40c4ff, ghost: 'ghost' };
@@ -58,6 +62,8 @@ export class Crane extends Vehicle {
     this.hookVel = new THREE.Vector3();
     this.load = null; // attached element
     this.hang = { x: 0, z: 0 }; // m from the hook to the lugs of a load that was hooked on from beside them
+    this.wall = { x: 0, z: 0 }; // directions in which a wall holds the load back (-1, 0 or 1; plots lie along the axes)
+    this.held = 0; // s left of the cue to raise it
     this.loadYaw = 0;
     this.loadYawVel = 0;
     this.rigging = 1.6;
@@ -371,6 +377,7 @@ export class Crane extends Vehicle {
     this.slotCheck = null;
     this.resting = this._wasResting = false;
     this.hang.x = this.hang.z = 0;
+    this.freeLoad();
     this.applyBoom();
     this.resetHook();
   }
@@ -415,7 +422,12 @@ export class Crane extends Vehicle {
     this.jackLift = clamp(this.outrig * 1.6 - 0.6, 0, 1) * 0.12;
     // ---------- crane functions (only with outriggers down) ----------
     const v = this.vel;
-    const r = this.radius();
+    let r = this.radius();
+    // a wall that keeps the load further out than the boom tip does not keep the winch from raising it
+    if (this.held > 0) {
+      const C = this.toWorld(UPPER.x, UPPER.z), tip = this.tipWorld();
+      r = Math.min(r, Math.hypot(tip.x - C.x, tip.z - C.z));
+    }
     const weight = this.load ? this.load.e.weight : 0;
     const cap = this.capacityAt(r);
     this.capacity = cap;
@@ -438,6 +450,7 @@ export class Crane extends Vehicle {
       v.slew = approach(v.slew, slewIn * 0.26 * this.winchBoost * f, 0.35 * dt);
       v.luff = approach(v.luff, luffIn * 0.13 * f, 0.4 * dt);
       v.ext = approach(v.ext, extIn * 1.25 * f, 3 * dt);
+      if (this.wall.x || this.wall.z) this.stopAtWall();
       this.slew += v.slew * dt;
       this.luff = clamp(this.luff + v.luff * dt, 0, 1.38);
       if (this.luff === 0 || this.luff === 1.38) v.luff = 0;
@@ -492,16 +505,19 @@ export class Crane extends Vehicle {
     let rMax = (Lmax - 1.9) * 0.97;
     // Never integrate the hook's swing or the sheave offset back into the target.
     if (this.overload) rMax = Math.min(rMax, this.reach ?? tipR);
-    const r = this.reach = clamp((this.reach ?? tipR) + (mv ? mv.y : 0) * sp * dt, 3.5, rMax);
+    // the same pace sideways as outwards, but never faster than the slewing gear turns
+    const prevS = this.slew;
+    let r = clamp((this.reach ?? tipR) + (mv ? mv.y : 0) * sp * dt, 3.5, rMax);
+    if (mv) this.slew -= mv.x * Math.min(sp / r, 0.3 * this.winchBoost) * dt;
+    if (this.wall.x || this.wall.z) r = clamp(this.steerAlongWall(C, tipR, r, prevS, sp * dt * 0.6), 3.5, rMax);
+    this.reach = r;
     // boom geometry for this radius: tip about 10.5 m above the pivot (clears a two-storey roof
     // with slings), so the hook never ends up 20 m in the air
     const rf = r + 1.9;
     const L = clamp(Math.hypot(rf, 10.5), Lmin, Lmax);
     const a = clamp(Math.acos(clamp(rf / L, 0, 1)), 0, 1.38);
     const v = this.vel;
-    const prevS = this.slew, prevL = this.luff, prevE = this.ext;
-    // the same pace sideways as outwards, but never faster than the slewing gear turns
-    if (mv) this.slew -= mv.x * Math.min(sp / r, 0.3 * this.winchBoost) * dt;
+    const prevL = this.luff, prevE = this.ext;
     const tipH0 = (BASE_LEN + this.ext) * Math.sin(this.luff);
     this.luff = approach(this.luff, a, 0.16 * dt);
     this.ext = approach(this.ext, clamp(L - Lmin, 0, maxExt), 1.6 * dt);
@@ -522,10 +538,106 @@ export class Crane extends Vehicle {
     this.reach = this.overload ? Math.min(r, tipR) : clamp(r, tipR - 3, tipR + 3);
   }
 
+  // Easy mode while a wall holds the load back: the target gives up the part of its way that leads further
+  // into the wall and keeps the part along it. A tip that was far ahead already comes back over the load, by
+  // `back` m at most. Turns the crane and returns the reach.
+  steerAlongWall(C, tipR, r, prevS, back) {
+    const h = this.hook, wall = this.wall, a0 = this.heading + prevS, a1 = this.heading + this.slew;
+    const sin = Math.sin(a0), cos = Math.cos(a0);
+    // a target far ahead of the boom comes back first, to where the tip may still go
+    let r0 = this.reach ?? tipR;
+    for (const [n, slope, c, at] of [[wall.x, sin, C.x, h.x], [wall.z, cos, C.z, h.z]]) {
+      const lead = (r0 - tipR) * slope * n, room = Math.max(0, SLANT - (c + tipR * slope - at) * n);
+      if (n && lead > room) r0 = tipR + room / (slope * n);
+    }
+    r += r0 - (this.reach ?? tipR);
+    const x0 = r0 * sin, z0 = r0 * cos;
+    let x = r * Math.sin(a1), z = r * Math.cos(a1);
+    if (wall.x) x -= wall.x * Math.max(0, (x - x0) * wall.x - Math.max(-back, SLANT - (C.x + x0 - h.x) * wall.x));
+    if (wall.z) z -= wall.z * Math.max(0, (z - z0) * wall.z - Math.max(-back, SLANT - (C.z + z0 - h.z) * wall.z));
+    this.slew = prevS + angleDiff(a0, Math.atan2(x, z));
+    return Math.hypot(x, z);
+  }
+
+  // Manual controls while a wall holds the load back: no function pulls the boom tip further past it.
+  stopAtWall() {
+    const C = this.toWorld(UPPER.x, UPPER.z), tip = this.tipWorld(), h = this.hook, v = this.vel, L = this.boomLen();
+    const dx = tip.x - C.x, dz = tip.z - C.z, R = Math.max(0.1, Math.hypot(dx, dz));
+    for (const axis of ['x', 'z']) {
+      const n = this.wall[axis];
+      if (!n || (tip[axis] - h[axis]) * n < SLANT) continue;
+      const out = (axis === 'x' ? dx : dz) * n / R, turn = (axis === 'x' ? dz : -dx) * n;
+      if (v.slew * turn > 0) v.slew = 0;
+      if (-L * Math.sin(this.luff) * v.luff * out > 0) v.luff = 0;
+      if (v.ext * out > 0) v.ext = 0;
+    }
+  }
+
+  freeLoad() {
+    this.wall.x = this.wall.z = this.held = 0;
+  }
+
+  // May the load go where it was just put? `deep`: how deep it was in something before, `y`: its height then.
+  fits(el, plot, deep, y) {
+    const d = this.depthOf(el, plot);
+    return d <= Math.max(0, deep) || (d <= Math.max(0, deep) + STEP_UP && el.pos.y + d - y <= MAX_CLIMB);
+  }
+
+  // Moves hook and load by (x, z) if they fit there.
+  nudge(el, plot, deep, y, x, z) {
+    const P = this.hook, px = P.x, pz = P.z;
+    P.x += x;
+    P.z += z;
+    if (this.fits(this.hangLoad(el), plot, deep, y)) return true;
+    P.x = px;
+    P.z = pz;
+    return false;
+  }
+
+  // The hook has swung from (x0, hookY, z0) to where it is now. A load that would run into something higher than a
+  // small step stays on this side of it and slides along; the rope hangs at a slant until it is raised.
+  holdBack(dt, el, plot, x0, z0, hookY) {
+    const P = this.hook, V = this.hookVel, T = this.tipWorld(), wall = this.wall, y = el.pos.y;
+    const mx = P.x - x0, mz = P.z - z0, wx = wall.x, wz = wall.z;
+    const taut = P.distanceTo(T) > this.ropeLen - 0.02;
+    wall.x = wall.z = 0;
+    this.held = Math.max(0, this.held - dt);
+    if (!plot) return;
+    P.x = x0;
+    P.z = z0;
+    const deep = this.depthOf(this.hangLoad(el), plot);
+    // in short steps, so that it stops close to the wall and never jumps over a thin one
+    const n = Math.max(1, Math.ceil(Math.hypot(mx, mz) / 0.08)), sx = mx / n, sz = mz / n;
+    const alongX = Math.abs(sx) > Math.abs(sz); // the longer part of the way goes first
+    for (let i = 0; i < n; i++) {
+      if (this.nudge(el, plot, deep, y, sx, sz)) continue;
+      if (!alongX && !this.nudge(el, plot, deep, y, 0, sz)) wall.z = Math.sign(sz);
+      if (!this.nudge(el, plot, deep, y, sx, 0)) wall.x = Math.sign(sx);
+      if (alongX && !this.nudge(el, plot, deep, y, 0, sz)) wall.z = Math.sign(sz);
+    }
+    const hits = wall.x || wall.z;
+    // still there until it gets past it, or the tip is back on this side
+    if (this.held && !wall.x && (P.x - x0) * wx < 0.005 && (T.x - P.x) * wx > 0) wall.x = wx;
+    if (this.held && !wall.z && (P.z - z0) * wz < 0.005 && (T.z - P.z) * wz > 0) wall.z = wz;
+    if (!hits) return;
+    // only the winch moves it up or down the wall, not the pull of the slanted rope: that pays out instead
+    if (taut) {
+      P.y = hookY - this.vel.rope * dt;
+      this.ropeLen = Math.max(1.2, P.distanceTo(T));
+      V.y = 0;
+    }
+    const hit = Math.max(V.x * wall.x, V.z * wall.z);
+    if (V.x * wall.x > 0) V.x = 0;
+    if (V.z * wall.z > 0) V.z = 0;
+    if (!wx && !wz && hit > 0.25) this.game.audio?.play('bump', { pos: P, volume: clamp(hit * 0.15, 0.15, 0.4) });
+    this.held = HELD_S;
+  }
+
   updateHook(dt, rotIn) {
     if (!this.hookInit) this.resetHook();
     const T = this.tipWorld();
     const P = this.hook, V = this.hookVel;
+    const x0 = P.x, z0 = P.z, hookY = P.y;
     const g = 9.81;
     V.y -= g * dt;
     // air drag and a touch of damping so the swing settles in a few seconds
@@ -533,7 +645,11 @@ export class Crane extends Vehicle {
     V.multiplyScalar(1 - dampK * dt);
     // anti-sway: damp the hook's swing relative to the boom tip (strong in easy mode)
     const lt = this._lastTip || (this._lastTip = T.clone());
-    const tvx = (T.x - lt.x) / Math.max(dt, 1e-4), tvz = (T.z - lt.z) / Math.max(dt, 1e-4);
+    let tvx = (T.x - lt.x) / Math.max(dt, 1e-4), tvz = (T.z - lt.z) / Math.max(dt, 1e-4);
+    // a tip that comes back over a load at a wall does not push it away from there
+    const wall = this.wall;
+    if (this.load && tvx * wall.x < 0 && (T.x - P.x) * wall.x > 0) tvx = 0;
+    if (this.load && tvz * wall.z < 0 && (T.z - P.z) * wall.z > 0) tvz = 0;
     lt.copy(T);
     // Approach critical damping for the current pendulum length.
     const critical = 2 * Math.sqrt(g / this.ropeLen);
@@ -556,10 +672,19 @@ export class Crane extends Vehicle {
     const plot = this.game.jobs?.plotNear(P.x, P.z);
     const support = (x, z, ex) => (plot ? plot.supportAt(x, z, ex) : this.game.world.terrain.heightAt(x, z));
     if (this.load) {
-      const el = this.load;
+      const el = this.load, y0 = el.pos.y;
+      this.holdBack(dt, el, plot, x0, z0, hookY);
       // load yaw: Q/E rotator + ground crew alignment near the target
       this.loadYawVel = approach(this.loadYawVel, rotIn * 0.55, 1.5 * dt);
-      el.yaw += this.loadYawVel * dt;
+      if (this.loadYawVel) {
+        const yaw = el.yaw, deep = this.depthOf(this.hangLoad(el), plot);
+        el.yaw += this.loadYawVel * dt;
+        if (!this.fits(this.hangLoad(el), plot, deep, y0)) {
+          el.yaw = yaw;
+          this.loadYawVel = 0;
+          this.held = HELD_S;
+        }
+      }
       const s = el.slot, lug = lugAt(el, s);
       const hd = Math.hypot(P.x - lug.x, P.z - lug.z);
       const lowEnough = P.y - this.rigging - el.built.lift.y < s.y + 2.2;
@@ -573,7 +698,10 @@ export class Crane extends Vehicle {
         // not into a wall beside it: they wait until it hangs above or clear of it
         const yaw = el.yaw, deep = this.depthOf(this.hangLoad(el), plot);
         el.yaw += clamp(dyaw, -0.5 * dt, 0.5 * dt) * (hd < 1.5 ? 1.5 : 0.8);
-        if (this.depthOf(this.hangLoad(el), plot) > Math.max(0, deep) + 0.2) el.yaw = yaw;
+        if (!this.fits(this.hangLoad(el), plot, deep, y0)) {
+          el.yaw = yaw;
+          this.held = HELD_S;
+        }
         if (hd < 1.4 && lowEnough) {
           // taglines: the crew guides it the last bit
           V.x += ((lug.x - P.x) * 0.9 - V.x * 0.6) * dt;
@@ -691,6 +819,7 @@ export class Crane extends Vehicle {
       const el = this.load;
       this.load = null;
       this.hang.x = this.hang.z = 0;
+      this.freeLoad();
       this.slotCheck = null;
       el.hooked = false;
       jobs?.onRelease(el, this);
@@ -732,6 +861,8 @@ export class Crane extends Vehicle {
       const x = el.pos.x + lx * c + lz * s, z = el.pos.z - lx * s + lz * c;
       deepest = Math.max(deepest, (plot ? plot.supportAt(x, z, el) : T.heightAt(x, z)) - el.pos.y);
     }
+    // the feet of a flat slab stand just inside the walls it lies on: over its slot it rests at that height
+    if (plot && el.plot === plot && plot.overSlot(el)) deepest = Math.max(deepest, el.slot.y - el.pos.y);
     return deepest;
   }
 
@@ -794,6 +925,7 @@ export class Crane extends Vehicle {
       overload: this.overload,
       resting: this.resting,
       toLift: this.liftFrom != null,
+      held: this.held > 0, // against a wall, too low to pass
       slot: this.slotCheck,
       rpm: this.rpm,
     };

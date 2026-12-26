@@ -75,7 +75,7 @@ crane.mode = 'work';
 crane.occupied = true;
 crane.rigging = 1;
 game.time = 1;
-const plot = { supportAt: () => -10, checkSlot: Plot.prototype.checkSlot };
+const plot = { supportAt: () => -10, checkSlot: Plot.prototype.checkSlot, overSlot: Plot.prototype.overSlot };
 game.jobs.plotNear = () => plot;
 for (const kind of ['wall', 'roof']) {
   const slot = { x: crane.hook.x, z: crane.hook.z, y: crane.hook.y - 3, yaw: 0 };

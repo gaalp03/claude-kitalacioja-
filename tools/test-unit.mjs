@@ -1272,6 +1272,9 @@ test('unloading: a full slab shuts the chute without waste, one arrow change and
 test('waiting parts: clear of the walls, the lot edge and the parked crane, and no jump when hooked on', async () => {
   await import('./laydown-test.mjs');
 });
+test('walls: a load that hangs too low is held back, asks to be raised and is never thrown up', async () => {
+  await import('./wall-test.mjs');
+});
 test('medal steps: order, pay, older saves, the menu and the result card', async () => {
   await import('./medal-test.mjs');
 });
@@ -1592,7 +1595,7 @@ test('crane cues, missed releases and perfect payout share the slot tolerance', 
       const plot = { checkSlot: Plot.prototype.checkSlot, addCollider() {}, place(el) { el.state = 'placed'; } };
       const el = { plot, pos: new Vector3(), slot: { x: 0, y: 0, z: 0, yaw: 0 }, yaw: 0, e: {} };
       const crane = game.active = Object.assign(Object.create(Crane.prototype), {
-        game, type: 'crane', mode: 'work', load: el, hang: { x: 0, z: 0 }, hud: () => ({ slot: plot.checkSlot(el) }),
+        game, type: 'crane', mode: 'work', load: el, hang: { x: 0, z: 0 }, wall: { x: 0, z: 0 }, hud: () => ({ slot: plot.checkSlot(el) }),
       });
       const hud = { game, promptEl: { classList: { remove() {}, toggle() {} } } };
       for (const y of [0.46, -0.46]) {
@@ -2259,7 +2262,7 @@ test('crane reload reconnects one rebuilt load, skips pickup and scores once', (
     });
     const crane = Object.assign(Object.create(Crane.prototype), {
       game, mode: 'work', pos: new Vector3(), heading: 0, root: new Object3D(),
-      hook: new Vector3(), hookVel: new Vector3(), load: null, hang: { x: 0, z: 0 }, ropeLen: 5,
+      hook: new Vector3(), hookVel: new Vector3(), load: null, hang: { x: 0, z: 0 }, wall: { x: 0, z: 0 }, ropeLen: 5,
       slew: 0, luff: 1, ext: 2, place() {}, applyBoom() {}, tipWorld: () => new Vector3(0, 7, 0),
     });
     if (saved) crane.restore(saved);

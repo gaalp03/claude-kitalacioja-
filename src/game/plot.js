@@ -436,7 +436,7 @@ export class Plot {
     const T = this.game.world.terrain;
     let h = T.heightAt(x, z);
     // the second half of a gable roof goes down beside the first one, not onto its ridge
-    const half = exclude?.e.roof === 'gable' && this.checkSlot(exclude).aligned;
+    const half = exclude?.e.roof === 'gable' && this.overSlot(exclude);
     for (const s of this.placedSupports) {
       if (s.el === exclude || (half && s.el.e.roof === 'gable')) continue;
       const dx = x - s.x, dz = z - s.z;
@@ -445,6 +445,14 @@ export class Plot {
       if (Math.abs(lx) <= s.hx && Math.abs(lz) <= s.hz && s.top > h) h = s.top;
     }
     return h;
+  }
+
+  // Close enough to its slot and turned the right way, whatever its height? (`aligned` below, without the texts)
+  overSlot(el) {
+    const s = el.slot;
+    if (Math.hypot(el.pos.x - s.x, el.pos.z - s.z) >= SLOT_R) return false;
+    const dyaw = Math.abs(angleDiff(el.yaw, s.yaw));
+    return dyaw < 0.22 || ((el.e.kind === 'floor' || el.e.roof === 'flat') && Math.PI - dyaw < 0.22);
   }
 
   // Where would this element settle and does that match its slot?

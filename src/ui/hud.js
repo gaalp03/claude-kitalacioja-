@@ -513,7 +513,8 @@ export class Hud {
           // the arrow key or the letter next to it, the stick, or the stick's name
           const up = device === 'gamepad' ? pad('RS') + '<b>↑</b>' : keycap(g.input, 'ArrowUp') + '<i class="kor">/</i>' + keycap(g.input, 'KeyZ');
           txt = device === 'touch' ? t('Push the right stick up to lift the load') : up + ' ' + t('Lift the load');
-        } else if (h.resting) txt = press('Space', 'A', t('Put it down - not in place yet'), t('Not in place yet - tap RELEASE to put it down'));
+        } else if (h.held) txt = t('Raise the load');
+        else if (h.resting) txt = press('Space', 'A', t('Put it down - not in place yet'), t('Not in place yet - tap RELEASE to put it down'));
       }
     }
     if (txt !== this._prompt) {
