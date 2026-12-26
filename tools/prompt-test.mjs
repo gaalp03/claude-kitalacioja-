@@ -110,6 +110,24 @@ try {
     assert.equal(input.lastDevice, 'touch', code);
   }
 
+  // the machine bar: 1 - 4 for keys, Y for the gamepad, and the marks that show them on touch layouts
+  {
+    const machines = ['excavator', 'truck', 'mixer', 'crane'].map((type) => ({ type }));
+    const bar = Object.assign(Object.create(Hud.prototype), { game: g, fleetEl: document.createElement('div') });
+    const was = g.vehicles;
+    g.vehicles = machines;
+    bar.buildFleet();
+    const look = () => { bar.updateFleet(); return [bar.fleetEl.className, machines.map((v) => v._fleetKey.textContent).join('')]; };
+    for (const touch of [true, false]) for (const device of ['keyboard', 'gamepad', 'touch', 'keyboard', 'touch', 'gamepad']) {
+      g.touch = touch;
+      use[device]();
+      const expect = device === 'gamepad' ? ['on-pad', 'YYYY'] : [touch && device === 'touch' ? '' : 'on-keys', '1234'];
+      assert.deepEqual(look(), expect, `machine bar, ${touch ? 'tablet' : 'computer'}, ${device}`);
+    }
+    g.touch = true;
+    g.vehicles = was;
+  }
+
   // a computer never talks of buttons it does not show, whatever touched it last
   setLang('en');
   g.touch = false;

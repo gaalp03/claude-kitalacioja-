@@ -228,7 +228,7 @@ try {
     const g = window.__game;
     const input = {
       move: { x: 0, y: 0 }, tool: { x: 0, y: 0 }, aux: { x: 0, y: 0 },
-      axis(name) { return this[name]; }, consume: () => false, down: () => false,
+      axis(name) { return this[name]; }, consume: () => false, down: () => false, fingerOn: () => false,
     };
     for (const v of g.vehicles) {
       if (g.active) g.exitVehicle(true);

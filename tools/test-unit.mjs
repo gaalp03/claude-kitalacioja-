@@ -1242,6 +1242,9 @@ test('mixer trips: load what the slab still needs, never back to the plant for a
 test('timed scoops: a press as the ring turns green speeds up the next scoop, holding stays as it was', async () => {
   await import('./timing-test.mjs');
 });
+test('locked scoops: a key or gamepad button held down takes over from the thumb, a short press stops', async () => {
+  await import('./lock-test.mjs');
+});
 test('unloading: a full slab shuts the chute without waste, one arrow change and one message per tip', async () => {
   await import('./unload-test.mjs');
 });

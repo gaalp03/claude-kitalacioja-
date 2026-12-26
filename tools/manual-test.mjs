@@ -25,7 +25,7 @@ function makeSite(settings = {}) {
   const hints = [], saved = [], hit = new Set(), held = new Set();
   const input = {
     move: { x: 0, y: 0 }, tool: { x: 0, y: 0 }, aux: { x: 0, y: 0 }, lastDevice: 'keyboard', hit, held, keys: new Set(),
-    axis(n) { return this[n]; }, down: (n) => held.has(n), consume: (n) => hit.delete(n), keyLabel: (c) => c.slice(-1),
+    axis(n) { return this[n]; }, down: (n) => held.has(n), consume: (n) => hit.delete(n), fingerOn: () => false, keyLabel: (c) => c.slice(-1),
   };
   const nop = () => {};
   const g = Object.assign(Object.create(Game.prototype), {

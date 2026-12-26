@@ -46,7 +46,7 @@ function director([fmt, S]) {
   const stick = (v) => {
     if (!inputs.has(v)) {
       const ax = { move: { x: 0, y: 0 }, tool: { x: 0, y: 0 }, aux: { x: 0, y: 0 } };
-      inputs.set(v, { ax, axis: (n) => ax[n] || { x: 0, y: 0 }, down: () => false, consume: () => false, pressed: () => false, held: () => false });
+      inputs.set(v, { ax, axis: (n) => ax[n] || { x: 0, y: 0 }, down: () => false, consume: () => false, fingerOn: () => false, pressed: () => false, held: () => false });
     }
     return inputs.get(v);
   };

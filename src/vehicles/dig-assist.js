@@ -4,7 +4,8 @@
 // dump. It drives the same arm targets a player would, so digging, spilling and loading all go
 // through the normal physics. A deliberate push on a stick takes over; a brush against one does not.
 // Pressing again during a cycle (or holding the button) runs the next one straight after it, without
-// a pause in between. On a touchscreen a long press locks the button until the truck has its load.
+// a pause in between. On a touchscreen a long press locks the button until the truck has its load; a key
+// or gamepad button held down takes over from the lock, a short press of either (or the finger's STOP) ends it.
 // A fresh press just as the marker turns green (hitT) makes the next cycle faster, more so with every
 // hit in a row. Any other press, or none, only ends the row: the arm is never slower than its usual pace.
 // A row waits while a full truck is emptied, or a big bucket could never make a long one.
@@ -28,6 +29,7 @@ const DROP_AHEAD = 0.35; // the soil leaves the bucket this far beyond its pivot
 const STOCK_SIDES = 1.2, ARM_CLEARS = 1.84; // m, height of the truck body's sides
 const TAKEOVER_S = 0.2; // a stick has to be pushed for this long to end a running cycle
 const LOCK_S = 0.7; // holding the touch button this long locks it
+const TAP_S = 0.3; // a key or gamepad button held this long is no tap: it takes over from the lock
 const HIT_S = 0.6; // after the marker turns green, a press within this time is well timed...
 const EARLY_S = 0.08; // ...and so is one this much before it
 const HIT_PACE = 1.25, ROW_PACE = 0.05, MAX_PACE = 1.4; // arm speed after a hit, more per hit in a row, at most
@@ -154,15 +156,16 @@ export class DigAssist {
   }
 
   // Once per step while the player digs with the assist on: pressed = the button (or a tap on the open
-  // screen), push = how far the sticks are pushed together. Returns true while the assist moves the arm.
+  // screen), push = how far the sticks are pushed together, touch = a finger is on the button. Returns true
+  // while the assist moves the arm.
   drive(dt, pressed, held, push, touch) {
     if (push < 0.1) this.sticksOff = false;
     if (pressed) {
       this.sticksOff = push > 0.25; // the button wins over a thumb resting on a stick
       this.pushT = 0;
-      if (this.auto) { // pressed again: this cycle is the last one
+      if (this.auto) { // pressed again: this cycle is the last one, unless a key or gamepad button stays down
         this.auto = this.queued = false;
-        this.holdT = -Infinity;
+        this.holdT = touch ? -Infinity : -TAP_S;
       } else {
         this.holdT = 0;
         if (this.active) this.judge();
@@ -176,8 +179,11 @@ export class DigAssist {
       this.holdT = 0;
       return false;
     }
-    this.holding = held && this.holdT !== -Infinity; // a stop tap can straddle the end of a dump
+    this.holding = held && this.holdT >= 0; // a stop tap can straddle the end of a dump
+    const maybeTap = this.holdT < 0;
     this.holdT = held ? this.holdT + dt : 0;
+    // the scoop ended before it was clear that the button stays down
+    if (held && maybeTap && this.holdT >= 0 && this.state === 'rest') this.start();
     if (touch && this.holdT > LOCK_S && this.active) this.auto = true;
     // still held after a stick or a mode change ended the cycle: carry on where the arm is
     this.retryT -= dt;

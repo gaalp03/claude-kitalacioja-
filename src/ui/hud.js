@@ -881,8 +881,9 @@ export class Hud {
 
   updateFleet() {
     const { vehicles, active, input } = this.game;
-    const onPad = input.lastDevice === 'gamepad';
+    const device = deviceInUse(this.game), onPad = device === 'gamepad';
     this.fleetEl.classList.toggle('on-pad', onPad);
+    this.fleetEl.classList.toggle('on-keys', device === 'keyboard'); // fingers get no key names
     for (let i = 0; i < vehicles.length; i++) {
       const v = vehicles[i];
       v._fleetBtn.classList.toggle('active', v === active);

@@ -42,7 +42,7 @@ function makeSite() {
   const hints = [], hit = new Set(), held = new Set();
   const input = {
     move: { x: 0, y: 0 }, tool: { x: 0, y: 0 }, aux: { x: 0, y: 0 }, lastDevice: 'touch', hit, held,
-    axis(n) { return this[n]; }, down: (n) => held.has(n), consume: (n) => hit.delete(n),
+    axis(n) { return this[n]; }, down: (n) => held.has(n), consume: (n) => hit.delete(n), fingerOn: (n) => input.lastDevice === 'touch' && (held.has(n) || hit.has(n)),
   };
   const nop = () => {};
   const g = Object.assign(Object.create(Game.prototype), {

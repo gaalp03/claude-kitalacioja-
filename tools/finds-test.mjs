@@ -33,7 +33,7 @@ function makeSite(save) {
       move: { x: 0, y: 0 }, tool: { x: 0, y: 0 }, held: false,
       axis(n) { return this[n]; },
       down(n) { return n === 'action' && this.held; },
-      consume(n) { return n === 'action' && this.held; },
+      consume(n) { return n === 'action' && this.held; }, fingerOn: () => false,
     },
   });
   g.audio = { play: (name) => { if (name === 'perfect') g.perfect++; } };

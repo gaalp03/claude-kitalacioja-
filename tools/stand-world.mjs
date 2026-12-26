@@ -29,7 +29,7 @@ function makeGame(disk = {}) {
     tutorial: { serialize: () => ({ d: [] }), restore() {}, onEnter() {} },
     meta: { serialize: () => null, restore() {}, onHouseBuilt() {}, onMoney() {} },
     player: { pos: new Vector3(), radius: 0.38, heading: 0, setPosition(x, z) { this.pos.set(x, 0, z); }, setVisible() {} },
-    input: { held: false, axis: () => ({ x: 0, y: 0 }), down(n) { return n === 'action' && this.held; }, consume(n) { return n === 'action' && this.held; } },
+    input: { held: false, axis: () => ({ x: 0, y: 0 }), down(n) { return n === 'action' && this.held; }, consume(n) { return n === 'action' && this.held; }, fingerOn: () => false },
   });
   g.dirt = new DirtSystem(g);
   for (const Type of [Excavator, DumpTruck, Mixer, Crane]) {

@@ -36,7 +36,7 @@ function makeSite(upgrades = {}) {
     move: { x: 0, y: 0 }, tool: { x: 0, y: 0 }, aux: { x: 0, y: 0 }, held: false,
     axis(n) { return this[n]; },
     down(n) { return n === 'action' && this.held; },
-    consume(n) { return n === 'action' && this.held; },
+    consume(n) { return n === 'action' && this.held; }, fingerOn: () => false,
   };
   const g = Object.assign(Object.create(Game.prototype), {
     scene: new Scene(), vehicles: [], active: null, time: 0, upgrades, newKit: {}, paint: 'yellow', ownedPaints: ['yellow'],

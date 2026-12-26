@@ -459,12 +459,12 @@ export class Excavator extends Vehicle {
     else {
       const push = Math.abs(armInput.up) + Math.abs(armInput.reach) + Math.abs(armInput.curl) + Math.abs(armInput.swing);
       // a click or tap on the open screen scoops as well: it is the first thing many players try
-      const press = input.consume('action'), tap = input.consume('tap');
+      const finger = input.fingerOn('action'), press = input.consume('action'), tap = input.consume('tap');
       if (this.manual) {
         this.assist.cancel();
         if (press) this.assist.tellManual();
       }
-      else if (this.assist.drive(dt, press || tap, input.down('action'), push, input.lastDevice === 'touch')) armInput = this.assist.step(dt);
+      else if (this.assist.drive(dt, press || tap, input.down('action'), push, finger)) armInput = this.assist.step(dt);
     }
     this.assist.update(dt, this.mode === 'dig' ? armInput : null);
     this.driveTracked(dt, fwd, turn, 1.7, 0.55);

@@ -338,6 +338,10 @@ export class Input {
   pressed(name) {
     return this.pressedSet.has(name) || this.touchPressed.has(name);
   }
+  // the touch button is held, or was tapped since the last frame
+  fingerOn(name) {
+    return this.touchButtons.has(name) || this.touchPressed.has(name);
+  }
   consume(name) {
     const had = this.pressed(name);
     this.touchPressed.delete(name);
