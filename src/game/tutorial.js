@@ -443,6 +443,7 @@ export class Tutorial {
       <div class="tut-top"><span class="tut-tag">${ICON.school}<b>${t('Training')}</b></span><span class="tut-ph"></span><span class="tut-n"></span><button class="tut-skip" title="${t('Skip the training')}">${t('Skip')}</button></div>
       <div class="tut-seg">${PHASES.map(() => '<i><b></b></i>').join('')}</div>
       <div class="tut-body"><div class="tut-g"></div><div class="tut-tx"><div class="tut-hd"><div class="tut-ti"></div><span class="tut-pay"></span></div><div class="tut-te"></div></div></div>
+      <div class="tut-targets"><span>${t('Pit')} <b></b></span><span>${t('Spoil Yard')} <b></b></span></div>
       <div class="tut-pr"><i></i></div>
       <div class="tut-ok">${ICON.check}</div>`;
     document.getElementById('ui').appendChild(el);
@@ -462,6 +463,7 @@ export class Tutorial {
       this.game.audio?.play('uiClose');
       this.game.save?.mark();
     });
+    this.targetValues = el.querySelectorAll('.tut-targets b');
     this.el = el;
     this.q = (s) => el.querySelector(s);
   }
@@ -514,6 +516,7 @@ export class Tutorial {
     this.preOk = ok;
     this.q('.tut-ph').textContent = t(PHASES[step.ph]);
     this.q('.tut-ti').textContent = prompt.title;
+    this.el.classList.toggle('pit-training', step.ph === 1 || step.ph === 2);
     this.el.classList.toggle('starter', !!step.starter);
     const pays = step.starter ? this.game.jobs.starterPay(step.starter) : step.pays?.();
     this.q('.tut-pay').textContent = pays ? '+' + formatMoney(pays) : '';

@@ -407,6 +407,16 @@ export class Hud {
     // contract card
     const o = g.jobs.objectives();
     const key = JSON.stringify(o);
+    // Training can mount after the contract has already rendered.
+    const targets = g.tutorial?.targetValues;
+    if (targets && (targets !== this.lastTargets || key !== this.lastItems)) {
+      this.lastTargets = targets;
+      const digging = g.jobs.plot?.state === 'dig';
+      targets.forEach((value, i) => {
+        const label = digging ? o.items[i].label : '';
+        if (value.textContent !== label) value.textContent = label;
+      });
+    }
     if (key !== this.lastItems) {
       this.lastItems = key;
       if (this.titleEl.textContent !== o.title) this.titleEl.textContent = o.title;
