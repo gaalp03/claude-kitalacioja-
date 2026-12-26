@@ -89,7 +89,9 @@ try {
       g.tick(2);
       J.haul.row = 3;
       const money = J.money, stats = J.stats.hauled;
+      const trips = J.stats.smoothHauls;
       assert.equal(haul(g, during), 0, label);
+      assert.equal(J.stats.smoothHauls, trips);
       g.tick(1); // the last slice of the soil's own pay
       assert.ok(Math.abs(J.money - money - (J.stats.hauled - stats) * 45) < 2, label + ': the soil pays as ever');
       assert.equal(J.haul.row, 0, label + ' ends the row');
@@ -153,6 +155,7 @@ try {
     // back and forth over the start: the clock runs on
     for (let i = 0; i < 4; i++) { g.at(PIT); g.at(ROAD); }
     assert.ok(g.trip().left < left && g.trip().left > left - 0.5);
+    const trips = J.stats.smoothHauls;
     // tipped in portions, with trips in between: paid once
     assert.equal(g.bonus(() => {
       for (const rest of [7, 5, 3, 1, 0.05]) {
@@ -162,6 +165,7 @@ try {
         assert.equal(g.trip(), null);
       }
     }), 150);
+    assert.equal(J.stats.smoothHauls, trips + 1);
     // topping up what is left does not make a new load of it...
     J.plot.spoil = 0;
     g.at(PIT);
@@ -234,6 +238,67 @@ try {
     g.at(ROAD, g.mixer);
     assert.ok(g.trip()?.ok);
   }
+  // The qualifying trip predates the daily job. Finish it across two machines and a save.
+  {
+    const { Meta, dayKey } = await import('../src/game/meta.js');
+    const { LANGS, setLang } = await import('../src/core/i18n.js');
+    const disk = {}, g = site({ disk }), M = new Meta(g);
+    const days = Array.from({ length: 100 }, (_, i) => dayKey(new Date(2030, 0, i + 1)));
+    for (const day of days) {
+      M.makeJobs(day);
+      assert.notEqual(M.jobs.list[0].id, 'smooth');
+    }
+    haul(g);
+    g.jobs.cycle++;
+    assert.ok(days.some(day => {
+      M.makeJobs(day);
+      const job = M.jobs.list[0];
+      return job.id === 'smooth' && job.target === 2;
+    }));
+    assert.equal(M.jobs.list[0].base, 1);
+    M.jobs.day = dayKey();
+    assert.equal(M.earthworksOffer().target, 10);
+    haul(g);
+    assert.equal(M.earthworksOffer(), null);
+    M.jobs.list[1].done = M.jobs.list[2].done = true;
+    g.meta = M;
+    g.save.write();
+    const r = site({ disk }), restored = new Meta(r);
+    restored.restore(JSON.parse(disk.save).meta);
+    assert.equal(restored.jobInfo(restored.jobs.list[0]).have, 1);
+    pourSite(r);
+    fill(r, 8);
+    r.at(ROAD, r.mixer);
+    pour(r, 1);
+    assert.equal(r.jobs.stats.smoothHauls, 3);
+    const snapshot = JSON.stringify(restored.serialize());
+    for (const [lang] of LANGS) {
+      setLang(lang);
+      restored.restore(JSON.parse(snapshot));
+      const info = restored.jobInfo(restored.jobs.list[0]);
+      assert.match(info.text, /×2/);
+      assert.equal(info.text.startsWith('Smooth hauls'), lang === 'en');
+      const before = r.jobs.money;
+      restored.checkJobs();
+      assert.equal(r.jobs.money - before, 5000 * restored.mult);
+      assert.ok(restored.jobs.all);
+      restored.restore(JSON.parse(JSON.stringify(restored.serialize())));
+      restored.checkJobs();
+      assert.equal(r.jobs.money - before, 5000 * restored.mult);
+    }
+    setLang('en');
+    r.meta = restored;
+    r.save.write();
+    const paid = site({ disk });
+    paid.meta = new Meta(paid);
+    paid.meta.restore(JSON.parse(disk.save).meta);
+    const balance = paid.jobs.money;
+    paid.meta.checkJobs();
+    assert.equal(paid.jobs.money, balance);
+    paid.at(ROAD, paid.mixer);
+    pour(paid, 0.7);
+    assert.equal(paid.jobs.stats.smoothHauls, 3);
+  }
   {
     const disk = {}, g = site(), J = g.jobs, p = J.plot;
     g.sdk.setItem = (k, v) => { disk.save = v; return true; };
@@ -276,9 +341,11 @@ try {
 
     // a save from before the bonus, on the way: nothing runs, nothing breaks, and the next load counts
     const old = JSON.parse(disk.save);
+    delete old.jobs.stats.smoothHauls;
     delete old.jobs.haul;
     delete old.jobs.stats.haulTold;
     const r3 = site({ disk: { save: JSON.stringify(old) } });
+    assert.equal(r3.jobs.stats.smoothHauls, 0);
     assert.deepEqual([r3.trip(), r3.jobs.haul.row], [null, 0]);
     r3.tick(0.5);
     assert.equal(r3.trip(), null);

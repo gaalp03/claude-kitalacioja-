@@ -632,6 +632,7 @@ export default {
   "Time {n} scoops well": "Clava el momento en {n} paladas",
   "On Auto, press {key} just as the ring turns green: the next scoop is faster.": "En Auto, pulsa {key} justo cuando el anillo se ponga verde: la siguiente palada será más rápida.",
   "Tap <b>SCOOP</b> just as the ring turns green: the next scoop is faster.": "Toca <b>CARGAR</b> justo cuando el anillo se ponga verde: la siguiente palada será más rápida.",
+  "Smooth hauls ×{n}": "Viajes limpios ×{n}",
   "Smooth haul": "Viaje limpio",
   "Smooth haul x{n}": "Viaje limpio x{n}",
   "Smooth haul: arrive before the bar in the machine panel runs out, without a hard bump, for +{v}.": "Viaje limpio: llega sin golpes fuertes antes de que se agote la barra del panel de la máquina y ganas +{v}.",

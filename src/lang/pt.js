@@ -632,6 +632,7 @@ export default {
   "Time {n} scoops well": "Acerte {n} escavadas na hora certa",
   "On Auto, press {key} just as the ring turns green: the next scoop is faster.": "No Auto, aperte {key} assim que o anel ficar verde: a próxima escavada será mais rápida.",
   "Tap <b>SCOOP</b> just as the ring turns green: the next scoop is faster.": "Toque em <b>ESCAVAR</b> assim que o anel ficar verde: a próxima escavada será mais rápida.",
+  "Smooth hauls ×{n}": "Viagens limpas ×{n}",
   "Smooth haul": "Viagem limpa",
   "Smooth haul x{n}": "Viagem limpa x{n}",
   "Smooth haul: arrive before the bar in the machine panel runs out, without a hard bump, for +{v}.": "Viagem limpa: chegue sem batidas fortes antes que a barra no painel da máquina acabe e ganhe +{v}.",

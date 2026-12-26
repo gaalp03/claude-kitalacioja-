@@ -632,6 +632,7 @@ export default {
   "Time {n} scoops well": "Réussis {n} coups de godet au bon moment",
   "On Auto, press {key} just as the ring turns green: the next scoop is faster.": "En Auto, appuie sur {key} dès que l'anneau devient vert : le prochain coup de godet sera plus rapide.",
   "Tap <b>SCOOP</b> just as the ring turns green: the next scoop is faster.": "Touche <b>CREUSER</b> dès que l'anneau devient vert : le prochain coup de godet sera plus rapide.",
+  "Smooth hauls ×{n}": "Trajets propres ×{n}",
   "Smooth haul": "Trajet propre",
   "Smooth haul x{n}": "Trajet propre x{n}",
   "Smooth haul: arrive before the bar in the machine panel runs out, without a hard bump, for +{v}.": "Trajet propre : arrive sans choc violent avant que la barre du panneau de la machine soit vide et gagne +{v}.",

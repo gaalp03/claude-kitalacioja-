@@ -43,6 +43,7 @@ const JOBS = [
     { id: 'haul', stat: 'hauled', unit: 'm³', targets: [6, 10, 14], reward: 2000, text: (n) => t('Haul {n} m³ of spoil', { n }) },
     { id: 'dig', stat: 'dug', unit: 'm³', targets: [10, 15, 20], reward: 2000, text: (n) => t('Dig {n} m³ of ground', { n }) },
     { id: 'timed', stat: 'timed', unit: '', targets: [5, 8, 12], reward: 2000, when: timingOpen, text: (n) => t('Time {n} scoops well', { n }) },
+    { id: 'smooth', stat: 'smoothHauls', unit: '', targets: [1, 2], reward: 2000, when: g => g.jobs?.stats?.smoothHauls > 0, text: (n) => t('Smooth hauls ×{n}', { n }) },
   ],
   [
     { id: 'pour', stat: 'poured', unit: 'm³', targets: [6, 10, 14], reward: 2500, text: (n) => t('Pour {n} m³ of concrete', { n }) },

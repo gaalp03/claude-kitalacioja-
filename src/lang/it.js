@@ -632,6 +632,7 @@ export default {
   "Time {n} scoops well": "Azzecca il momento per {n} palate",
   "On Auto, press {key} just as the ring turns green: the next scoop is faster.": "In Auto, premi {key} appena l'anello diventa verde: la prossima palata sarà più veloce.",
   "Tap <b>SCOOP</b> just as the ring turns green: the next scoop is faster.": "Tocca <b>SCAVA</b> appena l'anello diventa verde: la prossima palata sarà più veloce.",
+  "Smooth hauls ×{n}": "Viaggi puliti ×{n}",
   "Smooth haul": "Viaggio pulito",
   "Smooth haul x{n}": "Viaggio pulito x{n}",
   "Smooth haul: arrive before the bar in the machine panel runs out, without a hard bump, for +{v}.": "Viaggio pulito: arriva senza urti forti prima che la barra nel pannello della macchina si svuoti e guadagni +{v}.",
