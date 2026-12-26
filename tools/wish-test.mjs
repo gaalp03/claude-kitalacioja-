@@ -215,9 +215,7 @@ try {
     menus.openResult(plot, pay, bonus);
     clock += 1000;
     frame(2);
-    assert.equal(at(), 'm-next', 'nobody has to choose');
-    press(UP);
-    assert.match(at(), /^m-wish/);
+    assert.equal(at(), 'm-wish', 'start with the offers before continuing');
     press(RIGHT);
     assert.equal(at(), 'm-wish-hard');
     press(A);

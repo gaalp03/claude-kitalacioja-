@@ -100,6 +100,7 @@ export class PadNav {
   start() {
     const m = this.menus, all = this.stops(), one = (sel) => all.find((el) => el.closest(sel));
     const main = all.find((el) => el.classList.contains('primary') && !el.disabled);
+    if (m.open === 'result' && one('#m-wish')) return one('#m-wish');
     if (m.open === 'reset') return one('#m-no'); // never on the button that wipes everything
     if (m.open === 'shop') return one('.aim') || main || all[0];
     return main || all.filter((el) => el.classList.contains('mbtn')).pop() || m.dismissButton;

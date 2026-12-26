@@ -131,6 +131,8 @@ export class Menus {
     title.id = 'modal-title';
     this.header.querySelector('h2')?.remove();
     this.header.prepend(title);
+    // The header shortcut also advances the plot. Tab through the offers first.
+    this.dismissButton.tabIndex = name === 'result' && this.box.querySelector('#m-wish') ? -1 : 0;
     this.dismissButton.setAttribute('aria-label', name === 'result'
       ? this.box.querySelector('#m-next').textContent : t('Close'));
     this.wrap.classList.add('show');
@@ -576,12 +578,13 @@ export class Menus {
             ${plot.wish ? `<div${wish ? ' class="res-star"' : ''}><span>${g.jobs.wishTitle(plot)} ${wishes.done}/${wishes.total}</span><b>${wish ? '+' + formatMoney(wish) : '✗'}</b></div>` : ''}
           </div>` : ''}
         </div>
-        ${pick}
+        ${pick ? '<div class="res-decision">' + pick : ''}
         <div class="mbtns">
           ${canAd || doubled ? `<button class="mbtn ad" id="m-double"${doubled ? ' disabled' : ''}>${doubled ? t('Payout doubled!') : t('Double the payout (watch an ad)')}</button>` : ''}
           ${this.valleyOffer('primary')}
           <button class="mbtn ${g.jobs.plot ? 'primary' : ''}" id="m-next">${g.jobs.plot ? t('Next plot: {name}', { name: t(g.jobs.plot.def.name) }) : t('Keep exploring')}</button>
         </div>
+        ${pick ? '</div>' : ''}
       </div>
       <p style="text-align:center"><strong>★ ${t('Valley stars')} ${g.jobs.valleyStars}/18 · ${t('Previous best')} ${g.jobs.priorBest || '—'}${g.jobs.plot || !wishes.total ? '' : `<br>${t('Client wishes')} ${wishes.done}/${wishes.total} · ${wishes.record ? `<span class="res-star">${t('New record!')}</span> · ` : ''}<span style="white-space:nowrap">${t('Previous best')} ${g.jobs.priorWishes ? g.jobs.priorWishes + '/5' : '—'}</span>`}</strong></p>
       <p style="text-align:center">${t('{a} of {b} elements set perfectly. The new owners are moving in!', { a: perfect, b: els })}<br><strong>${t('Best perfect streak')} · ${g.jobs.stats.bestPerfectRun}</strong></p>
