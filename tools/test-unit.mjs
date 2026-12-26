@@ -1974,6 +1974,78 @@ for (const controlScheme of ['assist', 'manual']) test(controlScheme + ' fill re
   }
 });
 
+test('crane training follows incoming and active pieces through pickup and rehook', () => {
+  const previous = globalThis.document;
+  const classList = { add() {}, remove() {}, toggle() {} };
+  globalThis.document = { body: { classList } };
+  try {
+    for (const [lang] of LANGS) for (const device of ['keyboard', 'touch', 'gamepad']) {
+      setLang(lang);
+      for (const [state, title, hook] of [
+        ['walls', 'Set the wall panels', 'Hook a wall panel'],
+        ['floor', 'Set the floor slabs', 'Hook a floor slab'],
+        ['roof', 'Set the roof', 'Hook a roof section'],
+        ['roof', 'Set the roof slabs', 'Hook a roof slab'],
+      ]) {
+        const piece = { yaw: 0, pos: { x: 8, y: 0, z: 0 }, slot: { x: 2, y: 4, z: 0 },
+          built: { lift: { x: 0, y: 1, z: 0 } } };
+        const crane = { type: 'crane', mode: 'drive', speed: 0, pos: { x: 40, z: 0 }, hook: { x: 0, z: 0 } };
+        const plot = { state: state === 'floor' ? 'delivery' : state, def: { x: 0, z: 0 },
+          phases: [{ title: 'Set the wall panels' }, { title }, { title: 'Set the upper walls' }],
+          phaseIndex: state === 'floor' ? 0 : 1, pendingPhase: 1, activeElements: () => [piece] };
+        const game = { crane, active: crane, playTime: 10, scene: { add() {} }, touch: device === 'touch',
+          input: { keyLabel: k => k, lastDevice: device } };
+        game.jobs = { game, plot, stats: { lifted: 4 }, money: 0, payMultiplier: () => 1,
+          parkingSpot: () => null, waypoint: Jobs.prototype.waypoint };
+        const tut = new Tutorial(game);
+        if (state !== 'walls') tut.restart();
+        tut.steps = tut.steps.filter(s => s.ph === 4 || s.id === 'wait');
+        tut.el = { classList, querySelectorAll: () => [] };
+        const nodes = {};
+        tut.q = selector => nodes[selector] ||= { style: {} };
+        tut.sync.scan = () => {};
+        const check = (id, label, x) => {
+          tut.okTimer = 0;
+          tut.tick();
+          if (tut.okTimer > 0) { tut.okTimer = 0; tut.tick(); }
+          assert.equal(tut.prompt.id, id);
+          if (label) assert.equal(nodes['.tut-ti'].textContent, t(label));
+          if (x != null) assert.equal(tut.prompt.target().x, x);
+        };
+        check('park');
+        assert.ok(nodes['.tut-te'].innerHTML.includes(t(title)));
+        crane.pos.x = 5;
+        check('setup');
+        Object.assign(crane, { mode: 'work', outrig: 1 });
+        if (state === 'floor') {
+          check('hook', hook);
+          assert.ok(nodes['.tut-te'].innerHTML.includes(t('The supplier is bringing the floor slabs.')));
+          Object.assign(plot, { state, phaseIndex: 1, pendingPhase: 2 });
+        }
+        check('hook', hook, 8);
+        crane.load = piece;
+        check('place', title, 2);
+        crane.load = null;
+        piece.pos.x = 6;
+        check('hook', hook, 6);
+        crane.load = piece;
+        check('place', title, 2);
+        crane.load = null;
+        game.jobs.stats.lifted++;
+        tut.tick();
+        tut.okTimer = 0;
+        tut.tick();
+        assert.ok(tut.finished);
+        assert.equal(game.jobs.money, state === 'walls' ? 500 : 0);
+      }
+    }
+  } finally {
+    setLang('en');
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});
+
 test('first placement survives switching machines and resetting the crane', () => {
   const previous = globalThis.document;
   const classList = { add() {}, remove() {}, toggle() {} };

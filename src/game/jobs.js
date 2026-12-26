@@ -24,7 +24,7 @@ const DELIVERY_TEXT = {
 
 const HOOK_R = 1.6; // m, how far beside its lugs an element can still be hooked on
 
-const deliveryText = (p, idx) => DELIVERY_TEXT[p.phases[idx].title] || DELIVERY_TEXT['Set the wall panels'];
+export const deliveryText = phase => DELIVERY_TEXT[phase?.title] || DELIVERY_TEXT['Set the wall panels'];
 
 export const PRICES = {
   spoilPerM3: 45,
@@ -599,7 +599,7 @@ export class Jobs {
     p.state = 'delivery';
     p.pendingPhase = idx;
     p.layTimber(idx);
-    if (!saved && !ahead) this.game.hud?.banner(t('Delivery on its way'), t(deliveryText(p, idx)[0]), 3.5);
+    if (!saved && !ahead) this.game.hud?.banner(t('Delivery on its way'), t(deliveryText(p.phases[idx])[0]), 3.5);
     const arrive = () => this.unloaded(p, idx);
     if (!d) { arrive(); return; }
     if (saved) { d.resume(p, arrive, saved); return; }
@@ -616,13 +616,13 @@ export class Jobs {
     if (saved) d.resume(p, arrive, saved);
     else {
       d.dispatch(p, arrive, true);
-      this.game.hud?.hint(t(deliveryText(p, idx)[0]));
+      this.game.hud?.hint(t(deliveryText(p.phases[idx])[0]));
     }
   }
 
   unloaded(p, idx) {
     p.startElements(idx);
-    this.game.hud?.banner(t('Delivery!'), t(deliveryText(p, idx)[1]));
+    this.game.hud?.banner(t('Delivery!'), t(deliveryText(p.phases[idx])[1]));
     this.game.save?.mark(true);
   }
 

@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { keyLabels, ICON, scoopArt, wasd, either, keys, pad, mouse, GlyphSync } from '../ui/glyphs.js';
 import { ZONES, PLANT_BAY } from '../world/layout.js';
 import { wrapAngle, formatMoney } from '../core/util.js';
-import { PRICES, concreteGoal, needsConcrete } from './jobs.js';
+import { PRICES, deliveryText, concreteGoal, needsConcrete } from './jobs.js';
 import { nextGoal } from './goals.js';
 import { t, tk } from '../core/i18n.js';
 import { deviceInUse } from '../core/input.js';
@@ -95,8 +95,19 @@ export class Tutorial {
     const g = this.game;
     const I = g.input;
     const ex = () => g.excavator, tr = () => g.truck, mx = () => g.mixer, cr = () => g.crane;
-    const plot = () => g.jobs.plot;
+    const plot = () => g.jobs?.plot;
     const st = () => (plot() ? plot().state : 'none');
+    // A shipment may already be staged while the previous phase is still playable.
+    const craneIndex = () => st() === 'delivery' ? plot().pendingPhase : plot()?.phaseIndex;
+    const cranePhase = () => plot()?.phases?.[craneIndex()] || plot()?.phases?.[0];
+    const hookTitle = () => {
+      switch (cranePhase()?.title) {
+        case 'Set the floor slabs': return t('Hook a floor slab');
+        case 'Set the roof slabs': return t('Hook a roof slab');
+        case 'Set the roof': return t('Hook a roof section');
+        default: return t('Hook a wall panel');
+      }
+    };
     const elementPhase = () => !['dig', 'pour', 'cure', 'finish', 'done', 'locked', 'delivery', 'none'].includes(st());
     const after = (s) => {
       const order = ['dig', 'pour', 'cure', 'delivery'];
@@ -362,7 +373,7 @@ export class Tutorial {
       {
         id: 'park', ph: 4, title: t('Park by the house'),
         kb: () => wasd(I), pad: () => pad('LS'), touch: () => tStick('up', t('left stick')),
-        text: { kb: t('Drive next to the slab — close enough to reach both the panels and the walls.'), pad: t('Drive next to the slab — close enough to reach both the panels and the walls.'), touch: t('Drive next to the slab — close enough to reach both the panels and the walls.') },
+        text: { get kb() { return t(cranePhase()?.title || 'Set the wall panels') + ' · ' + t('Park where the crane can reach the parts and their blue outlines.'); } },
         // the slab still cures for a moment before the spot is known
         target: () => { const p = plot(); return g.jobs.parkingSpot() || (p && !p.parking ? { x: p.def.x, z: p.def.z, r: 5, label: tk('Park by the house') } : null); },
         pre: () => g.active === cr(), alt: back('crane', '4'),
@@ -377,21 +388,21 @@ export class Tutorial {
         done: () => cr().mode === 'work' && cr().outrig > 0.98,
       },
       {
-        id: 'hook', ph: 4, title: t('Hook a wall panel'), wants: 'action',
+        id: 'hook', ph: 4, get title() { return hookTitle(); }, wants: 'action',
         kb: () => wasd(I) + plus + either(I, ['ArrowDown'], ['KeyX']) + plus + keys(I, 'Space'), pad: () => pad('LS') + plus + pad('RS') + plus + pad('A'), touch: () => tStick('any', t('hook')) + plus + tStick('down', t('hoist')) + plus + tBtn('hook', t('Hook')),
-        text: { get kb() { return t('Move the hook over a panel with <b>{KeyW} {KeyA} {KeyS} {KeyD}</b>, lower it with <b>{down}</b> onto the lugs, then press <b>Space</b>.', zx()); }, pad: t('Left stick moves the hook, right stick <b>down</b> lowers it. Press <b>A</b> over the lugs.'), touch: t('Left stick moves the hook, right stick <b>down</b> lowers it. Tap <b>HOOK</b> over the lugs.') },
+        text: { get kb() { return t('Move the hook over the piece with <b>{KeyW} {KeyA} {KeyS} {KeyD}</b>, lower it with <b>{down}</b> onto the lugs, then press <b>Space</b>.', zx()); }, pad: t('Left stick moves the hook, right stick <b>down</b> lowers it. Press <b>A</b> over the lugs.'), touch: t('Left stick moves the hook, right stick <b>down</b> lowers it. Tap <b>HOOK</b> over the lugs.') },
         target: () => { const w = g.jobs.waypoint(); return w ? { x: w.x, z: w.z, y: (w.y ?? 0) + 2.2, ring: false, dist: w.dist } : null; },
         pre: () => elementPhase() && g.active === cr() && cr().mode === 'work',
-        alt: (dev) => (!elementPhase() ? t('Hang on — the delivery truck is bringing the panels.') : g.active !== cr() ? back('crane', '4')(dev) : t('Put the outriggers down with {key}.', { key: modeKey(dev, 'Tab', 'X', tk('SET UP')) })),
+        alt: (dev) => (!elementPhase() ? t(deliveryText(cranePhase())[0]) : g.active !== cr() ? back('crane', '4')(dev) : t('Put the outriggers down with {key}.', { key: modeKey(dev, 'Tab', 'X', tk('SET UP')) })),
         done: () => !!cr().load || g.jobs.stats.lifted > (this.mem.lifted0 ?? 1e9),
       },
       {
-        id: 'place', ph: 4, title: t('Set it in place'), wants: 'action', pays: base(PRICES.element),
+        id: 'place', ph: 4, get title() { return t(cranePhase()?.title || tk('Set it in place')); }, wants: 'action', pays: base(PRICES.element),
         kb: () => either(I, ['ArrowUp'], ['KeyZ']) + plus + wasd(I) + plus + keys(I, 'KeyQ', 'KeyE') + plus + keys(I, 'Space'), pad: () => pad('RS') + plus + pad('LS') + plus + pad('LB') + pad('RB') + plus + pad('A'), touch: () => tStick('up', t('lift')) + plus + tStick('any', t('move')) + plus + tBtn('hook', t('Release')),
         text: { get kb() { return t('Lift with <b>{up}</b>, carry it to the <b>blue outline</b>, turn it with <b>{KeyQ} {KeyE}</b>, lower until it turns <b>green</b> and press <b>Space</b>.', zx()); }, pad: t('Lift, carry it to the <b>blue outline</b>, turn it with <b>LB RB</b>, lower until it turns <b>green</b>, press <b>A</b>.'), touch: t('Lift, carry it to the <b>blue outline</b>, turn it with <b>⟲ ⟳</b>, lower until it turns <b>green</b>, tap <b>RELEASE</b>.') },
         target: () => { const w = g.jobs.waypoint(); return w && cr().load ? { x: w.x, z: w.z, y: (w.y ?? 0) + 1.2, ring: false, dist: w.dist } : null; },
         start: () => ({ n: g.jobs.stats.lifted }),
-        pre: () => !!cr().load || g.jobs.stats.lifted > (this.mem.n ?? 1e9), alt: t('Hook another panel first.'),
+        pre: () => !!cr().load || g.jobs.stats.lifted > (this.mem.n ?? 1e9), alt: hookTitle,
         done: (m) => g.jobs.stats.lifted > (m.n ?? 1e9),
       },
     ];
@@ -507,6 +518,7 @@ export class Tutorial {
 
   render(step, prompt) {
     this.prompt = prompt;
+    this.trainingPlotPhase = this.game.jobs.plot?.phaseIndex;
     const dev = this.device();
     this.dev = dev;
     this.holdSize(!!prompt.hold && step === this.drawn);
@@ -636,6 +648,7 @@ export class Tutorial {
     const st = p ? p.state : 'none';
     if (st === 'none' || st === 'done' || st === 'finish') return true;
     if (s.ph <= 2) return st !== 'dig' && st !== 'locked';
+    if (s.ph === 3 && st === 'delivery') return p.pendingPhase > 0;
     if (s.ph === 3) return !['dig', 'locked', 'pour', 'cure', 'delivery'].includes(st);
     return false;
   }
@@ -739,7 +752,7 @@ export class Tutorial {
     } else {
       const ok = !prompt.pre || prompt.pre();
       const altNow = !ok && typeof prompt.alt === 'function' ? prompt.alt(this.device()) : '';
-      if (prompt !== this.prompt || ok !== this.preOk || this.device() !== this.dev || this.labelVersion !== g.input.labelVersion || altNow !== this.altShown) this.render(next, prompt);
+      if (this.trainingPlotPhase !== g.jobs.plot?.phaseIndex || prompt !== this.prompt || ok !== this.preOk || this.device() !== this.dev || this.labelVersion !== g.input.labelVersion || altNow !== this.altShown) this.render(next, prompt);
     }
     // also while a card stays up: switching between Auto and Manual changes what is still to come
     const count = this.countText();
