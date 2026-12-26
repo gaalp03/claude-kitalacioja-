@@ -34,6 +34,13 @@ export const PLOTS = [
   { id: 'F', name: tk('Hilltop Villa'), x: -26, z: -62, lotW: 24, lotD: 22, yaw: -Math.PI / 2, design: 'villa', access: { x: -47, z: -62 } },
 ];
 
+// The same plots with the houses of the next street: every second valley swaps those of equally wide lots
+// (A and D, B and C, E and F). Only the house moves, with its name; lot, driveway and letter stay.
+const SWAPPED = [3, 2, 1, 0, 5, 4].map((from, i) => ({ ...PLOTS[i], name: PLOTS[from].name, design: PLOTS[from].design }));
+export const streetPlots = (street) => (street ? SWAPPED : PLOTS);
+// The street a save was begun with (0 or 1). Saves from before there were two have the first one.
+export const savedStreet = (save) => (save?.jobs?.street === 1 ? 1 : 0);
+
 // Spots where parked machines start (yaw: 0 faces +Z / south).
 export const SPAWNS = {
   player: { x: -16.5, z: -12.5, yaw: -Math.PI * 0.8 }, // a clear walk to the excavator, truck and pit in view

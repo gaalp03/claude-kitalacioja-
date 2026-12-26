@@ -13,11 +13,12 @@ import { DumpTruck } from '../src/vehicles/truck.js';
 import { Mixer } from '../src/vehicles/mixer.js';
 import { Crane } from '../src/vehicles/crane.js';
 import { World, segDist } from '../src/world/world.js';
-import { ROADS, SPAWNS } from '../src/world/layout.js';
+import { ROADS, SPAWNS, savedStreet } from '../src/world/layout.js';
 
-function makeGame(disk = {}, flatbed = false) {
+function makeGame(disk = {}, flatbed = false, street = 0) {
   const world = new World();
   world.prepareGround();
+  world.street = disk.save ? savedStreet(JSON.parse(disk.save)) : street;
   world.build({ capabilities: { getMaxAnisotropy: () => 1 } });
   const g = Object.assign(Object.create(Game.prototype), {
     scene: new Scene(), world, vehicles: [], active: null, switching: null, time: 0, settings: { quality: 'low' }, paused: false,
@@ -45,9 +46,10 @@ function makeGame(disk = {}, flatbed = false) {
   return g;
 }
 
-// what Game.bootGame() does with a save. `flatbed`: with the real delivery truck
-export function boot(disk, { flatbed = false } = {}) {
-  const g = makeGame(disk, flatbed), data = g.save.load();
+// what Game.bootGame() does with a save. `flatbed`: with the real delivery truck, `street`: of a new
+// valley (`--street2` on the command line runs any of these tests on the second one)
+export function boot(disk, { flatbed = false, street = process.argv.includes('--street2') ? 1 : 0 } = {}) {
+  const g = makeGame(disk, flatbed, street), data = g.save.load();
   if (data) assert.deepEqual(g.restore(data), []);
   if (!data || g.jobs.plots.every((p) => p.state === 'locked')) g.jobs.start();
   g.bringMachines();

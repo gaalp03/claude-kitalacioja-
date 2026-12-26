@@ -2,6 +2,8 @@
 // result screen and in the pause menu. It only reads from the game; the light, the colours and the pay
 // of the valley being played stay as they are until the player starts the next one.
 import { lookFor } from '../world/looks.js';
+import { streetPlots } from '../world/layout.js';
+import { DESIGNS } from '../game/designs.js';
 import { houseSketch } from './blueprint.js';
 import { t } from '../core/i18n.js';
 
@@ -13,12 +15,12 @@ const percent = (v) => Math.round(v * 100);
 export function nextValley(game) {
   const J = game.jobs;
   if (J.plot || game.handovers?.length) return null;
-  const cycle = (J.cycle || 0) + 1;
-  return { look: lookFor(cycle), pay: percent(J.payMultiplier(cycle)), now: percent(J.payMultiplier()), plot: J.plots[0], unlocks: cycle === 1 };
+  const cycle = (J.cycle || 0) + 1, def = streetPlots(J.nextStreet)[0], design = DESIGNS[def.design];
+  return { look: lookFor(cycle), pay: percent(J.payMultiplier(cycle)), now: percent(J.payMultiplier()), plot: { def, design, phases: design.phases(), elements: [] }, unlocks: cycle === 1 };
 }
 
 export function valleyText(v) {
-  return `<em>${t('Next valley')}</em><b>${t(v.look.title)}</b><span>${t('Contracts pay <b>{p}%</b> (now {q}%)', { p: v.pay, q: v.now })}</span>${v.unlocks ? `<span>${t('Unlocks <b>level 3</b> for your machines')}</span>` : ''}<span>${t('Cash, machines and upgrades come along')}</span>`;
+  return `<em>${t('Next valley')} · ${t(v.plot.def.name)}</em><b>${t(v.look.title)}</b><span>${t('Contracts pay <b>{p}%</b> (now {q}%)', { p: v.pay, q: v.now })}</span>${v.unlocks ? `<span>${t('Unlocks <b>level 3</b> for your machines')}</span>` : ''}<span>${t('Cash, machines and upgrades come along')}</span>`;
 }
 
 // the menus' version, with the first house drawn in the next valley's colours

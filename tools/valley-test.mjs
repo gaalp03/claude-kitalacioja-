@@ -13,6 +13,8 @@ import { nextValley } from '../src/ui/valley-card.js';
 import { houseSketch } from '../src/ui/blueprint.js';
 import { Terrain, MAT } from '../src/world/terrain.js';
 import { LOOKS } from '../src/world/looks.js';
+import { streetPlots } from '../src/world/layout.js';
+import { DESIGNS } from '../src/game/designs.js';
 import { mats, setHouseColors } from '../src/world/materials.js';
 import { makeDocument } from './mini-dom.mjs';
 
@@ -163,7 +165,7 @@ try {
 
     // ---------- all six are done: the same card in all three places ----------
     const kept = colors();
-    const first = g.jobs.plots[0], { wallMat, roofMat } = first.design;
+    const first = g.jobs.plots[0], { wallMat, roofMat } = first.design, there = DESIGNS[streetPlots(1)[0].design];
     const result = menus.box.html;
     menus.openPause();
     hud.refreshValley();
@@ -171,11 +173,12 @@ try {
     for (const [where, html] of [['hud', hud.valleyEl.innerHTML], ['result', result], ['pause', menus.box.html]]) {
       assert.ok(html.includes(`<b>${title}</b>`), `${label} ${where}: look`);
       assert.ok(html.includes(`<b>${pay}%</b> (now ${now}%)`), `${label} ${where}: pay`);
+      assert.ok(html.includes('Next valley · Sunny Cottage</em>'), `${label} ${where}: the first house over there`);
       assert.ok(html.includes('Cash, machines and upgrades come along'), `${label} ${where}: luggage`);
       assert.equal(html.includes('Unlocks <b>level 3</b> for your machines'), cycle === 0, `${label} ${where}: news of the second valley only`);
       if (where === 'hud') continue;
       const card = html.slice(html.indexOf('house-card valley'), html.indexOf('m-valley'));
-      for (const m of [wallMat, roofMat]) {
+      for (const m of [there.wallMat, there.roofMat]) {
         assert.ok(card.includes(`fill:${css(next[m])}"`), `${label} ${where}: next ${m}`);
         assert.ok(!card.includes(`fill:${css(mats()[m].color.getHex())}"`), `${label} ${where}: not today's ${m}`);
       }

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Plot, SLOT_R, lugAt } from './plot.js';
 import { EXTRAS } from './extras.js';
 import { FINDS, FIND_PAY, FINDS_BONUS } from './finds.js';
-import { PLOTS, ZONES, PLANT_BAY } from '../world/layout.js';
+import { PLOTS, ZONES, PLANT_BAY, streetPlots } from '../world/layout.js';
 import { clamp, formatMoney } from '../core/util.js';
 import { t, tk } from '../core/i18n.js';
 import { later } from '../core/session.js';
@@ -77,7 +77,8 @@ const SEND_AHEAD = 2;
 export class Jobs {
   constructor(game) {
     this.game = game;
-    this.plots = PLOTS.map((d, i) => new Plot(game, d, i));
+    this.street = game.world.street ? 1 : 0; // the plot signs already name its houses
+    this.plots = streetPlots(this.street).map((d, i) => new Plot(game, d, i));
     this.current = 0;
     this.money = 0;
     this.earned = 0;
@@ -96,6 +97,11 @@ export class Jobs {
     this._parked = null; // where the crane was last looked at, and whether it stands well there
     this._scoop = null; // where the bucket last cut into the pit, until the next measurement
     this.haul = new Haul(this);
+  }
+
+  // The other one: also after a valley begun before there were two streets.
+  get nextStreet() {
+    return 1 - this.street;
   }
 
   get plot() {
@@ -728,7 +734,7 @@ export class Jobs {
   }
 
   serialize() {
-    return { cur: this.current, money: this.money, earned: this.earned, stats: this.stats, cycle: this.cycle, next: (this.plot?.state === 'dig' && this.upNext) || undefined, st: this.starters, pr: this.perfectRun, fi: this.finds,
+    return { cur: this.current, money: this.money, earned: this.earned, stats: this.stats, cycle: this.cycle, street: this.street, next: (this.plot?.state === 'dig' && this.upNext) || undefined, st: this.starters, pr: this.perfectRun, fi: this.finds,
       priorBest: this.priorBest ?? 0,
       priorWishes: this.priorWishes,
       pendingSpoil: this.pendingSpoil && { ...this.pendingSpoil },

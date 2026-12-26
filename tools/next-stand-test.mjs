@@ -97,7 +97,7 @@ async function digAll(id, level) {
   return moves.length;
 }
 
-const ids = process.argv.find((a) => /^[B-F]+$/.test(a)) || 'E';
+const ids = process.argv.find((a) => /^[A-F]+$/.test(a)) || 'E';
 const levels = (process.argv.find((a) => /^[0123]+$/.test(a)) || '23').split('').map(Number);
 for (const id of ids) for (const level of levels) {
   const n = await digAll(id, level);

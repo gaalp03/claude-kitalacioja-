@@ -247,7 +247,7 @@ export function digStand(plot, ex, truck, { gain = 0, keepOff = false } = {}) {
 
 // ---------- spoil heaps ----------
 const HEAP_R = 2.2; // m from the middle of a heap to its foot
-const HEAP_TOP = 1; // m, no more soil on a heap this high
+const HEAP_TOP = 1, HEAP_HIGH = 1.6; // m, no more soil on a heap this high while there is room elsewhere, and at all
 const HEAP_NEAR = 5, HEAP_FAR = 8; // m from the slewing centre: clear of the tracks, in reach with the bucket up
 
 // Where the excavator can empty its bucket beside the pit once no more spoil has to be hauled: the spot
@@ -255,6 +255,11 @@ const HEAP_NEAR = 5, HEAP_FAR = 8; // m from the slewing centre: clear of the tr
 // inside the area the crew clears for the formwork. Returns { x, z } or null.
 // `loaded`: the bucket is full already, so a heap that has grown a little too high since will do.
 export function heapSpot(plot, ex, loaded = false) {
+  const more = loaded ? 0.5 : 0;
+  return lowHeap(plot, ex, HEAP_TOP + more) || lowHeap(plot, ex, HEAP_HIGH + more);
+}
+
+function lowHeap(plot, ex, top) {
   const { game, def, lot } = plot, { world } = game, T = world.terrain, { x: cx, z: cz } = ex.pos;
   const roads = [...ROADS, ...(world.drives || [])], yaw = ex.heading + ex.swing;
   const q = { x: 0, z: 0 }, spots = [];
@@ -262,7 +267,7 @@ export function heapSpot(plot, ex, loaded = false) {
   for (let x = def.x - hx; x <= def.x + hx; x += 0.5) for (let z = def.z - hz; z <= def.z + hz; z += 0.5) {
     const d = Math.hypot(x - cx, z - cz);
     if (d < HEAP_NEAR || d > HEAP_FAR || plot.inPit(x, z, 0.6 + HEAP_R)) continue;
-    if (T.raisedAt(x, z) > HEAP_TOP + (loaded ? 0.5 : 0)) continue;
+    if (T.raisedAt(x, z) > top) continue;
     spots.push({ x, z, cost: Math.abs(wrapAngle(Math.atan2(x - cx, z - cz) - yaw)) + Math.abs(d - 6.5) * 0.1 });
   }
   spots.sort((a, b) => a.cost - b.cost);

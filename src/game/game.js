@@ -171,6 +171,8 @@ export class Game {
     this.post = new Post(renderer);
     bootProgress(0.25, t('Shaping the valley…'));
     await nextFrame();
+    const data = this.save.load();
+    this.world.street = L.savedStreet(data); // signs and plots are made for its houses
     this.scene.add(this.world.group);
     this.world.build(renderer);
     bootProgress(0.6, t('Parking the machines…'));
@@ -204,7 +206,6 @@ export class Game {
     this.crew = new Crew(this);
     this.loose = new LooseStores(this);
     // restore progress
-    const data = this.save.load();
     if (data) this.restore(data);
     if (!data || this.jobs.plots.every((p) => p.state === 'locked')) this.jobs.start();
     this.bringMachines(); // the page was closed before the result card opened
@@ -837,7 +838,7 @@ export class Game {
     const data = {
       v: 1,
       t: Date.now(),
-      jobs: { cur: 0, money: j.money, earned: j.earned, stats: j.stats, pr: j.perfectRun, haul: { row: j.haul?.row }, fi: j.finds, cycle: (j.cycle || 0) + 1, plots: [] },
+      jobs: { cur: 0, money: j.money, earned: j.earned, stats: j.stats, pr: j.perfectRun, haul: { row: j.haul?.row }, fi: j.finds, cycle: (j.cycle || 0) + 1, street: j.nextStreet, plots: [] },
       upgrades: this.upgrades,
       paint: this.paint,
       ownedPaints: this.ownedPaints,

@@ -25,10 +25,10 @@ const flat = () => {
   return T;
 };
 // A page load: everything comes from what `store` holds.
-function boot(store) {
+function boot(store, street = 0) {
   const g = Object.assign(Object.create(Game.prototype), {
     scene: new Scene(), puffs: 0, sounds: [], vehicles: [], active: null, player: { pos: { x: 0, z: 0 } }, settings: { quality: 'high' },
-    world: { terrain: flat(), colliders: [], terrainMaterial: { userData: { uPit: { value: new Vector4() }, uPitY: { value: 0 }, uPitOn: { value: 0 } } } },
+    world: { street, terrain: flat(), colliders: [], terrainMaterial: { userData: { uPit: { value: new Vector4() }, uPitY: { value: 0 }, uPitOn: { value: 0 } } } },
     audio: { play: (id) => g.sounds.push(id) }, rig: { shake: 0 }, hint() {}, tutorial: { serialize: () => ({ d: [] }) },
     upgrades: {}, newKit: {}, paint: 'yellow', ownedPaints: ['yellow'], playTime: 0,
     sdk: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => !!store.set(k, v) },
@@ -154,8 +154,8 @@ function driveways(g) {
 }
 
 // ---------- few meshes, inside the lot, off the path, the resident's spot and the driveway ----------
-{
-  const g = boot(new Map());
+for (const street of [0, 1]) {
+  const g = boot(new Map(), street);
   for (let i = 0; i < 6; i++) {
     const p = build(g, i), { W, D } = p.design, v = new Vector3();
     p.setExtras(3);

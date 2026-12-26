@@ -20,8 +20,8 @@ const { ROADS, SPAWNS } = await import('../src/world/layout.js');
 const report = process.argv.includes('--report');
 const FPS = 30, LABEL = 'Park by the house';
 
-function start(disk) {
-  const g = boot(disk, { flatbed: true });
+function start(disk, street = 0) {
+  const g = boot(disk, { flatbed: true, street });
   g.horns = 0;
   g.soundHorn = () => { g.horns++; };
   g.meta.teaseTomorrow = () => {};
@@ -94,12 +94,12 @@ function checkClear(g, p, parts, name) {
 }
 
 try {
-  // ---------- all six plots, stock and long boom ----------
-  for (const boom of [0, 6]) {
-    const g = start({}), { crane } = g;
+  // ---------- all six plots of both streets, stock and long boom ----------
+  for (const [boom, street] of [[0, 0], [6, 0], [0, 1], [6, 1]]) {
+    const g = start({}, street), { crane } = g;
     crane.boomBoost = boom;
     for (let i = 0; i < 6; i++) {
-      const p = order(g, i), name = `${p.id}, boom +${boom}`;
+      const p = order(g, i), name = `${p.id} ${p.def.design}, boom +${boom}`;
       assert.ok(g.delivery.pos.x < -100 && p.state === 'delivery');
       for (const v of [null, g.mixer, g.excavator, g.truck]) {
         g.active = v;

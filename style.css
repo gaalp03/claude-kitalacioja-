@@ -1058,6 +1058,7 @@ body.is-touch .v-go .kc, body.is-touch .v-go .pb { height: 18px; margin: 0; }
   body.is-touch.tut-on .goal:has(.g-route) .bar { margin-top: 2px; }
 }
 @media (max-height: 430px) and (orientation: landscape) { /* clear of the stick below: the question that follows says the rest */
+  body.is-touch #ui .valley-card { margin-top: 5px; }
   body.is-touch #ui .valley-card:has(.kc), body.is-touch #ui .valley-card:has(.pb) { margin-top: 6px; padding: 5px 10px 7px; font-size: 14px; }
   body.is-touch .valley-card:has(.kc) > span:last-of-type, body.is-touch .valley-card:has(.pb) > span:last-of-type { display: none; }
   body.is-touch .v-go:has(.kc), body.is-touch .v-go:has(.pb) { margin-top: 4px; padding: 4px 6px; font-size: 15px; gap: 6px; }

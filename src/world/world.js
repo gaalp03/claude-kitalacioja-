@@ -41,6 +41,7 @@ export class World {
     this.loose = []; // cones, barriers and reels that machines knock over (see loose.js)
     this.noise = new Noise2D(2024);
     this.signs = {};
+    this.street = 0; // which houses are built here (see streetPlots() in layout.js), set before build()
     this.drives = [...L.DRIVES, ...L.PLOTS.map((p) => this.plotDrive(p))]; // the ground asks 200,000 times
   }
 
@@ -485,7 +486,7 @@ export class World {
     this.plotDecor = {};
     const M = mats();
     const warning = P.signBoard([t('HARD HAT AREA')], { width: 2, height: 0.65, post: 1.1, h: 168 });
-    for (const p of L.PLOTS) {
+    for (const p of L.streetPlots(this.street)) {
       const g = new THREE.Group();
       const lh = lotHalf(p);
       const T = this.terrain;

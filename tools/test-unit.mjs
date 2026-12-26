@@ -1230,6 +1230,15 @@ test('valley looks: today\'s light first, a new one each valley, kept on reload,
 test('next valley: offered once all plots are done, right look, pay and colours, asked once, on every device', async () => {
   await import('./valley-test.mjs');
 });
+test('street: other houses on the plots of every second valley, slabs, names and older saves', async () => {
+  await import('./street-test.mjs');
+});
+test('street: the second valley keeps its houses through a reload in every phase', async () => {
+  await import('./street-save-test.mjs');
+});
+test('street: SCOOP alone digs every pit of the second valley', async () => {
+  await import('./street-dig-test.mjs');
+});
 test('extras: garden, terrace and solar in order, right price and rent, kept on reload and in the next valley', async () => {
   await import('./extras-test.mjs');
 });
