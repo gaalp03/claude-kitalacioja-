@@ -921,6 +921,32 @@ body.portrait .valley-card > b { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .stars .pop, .ph canvas { animation: none; } }
 
+/* ---------- the next client wish: as it is, or a harder one for more ---------- */
+.wish-pick { margin: 10px 0 0; }
+.wish-h { margin-bottom: 5px; font-size: 16px; line-height: 1.1; text-align: center; color: #a7ebff; }
+.wish-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.wish-op { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 3px; min-height: 58px; box-sizing: border-box; padding: 7px 8px; border: 2px solid rgba(255,255,255,.16); border-radius: 12px; background: #2b323c; color: #cfd6de; font: inherit; font-size: 16px; line-height: 1.12; text-align: center; overflow-wrap: normal; hyphens: auto; cursor: pointer; }
+.wish-op:hover { background: #3a4350; }
+.wish-op b { font-size: 18px; font-weight: 800; white-space: nowrap; color: #6cff8f; }
+.wish-op.on { border-color: #ffd23f; background: rgba(242,183,5,.2); color: #fff; }
+.wish-op.on b::before { content: '✓ '; color: #ffd23f; }
+.wish-op:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.modal-wrap.pad .wish-op:focus-visible:not(.pad-focus) { outline: none; }
+.res.pick .res-photo { --ph: calc((100vh - 534px) * 2); }
+@media (max-width: 600px), (max-height: 640px) {
+  .wish-pick { margin-top: 6px; }
+  .wish-h { margin-bottom: 3px; font-size: 15px; }
+  .wish-row { gap: 6px; }
+  .wish-op { min-height: 52px; padding: 4px 6px; font-size: 15px; }
+  .wish-op b { font-size: 17px; }
+}
+@media (max-width: 600px) { .res.pick .res-photo { --ph: 100%; } }
+@media (min-width: 601px) and (max-height: 640px) {
+  .res.pick .res-photo { --ph: 100%; }
+  .res .wish-pick { grid-column: 1 / -1; grid-row: 3; }
+}
+@media (min-width: 601px) and (max-height: 430px) { .res.pick .res-photo { --ph: calc(100% - 32px); } } /* the choice stays in view */
+
 /* ---------- Auto / Manual digging: the switch and the legend for digging by hand ---------- */
 #ui .digsw { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 3px; height: 46px; padding: 4px; box-sizing: border-box; border-radius: 14px; border: 1px solid rgba(255,194,26,.55); background: var(--glass); box-shadow: 0 8px 22px rgba(0,0,0,.32); color: #dfe5ec; cursor: pointer; }
 #ui .digsw[hidden] { display: none; }

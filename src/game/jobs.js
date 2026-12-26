@@ -54,6 +54,9 @@ const SPOIL_SCRAP = 0.2; // m³: crumbs that trickle out late are added to the n
 const SPOIL_PAY_S = 1.4; // a long tip pays out in slices this far apart
 
 const WISHES = PLOTS.length - 1; // wishes in a full valley: every plot but the first
+const WISH_SHARE = 0.1, HARD_SHARE = 0.25; // of the contract, for a fulfilled wish
+const WISH_FITS = 3, HARD_FITS = 5; // perfect fits in a row
+const WISH_WASTE = 0.5; // m³ of concrete; the hard wish allows none
 
 const SLAB_SLACK = 0.04; // m³ a slab may lack: the card already reads 6.0 / 6, and nobody drives back for a splash
 
@@ -82,7 +85,7 @@ export class Jobs {
     this.current = 0;
     this.money = 0;
     this.earned = 0;
-    this.stats = { dug: 0, hauled: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, timed: 0, bestTimedRow: 0, bestValleyStars: 0, bestValleyWishes: 0, built: 0 };
+    this.stats = { dug: 0, hauled: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, timed: 0, bestTimedRow: 0, bestValleyStars: 0, bestValleyWishes: 0, hardWishes: 0, built: 0 };
     this.priorWishes = 0; // the wishes to beat in this valley
     this.perfectRun = 0; // perfect fits in a row, across phases, plots and valleys
     this.cycle = 0;
@@ -284,6 +287,43 @@ export class Jobs {
     p.wish = { kind, state: 'open', progress: 0 };
   }
 
+  // Can the player still choose between the normal and the hard wish? Not once the first scoop is dug.
+  wishOpen(p) {
+    if (p?.wish?.state !== 'open' || p.state !== 'dig' || p.dugVol > 0) return false;
+    if (p.wish.kind !== 'fits') return true;
+    const { total } = placementScore(p);
+    return total - p.elements.filter(el => el.state === 'placed').length >= HARD_FITS;
+  }
+
+  // The player's choice; false when it is too late for one.
+  chooseWish(p, hard) {
+    if (!this.wishOpen(p)) return false;
+    p.wish.hard = hard;
+    this.game.save?.mark(true);
+    return true;
+  }
+
+  wishShare(hard) {
+    return hard ? HARD_SHARE : WISH_SHARE;
+  }
+
+  // What a fulfilled wish adds to the contract, in this valley.
+  wishPay(p, hard = !!p.wish.hard) {
+    return Math.round(this.contractPay(p) * this.wishShare(hard));
+  }
+
+  wishTitle(p) {
+    return p.wish.hard ? t('Hard wish') : t('Client wish');
+  }
+
+  // The goal on its own, for the choice between the two.
+  wishOffer(p, hard) {
+    const { kind } = p.wish;
+    if (kind === 'fits') return t('Perfect fits in a row') + ': ' + (hard ? HARD_FITS : WISH_FITS);
+    if (kind === 'stores') return hard ? t('Move no cone, barrier or reel, every haul smooth') : t('Keep cones, barriers and reels in place');
+    return hard ? t('Spill no concrete at all') : t('Concrete waste') + ' ≤ ' + WISH_WASTE + ' m³';
+  }
+
   resolveWish(p, done) {
     if (p.wish?.state !== 'open') return;
     p.wish.state = done ? 'done' : 'missed';
@@ -293,8 +333,9 @@ export class Jobs {
 
   wishGoal(p) {
     const w = p.wish;
-    if (w.kind === 'fits') return t('Perfect fits in a row') + ' ' + w.progress + '/3';
-    if (w.kind === 'stores') return t('Keep cones, barriers and reels in place');
+    if (w.kind === 'fits') return t('Perfect fits in a row') + ' ' + w.progress + '/' + (w.hard ? HARD_FITS : WISH_FITS);
+    if (w.kind === 'stores' && w.hard) return t('Keep everything in place, every haul smooth'); // short: the card has two lines on phones
+    if (w.kind === 'stores' || w.hard) return this.wishOffer(p, w.hard);
     // A spill just over the limit mustn't look like an allowed 0.50 on the card or toast.
     const waste = w.progress.toFixed(2);
     if (w.state === 'missed' && waste === '0.50') return t('Concrete waste') + ' > 0.5 m³';
@@ -306,11 +347,17 @@ export class Jobs {
     if (p && p.id === id && p.wish?.kind === 'stores') this.resolveWish(p, false);
   }
 
+  // A haul for this plot that was not a smooth one.
+  onRoughHaul() {
+    const w = this.plot?.wish;
+    if (w?.hard && w.kind === 'stores') this.resolveWish(this.plot, false);
+  }
+
   onConcreteWasted(vol) {
     const w = this.plot?.wish;
     if (vol > 0 && w?.kind === 'waste' && w.state === 'open') {
       w.progress += vol;
-      if (w.progress > 0.5 + 1e-9) this.resolveWish(this.plot, false);
+      if (w.hard || w.progress > WISH_WASTE + 1e-9) this.resolveWish(this.plot, false);
       else this.game.save?.mark();
     }
     if (!this.notifiedWaste && vol > 0) {
@@ -360,7 +407,7 @@ export class Jobs {
       const w = p.wish;
       if (w?.kind === 'fits' && w.state === 'open') {
         w.progress = chk.perfect ? w.progress + 1 : 0;
-        if (w.progress === 3) this.resolveWish(p, true);
+        if (w.progress === (w.hard ? HARD_FITS : WISH_FITS)) this.resolveWish(p, true);
       }
       this.stats.lifted++;
       if (chk.perfect) {
@@ -603,7 +650,10 @@ export class Jobs {
     p.state = 'done';
     this.resolveWish(p, p.wish?.kind !== 'fits');
     const contract = this.contractPay(p), bonus = starBonus(contract, placementScore(p).stars);
-    if (p.wish?.state === 'done') p.wish.bonus = Math.round(contract * 0.1);
+    if (p.wish?.state === 'done') {
+      p.wish.bonus = this.wishPay(p);
+      if (p.wish.hard) this.stats.hardWishes = (this.stats.hardWishes || 0) + 1;
+    }
     p.moveIn();
     this.stats.built++;
     this.updateValleyRecord();
@@ -670,7 +720,7 @@ export class Jobs {
       }
     }
     const w = p.wish;
-    const wish = w ? (w.state === 'done' ? '✓' : w.state === 'missed' ? '✗' : '○') + ' ' + t('Client wish') + ' +10% · ' + this.wishGoal(p) : '';
+    const wish = w ? (w.state === 'done' ? '✓' : w.state === 'missed' ? '✗' : '○') + ' ' + this.wishTitle(p) + ' +' + Math.round(this.wishShare(w.hard) * 100) + '% · ' + this.wishGoal(p) : '';
     return { title, sub, items, rating, streak, wish };
   }
 
@@ -774,7 +824,7 @@ export class Jobs {
     this.perfectRun = Number.isInteger(s.pr) && s.pr > 0 ? s.pr : 0;
     const best = this.stats.bestPerfectRun;
     this.stats.bestPerfectRun = Number.isSafeInteger(best) ? Math.max(best, this.perfectRun) : this.perfectRun;
-    for (const k of ['timed', 'bestTimedRow']) if (!(Number.isSafeInteger(this.stats[k]) && this.stats[k] >= 0)) this.stats[k] = 0; // none in older saves
+    for (const k of ['timed', 'bestTimedRow', 'hardWishes']) if (!(Number.isSafeInteger(this.stats[k]) && this.stats[k] >= 0)) this.stats[k] = 0; // none in older saves
     // careers from before the starter bonuses (or a new valley) are past their first job
     this.starters = Array.isArray(s.st) ? s.st : this.stats.hauled > 0 || this.current || this.cycle ? Object.keys(STARTERS) : [];
     this.finds = FINDS.map((f) => f.id).filter((id) => Array.isArray(s.fi) && s.fi.includes(id)); // none in older saves
@@ -782,7 +832,7 @@ export class Jobs {
       const p = this.plots[i];
       if (!p || !ps) return;
       // Missing on contracts already started before wishes were introduced.
-      p.wish = ps.wish ? { ...ps.wish } : null;
+      p.wish = ps.wish ? { ...ps.wish } : null; // without `hard` in older saves: the normal one
       p.spoil = ps.sp || 0;
       p.dugVol = ps.dv || 0;
       p.found = !!ps.fd;

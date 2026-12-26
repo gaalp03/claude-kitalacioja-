@@ -196,6 +196,31 @@ export class Menus {
     return v ? `${valleyCard(v)}<button class="mbtn ${cls}" id="m-valley">${t('Start the next valley')}</button>` : '';
   }
 
+  // The client's wish for the plot that is about to begin: as it is (chosen already) or a harder one for more.
+  wishPick() {
+    const J = this.game.jobs, p = J.plot;
+    if (!J.wishOpen?.(p)) return '';
+    const option = (hard) => {
+      const on = !!p.wish.hard === hard;
+      return `<button class="wish-op${on ? ' on' : ''}" id="${hard ? 'm-wish-hard' : 'm-wish'}" aria-pressed="${on}"><span>${J.wishOffer(p, hard)}</span><b>+${Math.round(J.wishShare(hard) * 100)}% · ${formatMoney(J.wishPay(p, hard))}</b></button>`;
+    };
+    return `<div class="wish-pick" role="group" aria-labelledby="wish-h"><div class="wish-h" id="wish-h">${t('Choose the next client wish')}</div><div class="wish-row">${option(false)}${option(true)}</div></div>`;
+  }
+
+  // The card stays as it is, only the mark moves.
+  wireWish() {
+    const both = [['#m-wish', false], ['#m-wish-hard', true]];
+    for (const [sel, hard] of both) this.bind(sel, () => {
+      const J = this.game.jobs;
+      if (!J.chooseWish(J.plot, hard)) return;
+      for (const [other, h] of both) {
+        const b = this.box.querySelector(other);
+        b.classList.toggle('on', h === hard);
+        b.setAttribute('aria-pressed', String(h === hard));
+      }
+    });
+  }
+
   // Asks once, because the finished houses stay behind. back: where "Keep playing" leads.
   openValley(back = () => this.close()) {
     const v = nextValley(this.game);
@@ -219,6 +244,7 @@ export class Menus {
     const o = this.game.jobs.objectives();
     this.show('pause', `<h2>${t('Paused')}</h2>${this.game.jobs.plot ? this.houseCard(this.game.jobs.plot, o.title) : `<p>${o.title}</p>`}
       <div class="mbtns v-offer">${this.valleyOffer()}</div>
+      ${this.wishPick()}
       <div id="strip">${this.dailyStrip()}</div>
       <div class="mbtns">
         <button class="mbtn primary" id="m-resume">${t('Resume')}</button>
@@ -229,6 +255,7 @@ export class Menus {
         ${this.game.active ? `<button class="mbtn" id="m-free">${t('Machine stuck? Free it')}</button>` : ''}
       </div>`);
     this.wireStrip();
+    this.wireWish();
     this.bind('#m-valley', () => this.openValley(() => this.openPause()));
     this.bind('#m-free', () => { this.close(); this.game.recoverVehicle(); });
     this.bind('#m-resume', () => this.close());
@@ -536,9 +563,9 @@ export class Menus {
     const R = this.result, doubled = R.paid > pay;
     const canAd = g.sdk.active && !this.adUsedFor?.has(plot.id);
     const wish = plot.wish?.bonus || 0, wishes = g.jobs.valleyWishes;
-    const name = t(plot.def.name);
+    const name = t(plot.def.name), pick = this.wishPick();
     this.show('result', `<h2>${t('{name} is finished!', { name })}</h2>
-      <div class="res${g.jobs.plot ? '' : ' last'}">
+      <div class="res${g.jobs.plot ? '' : ' last'}${pick ? ' pick' : ''}">
         <figure class="res-photo"><div class="ph">${houseSketch(plot)}</div><figcaption>${name}</figcaption></figure>
         <div class="res-score">
           <div class="stars">${'<i class="star">★</i>'.repeat(stars)}${'<i>☆</i>'.repeat(3 - stars)}</div>
@@ -546,9 +573,10 @@ export class Menus {
           ${bonus || plot.wish ? `<div class="res-pay">
             <div><span>${t('Contract')}</span><b>${formatMoney(pay - bonus - wish)}</b></div>
             ${bonus ? `<div class="res-star"><span>${t('Star bonus')}</span><b>+${formatMoney(bonus)}</b></div>` : ''}
-            ${plot.wish ? `<div${wish ? ' class="res-star"' : ''}><span>${t('Client wish')} ${wishes.done}/${wishes.total}</span><b>${wish ? '+' + formatMoney(wish) : '✗'}</b></div>` : ''}
+            ${plot.wish ? `<div${wish ? ' class="res-star"' : ''}><span>${g.jobs.wishTitle(plot)} ${wishes.done}/${wishes.total}</span><b>${wish ? '+' + formatMoney(wish) : '✗'}</b></div>` : ''}
           </div>` : ''}
         </div>
+        ${pick}
         <div class="mbtns">
           ${canAd || doubled ? `<button class="mbtn ad" id="m-double"${doubled ? ' disabled' : ''}>${doubled ? t('Payout doubled!') : t('Double the payout (watch an ad)')}</button>` : ''}
           ${this.valleyOffer('primary')}
@@ -570,6 +598,7 @@ export class Menus {
     });
     this.bind('#m-valley', () => this.openValley(() => this.openResult(plot, pay, bonus)));
     this.wireStrip();
+    this.wireWish();
     this.bind('#m-double', async () => {
       const btn = this.box.querySelector('#m-double');
       if (!await this.watchAd(btn)) return;

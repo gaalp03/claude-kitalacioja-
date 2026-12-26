@@ -38,8 +38,10 @@ export class Haul {
     this.row = 0; // smooth hauls in a row, across plots and valleys
     this.trip = null; // { type, left, par, ok }: the running trip; not ok = missed, until the load is delivered
     // per machine: the load last seen, where it was taken on (`plot` < 0: nothing new aboard) and how much of
-    // it is left over from a load that has been delivered from already
-    this.cargo = { truck: { load: -1, x: 0, z: 0, plot: -1, old: 0 }, mixer: { load: -1, x: 0, z: 0, plot: -1, old: 0 } };
+    // it is left over from a load that has been delivered from already. `fresh`: the plot it was taken on
+    // for, when it could go straight there and has been on no trip yet
+    const cargo = () => ({ load: -1, x: 0, z: 0, plot: -1, fresh: -1, old: 0 });
+    this.cargo = { truck: cargo(), mixer: cargo() };
   }
 
   get open() {
@@ -75,7 +77,10 @@ export class Haul {
     const p = this.jobs.plot;
     if (g.active?.type !== trip.type) this.leaveSeat();
     else if (p?.state !== (trip.type === 'truck' ? 'dig' : 'pour')) this.trip = null;
-    else if (this.cargo[trip.type].load < EMPTY && g[trip.type].airborne < EMPTY) this.trip = null; // tipped out on the way
+    else if (this.cargo[trip.type].load < EMPTY && g[trip.type].airborne < EMPTY) { // tipped out on the way
+      this.trip = null;
+      this.jobs.onRoughHaul();
+    }
     else if (trip.ok && (trip.left -= dt) <= 0) this.miss();
   }
 
@@ -85,6 +90,7 @@ export class Haul {
       c.x = v.pos.x;
       c.z = v.pos.z;
       c.plot = this.jobs.current;
+      if (v.type === 'truck' || this.jobs.plot.state === 'pour') c.fresh = c.plot;
     }
     c.load = load;
     if (c.old > load) c.old = load;
@@ -95,7 +101,7 @@ export class Haul {
 
   start(type, c) {
     const J = this.jobs, S = J.stats, par = parTime(type, this.metres(type, c));
-    c.plot = -1;
+    c.plot = c.fresh = -1;
     this.trip = { type, left: par, par, ok: true };
     const tut = J.game.tutorial;
     if (!S.haulTold && (!tut || tut.off || tut.finished)) { // once in a career, not in the middle of the training
@@ -114,6 +120,7 @@ export class Haul {
   miss() {
     this.trip.ok = false;
     this.row = 0;
+    this.jobs.onRoughHaul();
     this.jobs.game.save?.mark();
   }
 
@@ -130,8 +137,11 @@ export class Haul {
   // no other one.
   delivered(v) {
     const trip = this.trip, c = this.cargo[v.type];
+    // needed, but too little for the clock: no smooth haul either
+    const small = !trip && c.fresh === this.jobs.current && c.old <= c.load / 2 && (v.type === 'mixer' || this.jobs.yardNeeds() > 0);
     c.old = v.type === 'truck' ? v.load() : v.load;
-    c.plot = -1;
+    c.plot = c.fresh = -1;
+    if (small) this.jobs.onRoughHaul();
     if (trip?.type !== v.type) return;
     this.trip = null;
     if (trip.ok) this.jobs.onSmoothHaul(++this.row, v);
@@ -150,7 +160,7 @@ export class Haul {
       ? { type: trip.type, left: trip.left, par: trip.par, ok: trip.ok === true && trip.left > 0 } : null;
     [this.cargo.truck, this.cargo.mixer].forEach((c, i) => {
       c.load = -1;
-      c.plot = -1;
+      c.plot = c.fresh = -1;
       c.old = s?.old?.[i] > 0 ? +s.old[i] || 0 : 0;
     });
   }

@@ -64,6 +64,7 @@ try {
     for (const q of J.plots.slice(0, i)) if (q.state !== 'done') { q.state = 'finish'; J.fastForward(q, { ph: 9, el: [] }, true); }
     J.current = i;
     p.startDig();
+    p.wish = { kind: 'stores', state: 'open', progress: 0, hard: true }; // the hard one can be met from every plot
     J.upNext = 'bring';
     g.crane.place(-66, 40, 0);
     mixer.place(-48, 38, Math.PI);
@@ -95,6 +96,7 @@ try {
     for (let n = 0; n < 60 * 8 && !run?.took; n++) step();
     tool.y = 0;
     check(p, 'mixer');
+    assert.equal(p.wish.state, 'open', `${p.id}: every haul smooth, nothing knocked over`);
     mixer.load = 0;
   }
 } finally { globalThis.document = previous; }

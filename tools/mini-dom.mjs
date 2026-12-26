@@ -1,7 +1,7 @@
 // Just enough of a DOM to run the game's real menus in plain Node: HTML from innerHTML, simple
 // selectors, events, and a rough layout (blocks below each other, the known rows side by side).
 const VOID = new Set(['input', 'br', 'img', 'path', 'rect', 'circle', 'polygon', 'line']);
-const ROWS = ['row2', 'setting', 'shop-item', 'house-card', 'sk-row', 'seg', 'tm', 'tm-now'];
+const ROWS = ['wish-row', 'row2', 'setting', 'shop-item', 'house-card', 'sk-row', 'seg', 'tm', 'tm-now'];
 const HIGH = { button: 44, input: 44, select: 44 };
 const entity = (s) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 
@@ -61,6 +61,7 @@ export class El extends EventTarget {
   prepend(n) { n.remove(); this.nodes.unshift(n); n.parentElement = this; }
   remove() { if (this.parentElement) this.parentElement.nodes = this.parentElement.nodes.filter((n) => n !== this); this.parentElement = null; }
   setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return this.attrs[k] ?? null; }
   matches(sel) { return matches(this, sel); }
   closest(sel) { let e = this; while (e && !matches(e, sel)) e = e.parentElement; return e; }
   querySelectorAll(sel) {

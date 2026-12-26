@@ -294,6 +294,36 @@ try {
     }
   }
 
+  // ---------- the hard wish: every haul for the plot a smooth one ----------
+  {
+    const g = one, J = g.jobs, p = J.plot, state = () => p.wish?.state;
+    const fresh = (hard = true) => { p.state = 'dig'; p.wish = { kind: 'stores', state: 'open', progress: 0, hard }; p.spoil = 0; g.truck.heap.clear(); J.haul.trip = null; g.sit(g.truck); g.at(PIT); };
+    const wish = (during, after = 'missed') => { for (const hard of [true, false]) { fresh(hard); during(); assert.equal(state(), hard ? after : 'open', `${during}`); } };
+    wish(() => haul(g), 'open');
+    wish(() => haul(g, () => J.haul.onBump(g.truck)));
+    wish(() => haul(g, () => g.tick(g.trip().left + 0.1)));
+    wish(() => haul(g, () => { g.sit(g.excavator); g.tick(); g.sit(g.truck); }));
+    // around the clock: tipped out before it ends, or a load too small for it
+    wish(() => { g.load(8); g.at(ROAD); assert.ok(g.trip().ok); g.tipOut(); g.tick(1); });
+    wish(() => { g.load(3); g.at(ROAD); assert.equal(g.trip(), null); g.at(YARD); g.tipOut(); });
+    // tipped in two goes, and what is left over or no longer needed: nothing to hold against anybody
+    wish(() => { g.load(8); g.at(ROAD); g.at(YARD); g.tipOut(4); g.at(ROAD); g.at(YARD); g.tipOut(); }, 'open');
+    wish(() => { p.spoil = p.spoilTarget; g.load(3); g.at(ROAD); g.at(YARD); g.tipOut(); }, 'open');
+    wish(() => { g.load(3); p.state = 'pour'; g.at(ROAD); g.at(YARD); g.tipOut(); }, 'open');
+    // the last bit the yard needs runs on the clock
+    wish(() => { p.spoil = p.spoilTarget - 2; g.load(2.5); g.at(ROAD); assert.ok(g.trip().ok); g.at(YARD); g.tipOut(); }, 'open');
+    fresh();
+    pourSite(g);
+    const target = p.pourTarget;
+    p.pourTarget = 11;
+    const drum = (m3, after) => { p.wish = { kind: 'stores', state: 'open', progress: 0, hard: true }; g.mixer.load = 0; g.tick(); fill(g, m3); g.at(ROAD, g.mixer); g.at([-20, 0], g.mixer); pour(g, 0.7); assert.equal(state(), after, m3 + ' m³ of concrete'); };
+    drum(8, 'open');
+    drum(3, 'missed');
+    p.pourTarget = target;
+    p.wish = null;
+    p.state = 'dig';
+  }
+
   // ---------- a loaded truck still at the pit after a reload ----------
   {
     const disk = {}, g = site();

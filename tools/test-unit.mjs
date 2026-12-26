@@ -1261,7 +1261,10 @@ test('locked scoops: a key or gamepad button held down takes over from the thumb
   await import('./lock-test.mjs');
 });
 test('smooth hauls: one bonus per load, a row that grows, missed by a bump, the clock or another machine', async () => {
-  await import('./haul-test.mjs');
+  // Measure per-frame allocations without JIT feedback from earlier game fixtures.
+  const { execFileSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  execFileSync(process.execPath, [fileURLToPath(new URL('./haul-test.mjs', import.meta.url))], { stdio: 'inherit' });
 });
 test('smooth hauls: driven along the roads from every plot, stock engines make the par with room to spare', async () => {
   await import('./haul-drive-test.mjs');
@@ -1274,6 +1277,9 @@ test('waiting parts: clear of the walls, the lot edge and the parked crane, and 
 });
 test('walls: a load that hangs too low is held back, asks to be raised and is never thrown up', async () => {
   await import('./wall-test.mjs');
+});
+test('client wishes: the normal or the hard one, every kind on every plot, pay, saves, card and gamepad', async () => {
+  await import('./wish-test.mjs');
 });
 test('medal steps: order, pay, older saves, the menu and the result card', async () => {
   await import('./medal-test.mjs');
