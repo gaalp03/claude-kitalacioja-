@@ -9,6 +9,7 @@ export const haulPay = (run) => PAY + STEP * haulStep(run);
 export const haulStep = (run) => Math.min(run - 1, STEPS);
 
 const LEAVE_M = 8; // m from where it was loaded: until then the machine only makes room
+const GONE_M = 24; // m from the chute: a mixer this far gone without a trip begins none
 const PIT_M = 12, GATE_M = 6; // m around the lot: soil from in there is this plot's, and out there the trip runs
 const EMPTY = 0.05; // m³
 
@@ -88,6 +89,8 @@ export class Haul {
     c.load = load;
     if (c.old > load) c.old = load;
     if (!this.trip && c.plot >= 0 && this.jobs.game.active === v && this.leaves(v, c)) this.start(v.type, c);
+    // filled before the slab could take it and driven off: most of the way was not on the clock
+    else if (v.type === 'mixer' && c.plot >= 0 && (v.pos.x - c.x) ** 2 + (v.pos.z - c.z) ** 2 > GONE_M ** 2) c.plot = -1;
   }
 
   start(type, c) {

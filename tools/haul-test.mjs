@@ -215,6 +215,26 @@ try {
     g.tick(1.5);
   };
   {
+    // filled while the pit is still being dug: parked at the formwork by then, there is no trip left to pay
+    const g = site(), p = g.jobs.plot, early = () => {
+      p.state = 'dig';
+      g.sit(g.mixer);
+      g.mixer.load = 0;
+      fill(g, 8);
+    };
+    early();
+    g.at([p.def.x, p.def.z + p.pit.hz + 5], g.mixer);
+    pourSite(g);
+    assert.equal(g.bonus(() => pour(g, 1)), 0, 'no drive, no bonus');
+    assert.equal(g.trip(), null);
+    assert.ok(p.poured > 0.2 && g.told.length === 0);
+    // still under the chute, the drive is ahead and counts
+    early();
+    p.state = 'pour';
+    g.at(ROAD, g.mixer);
+    assert.ok(g.trip()?.ok);
+  }
+  {
     const disk = {}, g = site(), J = g.jobs, p = J.plot;
     g.sdk.setItem = (k, v) => { disk.save = v; return true; };
     pourSite(g);
