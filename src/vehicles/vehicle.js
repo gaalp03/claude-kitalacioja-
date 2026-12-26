@@ -285,6 +285,7 @@ export class Vehicle {
         this.game.audio?.play('bump', { pos: this.pos, volume: clamp(impact / 8, 0.3, 1) });
         this.game.rig.shake = Math.min(1, impact / 6);
         this.bumpCooldown = 0.6;
+        this.game.jobs?.haul?.onBump(this);
       }
       // keep part of the motion along the obstacle, kill the rest
       const mx = this.pos.x - prevX, mz = this.pos.z - prevZ;

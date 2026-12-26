@@ -548,7 +548,7 @@ export class Hud {
       return;
     }
     const h = a.hud();
-    const crane = a.type === 'crane' && h.mode === 'work';
+    const crane = a.type === 'crane' && h.mode === 'work', hauls = a.type === 'truck' || a.type === 'mixer';
     const key = a.type + '|' + (h.mode || '');
     if (key !== this.mKey) {
       this.mKey = key;
@@ -571,10 +571,11 @@ export class Hud {
           </div>
           <div class="mstats">${stats}</div>
         </div>
+        ${hauls ? `<div class="haul" hidden><span>${t('Smooth haul')}</span><div class="bar"><i></i></div><b></b></div>` : ''}
         <div class="mnote"></div>`;
       const q = (s2) => el.querySelector(s2);
       this.mEl = {
-        num: q('.d-num b'), val: q('.d-val'), rpm: q('.d-rpm'), gear: q('.d-gear'), dial: q('.dial'), note: q('.mnote'),
+        num: q('.d-num b'), val: q('.d-val'), rpm: q('.d-rpm'), gear: q('.d-gear'), dial: q('.dial'), note: q('.mnote'), haul: hauls ? q('.haul') : null,
         a: q('#st-a'), b: q('#st-b'), cr: crane ? { r: q('#cr-r'), b: q('#cr-b'), h: q('#cr-h'), l: q('#cr-l') } : null,
       };
       el.classList.remove('show');
@@ -628,7 +629,24 @@ export class Hud {
       if (h.loading) note = `<span class="info">${t('Loading concrete…')}</span>`;
       else if (h.pour > 0.05) note = `<span class="info">${t('Pouring…')}</span>`;
     }
+    if (E.haul) this.updateHaul(E.haul, a);
     if (note !== V.note) { V.note = note; E.note.innerHTML = note; }
+  }
+
+  // the time left for a smooth haul and what it pays; grey once it is missed
+  updateHaul(el, a) {
+    const haul = this.game.jobs.haul, V = this.mVals, trip = haul?.trip?.type === a.type ? haul.trip : null;
+    const w = trip ? Math.ceil(clamp(trip.left / trip.par, 0, 1) * 100) : -1, ok = !!trip?.ok;
+    if (V.haulW === w && V.haulOk === ok) return;
+    if ((V.haulW >= 0) !== w >= 0) { el.hidden = !trip; this._stackT = 0; } // the messages below move along
+    const [, bar, pay] = el.children;
+    if (V.haulOk !== ok || V.haulW === undefined || V.haulW < 0) {
+      el.classList.toggle('missed', !ok);
+      pay.textContent = ok ? '+' + haul.offer() : '–';
+    }
+    bar.firstElementChild.style.width = Math.max(w, 0) + '%';
+    V.haulW = w;
+    V.haulOk = ok;
   }
 
   // the same stop the 3D guide arrow points at (the training step's target while it runs)

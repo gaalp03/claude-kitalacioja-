@@ -1,0 +1,154 @@
+// Smooth hauls: a loaded trip to the Spoil Yard or the formwork without a hard bump and within a par time
+// pays a bonus that grows with every one in a row.
+import { DRIVES, ROADS, ZONES } from '../world/layout.js';
+import { formatMoney } from '../core/util.js';
+import { t } from '../core/i18n.js';
+
+const PAY = 150, STEP = 50, STEPS = 4; // the first one, on top for each in a row, and how often
+export const haulPay = (run) => PAY + STEP * haulStep(run);
+export const haulStep = (run) => Math.min(run - 1, STEPS);
+
+const LEAVE_M = 8; // m from where it was loaded: until then the machine only makes room
+const PIT_M = 12, GATE_M = 6; // m around the lot: soil from in there is this plot's, and out there the trip runs
+const EMPTY = 0.05; // m³
+
+// Par: what an unhurried trip with the stock engine takes, and 40% to spare.
+const SPARE = 1.4, MPS = 8;
+const FIXED_S = { truck: 5, mixer: 17 }; // s to get going, turn off, line up and let the first of it out
+
+const BIRCH = ROADS.find((r) => r.id === 'birch').x0;
+const driveX = (id) => DRIVES.find((d) => d.id === id).x0;
+const TARGETS = { truck: { x: driveX('spoil'), z: ZONES.spoil.z + ZONES.spoil.d / 2 } };
+
+// Metres along the roads between a plot and a place beside the valley road, reached over the drive at `x`.
+export function roadMetres(plot, at, x, z = 0) {
+  const { access, x: px, z: pz } = plot.def, from = at || { x: px, z: pz };
+  const birch = Math.abs(access.x - px) > Math.abs(access.z - pz); // the side street: down to the valley road first
+  const turn = birch ? BIRCH : access.x;
+  return Math.abs(from.x - access.x) + Math.abs(from.z - access.z) // to the end of the plot's driveway
+    + Math.abs(access.x - turn) + Math.abs(access.z) + Math.abs(turn - x) + Math.abs(z);
+}
+
+export const parTime = (type, metres) => SPARE * (metres / MPS + FIXED_S[type]);
+
+export class Haul {
+  constructor(jobs) {
+    this.jobs = jobs;
+    this.row = 0; // smooth hauls in a row, across plots and valleys
+    this.trip = null; // { type, left, par, ok }: the running trip; not ok = missed, until the load is delivered
+    // per machine: the load last seen, where it was taken on (`plot` < 0: nothing new aboard) and how much of
+    // it is left over from a load that has been delivered from already
+    this.cargo = { truck: { load: -1, x: 0, z: 0, plot: -1, old: 0 }, mixer: { load: -1, x: 0, z: 0, plot: -1, old: 0 } };
+  }
+
+  get open() {
+    const J = this.jobs;
+    return !!J.plot && (J.current > 0 || J.cycle > 0);
+  }
+
+  // The dump truck by the pit, or the mixer under the plant's chute.
+  atSource(v) {
+    return v.type === 'mixer' ? !!v.inBay : this.jobs.plot.inLot(v.pos.x, v.pos.z, PIT_M);
+  }
+
+  // Is it loaded for a trip that counts, and on its way?
+  leaves(v, c) {
+    const J = this.jobs, p = J.plot, truck = v.type === 'truck';
+    if (c.plot !== J.current || c.old > c.load / 2 || Math.hypot(v.pos.x - c.x, v.pos.z - c.z) < LEAVE_M) return false;
+    return truck ? J.soilForYard(c.load) && !p.inLot(v.pos.x, v.pos.z, GATE_M) : J.concreteForSlab(v);
+  }
+
+  metres(type, c) {
+    const p = this.jobs.plot;
+    return type === 'truck' ? roadMetres(p, c, TARGETS.truck.x, TARGETS.truck.z)
+      : roadMetres(p, null, driveX('plant'), c.z) + Math.abs(c.x - driveX('plant'));
+  }
+
+  update(dt) {
+    const g = this.jobs.game;
+    if (!g.truck?.heap || !g.mixer) return;
+    this.watch(g.truck, g.truck.load());
+    this.watch(g.mixer, g.mixer.load);
+    const trip = this.trip;
+    if (!trip) return;
+    const p = this.jobs.plot;
+    if (g.active?.type !== trip.type) this.leaveSeat();
+    else if (p?.state !== (trip.type === 'truck' ? 'dig' : 'pour')) this.trip = null;
+    else if (this.cargo[trip.type].load < EMPTY && g[trip.type].airborne < EMPTY) this.trip = null; // tipped out on the way
+    else if (trip.ok && (trip.left -= dt) <= 0) this.miss();
+  }
+
+  watch(v, load) {
+    const c = this.cargo[v.type];
+    if (load > c.load + 1e-3 && load > EMPTY && this.open && this.atSource(v)) { // also the first look after a reload
+      c.x = v.pos.x;
+      c.z = v.pos.z;
+      c.plot = this.jobs.current;
+    }
+    c.load = load;
+    if (c.old > load) c.old = load;
+    if (!this.trip && c.plot >= 0 && this.jobs.game.active === v && this.leaves(v, c)) this.start(v.type, c);
+  }
+
+  start(type, c) {
+    const J = this.jobs, S = J.stats, par = parTime(type, this.metres(type, c));
+    c.plot = -1;
+    this.trip = { type, left: par, par, ok: true };
+    const tut = J.game.tutorial;
+    if (!S.haulTold && (!tut || tut.off || tut.finished)) { // once in a career, not in the middle of the training
+      S.haulTold = 1;
+      J.game.hud?.hint?.(t('Smooth haul: arrive before the bar in the machine panel runs out, without a hard bump, for +{v}.', { v: this.offer() }), 7);
+    }
+    J.game.save?.mark();
+  }
+
+  // What the running trip pays.
+  offer() {
+    return formatMoney(Math.round(haulPay(this.row + 1) * this.jobs.payMultiplier()));
+  }
+
+  // The bar goes grey, and that is all.
+  miss() {
+    this.trip.ok = false;
+    this.row = 0;
+    this.jobs.game.save?.mark();
+  }
+
+  leaveSeat() {
+    if (this.trip.ok) this.miss();
+    this.trip = null;
+  }
+
+  onBump(v) {
+    if (this.trip?.ok && this.trip.type === v.type) this.miss();
+  }
+
+  // The first soil in the yard or concrete in the formwork ends the trip. What is still aboard counts for
+  // no other one.
+  delivered(v) {
+    const trip = this.trip, c = this.cargo[v.type];
+    c.old = v.type === 'truck' ? v.load() : v.load;
+    c.plot = -1;
+    if (trip?.type !== v.type) return;
+    this.trip = null;
+    if (trip.ok) this.jobs.onSmoothHaul(++this.row, v);
+  }
+
+  serialize() {
+    const { row, trip, cargo } = this, { type, left, par, ok } = trip || {};
+    return { row, trip: trip ? { type, left, par, ok } : undefined, old: [cargo.truck.old, cargo.mixer.old] };
+  }
+
+  // Older saves have none of this.
+  restore(s) {
+    this.row = Number.isSafeInteger(s?.row) && s.row > 0 ? s.row : 0;
+    const trip = s?.trip;
+    this.trip = trip && this.cargo[trip.type] && trip.left <= trip.par && Number.isFinite(trip.left) && Number.isFinite(trip.par) && trip.par > 0
+      ? { type: trip.type, left: trip.left, par: trip.par, ok: trip.ok === true && trip.left > 0 } : null;
+    [this.cargo.truck, this.cargo.mixer].forEach((c, i) => {
+      c.load = -1;
+      c.plot = -1;
+      c.old = s?.old?.[i] > 0 ? +s.old[i] || 0 : 0;
+    });
+  }
+}

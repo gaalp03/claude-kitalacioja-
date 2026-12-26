@@ -1,5 +1,6 @@
 import { craneParking, craneStandsWell, nextStand } from './parking.js';
 import { placementScore, starBonus } from './placement-score.js';
+import { Haul, haulPay, haulStep } from './haul.js';
 // Contracts: which plot is being built, what has to be done next, and the money.
 import * as THREE from 'three';
 import { Plot, SLOT_R, lugAt } from './plot.js';
@@ -42,7 +43,8 @@ const streakStep = (run) => Math.min(run - 1, STREAK_STEPS);
 export const streakBonus = (run) => PRICES.streakStep * streakStep(run);
 // The whole payment for it, before the valley multiplier.
 const perfectPay = (run) => PRICES.element + PRICES.perfect + streakBonus(run);
-export const streakRate = (run) => 2 ** (streakStep(run) / 12);
+const stepRate = (step) => 2 ** (step / 12);
+export const streakRate = (run) => stepRate(streakStep(run));
 
 // Paid once in a career, on the spot: the first bucket in the truck and the first full load. The
 // money starts moving seconds into the first job, long before the first trip to the yard.
@@ -93,6 +95,7 @@ export class Jobs {
     this.craneStill = Infinity; // s the crane has stood
     this._parked = null; // where the crane was last looked at, and whether it stands well there
     this._scoop = null; // where the bucket last cut into the pit, until the next measurement
+    this.haul = new Haul(this);
   }
 
   get plot() {
@@ -153,10 +156,21 @@ export class Jobs {
     return Math.max(0, this.spoilNeeded(p) - (this.truckAtYard() ? this.game.truck.airborne : 0));
   }
 
+  // Is this load worth the way to the yard?
+  soilForYard(load) {
+    const needed = this.yardNeeds();
+    return needed > 0 && (load > 4 || load >= needed);
+  }
+
+  // Does the mixer hold all the slab still takes, or as much as fits in?
+  concreteForSlab(mixer) {
+    const p = this.plot;
+    return p?.state === 'pour' && mixer.load > 0 && mixer.load >= concreteGoal(mixer, p) - SLAB_SLACK;
+  }
+
   // The truck has enough aboard to go to the yard. Once there, the arrow stays until the tip has ended.
   yardTrip() {
-    const needed = this.yardNeeds(), load = this.game.active.heap.volume();
-    const enough = needed > 0 && (load > 4 || load >= needed);
+    const enough = this.soilForYard(this.game.active.heap.volume());
     // (undefined after a reload: the tip that was running goes on)
     this._yardTrip = enough || (this._yardTrip !== false && this.truckAtYard() && this.game.truck.unloading);
     return this._yardTrip;
@@ -194,6 +208,7 @@ export class Jobs {
     if (this.inSpoilYard(x, z, 4)) {
       const p = this.plot;
       if (p && p.state === 'dig') p.spoil += vol;
+      if (this.truckAtYard()) this.haul?.delivered(this.game.truck);
       this.stats.hauled += vol;
       const slice = this.pendingSpoil ??= { base: 0, vol: 0, age: 0 };
       slice.base += vol * PRICES.spoilPerM3;
@@ -247,6 +262,14 @@ export class Jobs {
 
   onPoured(plot, vol) {
     this.stats.poured += vol;
+    if (this.game.mixer) this.haul?.delivered(this.game.mixer);
+  }
+
+  // `run`: how many in a row
+  onSmoothHaul(run, v) {
+    const label = run >= 2 ? t('Smooth haul x{n}', { n: run }) : t('Smooth haul');
+    this.pay(haulPay(run), label, { x: v.pos.x, y: v.y + 3.4, z: v.pos.z }, label);
+    this.game.audio?.play('perfect', { volume: 0.8, rate: stepRate(haulStep(run)), vary: false });
   }
 
   assignWish(p) {
@@ -421,6 +444,7 @@ export class Jobs {
   update(dt) {
     const p = this.plot;
     this.craneStill = Math.abs(this.game.crane?.speed) >= 0.3 ? 0 : this.craneStill + dt;
+    this.haul?.update(dt);
     const slice = this.pendingSpoil;
     if (slice) {
       slice.remaining -= dt;
@@ -710,6 +734,7 @@ export class Jobs {
       pendingSpoil: this.pendingSpoil && { ...this.pendingSpoil },
       tip: this._tip ? { paid: this._tip.paid, vol: this._tip.vol } : undefined, // paid, not announced yet
       spoilDue: this.spoilDue || undefined,
+      haul: this.haul?.serialize(),
       delivery: this.plot?.state === 'delivery' || this.plot?.shipment ? this.game.delivery?.serialize?.() : undefined,
       plots: this.plots.map((p) => p.serialize()) };
   }
@@ -720,6 +745,7 @@ export class Jobs {
     this._tip = tip && tip.paid >= 0 && tip.vol > 0 ? { paid: tip.paid, vol: tip.vol, idle: 0 } : null;
     this.spoilDue = spoilDue > 0 && spoilDue <= 0.5 ? spoilDue : 0;
     this._yardTrip = undefined;
+    this.haul?.restore(s.haul);
     const slice = s.pendingSpoil;
     this.pendingSpoil = slice && [slice.base, slice.vol, slice.age, slice.remaining,
       slice.pos?.x, slice.pos?.y, slice.pos?.z].every(Number.isFinite) &&

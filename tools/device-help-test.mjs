@@ -18,6 +18,7 @@ try {
   const { Input, deviceInUse } = await import('../src/core/input.js');
   const { setLang, t, LANGS } = await import('../src/core/i18n.js');
   const { Menus } = await import('../src/ui/menus.js');
+  const { SMOOTH_HELP } = await import('../src/ui/touch-help.js');
   const { TouchControls } = await import('../src/ui/touch.js');
   const { Jobs } = await import('../src/game/jobs.js');
 
@@ -91,10 +92,11 @@ try {
     assert.equal(tip.length, 1, what + ': timing');
     assert.ok(tip[0].textContent.toLowerCase().includes(t('Scoop').toLowerCase()), what + ': the name on the button');
 
+    assert.deepEqual(touch.querySelectorAll('.help-tip').map((x) => x.textContent), [t(SMOOTH_HELP)], what);
+
     input.lastDevice = 'gamepad';
     const pad = help();
-    assert.equal(pad.querySelectorAll('.help-tip').length, 1);
-    assert.equal(pad.querySelector('.help-tip').textContent, timing('A'), what);
+    assert.deepEqual(pad.querySelectorAll('.help-tip').map((x) => x.textContent), [timing('A'), t(SMOOTH_HELP)], what);
     assert.ok(pad.textContent.includes('LB / RB') && !names(pad).length, what);
     assert.ok(!menus.wrap.classList.contains('by-touch'));
     for (const h of hints()) assert.ok(h.includes('LB / RB') && !/[{}]/.test(h), what + ': ' + h);
@@ -104,8 +106,7 @@ try {
       input.layoutMap = layout;
       const keys = help();
       assert.equal(keys.querySelectorAll('kbd').length, 70, what + ': keyboard Help');
-      assert.equal(keys.querySelector('.help-tip').textContent, timing(input.keyLabel('Space')), what);
-      assert.equal(keys.querySelectorAll('.help-tip').length, 1);
+      assert.deepEqual(keys.querySelectorAll('.help-tip').map((x) => x.textContent), [timing(input.keyLabel('Space')), t(SMOOTH_HELP)], what);
       assert.equal(keys.querySelector('[data-code="KeyQ"]').textContent, pair[0]);
       assert.ok(!names(keys).length && !menus.wrap.classList.contains('by-touch'));
       for (const h of hints()) assert.ok(h.includes(pair) && !/[{}]/.test(h), what + ': ' + h);

@@ -628,4 +628,8 @@ export default {
   "Time {n} scoops well": "Triff {n} Schaufeln im richtigen Moment",
   "On Auto, press {key} just as the ring turns green: the next scoop is faster.": "Auf Auto: Drück {key} genau dann, wenn der Ring grün wird, dann geht die nächste Schaufel schneller.",
   "Tap <b>SCOOP</b> just as the ring turns green: the next scoop is faster.": "<b>SCHAUFELN</b> antippen, sobald der Ring grün wird: Die nächste Schaufel geht schneller.",
+  "Smooth haul": "Saubere Fahrt",
+  "Smooth haul x{n}": "Saubere Fahrt x{n}",
+  "Smooth haul: arrive before the bar in the machine panel runs out, without a hard bump, for +{v}.": "Saubere Fahrt: Komm ohne harten Stoß an, bevor der Balken im Maschinenfeld abläuft, und du bekommst +{v}.",
+  "Smooth haul: bring a load to the Spoil Yard or the formwork before the bar in the machine panel runs out and without a hard bump for a bonus.": "Saubere Fahrt: Bring eine Ladung ohne harten Stoß zur Deponie oder zur Schalung, bevor der Balken im Maschinenfeld abläuft, und du bekommst einen Bonus.",
 };

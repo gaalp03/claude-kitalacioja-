@@ -1062,3 +1062,11 @@ body.is-touch .v-go .kc, body.is-touch .v-go .pb { height: 18px; margin: 0; }
   body.is-touch .valley-card:has(.kc) > span:last-of-type, body.is-touch .valley-card:has(.pb) > span:last-of-type { display: none; }
   body.is-touch .v-go:has(.kc), body.is-touch .v-go:has(.pb) { margin-top: 4px; padding: 4px 6px; font-size: 15px; gap: 6px; }
 }
+
+/* the time left for a smooth haul: one slim line across the machine card */
+.haul { display: flex; align-items: center; gap: 8px; margin-top: 4px; line-height: 16px; white-space: nowrap; }
+.haul[hidden] { display: none; }
+.haul span { font-size: 14px; color: var(--mute); } .haul b { font-size: 15px; color: #8dff9f; }
+.haul .bar { flex: 1; min-width: 40px; height: 5px; margin: 0; }
+.haul .bar i { background: linear-gradient(90deg, #2fbf5f, #8dff9f); box-shadow: none; }
+.haul.missed .bar i { background: #7d858e; } .haul.missed b { color: var(--mute); }

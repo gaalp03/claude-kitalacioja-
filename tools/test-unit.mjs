@@ -1251,6 +1251,12 @@ test('timed scoops: a press as the ring turns green speeds up the next scoop, ho
 test('locked scoops: a key or gamepad button held down takes over from the thumb, a short press stops', async () => {
   await import('./lock-test.mjs');
 });
+test('smooth hauls: one bonus per load, a row that grows, missed by a bump, the clock or another machine', async () => {
+  await import('./haul-test.mjs');
+});
+test('smooth hauls: driven along the roads from every plot, stock engines make the par with room to spare', async () => {
+  await import('./haul-drive-test.mjs');
+});
 test('unloading: a full slab shuts the chute without waste, one arrow change and one message per tip', async () => {
   await import('./unload-test.mjs');
 });
