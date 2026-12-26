@@ -198,6 +198,7 @@ export class Game {
     bootProgress(0.8, t('Reading the plans…'));
     await nextFrame();
     this.jobs = new Jobs(this);
+    this.rig.workshopRoof = this.world.workshopRoof;
     this.rig.buildings = [...this.world.houses, ...this.jobs.plots.map((p) => p.building)];
     this.traffic = new Traffic(this);
     this.tutorial = new Tutorial(this);

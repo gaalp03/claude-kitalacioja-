@@ -370,10 +370,17 @@ export class World {
     // workshop canopy
     const canopy = new THREE.Group();
     for (const x of [-5, 5]) for (const zz of [-3, 3]) box(0.25, 5, 0.25, M.paintGrey, canopy, x, 2.5, zz);
-    box(11, 0.3, 7, M.steelDark, canopy, 0, 5.1, 0);
-    box(11.4, 0.12, 7.4, M.roofFlat, canopy, 0, 5.3, 0);
-    bake(canopy);
-    this.place(canopy, z.x + 8, z.z - 7, 0);
+    this.place(canopy, z.x + 8, z.z - 7);
+    // Keep the roof out of the static batch so only these two layers fade.
+    const roof = this.workshopRoof = new THREE.Group();
+    roof.position.copy(canopy.position);
+    this.group.add(roof);
+    box(11, 0.3, 7, M.steelDark.clone(), roof, 0, 5.1, 0);
+    box(11.4, 0.12, 7.4, M.roofFlat.clone(), roof, 0, 5.3, 0);
+    for (const layer of roof.children) {
+      layer.material.transparent = true;
+      layer.material.depthWrite = false;
+    }
     for (const x of [-5, 5]) for (const zz of [-3, 3]) this.colliders.push({ x: z.x + 8 + x, z: z.z - 7 + zz, r: 0.3 });
     // fuel tank, toilets, light tower, materials
     const ft = P.fuelTank();

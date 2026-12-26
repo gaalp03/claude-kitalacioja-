@@ -197,7 +197,29 @@ export class CameraRig {
       this.camera.position.x += Math.sin(this.shake * 32) * s * 0.45;
       this.camera.position.y += Math.sin(this.shake * 43) * s * 0.45;
     }
+    if (this.workshopRoof) this.clearWorkshop();
     this.first = false;
+  }
+
+  // Pulling in and rising (as for walls) would put the lens through this low roof.
+  // Fade by horizontal clearance so even a fast orbit clears it before crossing an edge.
+  clearWorkshop() {
+    const roof = this.workshopRoof, a = this.smoothTarget, b = this.camera.position;
+    let opacity = 1;
+    if (this.mode === 'orbit') {
+      // Separating axes of the projected sightline and the rectangular eaves.
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const x = roof.position.x - a.x, z = roof.position.z - a.z;
+      const gap = Math.max(
+        Math.abs(x - dx / 2) - Math.abs(dx) / 2 - 5.7,
+        Math.abs(z - dz / 2) - Math.abs(dz) / 2 - 3.7,
+        (Math.abs(x * dz - z * dx) - 5.7 * Math.abs(dz) - 3.7 * Math.abs(dx)) / Math.max(0.001, Math.hypot(dx, dz))
+      );
+      // Leave room for the cab and the strip of road beyond the bumper.
+      opacity = smoothstep(5, 10, gap);
+    }
+    roof.visible = opacity > 0;
+    for (let i = 0; i < roof.children.length; i++) roof.children[i].material.opacity = opacity;
   }
 
   // ---------- houses in the way ----------
