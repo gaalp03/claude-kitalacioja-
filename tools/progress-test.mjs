@@ -379,13 +379,26 @@ for (const [cycle, m] of [[0, 1], [2, 1.5]]) {
   g.truck = { capacity: 10, y: 0, load: () => load, toWorld: (x, z) => ({ x, z }) };
   assert.ok(p.digTarget * p.pitVolume <= p.spoilTarget, 'the buckets that fill the truck also finish the first pit');
   assert.ok(p.spoilTarget <= 3 * 1.2, 'three buckets of the stock excavator are enough');
+  const rewards = [];
+  g.hud = {
+    toast: (amount, label) => rewards.push([amount, label]),
+    floatMoney: () => assert.fail('starter cash already appears in the toast'),
+    coinBurst: amount => rewards.push(amount),
+  };
   const tick = (l) => { load = l; J.update(0.3); return J.money; };
   assert.equal(J.starterPay('bucket'), STARTERS.bucket, 'the card can announce the bonus');
   assert.equal(tick(0.2), 0, 'crumbs are not a bucketful');
   assert.equal(tick(1.1), STARTERS.bucket, 'the first bucket in the truck pays at once');
   assert.equal(J.starterPay('bucket'), 0);
+  assert.deepEqual(rewards, [['+$250', 'First bucket loaded!'], 250]);
+  const resumed = makeGame();
+  resumed.truck = g.truck;
+  resumed.jobs.restore(JSON.parse(JSON.stringify(J.serialize())));
+  resumed.jobs.update(0.3);
+  assert.equal(resumed.jobs.money, STARTERS.bucket, 'reload with soil aboard cannot repeat the bucket credit');
   assert.equal(tick(2.2), STARTERS.bucket, 'and only once');
   assert.equal(tick(p.spoilTarget), STARTERS.bucket + STARTERS.load, 'a load that covers the plot pays');
+  assert.deepEqual(rewards.slice(2), [['+$250', 'Truck loaded!'], 250]);
   assert.equal(tick(0), STARTERS.bucket + STARTERS.load);
   assert.equal(tick(p.spoilTarget), STARTERS.bucket + STARTERS.load, 'only the first one');
 

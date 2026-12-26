@@ -206,7 +206,7 @@ export class Tutorial {
         done: () => ex().mode === 'dig',
       },
       {
-        id: 'auto', ph: 1, title: t('Scoop and load'), wants: 'action', way: 'auto', pays: () => g.jobs.starterPay('bucket'),
+        id: 'auto', ph: 1, title: t('Scoop and load'), wants: 'action', way: 'auto', starter: 'bucket',
         phase: () => repeating() ? repeatCue : scoopPhases[ex().assist?.state],
         progress: () => 0,
         kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
@@ -217,7 +217,7 @@ export class Tutorial {
       },
       {
         phase: () => repeating() ? repeatFill : null,
-        id: 'fillauto', ph: 1, title: t('Fill the truck'), wants: 'action', way: 'auto', pays: () => g.jobs.starterPay('load'),
+        id: 'fillauto', ph: 1, title: t('Fill the truck'), wants: 'action', way: 'auto', starter: 'load',
         kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
         text: { kb: t('Hold <b>Space</b> to keep digging until the bar is full.'), pad: t('Hold <b>A</b> to keep digging until the bar is full.'), touch: t('Hold <b>SCOOP</b> to repeat until the bar fills.') },
         ...requiresDig,
@@ -251,7 +251,7 @@ export class Tutorial {
         done: () => tr().load() > 0.3 || ex().predictsCatch(tr()),
       },
       {
-        id: 'dump', ph: 1, way: 'hand', title: t('Dump it in the truck'), pays: () => g.jobs.starterPay('bucket'),
+        id: 'dump', ph: 1, way: 'hand', title: t('Dump it in the truck'), starter: 'bucket',
         kb: () => either(I, ['ArrowRight'], ['KeyL']), pad: () => pad('RS'), touch: () => tStick('right', t('right stick')),
         text: { get kb() { return t('Open the bucket with <b>{right}</b> to drop the dirt into the body.', ijkl()); }, pad: t('Right stick <b>right</b> opens the bucket.'), touch: t('Right stick <b>right</b> opens the bucket.') },
         target: bedWorld,
@@ -261,7 +261,7 @@ export class Tutorial {
         done: (m) => tr().load() > Math.max(0.3, (m.load || 0) + 0.25),
       },
       {
-        id: 'fill', ph: 1, way: 'hand', title: t('Fill the truck'), pays: () => g.jobs.starterPay('load'),
+        id: 'fill', ph: 1, way: 'hand', title: t('Fill the truck'), starter: 'load',
         kb: () => `<span class="tg-ic">${ICON.truck}</span>`, pad: () => `<span class="tg-ic">${ICON.truck}</span>`, touch: () => `<span class="tg-ic">${ICON.truck}</span>`,
         text: {
           kb: t('Dig, swing, dump — again, until the bar is full. One trip does the job.'),
@@ -514,7 +514,8 @@ export class Tutorial {
     this.preOk = ok;
     this.q('.tut-ph').textContent = t(PHASES[step.ph]);
     this.q('.tut-ti').textContent = prompt.title;
-    const pays = step.pays ? step.pays() : 0;
+    this.el.classList.toggle('starter', !!step.starter);
+    const pays = step.starter ? this.game.jobs.starterPay(step.starter) : step.pays?.();
     this.q('.tut-pay').textContent = pays ? '+' + formatMoney(pays) : '';
     const alt = typeof prompt.alt === 'function' ? prompt.alt(dev) : prompt.alt;
     this.altShown = ok ? '' : alt;
@@ -751,6 +752,7 @@ export class Tutorial {
       this.q('.tut-te').innerHTML = s.id === 'auto' ? t('Dumping into the truck…') : t('Complete');
       this.q('.tut-g').innerHTML = s.id === 'auto' ? scoopArt('dump') : `<span class="tg-ic">${ICON.truck}</span>`;
     }
+    if (s.starter) this.q('.tut-pay').textContent = '';
     this.el.classList.add('ok');
     this.el.classList.remove('nudge');
     this.nudging = false;

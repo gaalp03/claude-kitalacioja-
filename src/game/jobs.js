@@ -206,8 +206,8 @@ export class Jobs {
     const id = load > 0.3 && !this.starters.includes('bucket') ? 'bucket' : !bucketOnly && load >= this.loadTarget() && !this.starters.includes('load') ? 'load' : null;
     if (!id) return;
     this.starters.push(id);
-    const w = tr.toWorld(0, -1.2);
-    this.pay(STARTERS[id], id === 'bucket' ? t('First bucket loaded!') : t('Truck loaded!'), { x: w.x, y: tr.y + 2.6, z: w.z });
+    // The labelled toast confirms the credit. Leave the world label for bucket volume.
+    this.pay(STARTERS[id], id === 'bucket' ? t('First bucket loaded!') : t('Truck loaded!'));
     this.game.audio?.play('cashBig', { volume: 0.6 });
   }
 

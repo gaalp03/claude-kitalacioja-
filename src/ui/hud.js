@@ -350,6 +350,7 @@ export class Hud {
     d.className = 'toast ' + type;
     d.innerHTML = `<b>${text}</b>${sub ? `<span>${sub}</span>` : ''}`;
     this.toastsEl.appendChild(d);
+    this._stackT = 0; // make room for the new toast before the next paint
     later(() => d.classList.add('out'), time * 1000);
     later(() => d.remove(), time * 1000 + 600);
     while (this.toastsEl.children.length > (this.game.touch ? 2 : 4)) this.toastsEl.firstChild.remove();
@@ -834,6 +835,10 @@ export class Hud {
     const card = box(tut);
     if (portrait && panel) this.medalTop = Math.round(Math.max(panel.bottom + 8, Math.min(panel.bottom + 82, (this.lane?.top ?? Infinity) - 72)));
     else if (card && card.right > window.innerWidth - 300 && this.medalTop < card.bottom) this.medalTop = Math.round(card.bottom + 8);
+    // A narrow mouse/keyboard frame can put the first-scoop medal in the toast column.
+    if (!touch && pop && tb && tb.right + 8 > window.innerWidth - pop.offsetWidth - 14) {
+      this.medalTop = Math.max(this.medalTop, Math.ceil(tb.bottom + 8));
+    }
     // a banner that reaches into their column ("A new valley" comes with a medal) stays readable
     const news = !portrait && this.bannerTimer > 0 && box(this.bannerEl);
     if (news && pop && news.right > window.innerWidth - pop.offsetWidth - 22) this.medalTop = Math.max(this.medalTop, Math.round(news.bottom + 8));

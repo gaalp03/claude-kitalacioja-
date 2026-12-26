@@ -1895,9 +1895,11 @@ test('first assisted scoop waits for receipt on every device and demo', () => {
       tut.tick();
       assert.equal(paid, 0);
       assert.ok(!tut.done.has('auto'));
+      assert.equal(nodes['.tut-pay'].textContent, '+$250');
       load = 0.31;
       game.jobs.payStarters(true);
       tut.tick();
+      assert.equal(nodes['.tut-pay'].textContent, '');
       assert.equal(nodes['.tut-pr i'].style.width, '100%');
       tut.okTimer = 0;
       tut.tick();
