@@ -772,8 +772,8 @@ export class Hud {
   stackLayout() {
     const box = (el) => (el && el.offsetParent !== null ? el.getBoundingClientRect() : null);
     const tut = document.querySelector('.tut.show');
-    // phones held upright get their own layout (see body.portrait in style.css)
-    const portrait = !!this.game.touch && window.innerHeight > window.innerWidth && window.innerWidth < 760;
+    // narrow upright windows get their own layout (see body.portrait in style.css)
+    const portrait = window.innerHeight > window.innerWidth && window.innerWidth < 760;
     if (portrait !== this._portrait) {
       this._portrait = portrait;
       document.body.classList.toggle('portrait', portrait);

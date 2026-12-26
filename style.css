@@ -445,8 +445,8 @@ body.portrait .goal:has(.g-route) .g-tx { display: block; }
 @keyframes moneyBump { 40% { transform: scale(1.12); box-shadow: 0 0 24px rgba(255,194,26,.6); } }
 .fly-coin { position: absolute; width: 26px; height: 26px; color: #ffcc33; pointer-events: none; z-index: 40; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
 .fly-coin svg { width: 26px; height: 26px; display: block; }
-body.is-touch .rank > span { display: none; }
-body.is-touch .rank { padding-right: 3px; }
+body.portrait .rank > span, body.is-touch .rank > span { display: none; }
+body.portrait .rank, body.is-touch .rank { padding-right: 3px; }
 body.is-touch .rent-line { font-size: 12px; }
 
 /* ===== daily / welcome card ===== */
@@ -641,6 +641,8 @@ body.np-keys #keys { display: none; }
 /* ---------- phone, portrait: separate top / bottom zones that never overlap ---------- */
 body.portrait .hud-tl { left: 8px; top: max(8px, env(safe-area-inset-top)); width: calc(100vw - 16px); transform: none; }
 body.portrait .tl-row { width: calc(100% - 200px); }
+body.portrait:not(.is-touch) .tl-row { width: calc(100% - 234px); gap: 4px; }
+body.portrait:not(.is-touch) #ui .digsw { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 60px); }
 body.portrait .money { min-width: 0; font-size: 17px; padding: 2px 12px 2px 4px; }
 body.portrait #money { overflow-wrap: anywhere; }
 body.portrait .money .coin { width: 22px; height: 22px; }
@@ -846,12 +848,6 @@ body.portrait .prompt { max-width: 92vw; }
   .modal .res-meta > div:not(.house-card) { flex-wrap: wrap; }
 }
 
-/* Narrow keyboard/mouse embeds need a separate menu column beside the contract. */
-@media (max-width: 550px) and (orientation: portrait) {
-  body:not(.is-touch) #minimap { display: none; }
-  body:not(.is-touch) .tr-buttons { flex-direction: column; }
-}
-
 /* Narrow frames have no room for desktop side gutters around the training card. */
 @media (max-width: 760px) {
   body.tut-on:not(.is-touch) .hud-tl .contract { display: none; }
@@ -979,8 +975,8 @@ body.is-touch .legend .lg-r { grid-template-columns: 26px auto; justify-content:
 body.is-touch .lg-k { min-height: 17px; gap: 0; } body.is-touch .lg-a svg { width: 13px; height: 13px; }
 body.is-touch .legend .lg-r b { font-size: 14px; line-height: 17px; white-space: nowrap; }
 body.is-touch .prompt { margin-bottom: var(--legend, 0px); }
-body.portrait #ui .digsw { right: calc(var(--edge-r) + var(--button) + var(--gap)); bottom: calc(var(--row) + (var(--button) - 44px) / 2); min-width: 0; }
-body.portrait .hud-bl.ctl.legend { bottom: calc(var(--row) + var(--button) + 8px); }
+body.portrait.is-touch #ui .digsw { right: calc(var(--edge-r) + var(--button) + var(--gap)); bottom: calc(var(--row) + (var(--button) - 44px) / 2); min-width: 0; }
+body.portrait.is-touch .hud-bl.ctl.legend { bottom: calc(var(--row) + var(--button) + 8px); }
 @media (max-width: 370px), (max-width: 759px) and (orientation: landscape) {
   body.is-touch .legend .lg-r b { font-size: 12px; line-height: 15px; }
   body.is-touch .lg-k { min-height: 15px; }
