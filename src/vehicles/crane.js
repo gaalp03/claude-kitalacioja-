@@ -18,6 +18,7 @@ const BOOM_FOOT = new THREE.Vector3(-0.25, 1.35, -1.9); // in house coordinates
 const BASE_LEN = 9.6;
 const SECTIONS = 3;
 const SEC_MAX = 5.8;
+const LIFTED_M = 0.25; // m a load has to rise to count as lifted off
 const SIZES = [[0.92, 1.02], [0.8, 0.88], [0.68, 0.74], [0.56, 0.6]];
 
 const neutral = { color: 0x40c4ff, ghost: 'ghost' };
@@ -44,6 +45,7 @@ export class Crane extends Vehicle {
     this.springK = 110;
     this.springC = 14;
     this.mode = 'drive';
+    this.liftFrom = null; // height at which the load was hooked on, until it has been lifted off
     this.outrig = 0; // 0 stowed .. 1 deployed
     this.outrigTarget = 0;
     this.slew = 0;
@@ -596,6 +598,7 @@ export class Crane extends Vehicle {
           this.game.dirt.impact(el.pos, Math.min(0.48, -this._lastVy * 0.18));
         }
       }
+      if (this.liftFrom != null && !this.resting && el.pos.y > this.liftFrom + LIFTED_M) this.liftFrom = null;
       this._lastVy = V.y;
       this._wasResting = this.resting;
       el.obj.position.copy(el.pos);
@@ -694,6 +697,7 @@ export class Crane extends Vehicle {
       return;
     }
     this.load = el;
+    this.liftFrom = el.pos.y;
     el.state = 'hooked';
     el.hooked = true;
     // hang the element from the hook at its current height
@@ -755,6 +759,7 @@ export class Crane extends Vehicle {
       util: this.utilization,
       overload: this.overload,
       resting: this.resting,
+      toLift: this.liftFrom != null,
       slot: this.slotCheck,
       rpm: this.rpm,
     };
@@ -765,7 +770,7 @@ export class Crane extends Vehicle {
     const lift = el && {
       plot: el.plot.id, phase: el.plot.phaseIndex, index: el.plot.elements.indexOf(el),
       hook: this.hook.toArray(), velocity: this.hookVel.toArray(), rigging: this.rigging,
-      pos: el.pos.toArray(), yaw: el.yaw, spin: this.loadYawVel, ready: this.simpleReady,
+      pos: el.pos.toArray(), yaw: el.yaw, spin: this.loadYawVel, ready: this.simpleReady, from: this.liftFrom,
     };
     return { x: this.pos.x, z: this.pos.z, h: this.heading, sl: this.slew, lf: this.luff,
       ex: this.ext, rl: this.ropeLen, m: this.mode, lift };
@@ -790,6 +795,9 @@ export class Crane extends Vehicle {
     this.loadYawVel = lift.spin;
     this.simpleReady = !!lift.ready;
     this.load = el;
+    // older saves do not tell: still at its place in the stack, it has not been lifted yet
+    const { from, pos } = lift, moved = Math.hypot(pos[0] - el.pos.x, pos[2] - el.pos.z) > 0.5;
+    this.liftFrom = from === null || Number.isFinite(from) ? from : moved ? null : el.pos.y;
     el.plot = plot;
     el.state = 'hooked';
     el.hooked = true;

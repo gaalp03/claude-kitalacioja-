@@ -9,6 +9,8 @@ import { box, cyl, cylZ, mesh, bake, keep, extra, bakeExtra, Ram } from '../worl
 import { clamp, damp, approach } from '../core/util.js';
 import { PLANT_BAY } from '../world/layout.js';
 
+const AIM_M = 6; // m around the open formwork in which the landing mark helps to aim
+
 function aimMarker(hit) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
@@ -166,7 +168,7 @@ export class Mixer extends Vehicle {
     this.chuteEnd = new THREE.Object3D();
     this.chuteEnd.position.set(0, -0.05, -2.6);
     chute.add(this.chuteEnd);
-    // aiming ring shown where the concrete will land
+    // mark where the concrete will land
     const ring = new THREE.Group();
     this.hitMarker = aimMarker(true);
     this.missMarker = aimMarker(false);
@@ -259,7 +261,7 @@ export class Mixer extends Vehicle {
       this.stream.flow(this.game.world.plantChute, hopper, this.game.settings.quality, dt);
       this.game.onMixerLoading?.(hopper, dt);
     } else this.stream.visible = false;
-    // aiming ring (predicted landing point of the stream)
+    // landing mark (predicted landing point of the stream)
     if (!flowing && this.pourAcc > 0) this.flushPour();
     this.aimRing.visible = this.occupied && this.load > 0;
     if (!flowing && !this.aimRing.visible) return;
@@ -273,7 +275,7 @@ export class Mixer extends Vehicle {
     shot.vz = Math.cos(this.heading) * this.speed + dir.z * 1.6;
     shot.age = 0;
     if (this.pourAcc > 0.03 || this.load === 0) this.flushPour();
-    if (this.aimRing.visible) this.predictLanding(Object.assign(this._landing, shot));
+    if (this.aimRing.visible) this.predictLanding(Object.assign(this._landing, shot), flowing);
   }
 
   // The slab fills up while POUR is held: the chute shuts until the control is let go, and the rest
@@ -297,8 +299,10 @@ export class Mixer extends Vehicle {
     this.pourAcc = 0;
   }
 
-  predictLanding(shot) {
-    const land = this.game.dirt.previewPour(shot);
+  // Out on the road the mark only shows while concrete really comes out.
+  predictLanding(shot, flowing) {
+    const land = this.game.dirt.previewPour(shot), plot = this.game.jobs?.plot;
+    this.aimRing.visible = flowing || (plot?.state === 'pour' && plot.inPit(land.x, land.z, AIM_M));
     this.hitMarker.visible = land.hit;
     this.missMarker.visible = !land.hit && !land.surplus; // a full slab needs no mark at all
     this.aimRing.scale.setScalar(0.055 * (1 + this.pour * 0.08 * Math.sin(this.game.time * 9)));

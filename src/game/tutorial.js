@@ -341,7 +341,7 @@ export class Tutorial {
       {
         id: 'pour', ph: 3, title: t('Pour the slab'), pays: base(PRICES.slabDone),
         kb: () => either(I, ['ArrowUp'], ['KeyZ']) + plus + keys(I, 'KeyQ', 'KeyE'), pad: () => pad('RS') + plus + pad('LB') + pad('RB'), touch: () => tStick('up', t('pour')) + plus + tStick('right', t('chute')),
-        text: { get kb() { return t('Back up to the formwork. Hold <b>{up}</b> to pour, aim the chute with <b>{KeyQ}</b> / <b>{KeyE}</b> — the blue ring shows where it lands.', zx()); }, pad: t('Back up to the formwork. Right stick <b>up</b> pours, <b>LB</b> / <b>RB</b> aim the chute.'), touch: t('Back up to the formwork. Right stick <b>up</b> pours, <b>sideways</b> aims the chute.') },
+        text: { get kb() { return t('Back up to the formwork. Hold <b>{up}</b> to pour, aim the chute with <b>{KeyQ}</b> / <b>{KeyE}</b> — ✓ or ✗ shows where it lands.', zx()); }, pad: t('Back up to the formwork. Right stick <b>up</b> pours, <b>LB</b> / <b>RB</b> aim the chute.'), touch: t('Back up to the formwork. Right stick <b>up</b> pours, <b>sideways</b> aims the chute.') },
         target: pitTarget,
         progress: () => { const p = plot(); return p ? p.poured / p.pourTarget : 1; },
         done: () => after('pour'),

@@ -1242,6 +1242,9 @@ test('machine sound: silent on every pause, back without a restart, digging rhyt
 test('mixer trips: load what the slab still needs, never back to the plant for a splash', async () => {
   await import('./mixer-test.mjs');
 });
+test('no false warnings: the landing mark waits for the formwork, a load just hooked on asks to be lifted', async () => {
+  await import('./cue-test.mjs');
+});
 test('timed scoops: a press as the ring turns green speeds up the next scoop, holding stays as it was', async () => {
   await import('./timing-test.mjs');
 });
