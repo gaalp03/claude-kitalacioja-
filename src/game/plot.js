@@ -24,6 +24,7 @@ export const PHASE_TITLES = {
   done: 'Complete',
 };
 
+const SLAB_GAP = 0.6; // m between the edge of the lot and a slab that waits beside the walls
 export const SLOT_R = 0.7; // m, an element this close to its slot can be set
 
 // Where the hook holds an element that stands at `at` ({ x, y, z } with its yaw). Roof halves hang from
@@ -325,21 +326,27 @@ export class Plot {
       el.slot = { x: sw.x, z: sw.z, y: this.slabTop + e.pos[1], yaw: this.yaw + e.yaw };
       // laydown spot beside the building, on timber bearers
       const isRoof = e.kind === 'roof' || e.kind === 'floor';
-      let ld;
+      let ld, along = false;
       if (isRoof && e.roof === 'gable') {
         const side = ri % 2 ? 1 : -1;
         ld = this.toWorld(side * ((bx0 + bx1) / -2 + 0.3), 0);
         el.stack = 0;
         ri++;
       } else if (isRoof) {
-        ld = this.toWorld((bx0 + bx1) / 2 - 0.3, (ri % 2) * 0.25 - 0.12);
+        // Slabs are longer than the strip is wide: they lie lengthwise, the way they go up. As far from the
+        // house as they can, so that they stay clear of a crane that was parked for the walls, and a little
+        // towards the road, where it gets at the heavy ones of the villa.
+        const gap = Math.min(SLAB_GAP, ((this.def.lotW - W) / 2 - e.W) / 2);
+        const front = Math.min(0.8, (Math.max(W, this.design.D) - e.D) / 2 - 0.13);
+        ld = this.toWorld(gap + (e.W - this.def.lotW) / 2, front + (ri % 2) * 0.25 - 0.12);
         el.stack = ri++;
+        along = true;
       } else {
         ld = this.toWorld(bx0 - 0.35 - wi * spacing, 0);
         wi++;
       }
       el.pos.set(ld.x, 0, ld.z); // the height comes with the timber
-      el.yaw = this.yaw + Math.PI / 2 + (rng() - 0.5) * 0.02;
+      el.yaw = this.yaw + (along ? 0 : Math.PI / 2) + (rng() - 0.5) * 0.02;
       parts.push(el);
     });
     this.laydownCentre = this.toWorld((bx0 + bx1) / 2, 0);
@@ -362,11 +369,13 @@ export class Plot {
       el.pos.y = ground + 0.16 + (isRoof ? el.stack * 0.45 + 0.3 : 0);
       el.bearer = { pos: el.pos.clone(), yaw: el.yaw };
       if (isRoof && el.stack > 0) continue; // (gable halves each get their own bearers)
+      const slab = isRoof && e.roof !== 'gable', bh = isRoof ? 0.45 : 0.15;
+      // a slab lies across two long bearers under its lugs, everything else on two short ones in a line
+      const long = slab ? e.W - 0.3 : isRoof ? 2.4 : 0.6;
+      const off = slab ? e.D * 0.3 : (isRoof ? e.W : e.len) * 0.3, dir = el.yaw + (slab ? 0 : Math.PI / 2);
       for (const s of [-1, 1]) {
-        const bh = isRoof ? 0.45 : 0.15;
-        const b = box(isRoof ? 2.4 : 0.6, bh, 0.16, M.wood, lay, 0, 0, 0);
-        const off = isRoof ? (e.W || 3) * 0.3 : (e.len || 3) * 0.3;
-        b.position.set(el.pos.x + Math.cos(el.yaw) * s * off, ground + bh / 2, el.pos.z - Math.sin(el.yaw) * s * off);
+        const b = box(long, bh, 0.16, M.wood, lay, 0, 0, 0);
+        b.position.set(el.pos.x + Math.sin(dir) * s * off, ground + bh / 2, el.pos.z + Math.cos(dir) * s * off);
         b.rotation.y = el.yaw;
       }
     }

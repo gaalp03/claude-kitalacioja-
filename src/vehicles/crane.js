@@ -18,6 +18,7 @@ const BOOM_FOOT = new THREE.Vector3(-0.25, 1.35, -1.9); // in house coordinates
 const BASE_LEN = 9.6;
 const SECTIONS = 3;
 const SEC_MAX = 5.8;
+const HANG_SPEED = 1.2; // m/s at which a load hooked on from beside its lugs swings under the hook
 const LIFTED_M = 0.25; // m a load has to rise to count as lifted off
 const SIZES = [[0.92, 1.02], [0.8, 0.88], [0.68, 0.74], [0.56, 0.6]];
 
@@ -56,6 +57,7 @@ export class Crane extends Vehicle {
     this.hook = new THREE.Vector3();
     this.hookVel = new THREE.Vector3();
     this.load = null; // attached element
+    this.hang = { x: 0, z: 0 }; // m from the hook to the lugs of a load that was hooked on from beside them
     this.loadYaw = 0;
     this.loadYawVel = 0;
     this.rigging = 1.6;
@@ -368,6 +370,7 @@ export class Crane extends Vehicle {
     this.ropeLen = 2;
     this.slotCheck = null;
     this.resting = this._wasResting = false;
+    this.hang.x = this.hang.z = 0;
     this.applyBoom();
     this.resetHook();
   }
@@ -567,7 +570,10 @@ export class Crane extends Vehicle {
           const alt = angleDiff(el.yaw, s.yaw + Math.PI);
           if (Math.abs(alt) < Math.abs(dyaw)) dyaw = alt;
         }
+        // not into a wall beside it: they wait until it hangs above or clear of it
+        const yaw = el.yaw, deep = this.depthOf(this.hangLoad(el), plot);
         el.yaw += clamp(dyaw, -0.5 * dt, 0.5 * dt) * (hd < 1.5 ? 1.5 : 0.8);
+        if (this.depthOf(this.hangLoad(el), plot) > Math.max(0, deep) + 0.2) el.yaw = yaw;
         if (hd < 1.4 && lowEnough) {
           // taglines: the crew guides it the last bit
           V.x += ((lug.x - P.x) * 0.9 - V.x * 0.6) * dt;
@@ -575,17 +581,17 @@ export class Crane extends Vehicle {
         }
       }
       // place the load under the hook
-      const lift = el.built.lift;
-      const c = Math.cos(el.yaw), sn = Math.sin(el.yaw);
-      const lx = lift.x * c + lift.z * sn, lz = -lift.x * sn + lift.z * c;
-      el.pos.set(P.x - lx, P.y - this.rigging - lift.y, P.z - lz);
-      // feet against the ground / building
-      let pen = -Infinity;
-      for (const [fx, fz] of el.built.feet) {
-        const wx = el.pos.x + fx * c + fz * sn, wz = el.pos.z - fx * sn + fz * c;
-        const sup = support(wx, wz, el);
-        pen = Math.max(pen, sup - el.pos.y);
+      // Hooked on from beside the lugs, it stays where it lies and swings under the hook once it has been
+      // lifted off, as soon as no wall is in the way.
+      const hang = this.hang, beside = Math.hypot(hang.x, hang.z);
+      if (beside > 0 && this.liftFrom == null) {
+        const k = Math.max(0, 1 - HANG_SPEED * dt / beside);
+        this.hangLoad(el, k);
+        if (this.depthOf(el, plot) < 0 && this.depthOf(el, plot, 0.35) < 0) { hang.x *= k; hang.z *= k; }
       }
+      this.hangLoad(el);
+      // feet against the ground / building
+      const pen = this.depthOf(el, plot);
       if (pen > -0.01) {
         el.pos.y += Math.max(0, pen);
         P.y += Math.max(0, pen);
@@ -684,6 +690,7 @@ export class Crane extends Vehicle {
       }
       const el = this.load;
       this.load = null;
+      this.hang.x = this.hang.z = 0;
       this.slotCheck = null;
       el.hooked = false;
       jobs?.onRelease(el, this);
@@ -703,9 +710,36 @@ export class Crane extends Vehicle {
     // hang the element from the hook at its current height
     const lift = el.built.lift;
     this.rigging = clamp(this.hook.y - (el.pos.y + lift.y), 0.9, 2.4);
+    this.hangFrom(el);
     this.loadYawVel = 0;
     this.game.audio?.play('chain', { pos: this.hook, volume: 0.8 });
     jobs?.onHook(el, this);
+  }
+
+  // Puts a load where the hook holds it; `k`: share of its distance beside the hook that is left.
+  hangLoad(el, k = 1) {
+    const { lift } = el.built, c = Math.cos(el.yaw), s = Math.sin(el.yaw), P = this.hook;
+    el.pos.set(P.x + this.hang.x * k - lift.x * c - lift.z * s, P.y - this.rigging - lift.y, P.z + this.hang.z * k + lift.x * s - lift.z * c);
+    return el;
+  }
+
+  // How deep the feet of a load are in the ground or the building. `air`: m around them that count as well.
+  depthOf(el, plot, air = 0) {
+    const c = Math.cos(el.yaw), s = Math.sin(el.yaw), T = this.game.world.terrain;
+    let deepest = -Infinity;
+    for (const [fx, fz] of el.built.feet) {
+      const lx = fx + Math.sign(fx) * air, lz = fz + Math.sign(fz) * air;
+      const x = el.pos.x + lx * c + lz * s, z = el.pos.z - lx * s + lz * c;
+      deepest = Math.max(deepest, (plot ? plot.supportAt(x, z, el) : T.heightAt(x, z)) - el.pos.y);
+    }
+    return deepest;
+  }
+
+  // The load stays where it is, however far beside its lugs the hook is.
+  hangFrom(el) {
+    const lug = lugAt(el);
+    this.hang.x = lug.x - this.hook.x;
+    this.hang.z = lug.z - this.hook.z;
   }
 
   // Horizontal clearance keeps the orbit still throughout the vertical approach.
@@ -803,6 +837,7 @@ export class Crane extends Vehicle {
     el.hooked = true;
     el.pos.fromArray(lift.pos);
     el.yaw = lift.yaw;
+    this.hangFrom(el);
     el.obj.position.copy(el.pos);
     el.obj.rotation.y = el.yaw;
     this.game.jobs.prepareHook(el);
