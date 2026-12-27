@@ -307,6 +307,8 @@ body.is-touch .waypoint .wp-label { font-size: 13px; }
 .tut:not(.show) .tut-skip { pointer-events: none; } /* the card only fades out: nothing to press there */
 .tut-skip:hover { border-color: rgba(255,255,255,.4); }
 .tut-skip.sure { background: #b3261e; border-color: #ff6b5a; color: #fff; }
+/* the longer question names the training itself: it takes the place of the labels, so the card keeps its height */
+.tut-top:has(.tut-skip.sure) :is(.tut-ph, .tut-tag b) { display: none; }
 .tut-seg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 8px 0 10px; }
 .tut-seg i { height: 4px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
 .tut-seg i b { display: block; height: 100%; width: 0; background: var(--acc); transition: width .45s; box-shadow: 0 0 8px rgba(255,194,26,.6); }

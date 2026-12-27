@@ -16,7 +16,7 @@ let clock = 1000;
 try {
   for (const [name, value] of Object.entries({ window: new EventTarget(), document: makeDocument(), navigator: { getGamepads: () => [pad] }, location: { reload() {} } })) {
     saved.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
-    Object.defineProperty(globalThis, name, { value, configurable: true });
+    Object.defineProperty(globalThis, name, { value, writable: true, configurable: true });
   }
   const { Game } = await import('../src/game/game.js');
   const { Jobs } = await import('../src/game/jobs.js');
