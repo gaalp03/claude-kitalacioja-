@@ -53,6 +53,8 @@ export default {
   "Dig {n} m³": "Grab {n} m³ aus",
   "Steady driver": "Ruhige Hand",
   "Make {n} smooth hauls in a row": "Schaffe {n} saubere Fahrten in Folge",
+  "Hard to please": "Für harte Fälle",
+  "Hard client wishes fulfilled: {n}": "Harte Kundenwünsche erfüllt: {n}",
   "Haulage king": "Transportkönig",
   "Concrete jungle": "Betondschungel",
   "Valley maker": "Talbaumeister",

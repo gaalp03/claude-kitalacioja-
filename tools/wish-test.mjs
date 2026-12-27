@@ -1,6 +1,7 @@
 // The client's wish of the next plot, with raised stakes or without: the choice on the result card and in
 // the pause menu, every kind met and missed on every plot of both streets, pay, saves and older saves, and
 // that a careful pour spills nothing at all. The hard wish for smooth hauls: haul-test.mjs, haul-drive-test.mjs.
+// The medal for hard wishes: only a hard wish met at the handover counts, once, on both streets.
 // Run from tools/test-unit.mjs (plain Node, no renderer).
 import assert from 'node:assert/strict';
 import { Scene, Vector4 } from 'three';
@@ -21,6 +22,7 @@ try {
   const { Game } = await import('../src/game/game.js');
   const { Jobs } = await import('../src/game/jobs.js');
   const { Meta } = await import('../src/game/meta.js');
+  const { ACHIEVEMENTS } = await import('../src/game/achievements.js');
   const { Input } = await import('../src/core/input.js');
   const { Menus } = await import('../src/ui/menus.js');
   const { boot } = await import('./stand-world.mjs');
@@ -160,6 +162,74 @@ try {
     assert.equal(g.jobs.stats.hardWishes, hard ? met5 : 0);
   }
   assert.equal(seen.size, 2 * 5 * 3 * 2, 'every kind on every plot');
+
+  // ---------- the medal for hard wishes, through three valleys on both streets ----------
+  {
+    const medal = ACHIEVEMENTS.find((a) => a.id === 'hardWish'), STEP = { 1: 1500, 3: 3000, 5: 6000 };
+    // the next step is looked for the way the game does it, with nothing else to pay in between
+    const owed = (g) => { const d = g.meta.takeSteps(medal); return d ? d.amount : 0; };
+    const carry = (g, street = g.world.street, change = (s) => s) => {
+      const s = change(JSON.parse(JSON.stringify({ jobs: g.jobs.serialize(), meta: g.meta.serialize() })));
+      const n = makeGame(street, s.jobs);
+      n.meta.restore(s.meta);
+      return n;
+    };
+    const tile = (g) => { const a = g.meta.achievementList().find((x) => x.id === 'hardWish'); return [a.done, a.desc.match(/\d+$/)[0], a.got]; };
+    // hand over the current plot; wish: 'hard' / 'normal', met or missed
+    const build = (g, wish, met) => {
+      const { jobs } = g, p = jobs.plot;
+      if (p.wish) {
+        assert.equal(jobs.chooseWish(p, wish === 'hard'), true);
+        p.wish.kind = 'waste';
+        assert.equal(owed(g), 0, 'choosing it is not enough');
+        if (!met) jobs.onConcreteWasted(9);
+      }
+      jobs.fastForward(p, { el: [] }, true);
+      assert.equal(owed(g), 0, 'nothing before the keys are handed over');
+      jobs.completePlot(p);
+    };
+    const PLAYS = [
+      [0, [null, ['normal', true], ['hard', false], ['normal', false], ['hard', true], ['normal', true]]],
+      [1, [null, ['hard', true], ['hard', false], ['hard', true], ['normal', true], ['normal', false]]],
+      [0, [null, ['hard', true], ['normal', true], ['hard', true], ['hard', true], ['hard', false]]],
+    ];
+    let g = makeGame(0), total = 0, paid = 0;
+    assert.deepEqual(tile(g), [0, '1', false]);
+    for (const [cycle, [street, plays]] of PLAYS.entries()) {
+      if (cycle) {
+        g = carry(g, street, (s) => { s.jobs = { stats: s.jobs.stats, cycle, m: s.jobs.m }; return s; }); // the next valley
+        assert.equal(g.jobs.stats.hardWishes, total);
+        assert.equal(g.jobs.cycle, cycle);
+      }
+      for (const play of plays) {
+        build(g, ...(play || []));
+        const counts = play?.[0] === 'hard' && play[1];
+        total += counts ? 1 : 0;
+        const label = `street ${street + 1}, valley ${cycle + 1}, ${play}, ${total} so far`;
+        assert.equal(g.jobs.stats.hardWishes, total, label);
+        if (counts && total === 3) g = carry(g, street); // left between the handover and the medal: still owed
+        const got = owed(g), want = counts ? Math.round((STEP[total] || 0) * g.meta.mult) : 0;
+        assert.equal(got, want, label);
+        paid += got ? 1 : 0;
+        for (let i = 0; i < 2; i++) {
+          g = carry(g, street);
+          assert.deepEqual([owed(g), g.jobs.stats.hardWishes], [0, total], label + ': nothing more after a reload');
+        }
+        assert.deepEqual(tile(g), [paid, String([1, 3, 5, 5][paid]), paid === 3], label);
+      }
+    }
+    assert.deepEqual([total, paid], [6, 3]);
+
+    // a save with wishes from before the medal: what it has earned, once; without the total: zero
+    for (const [n, steps] of [[undefined, 0], [0, 0], [1, 1], [2, 1], [3, 2], [4, 2], [5, 3], [40, 3]]) {
+      let h = carry(makeGame(1), 1, (s) => { s.jobs.stats.hardWishes = n; s.meta.a = ['scoop']; s.meta.ms = true; return s; });
+      assert.equal(h.jobs.stats.hardWishes, n || 0);
+      assert.equal(owed(h), [0, 1500, 4500, 10500][steps] * h.meta.mult, `${n} wishes`);
+      assert.equal(owed(h), 0);
+      h = carry(h);
+      assert.deepEqual([owed(h), tile(h)[0]], [0, steps]);
+    }
+  }
 
   // ---------- older and damaged saves ----------
   {

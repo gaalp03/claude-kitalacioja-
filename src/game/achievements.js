@@ -29,6 +29,7 @@ export const ACHIEVEMENTS = [
   { id: 'houses3', icon: 'house', title: tk('Street builder'), desc: tk('Finish {n} houses'), reward: 2000, more: [[12, 4000], [30, 8000]], check: (g) => [g.jobs.stats.built, 3] },
   { id: 'dug100', icon: 'dig', title: tk('Mole'), desc: tk('Dig {n} m³'), unit: 'm³', reward: 1500, more: [[400, 3000], [1000, 6000]], check: (g) => [g.jobs.stats.dug, 100] },
   { id: 'smoothRun', icon: 'truck', title: tk('Steady driver'), desc: tk('Make {n} smooth hauls in a row'), reward: 1500, more: [[4, 3000], [6, 6000]], check: (g) => [g.jobs.stats.bestSmoothRun || 0, 2] },
+  { id: 'hardWish', icon: 'crown', title: tk('Hard to please'), desc: tk('Hard client wishes fulfilled: {n}'), reward: 1500, more: [[3, 3000], [5, 6000]], check: (g) => [g.jobs.stats.hardWishes || 0, 1] },
   { id: 'haul100', icon: 'truck', title: tk('Haulage king'), desc: tk('Haul {n} m³ of spoil'), unit: 'm³', reward: 1500, more: [[250, 3000], [700, 6000]], check: (g) => [g.jobs.stats.hauled, 100] },
   { id: 'pour50', icon: 'pour', title: tk('Concrete jungle'), desc: tk('Pour {n} m³ of concrete'), unit: 'm³', reward: 1500, more: [[200, 3000], [600, 6000]], check: (g) => [g.jobs.stats.poured, 50] },
   { id: 'valley', icon: 'star', title: tk('Valley maker'), desc: tk('Build all six plots in a valley'), reward: 5000, check: (g) => [g.jobs.plots.filter((p) => p.state === 'done').length + (g.jobs.cycle || 0) * 6, 6] },

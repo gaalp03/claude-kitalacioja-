@@ -6,6 +6,7 @@ import { ACHIEVEMENTS } from '../src/game/achievements.js';
 import { Meta } from '../src/game/meta.js';
 import { Game } from '../src/game/game.js';
 import { Menus } from '../src/ui/menus.js';
+import { LANGS, setLang, t } from '../src/core/i18n.js';
 
 const STATS = { dug: 0, hauled: 0, poured: 0, lifted: 0, perfect: 0, built: 0, bestTimedRow: 0, bestValleyStars: 0 };
 const timer = globalThis.setTimeout;
@@ -48,12 +49,14 @@ try {
     houses3: (g, v) => { g.jobs.stats.built = v; }, dug100: (g, v) => { g.jobs.stats.dug = v; }, haul100: (g, v) => { g.jobs.stats.hauled = v; },
     pour50: (g, v) => { g.jobs.stats.poured = v; }, perfect25: (g, v) => { g.jobs.stats.perfect = v; }, tycoon: (g, v) => { g.jobs.earned = v; },
     smoothRun: (g, v) => { g.jobs.stats.bestSmoothRun = v; },
+    hardWish: (g, v) => { g.jobs.stats.hardWishes = v; },
     stars12: (g, v) => { g.jobs.stats.bestValleyStars = v; },
   };
   const PLAN = {
     houses3: [[3, 2000], [12, 4000], [30, 8000]], dug100: [[100, 1500], [400, 3000], [1000, 6000]], haul100: [[100, 1500], [250, 3000], [700, 6000]],
     pour50: [[50, 1500], [200, 3000], [600, 6000]], perfect25: [[25, 3000], [100, 6000], [300, 12000]],
     smoothRun: [[2, 1500], [4, 3000], [6, 6000]],
+    hardWish: [[1, 1500], [3, 3000], [5, 6000]],
     tycoon: [[500000, 10000], [1500000, 20000], [4000000, 40000]], stars12: [[12, 3000], [15, 6000], [18, 12000]],
   };
   assert.deepEqual(ACHIEVEMENTS.filter((a) => a.more).map((a) => a.id).sort(), Object.keys(PLAN).sort());
@@ -66,7 +69,7 @@ try {
     g.jobs.cycle = cycle;
     g.meta.ach = [...smaller];
     plan.forEach(([goal, reward], i) => {
-      set[id](g, goal - 0.01);
+      set[id](g, goal - 0.001);
       settle(g);
       assert.equal(g.jobs.money, 0, `${id}: nothing before ${goal}`);
       assert.deepEqual([at(g, id).done, at(g, id).got, at(g, id).reward], [i, false, reward * (1 + cycle * 0.25)]);
@@ -111,7 +114,7 @@ try {
   }
 
   // an older save with 30 houses: everything at once, a few seconds into the game, with one message
-  const first = ACHIEVEMENTS.map((a) => a.id).filter((id) => id !== 'stars12');
+  const first = ACHIEVEMENTS.map((a) => a.id).filter((id) => id !== 'stars12' && id !== 'hardWish'); // that career never had a hard wish
   const old = () => {
     const g = career();
     Object.assign(g.jobs, { money: 1000, earned: 1600000, cycle: 5 });
@@ -179,7 +182,28 @@ try {
     assert.match(dug, /Dig 1,000 m³.*class="t1".*class="t2".*class="".*2 of 3 steps done.*width:82%.*\+\$13,500/);
     assert.match(tiles.find((x) => x.includes('Street builder')), /^ got".*Finish 30 houses.*3 of 3 steps done/);
     assert.ok(!tiles.find((x) => x.includes('Laser eye')).includes('steps'));
-    assert.match(menus.html, /31 of 39 medal steps done/);
+    assert.match(menus.html, /31 of 42 medal steps done/);
+
+    // hard wishes: the goal of the next step, in every language, and a career without any starts at zero
+    const wish = (n) => {
+      g.jobs.stats.hardWishes = n;
+      settle(g);
+      menus.openMedals();
+      return menus.html.split(/<div class="md(?=[" ])/).find((x) => x.includes(t('Hard to please')));
+    };
+    for (const [id] of LANGS) {
+      setLang(id);
+      g.meta.ach = g.meta.ach.filter((a) => !a.startsWith('hardWish'));
+      for (const [n, goal, done, width] of [[undefined, 1, 0, 0], [0, 1, 0, 0], [1, 3, 1, 33], [2, 3, 1, 67], [3, 5, 2, 60], [4, 5, 2, 80], [5, 5, 3]]) {
+        const html = wish(n), text = html.match(/<\/b><span>(.*?)<\/span>/)[1];
+        assert.equal(text, t('Hard client wishes fulfilled: {n}', { n: goal }), id);
+        assert.ok(text.endsWith(': ' + goal), 'reads well for one as well: ' + text);
+        assert.ok(html.includes(t('{a} of {b} steps done', { a: done, b: 3 })), `${id}, ${n} wishes`);
+        assert.equal(html.match(/width:(\d+)%/)?.[1], width === undefined ? undefined : String(width));
+      }
+    }
+    setLang('en');
+    g.jobs.stats.hardWishes = 0;
 
     const row = () => menus.resultMeta().match(/res-medal">.*?<span>(.*?)<\/span>/)?.[1].replace(/<[^>]+>/g, '|');
     const J = g.jobs;
@@ -194,6 +218,12 @@ try {
     J.stats.dug = 1000; // reached: paid as soon as the card is closed
     J.earned = 3400000;
     assert.match(row(), /Earn \$4,000,000 in total\|\$3,400,000 \/ \$4,000,000/);
+    J.stats.hardWishes = 4;
+    g.meta.ach = g.meta.ach.filter((a) => a !== 'hardWish-3');
+    J.earned = 1600000;
+    assert.equal(row(), '|Medals| · Hard client wishes fulfilled: 5|4 / 5 · |+$13,500|', 'one hard wish short of gold');
+    J.stats.hardWishes = 5;
+    J.earned = 3400000;
     J.stats.hauled = 690;
     assert.match(row(), /Haul 700 m³/, 'the closest one');
     // eighteen stars: only while this valley can still get them
