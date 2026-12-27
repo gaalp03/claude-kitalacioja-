@@ -6,7 +6,9 @@ import { listen, later } from './session.js';
 // Buttons: action (Space)  interact (F)  mode (Tab)  camera (C)  horn (H)  run (Shift)
 //          pause (P / Esc)  map (M)  help (F1 / ?)  tap (click / tap on the open screen)
 //          autodig (T / left stick click: Auto or Manual digging)
+//          radio (U: next station)  radioDown / radioUp (, and .: volume)
 //          valley (N)  view (the gamepad's Back button goes down; a tap is then map, a long press reset)
+// Gamepad: Y held chooses a machine, B held is the radio: D-pad left / right for the station (radioPrev, radio), up / down for the volume
 // While a menu is open only pause gets through, and from a gamepad confirm (A) and back (B); the menus
 // read its D-pad and left stick from `pad` (src/ui/pad-nav.js).
 
@@ -23,11 +25,14 @@ export const KEY_BUTTONS = {
   Space: 'action', KeyF: 'interact', Enter: 'interact', Tab: 'mode', KeyG: 'mode', KeyC: 'camera', KeyV: 'camera',
   KeyH: 'horn', ShiftLeft: 'run', ShiftRight: 'run', KeyP: 'pause', Escape: 'pause', KeyM: 'map',
   F1: 'help', Slash: 'help', KeyR: 'reset', KeyB: 'beacon', Digit1: 'v1', Digit2: 'v2', Digit3: 'v3', Digit4: 'v4',
+  KeyU: 'radio', Comma: 'radioDown', Period: 'radioUp',
   Digit5: 'v5', KeyO: 'shop', KeyN: 'valley', KeyT: 'autodig', Digit0: 'shop', // the letter O reads like a zero next to the machines' 1 - 4
 };
 const MENU_PAD = { 0: 'confirm', 1: 'back', 8: 'map', 9: 'pause' };
 const MENU_HELD = [0, 1, 9, 12, 13, 14, 15]; // still down when a menu closes, these do nothing until let go
 const BACK_HOLD = 600; // ms
+const RADIO_PAD = { 12: 'radioUp', 13: 'radioDown', 14: 'radioPrev', 15: 'radio' };
+const RADIO_REPEAT = new Set(['radioUp', 'radioDown']);
 // a press on the open screen that is shorter and moves less than this is a tap, not a camera drag
 const TAP_MS = 350, TAP_PX = 8;
 const PREVENT = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F1', 'Slash']);
@@ -46,6 +51,8 @@ export class Input {
     this.mouse = { dx: 0, dy: 0, wheel: 0, dragging: false, lastMove: 0 };
     this.homeDevice = this.lastDevice = 'keyboard';
     this.backSince = null; // when the gamepad's Back button went down, until it was a tap or a long press
+    this.bSince = null; // when B went down, until it was a tap (camera) or held for the radio
+    this.radioHeld = false;
     this.enabled = true;
     this.resetHandlers = [];
     this.layoutMap = null;
@@ -89,7 +96,8 @@ export class Input {
 
   reset() {
     this.cancelFleet();
-    this.backSince = null;
+    this.backSince = this.bSince = null;
+    this.radioHeld = false;
     for (const reset of this.resetHandlers) reset();
     this.keys.clear();
     this.touchButtons.clear();
@@ -119,7 +127,10 @@ export class Input {
       this.learnLabel(e);
       if (!this.enabled && KEY_BUTTONS[e.code] !== 'pause' && KEY_BUTTONS[e.code] !== 'map') return;
       if (PREVENT.has(e.code)) e.preventDefault();
-      if (e.repeat) return;
+      if (e.repeat) {
+        if (this.enabled && this.keys.has(e.code) && RADIO_REPEAT.has(KEY_BUTTONS[e.code])) this.pressedSet.add(KEY_BUTTONS[e.code]);
+        return;
+      }
       if ((e.code === 'Space' || e.code === 'Enter') && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
       if (e.code !== 'Escape' && e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       if (KEY_AXES[e.code] || KEY_BUTTONS[e.code]) this.lastDevice = 'keyboard'; // not a phone's volume or back key
@@ -250,6 +261,8 @@ export class Input {
     this.pad.connected = !!gp;
     if (!gp) {
       this.cancelFleet();
+      this.bSince = null;
+      this.radioHeld = false;
       if (this.pad.buttons.length) {
         this.pad.buttons.length = 0;
         this.pad.axes.fill(0);
@@ -281,7 +294,7 @@ export class Input {
       this.lastDevice = 'gamepad';
     }
     const buttons = this.pad.buttons;
-    if (buttons[3] && !this.gamepadPrev[3]) this.ySince = performance.now();
+    if (buttons[3] && !this.gamepadPrev[3]) { this.ySince = performance.now(); this.bSince = null; this.radioHeld = false; }
     if (this.ySince !== null) {
       if (this.fleetIndex === null && performance.now() - this.ySince >= 350) {
         this.fleetIndex = Math.max(0, current);
@@ -309,7 +322,7 @@ export class Input {
     ax.tool.x = clamp1(ax.tool.x + rx);
     ax.tool.y = clamp1(ax.tool.y - ry);
     const btn = (i) => this.pad.buttons[i] && !this.padMuted.has(i);
-    const map = { 0: 'action', 2: 'mode', 1: 'camera', 9: 'pause', 10: 'run', 11: 'horn' };
+    const map = { 0: 'action', 2: 'mode', 9: 'pause', 10: 'run', 11: 'horn' };
     for (const i in map) {
       const p = btn(+i);
       if (p) {
@@ -330,6 +343,25 @@ export class Input {
       this.pressedSet.add('map');
       this.backSince = null;
     }
+    const now = performance.now();
+    if (btn(1)) {
+      if (!this.gamepadPrev[1]) this.bSince = now;
+      if (this.bSince !== null) {
+        for (const i in RADIO_PAD) {
+          if (!btn(+i)) continue;
+          const again = this.gamepadPrev[i] && RADIO_REPEAT.has(RADIO_PAD[i]) && now >= this.radioNext;
+          if (this.gamepadPrev[i] && !again) continue;
+          this.pressedSet.add(RADIO_PAD[i]);
+          this.radioNext = now + (again ? 110 : 420);
+          this.radioHeld = true;
+        }
+        if (now - this.bSince >= 350) this.radioHeld = true;
+      }
+    } else {
+      if (this.bSince !== null && !this.radioHeld) this.pressedSet.add('camera');
+      this.bSince = null;
+      this.radioHeld = false;
+    }
     for (let i = 0; i < 16; i++) this.gamepadPrev[i] = this.pad.buttons[i];
     // Bumpers = aux axis, triggers scale throttle on the move axis when sticks are idle.
     if (btn(4)) ax.aux.x -= 1;
@@ -341,6 +373,7 @@ export class Input {
       this.lastDevice = 'gamepad';
       ax.move.y = clamp1(ax.move.y + rt - lt);
     }
+    if (this.bSince !== null) return; // the D-pad belongs to the radio
     // D-pad mirrors the tool axis.
     if (btn(12)) ax.tool.y = 1;
     if (btn(13)) ax.tool.y = -1;
@@ -397,10 +430,12 @@ export class Input {
 
   keyLabel(code) {
     const special = { Space: 'Space', Tab: 'Tab', ShiftLeft: 'Shift', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Enter: 'Enter' };
+    const signs = { Comma: ',', Period: '.' };
     if (special[code]) return special[code];
     if (this.layoutMap && this.layoutMap.get(code)) return this.layoutMap.get(code).toUpperCase();
     if (code.startsWith('Key')) return (!this.layoutMap && this.learnedLabels?.get(code)) || code.slice(3);
     if (code.startsWith('Digit')) return code.slice(5);
+    if (signs[code]) return signs[code];
     return code;
   }
 }

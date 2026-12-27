@@ -46,6 +46,7 @@ import { Menus, UPGRADES, PAINTS, levelLocked } from '../ui/menus.js';
 import { TouchControls } from '../ui/touch.js';
 import { WorldMap } from '../ui/world-map.js';
 import { Nav } from './nav.js';
+import { Radio } from './radio.js';
 import { pad } from '../ui/glyphs.js';
 import * as L from '../world/layout.js';
 import { t, tk, setLang, pickLang } from '../core/i18n.js';
@@ -55,7 +56,7 @@ import { formatMoney } from '../core/util.js';
 const FLATTEN_LONG = { truck: [2.3, 1.8], mixer: [2.3, 1.8], crane: [2.9, 1.9], delivery: [2.6, 1.8] };
 const byD2 = (a, b) => a.d2 - b.d2;
 const KIT_SPARKS = [[0.6, 2.4, 0.9], [2.4, 1.7, 0.4]]; // green like the money, and gold
-const DEFAULT_SETTINGS = { master: 0.85, sfx: 1, music: 0.45, quality: 'high', scheme: 'assist', hints: true, follow: true, lang: 'auto' };
+const DEFAULT_SETTINGS = { master: 0.85, sfx: 1, music: 0.45, radio: 0.6, station: 'brass', radioOn: false, quality: 'high', scheme: 'assist', hints: true, follow: true, lang: 'auto' };
 
 function bootProgress(p, msg) {
   const f = document.getElementById('boot-fill');
@@ -163,6 +164,7 @@ export class Game {
     this.audio.settings.master = this.settings.master;
     this.audio.settings.sfx = this.settings.sfx;
     this.audio.settings.music = this.settings.music;
+    this.radio = new Radio(this);
     this.audio.sdkMuted = this.sdk.muteAudio;
     this.sdk.onSettings((s) => {
       this.audio.sdkMuted = !!(s && s.muteAudio);
@@ -386,7 +388,7 @@ export class Game {
   // ---------- settings / quality ----------
   setSetting(key, value) {
     this.settings[key] = value;
-    if (key === 'master' || key === 'sfx' || key === 'music') {
+    if (key === 'master' || key === 'sfx' || key === 'music' || key === 'radio') {
       this.audio.settings[key] = value;
       this.audio.applyVolumes();
       if (key === 'music' && value > 0 && !this.audio.musicStarted) this.audio.startMusic();
@@ -942,6 +944,7 @@ export class Game {
     // the result card is on screen since the last frame: now there is time for its picture
     // (a lost WebGL context is known here before its event arrives: the picture waits for the new one)
     if (this.menus.photoDue && !this.renderer.getContext().isContextLost()) this.menus.showPhoto(takePhoto(this, this.menus.photoDue));
+    this.radio?.update();
     this.updateHandover(dt);
     const mouse = this.cameraInput(dt);
     if (!this.paused && dt > 0) {
@@ -1105,6 +1108,7 @@ export class Game {
       this.soundHorn(this.active.pos);
     }
     if (inp.pressed('reset')) this.recoverVehicle();
+    this.radio?.input(inp);
   }
 
   soundHorn(pos) {
@@ -1136,7 +1140,10 @@ export class Game {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
-    if (on) this.cockpit.update(dt, a, this.input);
+    if (on) {
+      if (this.radio) this.cockpit.setRadio(this.radio.onAir);
+      this.cockpit.update(dt, a, this.input);
+    }
   }
 
   // ---------- getting unstuck ----------

@@ -39,6 +39,8 @@ export const ICON = {
   run: S(`<circle cx="14.5" cy="4.5" r="2" fill="currentColor"/><path d="M8 21l3-6 3 2.5V21M10.5 10.5l2.5-2 3 3 3 .5M5 12l4-3.5 2.5 2" ${ST}/>`),
   look: S(`<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" ${ST}/><circle cx="12" cy="12" r="3" fill="currentColor"/>`),
   truck: S(TRUCK),
+  radio: S(`<path d="M6.5 8L17 3.5" ${ST}/><rect x="3" y="8" width="18" height="12" rx="2.5" ${ST}/><circle cx="8.5" cy="14" r="2.6" fill="currentColor"/><path d="M14 12h4M14 16h4" ${ST}/>`),
+  power: S(`<path d="M12 3.5v8M7 6.8a7 7 0 1 0 10 0" ${ST}/>`),
   map: S(`<path d="M3 6l6-2.5 6 2.5 6-2.5V18l-6 2.5L9 18l-6 2.5z" ${ST}/><path d="M9 3.5V18M15 6v14.5" ${ST}/>`),
   target: S(`<circle cx="12" cy="12" r="8" ${ST}/><circle cx="12" cy="12" r="3" fill="currentColor"/>`),
   star: S('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="currentColor"/>'),

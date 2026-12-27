@@ -19,6 +19,13 @@ export const FIRST = [...LOOPS, 'engine_start', 'bump', 'clunk', 'bucket_thud', 
 export const LATER = ['air_brake', 'horn', 'hydraulic_hit', 'placed', 'perfect', 'stage_done', 'cash_big', 'fanfare', 'confetti', ...VARIANTS.rockslide, ...VARIANTS.chain, ...VARIANTS.panelDown, 'amb_birds', 'amb_site'];
 export const MUSIC = ['music_construction', 'music_funshine', 'music_keep_moving'];
 
+// the radio in the machines: original music, made by tools/make_radio.mjs and only fetched when it is played
+export const STATIONS = [
+  { id: 'brass', name: 'Brass Yard', mhz: '98.4', tracks: [['radio_brass_1', 'Hi-Vis Parade'], ['radio_brass_2', 'Scoop and Strut']] },
+  { id: 'chill', name: 'Golden Hour', mhz: '91.7', tracks: [['radio_chill_1', 'Sunset over Birch Lane'], ['radio_chill_2', 'Tea Break']] },
+  { id: 'country', name: 'Gravel Road', mhz: '104.2', tracks: [['radio_country_1', 'Six Wheels Home'], ['radio_country_2', 'Tailgate Two-Step']] },
+];
+
 export function audioPath(name) {
   return BASE + name + (LOOPS.includes(name) ? '.wav' : '.mp3');
 }

@@ -63,6 +63,13 @@ Used for: payments (`cash`, `cash_big`), placement and success jingles (`placed`
 Obtained through the SoundSafari CC0-1.0-Music collection (https://github.com/SoundSafari/CC0-1.0-Music),
 loudness-normalised and re-encoded.
 
+## Machine radio — original music
+
+The stations Brass Yard, Golden Hour and Gravel Road play music written for this game: "Hi-Vis Parade", "Scoop and
+Strut", "Sunset over Birch Lane", "Tea Break", "Six Wheels Home" and "Tailgate Two-Step". Notes, arrangements and
+instruments are code in `tools/make_radio.mjs`, which renders `assets/audio/radio_*.mp3`; it uses no samples and no
+third-party recordings.
+
 ## Font — SIL Open Font License 1.1
 
 **Barlow Condensed** by Jeremy Tribby — Copyright 2017 The Barlow Project Authors

@@ -28,6 +28,8 @@ export function creditsHtml() {
       ${row('Wyzowl SFX Kit — CC0 1.0', 'Payments, placement and success jingles, confetti (github.com/wyzowl/sfx-kit).')}
       <h3>Music — CC0 1.0, via FreePD.com</h3>
       ${row('"Construction"', 'Alexander Nakarada')}${row('"Funshine"', 'Kevin MacLeod')}${row('"Gotta Keep On Movin\'"', 'Bryan Teoh')}
+      <h3>Machine radio</h3>
+      ${row('Brass Yard, Golden Hour, Gravel Road', 'Original music composed in code for this game (tools/make_radio.mjs). No samples and no third-party recordings.')}
       <h3>Font</h3>
       ${row('Barlow Condensed — SIL Open Font License 1.1', 'Copyright 2017 The Barlow Project Authors (Jeremy Tribby). Licence text in assets/fonts/OFL.txt.')}
       <h3>Libraries</h3>
@@ -298,6 +300,7 @@ export class Menus {
       <div class="setting"><span>${t('Master volume')}</span><input type="range" min="0" max="1" step="0.05" value="${s.master}" data-key="master"></div>
       <div class="setting"><span>${t('Effects')}</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-key="sfx"></div>
       <div class="setting"><span>${t('Music')}</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-key="music"></div>
+      <div class="setting"><span>${t('Radio')}</span><input type="range" min="0" max="1" step="0.05" value="${s.radio}" data-key="radio"></div>
       <div class="setting"><span>${t('Graphics')}</span>${seg('quality', [['low', tk('Low')], ['medium', tk('Medium')], ['high', tk('High')]])}</div>
       <div class="setting"><span>${t('Excavator controls')}</span>${seg('scheme', [['assist', tk('Auto')], ['simple', tk('Simple')], ['pro', tk('Pro')]])}</div>
       <div class="setting"><span>${t('Key hints')}</span>${seg('hints', [['true', tk('On')], ['false', tk('Off')]])}</div>
@@ -369,13 +372,13 @@ export class Menus {
       <h3>${t('Call a machine')}</h3>
       <p>${t('Hold <b>Y</b>, choose with ← →, then release <b>Y</b>.')} ${t('Use the D-pad or left stick. B cancels.')}</p>
       <div class="help-grid">
-        ${row('LS', tk('Walk'))}${row('Y', tk('Get in / out'))}${row('RS', tk('Camera'))}${row('B', tk('Chase / cab / hook camera'))}${row('Back', tk('Map'))}${row(t('Hold {key}', { key: 'Back' }), tk('Free a stuck machine'))}${row('Start', tk('Paused'))}
+        ${row('LS', tk('Walk'))}${row('Y', tk('Get in / out'))}${row('RS', tk('Camera'))}${row('B', tk('Chase / cab / hook camera'))}${row('Back', tk('Map'))}${row(t('Hold {key}', { key: 'Back' }), tk('Free a stuck machine'))}${row(t('Hold {key}', { key: 'B' }) + ' + ← →', tk('Radio station'))}${row(t('Hold {key}', { key: 'B' }) + ' + ↑ ↓', tk('Radio volume'))}${row('Start', tk('Paused'))}
         <h3>${t('Excavator')}</h3>${row('X', tk('Drive / Dig mode'))}${row('A / RS ←', tk('Scoop'))}${row('LS ↕', tk('Arm up / down'))}${row('LS ↔', tk('Swing'))}${row('RS ↕', tk('Reach out / in'))}${row('RS →', tk('Dump'))}${row('L3', tk('Auto / Manual digging'))}${row('LB / RB', tk('Camera'))}${timing('<b>A</b>')}
         <h3>${t('Trucks')}</h3>${row('LS / RT / LT', tk('Drive'))}${row('A', tk('Brake'))}${row('RS ↕', tk('Tip body'))}${row('RS ↑', tk('Pour (mixer)'))}${row('LB / RB', tk('Swing chute'))}${row('R3', tk('Horn'))}${smooth}
         <h3>${t('Crane')}</h3>${row('X', tk('Outriggers'))}${row('LS ↔', tk('Slew'))}${row('LS ↕', tk('Boom up / down'))}${row('RS ↔', tk('Telescope'))}${row('RS ↕', tk('Hoist'))}${row('LB / RB', tk('Turn load'))}${row('A', tk('Hook / release'))}${row('B', tk('Hook camera'))}
       </div>` : `
       <div class="help-grid">
-        <h3>${t('On foot')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), tk('Walk'))}${row(k('KeyF'), tk('Get in / out'))}${row(k('Digit1') + ' – ' + k('Digit4'), tk('Call a machine'))}${row(t('Drag / wheel'), tk('Camera'))}${row(k('KeyM'), tk('Map'))}${row(k('KeyR'), tk('Free a stuck machine'))}${row(k('KeyC'), tk('Chase / cab / hook camera'))}
+        <h3>${t('On foot')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), tk('Walk'))}${row(k('KeyF'), tk('Get in / out'))}${row(k('Digit1') + ' – ' + k('Digit4'), tk('Call a machine'))}${row(t('Drag / wheel'), tk('Camera'))}${row(k('KeyM'), tk('Map'))}${row(k('KeyR'), tk('Free a stuck machine'))}${row(k('KeyU'), tk('Radio station'))}${row(k('Comma') + k('Period'), tk('Radio volume'))}${row(k('KeyC'), tk('Chase / cab / hook camera'))}
         <h3>${t('Excavator')}</h3>${row(k('Tab'), tk('Drive / Dig mode'))}${row(k('KeyW') + k('KeyS'), tk('Arm up / down'))}${row(k('KeyA') + k('KeyD'), tk('Swing'))}${row(upDown, tk('Reach out / in'))}${row(k('ArrowLeft') + or + k('KeyJ'), tk('Scoop'))}${row(k('ArrowRight') + or + k('KeyL'), tk('Dump'))}${row(k('KeyT'), tk('Auto / Manual digging'))}${row(k('KeyQ') + k('KeyE'), tk('Camera'))}${timing(k('Space'))}
         <h3>${t('Trucks')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), tk('Drive'))}${row(k('Space'), tk('Brake'))}${row(upDown, tk('Tip body'))}${row(k('ArrowUp') + or + k('KeyI') + or + k('KeyZ'), tk('Pour (mixer)'))}${row(k('KeyQ') + k('KeyE'), tk('Swing chute'))}${row(k('KeyH'), tk('Horn'))}${smooth}
         <h3>${t('Crane')}</h3>${row(k('Tab'), tk('Outriggers'))}${row(k('KeyA') + k('KeyD'), tk('Slew'))}${row(k('KeyW') + k('KeyS'), tk('Boom up / down'))}${row(k('ArrowLeft') + k('ArrowRight') + or + k('KeyJ') + k('KeyL'), tk('Telescope'))}${row(upDown, tk('Hoist'))}${row(k('KeyQ') + k('KeyE'), tk('Turn load'))}${row(k('Space'), tk('Hook / release'))}${row(k('KeyC'), tk('Hook camera'))}

@@ -7,6 +7,7 @@ import { drawValley } from './map-art.js';
 import { ICON, keycap, pad } from './glyphs.js';
 import { FINDS, SHOW_S } from '../game/finds.js';
 import { nextValley, valleyText } from './valley-card.js';
+import { RadioCard } from './radio-card.js';
 import { ControlsPanel } from './controls.js';
 import { deviceInUse } from '../core/input.js';
 import { t, tk } from '../core/i18n.js';
@@ -50,6 +51,7 @@ export class Hud {
         <button class="valley-card" id="valley" aria-keyshortcuts="N" hidden></button>
       </div>
       <div class="hud-tr">
+        <button class="ibtn rb" id="btn-radio" title="${t('Radio')}" aria-label="${t('Radio')}" aria-keyshortcuts="U" aria-controls="radio" aria-expanded="false" hidden>${ICON.radio}<span class="rb-k"></span></button>
         <button class="mm" id="btn-map" title="${t('Map')}" aria-label="${t('Map')}" aria-keyshortcuts="M"><canvas id="minimap" width="180" height="180"></canvas><span class="mm-k"></span></button>
         <div class="tr-buttons">
           <button class="ibtn" id="btn-daily" title="${t('Daily rewards and jobs')}">${ICON.calendar}<i class="badge-dot"></i></button>
@@ -64,6 +66,7 @@ export class Hud {
       <button class="digsw" id="digsw" role="switch" hidden><span class="ds-k"></span><span class="ds-o">${t('Auto')}</span><span class="ds-o">${t('Manual')}</span></button>
       <div class="prompt" id="prompt"></div>
       <div class="hint" id="hint"></div>
+      <div class="radio" id="radio"></div>
       <div class="toasts" id="toasts"></div>
       <div class="banner" id="banner"><div class="b-title"></div><div class="b-text"></div></div>
       <div class="waypoint" id="waypoint"><div class="wp-arrow"></div><div class="wp-label"></div></div>
@@ -114,6 +117,7 @@ export class Hud {
     this._v = new THREE.Vector3();
     this.controls = new ControlsPanel(game, this.keysEl);
     this.buildFleet();
+    this.radio = new RadioCard(game, root);
     this.el('btn-pause').onclick = () => game.menus?.openPause();
     this.el('btn-daily').onclick = () => game.menus?.openDaily();
     this.el('rank').onclick = () => game.menus?.openDaily();
@@ -482,6 +486,7 @@ export class Hud {
     this.updateWaypoint();
     this.updateFleet();
     this.updateMapButton();
+    this.radio.update(dt);
     this.drawMap();
   }
 
@@ -819,9 +824,13 @@ export class Hud {
     const machineVisible = this.game.touch && this.machineEl.classList.contains('show');
     const center = tut || (machineVisible ? this.machineEl : null);
     const panel = box(center) || (portrait && header);
-    const toastTop = panel ? Math.ceil(panel.bottom + 8) + 'px' : '';
+    // the radio card comes first in the middle column, everything else moves down below it
+    const radio = this.radio.el, radioOn = radio.classList.contains('show');
+    if (radioOn) radio.style.top = panel ? Math.ceil(panel.bottom + 8) + 'px' : '';
+    const above = radioOn ? { bottom: radio.offsetTop + radio.offsetHeight } : panel;
+    const toastTop = above ? Math.ceil(above.bottom + 8) + 'px' : '';
     if (this.toastsEl.style.top !== toastTop) this.toastsEl.style.top = toastTop;
-    let hintTop = panel ? panel.bottom + 10 : 0;
+    let hintTop = above ? above.bottom + 10 : 0;
     const tb = this.toastsEl.children.length ? box(this.toastsEl) : null;
     if (tb && tb.height > 4) hintTop = Math.max(hintTop, tb.bottom + 8);
     const pop = this.root.querySelector('.medal-pop');
@@ -860,7 +869,7 @@ export class Hud {
     this.medalTop = btns ? Math.round(btns.bottom + 10) : null;
     // on phones the training card reaches under them: go below it (and, upright, below the toasts)
     const card = box(tut);
-    if (portrait && panel) this.medalTop = Math.round(Math.max(panel.bottom + 8, Math.min(panel.bottom + 82, (this.lane?.top ?? Infinity) - 72)));
+    if (portrait && panel) this.medalTop = Math.round(Math.max(above.bottom + 8, Math.min(above.bottom + 82, (this.lane?.top ?? Infinity) - 72)));
     else if (card && card.right > window.innerWidth - 300 && this.medalTop < card.bottom) this.medalTop = Math.round(card.bottom + 8);
     // A narrow mouse/keyboard frame can put the first-scoop medal in the toast column.
     if (!touch && pop && tb && tb.right + 8 > window.innerWidth - pop.offsetWidth - 14) {
@@ -872,7 +881,7 @@ export class Hud {
     // phones held sideways: no room left between those buttons and the thumb's own? Then the middle column.
     const mid = touch && !portrait && !!panel && this.medalTop + (pop?.offsetHeight || 52) + 4 > this.lane.right;
     if (mid) {
-      this.medalTop = Math.round(Math.max(panel.bottom, tb?.height > 4 ? tb.bottom : 0) + 8);
+      this.medalTop = Math.round(Math.max(above.bottom, tb?.height > 4 ? tb.bottom : 0) + 8);
       // two messages, a medal and the legend do not fit under each other: the older message goes first
       if (medal && this.toastsEl.children.length > 1 && this.medalTop + medal.height > this.lane.floor) {
         this.toastsEl.firstChild.remove();
@@ -929,7 +938,7 @@ export class Hud {
     const now = performance.now();
     if (this._pr && now - this._prT < 500) return this._pr;
     this._prT = now;
-    const sel = ['.hud-tl', '.hud-tr', '#keys', '#machine', '#digsw', '#fleet', '.tut.show', '#toasts', '#banner.show', '.medal-pop.in', '.touch.show .stick', '.touch.show .tbtn'];
+    const sel = ['.hud-tl', '.hud-tr', '#keys', '#machine', '#digsw', '#fleet', '.tut.show', '#toasts', '#radio.show', '#banner.show', '.medal-pop.in', '.touch.show .stick', '.touch.show .tbtn'];
     const out = [];
     for (const q of sel) for (const el of document.querySelectorAll(q)) {
       if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;

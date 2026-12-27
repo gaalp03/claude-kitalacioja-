@@ -4,14 +4,16 @@ import { listen, later } from './session.js';
 import * as THREE from 'three';
 import { clamp } from './util.js';
 
-import { ALIAS, VARIANTS, FIRST, LATER, MUSIC, audioPath } from './audioAssets.js';
+import { ALIAS, VARIANTS, FIRST, LATER, MUSIC, STATIONS, audioPath } from './audioAssets.js';
 
 export class AudioSystem {
   constructor() {
     this.ctx = null;
     this.buffers = {};
     this.pending = {};
-    this.settings = { master: 0.85, sfx: 1, music: 0.45 };
+    this.settings = { master: 0.85, sfx: 1, music: 0.45, radio: 0.6 };
+    this.tuned = null; // the station that plays: only in a machine's seat, with the radio switched on
+    this.shows = {}; // station id -> { nr, at }: the track that is on and where it was left
     this.sdkMuted = false;
     this.adMuted = false;
     this.worldPaused = false;
@@ -49,11 +51,21 @@ export class AudioSystem {
       this.amb.connect(this.sfx);
       this.musicBus = c.createGain();
       this.musicBus.connect(this.master);
+      // a small speaker in the cab: the low end is left to the engine
+      this.radioBus = c.createGain();
+      this.radioBus.gain.value = 0;
+      const speaker = c.createBiquadFilter();
+      speaker.type = 'highpass';
+      speaker.frequency.value = 110;
+      speaker.Q.value = 0.5;
+      this.radioBus.connect(speaker);
+      speaker.connect(this.master);
       this.applyVolumes();
       this.loadAll(FIRST).then(() => this.loadAll(LATER)).then(() => this.startAmbience());
     }
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     if (!this.musicStarted && this.settings.music > 0) this.startMusic();
+    this.syncRadio(); // a browser that refused to play it without a press lets it play now
   }
 
   get ready() {
@@ -74,12 +86,14 @@ export class AudioSystem {
     this.ui.gain.setTargetAtTime(this.settings.sfx * 0.8, t, 0.05);
     this.musicBus.gain.setTargetAtTime(this.settings.music * 0.5, t, 0.2);
     if (this.musicEl) {
-      if (muted || this.settings.music <= 0) this.musicEl.pause();
+      if (muted || this.settings.music <= 0 || this.tuned) this.musicEl.pause();
       else if (this.musicStarted) {
         if (this.musicEl.src) this.musicEl.play().catch(() => {});
         else this.playTrack();
       }
     }
+    this.radioBus?.gain.setTargetAtTime(this.radioLevel, t, 0.08);
+    this.syncRadio();
   }
 
   // Machines fall silent while the game is paused. Their loops keep turning behind the closed bus,
@@ -87,6 +101,7 @@ export class AudioSystem {
   setWorldPaused(paused) {
     if (this.worldPaused === paused) return;
     this.worldPaused = paused;
+    this.syncRadio();
     if (!this.worldBus) return;
     const gain = this.worldBus.gain;
     const t = this.ctx.currentTime;
@@ -154,6 +169,7 @@ export class AudioSystem {
       return null;
     }
     const c = this.ctx;
+    if (key === 'horn') this.warnUntil = c.currentTime + 1.4;
     const src = c.createBufferSource();
     src.buffer = buf;
     const rate = (opts.rate || 1) * (opts.vary === false ? 1 : 0.94 + Math.random() * 0.12);
@@ -338,6 +354,7 @@ export class AudioSystem {
     else if (Math.abs(v.speed) < 0.05) voice.wasMoving = false;
     // reverse beeper
     this.updateBeeper(voice, v.reversing && on, pos);
+    if (isActive) this.beeping = !!voice.beep;
   }
 
   updateBeeper(voice, on, pos) {
@@ -413,12 +430,13 @@ export class AudioSystem {
   dispose() {
     this.disposed = true;
     this.musicEl?.pause();
+    this.radioEl?.pause();
     for (const url of Object.values(this.musicBlobs || {})) URL.revokeObjectURL(url);
     this.ctx?.close().catch(() => {});
   }
 
   playTrack() {
-    if (!this.musicEl || this.settings.music <= 0 || this.muted) return;
+    if (!this.musicEl || this.settings.music <= 0 || this.muted || this.tuned) return;
     const name = MUSIC[this.musicIndex];
     const el = this.musicEl;
     // fetched as a blob: works on any host, including sandboxed frames that block media URLs
@@ -434,13 +452,89 @@ export class AudioSystem {
         if (this.disposed || this.musicBlobs[name]) return;
         const url = URL.createObjectURL(b);
         this.musicBlobs[name] = url;
-        if (!this.muted && this.settings.music > 0) start(url);
+        if (!this.muted && !this.tuned && this.settings.music > 0) start(url);
       })
       .catch(() => {});
   }
 
+  // ---------- radio ----------
+  // One of STATIONS, or null for silence. While a station is tuned in, the game's own music rests: there
+  // is never more than one of the two. It stops with the machines: on every pause, ad and mute.
+  tune(id) {
+    id ||= null;
+    if (id === this.tuned) return;
+    this.leaveShow();
+    this.tuned = id;
+    this.radioEl?.pause();
+    this.applyVolumes();
+  }
+
+  get show() {
+    return this.tuned && (this.shows[this.tuned] ||= { nr: 0, at: 0 });
+  }
+
+  get radioLevel() {
+    return this.settings.radio * 0.6 * (this.warning ? 0.35 : 1);
+  }
+
+  // remember where a track was left: tuned in again, it goes on from there
+  leaveShow() {
+    if (this.tuned && this.onAir === this.tuned + this.show.nr) this.show.at = this.radioEl.currentTime || 0;
+  }
+
+  syncRadio() {
+    const wanted = this.tuned && this.ctx && !this.disposed && !this.muted && !this.worldPaused && this.settings.radio > 0;
+    if (!wanted) return void this.radioEl?.pause();
+    if (!this.radioEl) {
+      const el = this.radioEl = new Audio();
+      el.preload = 'auto';
+      this.ctx.createMediaElementSource(el).connect(this.radioBus);
+      listen(el, 'ended', () => {
+        if (!this.tuned) return;
+        const tracks = STATIONS.find((s) => s.id === this.tuned).tracks;
+        this.shows[this.tuned] = { nr: (this.show.nr + 1) % tracks.length, at: 0 };
+        this.onAir = null;
+        later(() => this.syncRadio(), 900);
+      });
+    }
+    const el = this.radioEl, { nr, at } = this.show, air = this.tuned + nr;
+    if (this.onAir === air) {
+      if (el.paused) el.play().catch(() => {});
+      return;
+    }
+    const name = STATIONS.find((s) => s.id === this.tuned).tracks[nr][0];
+    const url = this.musicBlobs?.[name];
+    if (url) {
+      this.onAir = air;
+      el.src = url;
+      if (at) el.currentTime = at;
+      el.play().catch(() => {});
+      return;
+    }
+    if (this.fetching === name) return;
+    this.fetching = name;
+    fetch(audioPath(name))
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(name))))
+      .then((b) => {
+        if (this.disposed) return;
+        (this.musicBlobs ||= {})[name] = URL.createObjectURL(b);
+        if (this.fetching === name) this.fetching = null;
+        this.syncRadio(); // whatever is wanted by now
+      })
+      .catch(() => { if (this.fetching === name) this.fetching = null; });
+  }
+
+  // horn and reversing beeper come first: the radio steps back while they sound
+  duckRadio() {
+    const warning = this.beeping || this.ctx.currentTime < this.warnUntil;
+    if (warning === !!this.warning) return;
+    this.warning = warning;
+    this.radioBus.gain.setTargetAtTime(this.radioLevel, this.ctx.currentTime, warning ? 0.03 : 0.3);
+  }
+
   update(camera) {
     if (!this.ctx) return;
+    if (this.tuned) this.duckRadio();
     const L = this.ctx.listener;
     const p = camera.position;
     const f = this._f.set(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -498,6 +592,7 @@ const UI_SYNTH = {
   uiOpen: { vol: 0.16, lp: 2600, notes: [{ f: 330, f2: 520, glide: 0.09, d: 0.2, type: 'triangle' }, { f: 660, f2: 1040, glide: 0.09, d: 0.14, g: 0.2 }] },
   uiClose: { vol: 0.13, lp: 2400, notes: [{ f: 520, f2: 330, glide: 0.09, d: 0.18, type: 'triangle' }] },
   uiConfirm: { vol: 0.17, lp: 4500, notes: [{ f: 659.3, d: 0.35, type: 'triangle' }, { f: 987.8, d: 0.5, at: 0.075, type: 'triangle' }, { f: 1975.5, d: 0.3, at: 0.075, g: 0.12 }] },
+  radioTune: { vol: 0.13, lp: 3000, notes: [{ f: 150, d: 0.05, type: 'square', g: 0.8 }, { f: 700, f2: 2400, glide: 0.13, d: 0.17, at: 0.02, g: 0.35 }, { f: 2600, f2: 1500, glide: 0.08, d: 0.1, at: 0.14, g: 0.2 }] },
   uiError: { vol: 0.12, lp: 900, notes: [{ f: 196, d: 0.11, type: 'square', g: 0.7 }, { f: 185, d: 0.13, at: 0.12, type: 'square', g: 0.7 }] },
 };
 

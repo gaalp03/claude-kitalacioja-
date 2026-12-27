@@ -1310,3 +1310,48 @@ button.wm-mark:hover, .wm-mark.sel { z-index: 3; }
   .wl-g + .wl-g { margin: 0; padding: 0 0 0 10px; border-top: 0; border-left: 1px solid rgba(255,255,255,.12); }
 }
 @media (max-width: 420px) { .wm-btn { padding: 0 11px; } .wm-btn span { display: none; } }
+
+/* ===================== the radio in the machines ===================== */
+/* the button stands left of the minimap, in the corner the round map leaves free */
+#ui .rb { position: absolute; top: 0; right: 170px; display: flex; align-items: center; justify-content: center; gap: 5px; width: auto; min-width: 42px; height: 42px; padding: 0 9px; }
+#ui .rb[hidden] { display: none; }
+.rb-k:empty { display: none; } .rb-k .kc { min-width: 22px; height: 21px; font-size: 13px; }
+.rb[data-station="brass"] { --st: #ffb72e; } .rb[data-station="chill"] { --st: #7fd8ff; } .rb[data-station="country"] { --st: #ff9d6b; }
+.rb:not([data-station=""]) { color: var(--st); border-color: var(--st); }
+.radio { --st: #9aa3ad; position: absolute; left: 50%; top: 14px; width: 292px; box-sizing: border-box; padding: 8px 10px; border-radius: 14px; background: var(--glass); border: 1px solid var(--st); box-shadow: 0 10px 28px rgba(0,0,0,.36), inset 0 1px 0 rgba(255,255,255,.06); color: #fff; transform: translate(-50%, -8px); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s, transform .2s, visibility .2s; z-index: 3; }
+.radio.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+.radio.show.open { pointer-events: auto; }
+.radio[data-station="brass"] { --st: #ffb72e; } .radio[data-station="chill"] { --st: #7fd8ff; } .radio[data-station="country"] { --st: #ff9d6b; }
+.rd-top { display: flex; align-items: center; gap: 10px; }
+.rd-eq { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; background: rgba(255,255,255,.08); color: var(--st); }
+.rd-eq svg { width: 26px; height: 26px; } .radio:not([data-station=""]) .rd-eq svg { display: none; }
+.rd-bars { display: none; align-items: flex-end; gap: 3px; height: 24px; } .radio:not([data-station=""]) .rd-bars { display: flex; }
+.rd-bars i { width: 5px; height: 100%; border-radius: 2px; background: var(--st); transform-origin: bottom; animation: rdEq .62s ease-in-out infinite alternate; }
+.rd-bars i:nth-child(2) { animation-duration: .43s; } .rd-bars i:nth-child(3) { animation-duration: .54s; } .rd-bars i:nth-child(4) { animation-duration: .37s; }
+.radio:not(.show) .rd-bars i { animation: none; }
+@keyframes rdEq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+.rd-tx { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.rd-tx b { font-size: 20px; font-weight: 800; letter-spacing: .3px; } .rd-tx b em { font-style: normal; font-size: 15px; font-weight: 700; color: var(--st); }
+.rd-tx span { font-size: 15px; } .rd-tx > em { font-style: normal; font-size: 13px; color: #b9c2cc; }
+.rd-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; }
+.radio button { flex: none; display: none; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #fff; font: 800 22px/1 'Barlow Condensed', Arial, sans-serif; cursor: pointer; }
+.radio.open button { display: grid; } .radio button svg { width: 22px; height: 22px; }
+.radio button:hover { border-color: var(--acc); } .radio button:active { transform: scale(.94); }
+.radio button[aria-pressed="true"] { background: var(--st); color: #14181d; }
+.rd-vol { flex: 1 1 0; display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 22px; }
+.rd-vol i { flex: 0 1 7px; height: 30%; border-radius: 2px; background: rgba(255,255,255,.18); } .rd-vol i.on { background: var(--st); }
+.rd-vol i:nth-child(n+3) { height: 45%; } .rd-vol i:nth-child(n+5) { height: 60%; } .rd-vol i:nth-child(n+7) { height: 80%; } .rd-vol i:nth-child(n+9) { height: 100%; }
+.radio:not(.open) .rd-vol { height: 6px; } .radio:not(.open) .rd-vol i { flex: 1 1 0; height: 100%; }
+.rd-keys { display: flex; justify-content: center; gap: 16px; margin-top: 7px; font-size: 14px; color: #d3d9e0; } .rd-keys:empty, .radio.open .rd-keys { display: none; }
+.rd-keys > span { display: inline-flex; align-items: center; gap: 4px; } .rd-keys b { font-weight: 600; margin-left: 2px; } .rd-keys > span > svg { width: 15px; height: 15px; }
+.rd-keys .kc { min-width: 22px; height: 21px; font-size: 13px; }
+@media (max-width: 1000px), (max-height: 600px) { #ui .rb { right: 130px; } }
+body.is-touch #ui .rb { right: 102px; min-width: 44px; height: 44px; }
+/* upright: beside the map button, the goal makes room */
+body.portrait #ui .rb { top: 50px; right: 52px; }
+body.portrait.has-radio #ui .hud-tl .goal { width: calc(100% - 104px); }
+body.portrait .rb-k, body.portrait.has-radio .mm-k .kc, body.portrait.has-radio .mm-k .pb { display: none; }
+@media (max-width: 759px) { body.is-touch:not(.portrait) .radio { width: max(212px, calc(100vw - 424px)); padding: 6px; } body.is-touch:not(.portrait) .rd-row { gap: 3px; } body.is-touch:not(.portrait) .radio .rd-eq { display: none; } }
+@media (max-width: 759px) { body.is-touch:not(.portrait).tut-on #ui .rb { top: 50px; right: 50px; } }
+@media (max-height: 345px) { body.is-touch:not(.portrait) #ui .rb { top: 50px; right: 50px; } }
+@media (prefers-reduced-motion: reduce) { .rd-bars i { animation: none; transform: scaleY(.7); } .radio { transition: none; } }

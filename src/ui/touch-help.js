@@ -25,7 +25,7 @@ export function touchHelp(g) {
   const head = (text, mode = '') => `<h3>${t(text)}${mode && ' · ' + t(mode)}</h3>`;
   return `<p>${t('Swipe over the open screen to look around, pinch to zoom. Tap a machine in the bar at the bottom to call it.')} ${t('Tap the small map to open the map of the valley.')} ${t('The pause menu also frees a stuck machine.')}</p>
       <div class="help-grid by-touch">
-        ${head(tk('On foot'))}${stick(null, 0)}${row(t('Get in / out'), 'enter', 'exit')}${row(t('Jump'), 'jump')}${row(t('Chase / cab / hook camera'), 'camera')}
+        ${head(tk('On foot'))}${stick(null, 0)}${row(t('Get in / out'), 'enter', 'exit')}${row(t('Jump'), 'jump')}${row(t('Chase / cab / hook camera'), 'camera')}<div class="krow"><span>${t('Radio')} · ${t('Tap it for stations, volume and off')}</span><span><span class="hb"><i>${ICON.radio}</i></span></span></div>
         ${head(tk('Excavator'))}${stick(excavator, 0)}${stick(excavator, 1, [UD, tk('Boom up / down')], right[1], right[2])}${row(t('Drive / Dig mode'), 'dig', 'drive')}<div class="krow"><span>${t('Auto / Manual digging')}</span><span><span class="hb hd"><b>${t('Auto')}</b><b>${t('Manual')}</b></span></span></div>
         ${head(tk('Excavator'), tk('Auto'))}${row(t('Tap <b>SCOOP</b> once to dig and load. Hold to repeat.'), 'scoop')}${row(t('Tap <b>SCOOP</b> just as the ring turns green: the next scoop is faster.'), 'scoop')}${row(t('Lift your thumb. Tap <b>STOP</b> to finish after this scoop.'), 'stop')}${stick(auto, 0, ...left)}${stick(auto, 1, ...right)}
         ${head(tk('Excavator'), tk('Manual'))}${stick(digging, 0, ...left)}${stick(digging, 1, ...right)}

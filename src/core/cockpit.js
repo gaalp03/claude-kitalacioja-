@@ -105,6 +105,22 @@ function lampTexture() {
 }
 
 // one geometry out of many boxes [w, h, d, x, y, z, tilt]
+// The radio's display: frequency and name of the station, dark when it is off.
+const RADIO_COLORS = { brass: '#ffb72e', chill: '#7fd8ff', country: '#ff9d6b' };
+function paintRadio(x, station) {
+  x.fillStyle = station ? '#10181c' : '#0b0d0f';
+  x.fillRect(0, 0, 256, 80);
+  x.textBaseline = 'middle';
+  x.fillStyle = station ? RADIO_COLORS[station.id] : '#3d444b';
+  x.font = "800 46px 'Barlow Condensed', Arial";
+  x.textAlign = 'left';
+  x.fillText(station ? station.mhz : 'FM', 12, 30);
+  x.font = "600 24px 'Barlow Condensed', Arial";
+  x.fillText(station ? station.name : '- - -', 12, 65);
+  // a level meter at the right
+  for (let i = 0; i < 5; i++) for (let k = 0; k < (station ? [3, 5, 4, 5, 2][i] : 1); k++) x.fillRect(172 + i * 15, 62 - k * 11, 11, 8);
+}
+
 const boxes = (list) => mergeGeometries(list.map(([w, h, d, x, y, z, tilt = 0]) =>
   new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z)));
 
@@ -203,6 +219,22 @@ export class Cockpit {
       this.stickPivots.push(pivot);
     }
     this.root.add(this.sticks);
+    // the radio: on the dashboard, or under the roof of the machines without one
+    this.radio = new THREE.Group();
+    this.radio.add(mk(new RoundedBoxGeometry(0.27, 0.092, 0.06, 2, 0.012), trim, 61));
+    const face = document.createElement('canvas');
+    face.width = 256;
+    face.height = 80;
+    this.radioFace = face.getContext('2d');
+    this.radioMap = new THREE.CanvasTexture(face);
+    this.radioMap.colorSpace = THREE.SRGBColorSpace;
+    const screen = mk(new THREE.PlaneGeometry(0.176, 0.055), new THREE.MeshBasicMaterial({ map: this.radioMap, ...opts }), 62);
+    screen.position.set(0, 0.008, 0.031);
+    const knobs = [-0.113, 0.113].map((kx) => new THREE.CylinderGeometry(0.016, 0.018, 0.02, 16).rotateX(Math.PI / 2).translate(kx, 0.008, 0.036));
+    const keysRow = [0, 1, 2, 3, 4].map((i) => new THREE.BoxGeometry(0.028, 0.009, 0.006).translate((i - 2) * 0.036, -0.032, 0.031));
+    this.radio.add(screen, mk(mergeGeometries([...knobs, ...keysRow]), plasticHi, 62));
+    this.root.add(this.radio);
+    this.setRadio(null);
     // pillars and roof edge (placed per aspect ratio in layout())
     this.pillarL = mk(new THREE.BoxGeometry(0.09, 2.2, 0.06), trim, 60.6);
     this.pillarR = mk(new THREE.BoxGeometry(0.09, 2.2, 0.06), trim, 60.6);
@@ -238,6 +270,11 @@ export class Cockpit {
     this.pillarL.rotation.z = -0.14;
     this.pillarR.rotation.z = 0.14;
     this.roof.position.set(0, h - 0.02, -D);
+    // no room for it beside the dials of an upright phone
+    this.radio.visible = w > 0.8;
+    if (this.dash.visible) this.radio.position.set(-w * 0.5 - 0.16, -h * 0.58 + 0.04, -D + 0.1);
+    else this.radio.position.set(-w * 0.3, h - 0.1, -D + 0.04);
+    this.radio.rotation.set(this.dash.visible ? -0.16 : 0.2, 0.16, 0);
     this.visor.position.set(0, h - 0.16, -D + 0.05);
   }
 
@@ -252,6 +289,14 @@ export class Cockpit {
     this.sticks.visible = digger;
     this.lamps[2].visible = type === 'truck'; // the only one with a body to raise
     this.layout();
+  }
+
+  // station: what is on, or null
+  setRadio(station) {
+    if (station === this.station) return;
+    this.station = station;
+    paintRadio(this.radioFace, station);
+    this.radioMap.needsUpdate = true;
   }
 
   update(dt, v, input) {
