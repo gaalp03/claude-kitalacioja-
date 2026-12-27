@@ -183,6 +183,38 @@ try {
   press(A);
   assert.ok(acted > seen, 'the next A works as always');
 
+  // ---------- a stuck machine: freed from the button beside Resume, whatever the menu offers ----------
+  let freed = 0;
+  g.recoverVehicle = () => { freed++; };
+  const order = () => box.querySelectorAll('button').map((el) => el.id);
+  for (const claimed of [false, true]) {
+    meta.daily.claimed = claimed;
+    freed = 0;
+    g.active = fleet[0];
+    press(START);
+    assert.deepEqual([at(), order().slice(0, 2), order().includes('strip-claim')], ['id m-resume', ['m-resume', 'm-free'], !claimed]);
+    press(RIGHT);
+    assert.equal(at(), 'id m-free');
+    press(LEFT);
+    assert.equal(at(), 'id m-resume');
+    press(RIGHT);
+    press(DOWN);
+    assert.equal(at(), claimed ? 'id m-map' : 'id strip-claim', 'and on down the menu');
+    go('id m-free', UP);
+    hold(A);
+    frame(60);
+    assert.deepEqual([menus.open, freed], [null, 1], 'a held A frees it once');
+    free(A);
+    frame(2);
+    g.active = null;
+    press(START);
+    assert.ok(!order().includes('m-free'), 'nothing to free on foot');
+    press(RIGHT);
+    assert.equal(at(), 'id m-resume', 'and no gap where it would be');
+    press(START);
+    assert.equal(menus.open, null);
+  }
+
   // ---------- daily bonus and medals ----------
   press(START);
   go('id m-daily');

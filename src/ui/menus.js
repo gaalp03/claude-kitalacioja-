@@ -264,17 +264,17 @@ export class Menus {
     if (this.payoutPending) return;
     if (this.open === 'pause') return this.close();
     const o = this.game.jobs.objectives();
+    // Back to work and out of a jam come first: offers and bonuses of any height push nothing off a short screen.
     this.show('pause', `<h2>${t('Paused')}</h2>${this.game.jobs.plot ? this.houseCard(this.game.jobs.plot, o.title) : `<p>${o.title}</p>`}
+      <div class="row2 p-go"><button class="mbtn primary" id="m-resume">${t('Resume')}</button>${this.game.active ? `<button class="mbtn" id="m-free">${t('Machine stuck? Free it')}</button>` : ''}</div>
       <div class="mbtns v-offer">${this.valleyOffer()}</div>
       ${this.wishPick()}
       <div id="strip">${this.dailyStrip()}</div>
       <div class="mbtns">
-        <button class="mbtn primary" id="m-resume">${t('Resume')}</button>
         <div class="row2"><button class="mbtn" id="m-shop">${t('Upgrades')}</button><button class="mbtn" id="m-map">${t('Map')}</button></div>
         <div class="row2"><button class="mbtn" id="m-help">${t('Controls')}</button><button class="mbtn" id="m-train">${t('Replay training')}</button></div>
         <div class="row2"><button class="mbtn" id="m-daily">${t('Daily')}</button><button class="mbtn" id="m-medals">${t('Medals')}</button></div>
         <div class="row2"><button class="mbtn" id="m-settings">${t('Settings')}</button><button class="mbtn" id="m-credits">${t('Credits')}</button></div>
-        ${this.game.active ? `<button class="mbtn" id="m-free">${t('Machine stuck? Free it')}</button>` : ''}
       </div>`);
     this.wireStrip();
     this.wireWish();

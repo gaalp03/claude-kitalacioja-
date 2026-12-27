@@ -120,6 +120,9 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border-radius: 5
 .mbtn:disabled, .mini-claim:disabled, .medal-link:disabled, .modal-close:disabled { opacity: .45; cursor: default; }
 .row2 { display: flex; gap: 10px; }
 .row2 .mbtn { flex: 1; }
+/* pause menu: back to work, and out of a jam while in a machine */
+.p-go { margin-top: 12px; }
+.p-go #m-free { line-height: 1.1; text-wrap: balance; }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 19px; }
 .setting input[type=range] { width: 180px; accent-color: #f2b705; }
 .seg { display: inline-flex; background: #343c47; border-radius: 10px; overflow: hidden; }
@@ -832,6 +835,8 @@ body.portrait .prompt { max-width: 92vw; }
   .modal-body { padding: 6px 12px 14px; }
   .modal .mbtn { font-size: 17px; padding: 8px; }
   .modal .mbtns, .modal .row2, .modal .setting { gap: 6px; }
+  .modal .p-go { margin-top: 6px; }
+  .modal .p-go ~ .mbtns { margin-top: 8px; }
   .modal .house-card { gap: 10px; margin: 2px 0 4px; font-size: 15px; }
   .modal .house-card > div > b { font-size: 18px; }
   .modal .house-card .bp { width: 92px; height: 60px; padding: 3px; }
@@ -845,6 +850,8 @@ body.portrait .prompt { max-width: 92vw; }
   .modal .shop-item .mbtn { flex: auto; }
   .modal .row2 { flex-wrap: wrap; }
   .modal .row2 .mbtn { flex: 1 1 138px; }
+  .modal .p-go .mbtn { flex-basis: 100px; }
+  .modal .p-go #m-free { flex-grow: 2.4; }
   .modal .mbtns.row2 { flex-direction: row; }
   .modal .help-grid { grid-template-columns: 1fr; }
   .modal .help-grid h3 { grid-column: 1; }
