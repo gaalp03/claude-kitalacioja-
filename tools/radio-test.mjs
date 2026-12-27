@@ -40,6 +40,7 @@ for (const s of STATIONS) for (const [file] of s.tracks) {
   assert.ok(![...FIRST, ...LATER].includes(file));
 }
 assert.ok(STATIONS.length >= 3);
+assert.match(fs.readFileSync(new URL('./release.mjs', import.meta.url), 'utf8'), /files\.push\(.*STATIONS/, 'the release zip has them too');
 
 { // round through the stations and off, both ways
   const g = makeGame(); g.active = {};

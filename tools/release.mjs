@@ -1,12 +1,12 @@
 // Packs the static game into release/hardhat-valley-crazygames.zip (index.html at the zip root).
-import { FIRST, LATER, MUSIC, audioPath } from '../src/core/audioAssets.js';
+import { FIRST, LATER, MUSIC, STATIONS, audioPath } from '../src/core/audioAssets.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const files = ['index.html', 'style.css', 'build/game.js', 'CREDITS.md'];
-files.push(...[...FIRST, ...LATER, ...MUSIC].map(audioPath));
+files.push(...[...FIRST, ...LATER, ...MUSIC, ...STATIONS.flatMap((s) => s.tracks.map(([file]) => file))].map(audioPath));
 files.push('assets/fonts/OFL.txt', 'assets/fonts/barlow-condensed-600.woff2', 'assets/fonts/barlow-condensed-800.woff2');
 
 // minimal zip writer (deflate), no dependencies
