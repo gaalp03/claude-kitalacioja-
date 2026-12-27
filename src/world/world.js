@@ -187,6 +187,8 @@ export class World {
     this.buildSpoilYard();
     this.buildQuarry();
     this.buildPlotDecor();
+    // what stands in the yards and along the roads, for the map (the plots' stores leave at handover)
+    this.footprints = this.colliders.filter((c) => !c.store);
     this.buildNeighbourhood();
     this.buildTrees();
     this.buildBoundary();
@@ -546,7 +548,7 @@ export class World {
       const hs = P.simpleHouse(rng, rng() < 0.35 ? 1 : 0);
       this.place(hs.group, s.x, s.z, s.yaw);
       this.addBoxCollider(s.x, s.z, hs.w / 2 + 0.3, hs.d / 2 + 0.3, s.yaw, 6);
-      this.houses.push({ x: s.x, z: s.z, r: Math.hypot(hs.w, hs.d) / 2 + 1, solids: houseSolids(hs, s.x, hs.group.position.y, s.z, s.yaw) });
+      this.houses.push({ x: s.x, z: s.z, r: Math.hypot(hs.w, hs.d) / 2 + 1, plan: { w: hs.w, d: hs.d, ov: hs.ov, yaw: s.yaw, roof: hs.roof }, solids: houseSolids(hs, s.x, hs.group.position.y, s.z, s.yaw) });
       // garden hedge
     }
   }
@@ -598,6 +600,7 @@ export class World {
       forest.add(x, y - 0.2, z, kind, 0.9 + rng() * 0.9, rng() * 6);
     }
     forest.build();
+    this.woods = forest.items; // for the map
     this.trees = forest.items.filter((it) => it.kind !== 'bush' && Math.max(Math.abs(it.x), Math.abs(it.z)) < 112); // for the photo of a finished house
   }
 

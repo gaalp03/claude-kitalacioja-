@@ -140,11 +140,29 @@ export class Menus {
     this.nav.opened(name, fresh, fromPlay);
   }
 
+  // The map lies over everything and holds the game still like a menu.
+  cover(name) {
+    const g = this.game, fromPlay = !this.open;
+    this.wrap.classList.remove('show');
+    this.open = name;
+    if (fromPlay) g.setPaused(true);
+    g.audio?.play('uiOpen');
+  }
+
+  // back: the menu to show again, else the game goes on
+  uncover(back) {
+    this.open = null;
+    if (back) return back();
+    this.game.audio?.play('uiClose');
+    this.game.setPaused(false);
+  }
+
   dismiss() {
     if (!this.open || this.payoutPending || this.game.adPending) return;
     // Continue through normal handover logic, including reward and ad bookkeeping.
     if (this.open === 'result') this.box.querySelector('#m-next').click();
     else if (this.open === 'valley') this.leaveValley();
+    else if (this.open === 'map') this.game.map.close();
     else this.close();
   }
 
@@ -250,7 +268,7 @@ export class Menus {
       <div id="strip">${this.dailyStrip()}</div>
       <div class="mbtns">
         <button class="mbtn primary" id="m-resume">${t('Resume')}</button>
-        <button class="mbtn" id="m-shop">${t('Upgrades')}</button>
+        <div class="row2"><button class="mbtn" id="m-shop">${t('Upgrades')}</button><button class="mbtn" id="m-map">${t('Map')}</button></div>
         <div class="row2"><button class="mbtn" id="m-help">${t('Controls')}</button><button class="mbtn" id="m-train">${t('Replay training')}</button></div>
         <div class="row2"><button class="mbtn" id="m-daily">${t('Daily')}</button><button class="mbtn" id="m-medals">${t('Medals')}</button></div>
         <div class="row2"><button class="mbtn" id="m-settings">${t('Settings')}</button><button class="mbtn" id="m-credits">${t('Credits')}</button></div>
@@ -261,6 +279,7 @@ export class Menus {
     this.bind('#m-valley', () => this.openValley(() => this.openPause()));
     this.bind('#m-free', () => { this.close(); this.game.recoverVehicle(); });
     this.bind('#m-resume', () => this.close());
+    this.bind('#m-map', () => this.game.map.open(() => this.openPause()));
     this.bind('#m-shop', () => this.openShop());
     this.bind('#m-help', () => this.openHelp());
     this.bind('#m-train', () => { this.game.tutorial.restart(); this.close(); });
@@ -350,13 +369,13 @@ export class Menus {
       <h3>${t('Call a machine')}</h3>
       <p>${t('Hold <b>Y</b>, choose with ← →, then release <b>Y</b>.')} ${t('Use the D-pad or left stick. B cancels.')}</p>
       <div class="help-grid">
-        ${row('LS', tk('Walk'))}${row('Y', tk('Get in / out'))}${row('RS', tk('Camera'))}${row('B', tk('Chase / cab / hook camera'))}${row('Back', tk('Free a stuck machine'))}${row('Start', tk('Paused'))}
+        ${row('LS', tk('Walk'))}${row('Y', tk('Get in / out'))}${row('RS', tk('Camera'))}${row('B', tk('Chase / cab / hook camera'))}${row('Back', tk('Map'))}${row(t('Hold {key}', { key: 'Back' }), tk('Free a stuck machine'))}${row('Start', tk('Paused'))}
         <h3>${t('Excavator')}</h3>${row('X', tk('Drive / Dig mode'))}${row('A / RS ←', tk('Scoop'))}${row('LS ↕', tk('Arm up / down'))}${row('LS ↔', tk('Swing'))}${row('RS ↕', tk('Reach out / in'))}${row('RS →', tk('Dump'))}${row('L3', tk('Auto / Manual digging'))}${row('LB / RB', tk('Camera'))}${timing('<b>A</b>')}
         <h3>${t('Trucks')}</h3>${row('LS / RT / LT', tk('Drive'))}${row('A', tk('Brake'))}${row('RS ↕', tk('Tip body'))}${row('RS ↑', tk('Pour (mixer)'))}${row('LB / RB', tk('Swing chute'))}${row('R3', tk('Horn'))}${smooth}
         <h3>${t('Crane')}</h3>${row('X', tk('Outriggers'))}${row('LS ↔', tk('Slew'))}${row('LS ↕', tk('Boom up / down'))}${row('RS ↔', tk('Telescope'))}${row('RS ↕', tk('Hoist'))}${row('LB / RB', tk('Turn load'))}${row('A', tk('Hook / release'))}${row('B', tk('Hook camera'))}
       </div>` : `
       <div class="help-grid">
-        <h3>${t('On foot')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), tk('Walk'))}${row(k('KeyF'), tk('Get in / out'))}${row(k('Digit1') + ' – ' + k('Digit4'), tk('Call a machine'))}${row(t('Drag / wheel'), tk('Camera'))}${row(k('KeyR'), tk('Free a stuck machine'))}${row(k('KeyC'), tk('Chase / cab / hook camera'))}
+        <h3>${t('On foot')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), tk('Walk'))}${row(k('KeyF'), tk('Get in / out'))}${row(k('Digit1') + ' – ' + k('Digit4'), tk('Call a machine'))}${row(t('Drag / wheel'), tk('Camera'))}${row(k('KeyM'), tk('Map'))}${row(k('KeyR'), tk('Free a stuck machine'))}${row(k('KeyC'), tk('Chase / cab / hook camera'))}
         <h3>${t('Excavator')}</h3>${row(k('Tab'), tk('Drive / Dig mode'))}${row(k('KeyW') + k('KeyS'), tk('Arm up / down'))}${row(k('KeyA') + k('KeyD'), tk('Swing'))}${row(upDown, tk('Reach out / in'))}${row(k('ArrowLeft') + or + k('KeyJ'), tk('Scoop'))}${row(k('ArrowRight') + or + k('KeyL'), tk('Dump'))}${row(k('KeyT'), tk('Auto / Manual digging'))}${row(k('KeyQ') + k('KeyE'), tk('Camera'))}${timing(k('Space'))}
         <h3>${t('Trucks')}</h3>${row(k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), tk('Drive'))}${row(k('Space'), tk('Brake'))}${row(upDown, tk('Tip body'))}${row(k('ArrowUp') + or + k('KeyI') + or + k('KeyZ'), tk('Pour (mixer)'))}${row(k('KeyQ') + k('KeyE'), tk('Swing chute'))}${row(k('KeyH'), tk('Horn'))}${smooth}
         <h3>${t('Crane')}</h3>${row(k('Tab'), tk('Outriggers'))}${row(k('KeyA') + k('KeyD'), tk('Slew'))}${row(k('KeyW') + k('KeyS'), tk('Boom up / down'))}${row(k('ArrowLeft') + k('ArrowRight') + or + k('KeyJ') + k('KeyL'), tk('Telescope'))}${row(upDown, tk('Hoist'))}${row(k('KeyQ') + k('KeyE'), tk('Turn load'))}${row(k('Space'), tk('Hook / release'))}${row(k('KeyC'), tk('Hook camera'))}

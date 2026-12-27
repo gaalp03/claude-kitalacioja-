@@ -105,7 +105,7 @@ try {
     for (const [layout, pair] of [[null, 'Q / E'], [new Map([['KeyQ', 'a'], ['KeyW', 'z'], ['KeyA', 'q'], ['KeyE', 'e']]), 'A / E']]) {
       input.layoutMap = layout;
       const keys = help();
-      assert.equal(keys.querySelectorAll('kbd').length, 70, what + ': keyboard Help');
+      assert.equal(keys.querySelectorAll('kbd').length, 71, what + ': keyboard Help');
       assert.deepEqual(keys.querySelectorAll('.help-tip').map((x) => x.textContent), [timing(input.keyLabel('Space')), t(SMOOTH_HELP)], what);
       assert.equal(keys.querySelector('[data-code="KeyQ"]').textContent, pair[0]);
       assert.ok(!names(keys).length && !menus.wrap.classList.contains('by-touch'));

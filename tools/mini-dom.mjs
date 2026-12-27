@@ -28,7 +28,7 @@ const ctx = new Proxy({}, { get: (_, key) => (key === 'getImageData' ? (x, y, w,
 export class El extends EventTarget {
   constructor(tag, attrs = {}) {
     super();
-    Object.assign(this, { tagName: tag.toUpperCase(), attrs, nodes: [], parentElement: null, style: {}, top: 0, disabled: 'disabled' in attrs });
+    Object.assign(this, { tagName: tag.toUpperCase(), attrs, nodes: [], parentElement: null, style: { setProperty() {} }, top: 0, disabled: 'disabled' in attrs });
     this.dataset = new Proxy(attrs, { get: (a, k) => a['data-' + String(k)], set: (a, k, v) => { a['data-' + k] = String(v); return true; } });
     const names = () => (attrs.class || '').split(/\s+/).filter(Boolean);
     this.classList = {
@@ -45,6 +45,8 @@ export class El extends EventTarget {
   get className() { return this.attrs.class || ''; }
   set className(v) { this.attrs.class = v; }
   get children() { return this.nodes.filter((n) => n instanceof El); }
+  get firstElementChild() { return this.children[0] || null; }
+  get lastElementChild() { return this.children.at(-1) || null; }
   get all() { return this.children.flatMap((c) => [c, ...c.all]); }
   get options() { return this.querySelectorAll('option').map((o) => ({ value: o.attrs.value })); }
   get isConnected() { let e = this; while (e.parentElement) e = e.parentElement; return e.tagName === 'BODY'; }

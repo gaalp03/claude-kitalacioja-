@@ -3,7 +3,7 @@ import { listen, later } from '../core/session.js';
 import * as THREE from 'three';
 import { formatMoney, clamp } from '../core/util.js';
 import { MAT } from '../world/terrain.js';
-import * as L from '../world/layout.js';
+import { drawValley } from './map-art.js';
 import { ICON, keycap, pad } from './glyphs.js';
 import { FINDS, SHOW_S } from '../game/finds.js';
 import { nextValley, valleyText } from './valley-card.js';
@@ -13,6 +13,9 @@ import { t, tk } from '../core/i18n.js';
 import { nextGoal } from '../game/goals.js';
 import { concreteGoal, needsConcrete } from '../game/jobs.js';
 import { tomorrowItems } from './menus.js';
+
+// the minimap's picture of the valley: pixels, and metres from its middle to the edge
+const BASE = 720, BASE_M = 172;
 
 const ARC = 'M16.7 85 A50 50 0 1 1 103.3 85';
 const ARC2 = 'M24.5 80.5 A41 41 0 1 1 95.5 80.5';
@@ -47,7 +50,7 @@ export class Hud {
         <button class="valley-card" id="valley" aria-keyshortcuts="N" hidden></button>
       </div>
       <div class="hud-tr">
-        <canvas id="minimap" width="180" height="180"></canvas>
+        <button class="mm" id="btn-map" title="${t('Map')}" aria-label="${t('Map')}" aria-keyshortcuts="M"><canvas id="minimap" width="180" height="180"></canvas><span class="mm-k"></span></button>
         <div class="tr-buttons">
           <button class="ibtn" id="btn-daily" title="${t('Daily rewards and jobs')}">${ICON.calendar}<i class="badge-dot"></i></button>
           <button class="ibtn" id="btn-mute" title="${t('Sound on / off')}">${ICON.sound}</button>
@@ -120,6 +123,8 @@ export class Hud {
     this.goalEl = { box: goal, ic: goal.querySelector('.g-ic'), label: goal.querySelector('em'), name: goal.querySelector('b'), val: goal.querySelector('.g-v'), bar: goal.querySelector('.bar i') };
     goal.onclick = () => (this.goal?.kind === 'level' ? game.menus?.openDaily() : game.menus?.openShop(this.goal?.id));
     this.dailyBtn = this.el('btn-daily');
+    this.mapBtn = this.el('btn-map');
+    this.mapBtn.onclick = () => game.map?.open();
     this.el('btn-help').onclick = () => game.menus?.openHelp();
     this.el('btn-shop').onclick = () => game.menus?.openShop();
     const mute = this.el('btn-mute');
@@ -476,7 +481,18 @@ export class Hud {
     this.updateMachine();
     this.updateWaypoint();
     this.updateFleet();
+    this.updateMapButton();
     this.drawMap();
+  }
+
+  // how to open the big map with what the player has in hand
+  updateMapButton() {
+    const device = deviceInUse(this.game), taken = device === 'gamepad' && !!this.game.valleyReady; // Back opens the valley card then
+    const key = device + taken + this.game.input.keyLabel('KeyM');
+    if (key === this._mapKey) return;
+    this._mapKey = key;
+    this.mapBtn.dataset.device = device;
+    this.mapBtn.lastElementChild.innerHTML = device === 'touch' || taken ? ICON.map : ICON.map + (device === 'gamepad' ? pad('Back') : keycap(this.game.input, 'KeyM'));
   }
 
   updatePrompt() {
@@ -756,6 +772,7 @@ export class Hud {
     const tf = `translate(${Math.round(x)}px, ${Math.round(yy)}px)`;
     if (tf !== this._wpTf) { this._wpTf = tf; this.wpEl.style.transform = tf; }
     this.wpEl.classList.toggle('edge', off);
+    this.wpEl.classList.toggle('nav', !!w.nav);
     const arrow = this._wpArrow || (this._wpArrow = this.wpEl.querySelector('.wp-arrow'));
     const at = off ? `rotate(${(Math.atan2(yy - H / 2, x - W / 2) + Math.PI / 2).toFixed(2)}rad)` : '';
     if (at !== this._wpAt) { this._wpAt = at; arrow.style.transform = at; }
@@ -839,7 +856,7 @@ export class Hud {
     if (lift !== this._lift) { this._lift = lift; this.root.style.setProperty('--legend', lift); }
     if (this.game.touch) this.lane = this.touchLane();
     // medal cards slide in under the top-right buttons, wherever those ended up
-    const btns = box(this.root.querySelector('.tr-buttons'));
+    const btns = box(this.root.querySelector('.hud-tr'));
     this.medalTop = btns ? Math.round(btns.bottom + 10) : null;
     // on phones the training card reaches under them: go below it (and, upright, below the toasts)
     const card = box(tut);
@@ -938,43 +955,14 @@ export class Hud {
   }
 
   // ---------- minimap ----------
+  // The valley as on the big map, small. Painted once; the plots change on top of it.
   drawMapBase() {
-    const c = document.createElement('canvas');
-    c.width = c.height = 360;
-    const ctx = c.getContext('2d', { willReadFrequently: true });
-    const s = 360 / 224;
-    const tx = (x) => (x + 112) * s;
-    ctx.fillStyle = '#3d5a2e';
-    ctx.fillRect(0, 0, 360, 360);
-    ctx.fillStyle = '#2d4523';
-    ctx.fillRect(0, 0, 360, 10 * s); ctx.fillRect(0, 350 - 10 * s, 360, 30);
-    // zones
-    const zc = { depot: '#7d7a72', plant: '#a7a7a2', spoil: '#6b4a2f', quarry: '#8a8579' };
-    for (const k in L.ZONES) {
-      const z = L.ZONES[k];
-      ctx.fillStyle = zc[k];
-      ctx.fillRect(tx(z.x - z.w / 2), tx(z.z - z.d / 2), z.w * s, z.d * s);
-    }
-    // roads
-    ctx.strokeStyle = '#2b2d30';
-    ctx.lineCap = 'butt';
-    for (const r of L.ROADS) {
-      ctx.lineWidth = r.w * s;
-      ctx.beginPath(); ctx.moveTo(tx(r.x0), tx(r.z0)); ctx.lineTo(tx(r.x1), tx(r.z1)); ctx.stroke();
-    }
-    ctx.strokeStyle = '#8f8a80';
-    for (const r of L.DRIVES) {
-      ctx.lineWidth = r.w * s;
-      ctx.beginPath(); ctx.moveTo(tx(r.x0), tx(r.z0)); ctx.lineTo(tx(r.x1), tx(r.z1)); ctx.stroke();
-    }
-    // labels
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.font = 'bold 15px Arial';
-    ctx.textAlign = 'center';
-    ctx.fillText('DEPOT', tx(L.ZONES.depot.x), tx(L.ZONES.depot.z) + 5);
-    ctx.fillText('PLANT', tx(L.ZONES.plant.x), tx(L.ZONES.plant.z) + 5);
-    ctx.fillText('SPOIL', tx(L.ZONES.spoil.x), tx(L.ZONES.spoil.z) + 5);
-    ctx.fillText('GRAVEL', tx(L.ZONES.quarry.x), tx(L.ZONES.quarry.z) + 5);
+    const { world, map } = this.game, c = document.createElement('canvas');
+    c.width = c.height = BASE;
+    const ctx = c.getContext('2d', { willReadFrequently: true }), k = BASE / (BASE_M * 2);
+    map.paint();
+    ctx.setTransform(k, 0, 0, k, BASE / 2, BASE / 2);
+    drawValley(ctx, world, [], null, map.art, { x0: -BASE_M, z0: -BASE_M, x1: BASE_M, z1: BASE_M });
     this.mapBase = c;
   }
 
@@ -993,15 +981,15 @@ export class Hud {
     ctx.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2);
     ctx.clip();
     // north-up map centred on the player
-    const bs = 360 / 224;
-    const bx = (f.x + 112) * bs, bz = (f.z + 112) * bs;
+    const bs = BASE / (BASE_M * 2);
+    const bx = (f.x + BASE_M) * bs, bz = (f.z + BASE_M) * bs;
     const span = (range * 2) * bs;
     ctx.drawImage(this.mapBase, bx - span / 2, bz - span / 2, span, span, 0, 0, S, S);
     // plots
     for (const p of g.jobs.plots) {
       const x = S / 2 + (p.def.x - f.x) * k, y = S / 2 + (p.def.z - f.z) * k;
       const cur = p === g.jobs.plot;
-      ctx.fillStyle = p.state === 'done' ? '#c9b9a0' : cur ? 'rgba(242,183,5,0.55)' : 'rgba(255,255,255,0.18)';
+      ctx.fillStyle = p.state === 'done' ? '#c9b9a0' : cur ? 'rgba(242,183,5,0.6)' : 'rgba(255,255,255,0.3)';
       ctx.fillRect(x - p.lot.hx * k, y - p.lot.hz * k, p.lot.hx * 2 * k, p.lot.hz * 2 * k);
       if (p.state === 'done') {
         ctx.fillStyle = '#a0522d';
@@ -1026,8 +1014,8 @@ export class Hud {
       let x = S / 2 + (w.x - f.x) * k, y = S / 2 + (w.z - f.z) * k;
       const dx = x - S / 2, dy = y - S / 2, d = Math.hypot(dx, dy);
       if (d > S / 2 - 10) { x = S / 2 + (dx / d) * (S / 2 - 10); y = S / 2 + (dy / d) * (S / 2 - 10); }
-      ctx.fillStyle = '#4fc3ff';
-      ctx.strokeStyle = '#fff';
+      ctx.fillStyle = w.nav ? '#4fc3ff' : '#ffc21a';
+      ctx.strokeStyle = w.nav ? '#fff' : '#1b1f24';
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
@@ -1059,7 +1047,7 @@ export class Hud {
     for (const v of g.vehicles) { put(q(v.pos.x)); put(q(v.pos.z)); put(Math.round(v.heading * 30)); }
     put(g.jobs.plot ? g.jobs.plot.id : -1);
     for (const p of g.jobs.plots) put(p.state);
-    put(w ? q(w.x) : 'none'); put(w ? q(w.z) : 'none');
+    put(w ? q(w.x) : 'none'); put(w ? q(w.z) : 'none'); put(!!w?.nav);
     if (st.length !== i) { st.length = i; dirty = true; }
     return dirty;
   }

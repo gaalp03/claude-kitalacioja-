@@ -230,9 +230,12 @@ try {
   };
   const key = (code) => { for (const type of ['keydown', 'keyup']) globalThis.window.dispatchEvent(Object.assign(new Event(type), { code })); frame(); };
   const press = (i) => { pad.buttons[i] = { pressed: true, value: 1 }; frame(); frame(); pad.buttons[i] = null; frame(); };
+  const holdBack = () => { pad.buttons[8] = { pressed: true, value: 1 }; frame(); g.input.backSince -= 700; frame(); pad.buttons[8] = null; frame(); };
   key('KeyN');
   press(8);
-  assert.deepEqual([g.menus.open, g.recovered], [null, 1], 'while a plot is open, Back still frees a machine and N does nothing');
+  assert.deepEqual([g.menus.open, g.recovered], [null, 0], 'while a plot is open, N does nothing and a tap on Back frees no machine');
+  holdBack();
+  assert.deepEqual([g.menus.open, g.recovered], [null, 1], 'holding Back still does');
   g.jobs.current = g.jobs.plots.length;
   key('KeyN');
   assert.equal(g.menus.open, 'valley');

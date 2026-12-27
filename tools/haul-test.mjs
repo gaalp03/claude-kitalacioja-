@@ -455,7 +455,6 @@ try {
     el.hidden = true;
     const haulState = { trip: null, offer: () => '$150' }, hud = Object.assign(Object.create(Hud.prototype), { game: { jobs: { haul: haulState } }, mVals: {} });
     const [, bar, pay] = el.children, show = (type = 'truck') => { hud.updateHaul(el, { type }); return [el.hidden, bar.children[0].style.width, el.classList.contains('missed'), pay.textContent]; };
-    bar.firstElementChild = bar.children[0];
     assert.equal(show()[0], true);
     haulState.trip = { type: 'truck', left: 20, par: 40, ok: true };
     assert.deepEqual(show(), [false, '50%', false, '+$150']);

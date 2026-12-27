@@ -124,11 +124,14 @@ export class Guide {
     game.scene.add(this.parking, this.stand);
     this.alpha = 0;
     this.beamAlpha = 0;
+    this.front = mat;
+    this.blue = false;
   }
 
-  // the tutorial's target while it is running, otherwise the job's next stop
+  // the player's own waypoint, the tutorial's target while it is running, otherwise the job's next stop
   target() {
-    const g = this.game;
+    const g = this.game, own = g.nav?.target();
+    if (own) return own;
     if (g.active?.type === 'crane' && g.active.mode === 'drive') {
       const spot = g.jobs?.waypoint();
       if (spot?.heading != null) return spot;
@@ -143,6 +146,13 @@ export class Guide {
       if (t) return t;
     }
     return g.jobs ? g.jobs.waypoint() : null;
+  }
+
+  // blue on the way to the player's own waypoint, yellow for the job
+  tint(blue) {
+    this.blue = blue;
+    this.beamU.uColor.value.setRGB(...(blue ? [0.5, 1.5, 2.4] : [2.2, 1.6, 0.35]));
+    this.front.color.setRGB(...(blue ? [0.12, 0.62, 1.15] : [1.15, 0.78, 0.06]));
   }
 
   // the outline of the next digging spot, draped over the ground
@@ -167,6 +177,7 @@ export class Guide {
     const t = g.menus?.open ? null : this.target();
     const v = g.active;
     const f = v ? v.pos : g.player.pos;
+    if (t && !!t.nav !== this.blue) this.tint(!!t.nav);
     this.parking.visible = t?.heading != null && v?.type === 'crane' && v.mode === 'drive';
     if (this.parking.visible) {
       this.parking.position.set(t.x, g.world.terrain.heightAt(t.x, t.z) + .11, t.z);

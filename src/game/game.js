@@ -44,6 +44,8 @@ import { Crane } from '../vehicles/crane.js';
 import { Hud } from '../ui/hud.js';
 import { Menus, UPGRADES, PAINTS, levelLocked } from '../ui/menus.js';
 import { TouchControls } from '../ui/touch.js';
+import { WorldMap } from '../ui/world-map.js';
+import { Nav } from './nav.js';
 import { pad } from '../ui/glyphs.js';
 import * as L from '../world/layout.js';
 import { t, tk, setLang, pickLang } from '../core/i18n.js';
@@ -226,6 +228,8 @@ export class Game {
       return { x0: p.x - lh.hx - 0.5, z0: p.z - lh.hz - 0.5, x1: p.x + lh.hx + 0.5, z1: p.z + lh.hz + 0.5 };
     }));
     // UI
+    this.nav = new Nav(this);
+    this.map = new WorldMap(this);
     this.hud = new Hud(this);
     this.menus = new Menus(this);
     this.touchUi = new TouchControls(this);
@@ -927,6 +931,12 @@ export class Game {
     }
     if (!this.paused) this.handleGlobalInput();
     else if (this.menus.open) this.handleMenuInput();
+    // the map covers the whole screen: nothing of the valley is drawn behind it
+    if (this.menus.open === 'map') {
+      this.map.update(dt);
+      this.input.endFrame();
+      return;
+    }
     const steps = Math.max(1, Math.ceil(dt / (1 / 60) - 0.01));
     const h = dt / steps;
     // the result card is on screen since the last frame: now there is time for its picture
@@ -941,6 +951,7 @@ export class Game {
       this.trackMarks?.update(dt, this.excavator, this.truck, this.mixer);
       this.birds?.update(dt);
       this.tutorial.update(dt, mouse);
+      this.nav?.update();
       this.meta.update(dt);
       this.showNewKit();
       this.watchStuck(dt);
@@ -1058,7 +1069,8 @@ export class Game {
 
   handleMenuInput() {
     const inp = this.input;
-    if (inp.pressed('pause')) this.menus.dismiss();
+    if (inp.pressed('pause') || (this.menus.open === 'map' && (inp.pressed('map') || inp.pressed('back')))) this.menus.dismiss();
+    else if (this.menus.open === 'map') return; // reads the gamepad by itself
     else this.menus.nav?.update(inp);
   }
 
@@ -1066,8 +1078,10 @@ export class Game {
     const inp = this.input;
     if (inp.pressed('pause')) { this.menus.openPause(); return; }
     if (inp.pressed('help')) { this.menus.openHelp(); return; }
+    if (inp.pressed('map')) { this.map?.open(); return; }
     if (inp.pressed('shop')) { this.menus.openShop(this.hud.goal?.id); return; }
-    // a gamepad has no button to spare: Back opens the card's question, unless a machine needs freeing
+    // Back opens the map; before that it frees a stuck machine or opens the card's question
+    if (this.stuck && inp.pressed('view')) { inp.backSince = null; this.recoverVehicle(); return; }
     if (this.valleyReady && (inp.pressed('valley') || (inp.pressed('view') && !this.stuck))) { this.menus.openValley(); return; }
     if (inp.pressed('interact')) {
       if (this.active) this.exitVehicle();

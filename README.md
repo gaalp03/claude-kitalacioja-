@@ -72,6 +72,8 @@ plot, until the whole valley is built.
   gamepad glyphs, as soon as you touch a pad, which also works every menu); on phones and tablets there are two sticks and icon
   buttons that change with the machine. One tap on SCOOP digs and loads (hold it to lock it on until
   the truck has its load), one tap on TIP empties the truck in the Spoil Yard.
+- **Valley map**: the real valley drawn from its world data on the full screen (ground, roads, woods, houses,
+  plots with their progress, machines, delivery points). Zoom, pan, and pick a place as your waypoint.
 - Every sound is a real recording (CC0 / CC BY, see [CREDITS.md](CREDITS.md)). The engines are layered
   loops pitched with the RPM; the reversing beeper beeps.
 - Progress (money, upgrades, every plot, the dug ground, machine positions) is saved, through the
@@ -91,7 +93,8 @@ plot, until the whole valley is built.
 | Mixer | stop under the plant chute to load · hold `↑` or `Z` to pour · `Q` `E` swing the chute | |
 | Crane | `Tab` outriggers · Easy: `W` `S` move the hook along the boom, `A` `D` around the crane, whatever the camera shows · `↑` `↓` or `Z` `X` hoist · `Q` `E` turn the load · `Space` hook / release | A = hook |
 | Start the next valley (all six plots done) | `N` or the card at the top left | Back, then A |
-| Free a stuck machine | `R` (a button also appears when you are stuck) | Back |
+| Valley map | `M` or a click on the small map · drag or `W` `A` `S` `D` · wheel or `+` `-` zoom · `Enter` = waypoint | Back · left stick · LT / RT zoom, A = waypoint |
+| Free a stuck machine | `R` (a button also appears when you are stuck) | Back (hold it, or a tap while stuck) |
 | Pause | `P` or `Esc` | Start |
 
 Without arrow keys: `I` `K` `J` `L` work like `↑` `↓` `←` `→` on every machine, `Z` `X` like `↑` `↓`.
@@ -165,6 +168,9 @@ src/core/post.js         HDR post-processing: AO, bloom, haze, tone mapping, gra
 src/core/gpu.js          first-run graphics preset from the GPU
 src/core/audio.js        Web Audio mixer, engine layers, positional sound, music
 src/core/sdk.js          CrazyGames HTML5 SDK v3 wrapper (safe no-ops elsewhere)
+src/game/nav.js          the player's own waypoint
+src/ui/map-art.js        the valley from above, for the small map and the big one
+src/ui/world-map.js      the big map: markers, legend, zoom, pan, waypoint
 src/ui/*.js              HUD, controls card, glyphs, menus, house drawings, touch controls
 ```
 

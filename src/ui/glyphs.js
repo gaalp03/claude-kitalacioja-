@@ -39,6 +39,7 @@ export const ICON = {
   run: S(`<circle cx="14.5" cy="4.5" r="2" fill="currentColor"/><path d="M8 21l3-6 3 2.5V21M10.5 10.5l2.5-2 3 3 3 .5M5 12l4-3.5 2.5 2" ${ST}/>`),
   look: S(`<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" ${ST}/><circle cx="12" cy="12" r="3" fill="currentColor"/>`),
   truck: S(TRUCK),
+  map: S(`<path d="M3 6l6-2.5 6 2.5 6-2.5V18l-6 2.5L9 18l-6 2.5z" ${ST}/><path d="M9 3.5V18M15 6v14.5" ${ST}/>`),
   target: S(`<circle cx="12" cy="12" r="8" ${ST}/><circle cx="12" cy="12" r="3" fill="currentColor"/>`),
   star: S('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="currentColor"/>'),
   umbrella: S(`<path d="M3 12.5a9 9 0 0 1 18 0z" ${ST}/><path d="M12 3.5V2M12 12.5v6.2a2.2 2.2 0 0 0 4.4 0" ${ST}/>`),
