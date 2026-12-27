@@ -1355,3 +1355,8 @@ body.portrait .rb-k, body.portrait.has-radio .mm-k .kc, body.portrait.has-radio 
 @media (max-width: 759px) { body.is-touch:not(.portrait).tut-on #ui .rb { top: 50px; right: 50px; } }
 @media (max-height: 345px) { body.is-touch:not(.portrait) #ui .rb { top: 50px; right: 50px; } }
 @media (prefers-reduced-motion: reduce) { .rd-bars i { animation: none; transform: scaleY(.7); } .radio { transition: none; } }
+@media (max-width: 659px) and (orientation: landscape) {
+  body.is-touch:not(.portrait) .radio { top: 52px; left: calc(max(14px, env(safe-area-inset-left)) + 106px); }
+  body.is-touch:not(.portrait):has(#radio.show) #goal, body.is-touch:not(.portrait):has(#radio.show) .contract { visibility: hidden; }
+  body.is-touch:not(.portrait):has(#radio.show) .tut, body.is-touch:not(.portrait):has(#radio.show) .hud-br { visibility: hidden; }
+}

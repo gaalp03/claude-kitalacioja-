@@ -826,7 +826,8 @@ export class Hud {
     const panel = box(center) || (portrait && header);
     // the radio card comes first in the middle column, everything else moves down below it
     const radio = this.radio.el, radioOn = radio.classList.contains('show');
-    if (radioOn) radio.style.top = panel ? Math.ceil(panel.bottom + 8) + 'px' : '';
+    // on the smallest phones held sideways it takes the place of the training or machine card (see style.css)
+    if (radioOn) radio.style.top = panel && (portrait || !tiny) ? Math.ceil(panel.bottom + 8) + 'px' : '';
     const above = radioOn ? { bottom: radio.offsetTop + radio.offsetHeight } : panel;
     const toastTop = above ? Math.ceil(above.bottom + 8) + 'px' : '';
     if (this.toastsEl.style.top !== toastTop) this.toastsEl.style.top = toastTop;
