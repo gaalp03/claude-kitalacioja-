@@ -1360,3 +1360,4 @@ body.portrait .rb-k, body.portrait.has-radio .mm-k .kc, body.portrait.has-radio 
   body.is-touch:not(.portrait):has(#radio.show) #goal, body.is-touch:not(.portrait):has(#radio.show) .contract { visibility: hidden; }
   body.is-touch:not(.portrait):has(#radio.show) .tut, body.is-touch:not(.portrait):has(#radio.show) .hud-br { visibility: hidden; }
 }
+.hi { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); } .hi svg { width: 22px; height: 22px; }
