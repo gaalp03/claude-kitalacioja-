@@ -238,7 +238,7 @@ export class Tutorial {
       {
         id: 'lower', ph: 1, way: 'hand', title: t('Lower the bucket'),
         kb: () => keys(I, 'KeyS') + plus + either(I, ['ArrowUp'], ['KeyI']), pad: () => pad('LS') + plus + pad('RS'), touch: () => tStick('down', t('left')) + plus + tStick('up', t('right')),
-        text: { get kb() { return t('Hold <b>{KeyS}</b> to lower the arm and <b>{up}</b> to reach out, until the bucket bites into the <b>orange</b> area.', ijkl()); }, pad: t('Left stick <b>down</b> lowers the arm, right stick <b>up</b> reaches out. Dig into the <b>orange</b> area.'), touch: t('Left stick <b>down</b> lowers the arm, right stick <b>up</b> reaches out. Dig into the <b>orange</b> area.') },
+        text: { get kb() { return t('Hold <b>{KeyS}</b> to lower the arm and <b>{up}</b> to reach out, until the bucket bites inside the <b>white outline</b>.', ijkl()); }, pad: t('Left stick <b>down</b> lowers the arm, right stick <b>up</b> reaches out. Dig inside the <b>white outline</b>.'), touch: t('Left stick <b>down</b> lowers the arm, right stick <b>up</b> reaches out. Dig inside the <b>white outline</b>.') },
         target: pitTarget,
         ...requiresDig,
         done: () => (g.active === ex() && ex().mode === 'dig' && ex()._before && ex()._before.want > 0.02) || ex().fill > 0.05 || tr().load() > 0.3,
@@ -258,7 +258,7 @@ export class Tutorial {
         text: { get kb() { return t('Lift with <b>{KeyW}</b>, reach out with <b>{up}</b> and swing with <b>{KeyA}</b> / <b>{KeyD}</b> until the bucket is over the truck body.', ijkl()); }, pad: t('Left stick <b>up</b> lifts, right stick <b>up</b> reaches out, left stick <b>sideways</b> swings. Get the bucket over the truck body.'), touch: t('Left stick <b>up</b> lifts, right stick <b>up</b> reaches out, left stick <b>sideways</b> swings. Get the bucket over the truck body.') },
         target: bedWorld,
         pre: () => g.active === ex() && (ex().fill > 0.12 || tr().load() > 0.3),
-        alt: (dev) => (g.active !== ex() ? back('excavator', '1')(dev) : t('The bucket is empty — scoop another load in the <b>orange</b> area.')),
+        alt: (dev) => (g.active !== ex() ? back('excavator', '1')(dev) : t('The bucket is empty — scoop another load inside the <b>white outline</b>.')),
         done: () => tr().load() > 0.3 || ex().predictsCatch(tr()),
       },
       {
@@ -268,7 +268,7 @@ export class Tutorial {
         target: bedWorld,
         start: () => ({ load: tr().load() }),
         pre: () => g.active === ex() && (ex().fill > 0.05 || tr().load() > 0.3),
-        alt: (dev) => (g.active !== ex() ? back('excavator', '1')(dev) : t('The bucket is empty — scoop another load in the <b>orange</b> area.')),
+        alt: (dev) => (g.active !== ex() ? back('excavator', '1')(dev) : t('The bucket is empty — scoop another load inside the <b>white outline</b>.')),
         done: (m) => tr().load() > Math.max(0.3, (m.load || 0) + 0.25),
       },
       {
@@ -313,7 +313,7 @@ export class Tutorial {
       {
         id: 'finishdig', ph: 2, title: t('Finish the pit'), pays: base(PRICES.pitDone),
         kb: () => keys(I, 'Digit1') + keys(I, 'Digit2'), pad: () => pad('Y'), touch: () => tBtn('dig', t('Machines')),
-        text: { get kb() { return t('Dig out the whole orange area and haul the spoil. <b>{Digit1}</b> and <b>{Digit2}</b> swap machines in a blink.', keyLabels(I, '12')); }, pad: t('Dig out the whole orange area and haul the spoil away.') + ' ' + shortcut, touch: t('Dig out the whole orange area and haul the spoil. The buttons at the bottom swap machines.') },
+        text: { get kb() { return t('Scoop by scoop, dig out everything inside the <b>white outline</b> and haul the spoil. <b>{Digit1}</b> and <b>{Digit2}</b> swap machines in a blink.', keyLabels(I, '12')); }, pad: t('Scoop by scoop, dig out everything inside the <b>white outline</b> and haul the spoil away.') + ' ' + shortcut, touch: t('Scoop by scoop, dig out everything inside the <b>white outline</b> and haul the spoil. The buttons at the bottom swap machines.') },
         phase: () => pitPrompt(),
         progress: () => {
           const p = plot();
@@ -447,7 +447,7 @@ export class Tutorial {
         cached = { ...action, title, progress: cards.finishdig.progress };
         if (action === cards.tip) cached.pre = null;
         if (action === cards.auto || action === cards.fill) {
-          cached.text = { kb: digging ? t('Dig the pit (orange area)') : t('Fill the truck') };
+          cached.text = { kb: digging ? t('Dig out everything inside the <b>white outline</b>.') : t('Fill the truck') };
           cached.target = digging ? pitTarget : bedWorld;
         }
       }

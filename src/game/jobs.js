@@ -702,7 +702,7 @@ export class Jobs {
       case 'dig': {
         sub = t('Dig the foundation pit and haul the spoil away');
         const progress = quotaProgress(p.dug, p.digTarget, p.dug >= p.digTarget);
-        items.push({ text: t('Dig the pit (orange area)'), progress, label: Math.round(progress * 100) + '%' });
+        items.push({ text: t('Dig the pit (white outline)'), progress, label: Math.round(progress * 100) + '%' });
         const haul = quotaProgress(p.spoil, p.spoilTarget, this.spoilNeeded(p) === 0);
         items.push(volumeItem(t('Haul spoil to the Spoil Yard'), p.spoil, p.spoilTarget, haul));
         break;

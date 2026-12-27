@@ -325,7 +325,7 @@ export class DigAssist {
           if (pressed) g.moveToStand();
           return;
         }
-        this.hint(tk('Nothing left to dig within reach - drive closer to the orange area.'));
+        this.hint(tk('Nothing left to dig within reach - drive closer to the white outline.'));
         return;
       }
       this.spot = s;

@@ -1339,7 +1339,7 @@ test('finishdig restores either quota and Jobs pays once at the slack boundary',
         tut.sync.scan = () => {};
         tut.tick();
         assert.equal(tut.prompt.title, digging ? 'Dig 1.3 m³ of ground' : 'Haul 2.3 m³ of spoil');
-        assert.equal(tut.prompt.text.kb, digging ? 'Dig the pit (orange area)' : 'Fill the truck');
+        assert.equal(tut.prompt.text.kb, digging ? 'Dig out everything inside the <b>white outline</b>.' : 'Fill the truck');
         save = tut.serialize();
       }
       load = 2.3;
