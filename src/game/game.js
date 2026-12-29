@@ -271,11 +271,14 @@ export class Game {
     // ready; a running one goes on where the player left it
     if (this.jobs.upNext) this.startDigging();
     else this.resumeSeat(this.restoredSeat);
-    if (data) {
-      if (this.jobs.cycle && this.jobs.plots.every((p) => p.state !== 'done') && this.jobs.current === 0) this.hud.banner(t('A new valley'), t(this.look.title) + ' · ' + t('Contracts pay {p}% now. Your machines and upgrades came along.', { p: Math.round(this.jobs.payMultiplier() * 100) }), 5);
-      else this.hud.banner(this.sdk.username() ? t('Welcome back, {name}', { name: this.sdk.username() }) : t('Welcome back'), this.jobs.objectives().title, 3.5);
-    }
-    // returning players: streak bonus and the rent that came in while they were away
+    if (data) this.greet();
+  }
+
+  // What a loaded save opens with: the banner, and for returning players the streak bonus and the rent
+  // that came in while they were away.
+  greet() {
+    if (this.jobs.cycle && this.jobs.plots.every((p) => p.state !== 'done') && this.jobs.current === 0) this.hud.banner(t('A new valley'), t(this.look.title) + ' · ' + t('Contracts pay {p}% now. Your machines and upgrades came along.', { p: Math.round(this.jobs.payMultiplier() * 100) }), 5);
+    else this.hud.banner(this.sdk.username() ? t('Welcome back, {name}', { name: this.sdk.username() }) : t('Welcome back'), this.jobs.objectives().title, 3.5);
     this.scheduleWelcome();
   }
 
@@ -876,6 +879,8 @@ export class Game {
       terrain: '',
       tutorial: { d: this.tutorial.serialize().d, off: true },
       meta: this.meta.serialize(),
+      // The player stays, so the reload must not greet them. Rent in the calendar goes on waiting there.
+      move: { t: Date.now(), rent: this.meta.pendingRent },
       playTime: Math.round(this.playTime || 0),
     };
     if (!this.save.store(data)) return false;
@@ -922,6 +927,7 @@ export class Game {
     this.restoredSeat = (data.active && this.vehicles.find((v) => v.type === data.active)) || null;
     if (data.tutorial) part('tutorial', () => this.tutorial.restore(data.tutorial));
     if (data.meta) part('meta', () => this.meta.restore(data.meta));
+    if (data.move) this.meta.move = data.move;
     return warnings;
   }
 

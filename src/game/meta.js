@@ -18,6 +18,7 @@ const RENT_CAP_H = 10; // the rent box holds this many hours
 const RENT_PAYOUT_S = 240; // while playing, rent is paid out this often
 const NEAR = 0.8; // of a medal step: from here on the result card names it
 const MEDAL_WAIT = 3; // s of play before the first medal, so it does not come up behind the welcome card
+const MOVE_MS = 5 * 60_000; // a new valley opened this soon after its button is the same visit going on
 
 const RANK_NAMES = [
   [1, tk('Apprentice')], [2, tk('Labourer')], [4, tk('Operator')], [6, tk('Foreman')], [9, tk('Site Manager')], [12, tk('Contractor')], [16, tk('Developer')], [21, tk('Tycoon')],
@@ -94,6 +95,8 @@ export class Meta {
     this.today = null;
     this.away = { rent: 0, hours: 0 }; // what came in while the player was gone
     this.pendingRent = false; // that rent still waits in the calendar
+    this.move = null; // from the save: the page was reloaded for a new valley (see Game.newValley)
+    this.moved = false; // this start is that reload, not a visit
     this.payoutT = RENT_PAYOUT_S;
     this.tick = 0;
     this.fresh = true;
@@ -504,15 +507,18 @@ export class Meta {
   // ---------- lifecycle ----------
   // called once the game (and the save) is loaded
   start(isNewPlayer) {
-    this.sessions++;
     this.fresh = isNewPlayer;
     if (isNewPlayer) this.stepsKnown = true;
     // what came in while away
     const awayH = Math.max(0, (Date.now() - this.rent.last) / 3.6e6);
     this.accrueRent();
     this.away = { rent: Math.floor(this.rent.bank), hours: awayH };
-    this.checkDay();
-    this.pendingRent = this.away.rent > 0 && this.wantsWelcome();
+    const newDay = this.checkDay(), { move } = this;
+    this.move = null;
+    this.moved = !!move && !newDay && Math.abs(Date.now() - move.t) < MOVE_MS;
+    if (move) this.game.save?.mark(true); // used up: the next reload is a visit again
+    if (!this.moved) this.sessions++;
+    this.pendingRent = this.away.rent > 0 && (this.moved ? move.rent === true : this.wantsWelcome());
     this.rankShown = Math.max(this.rankShown, this.rank().level);
     if (!isNewPlayer && this.ach.length === 0 && this.game.jobs && this.game.jobs.stats.built > 0) this.checkAchievementsAll();
     // older saves: count the houses already standing
@@ -521,9 +527,9 @@ export class Meta {
     }
   }
 
-  // show the welcome-back card? (not on the very first visit)
+  // show the welcome-back card? (not on the very first visit, nor to somebody who only changed valleys)
   wantsWelcome() {
-    if (this.fresh) return false;
+    if (this.fresh || this.moved) return false;
     return this.canClaimDaily() || (this.away.hours > 1.5 && this.rent.bank >= 100);
   }
 

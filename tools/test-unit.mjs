@@ -1182,6 +1182,9 @@ test('daily card: nothing but the ad while it is pending, then exactly the shown
 test('login streak: one missed day forgiven, a clock set back keeps it, one bonus per calendar day, told on the card', async () => {
   await import('./streak-test.mjs');
 });
+test('new valley: its banner instead of a welcome card, nothing lost or paid twice, the next visit greeted once', async () => {
+  await import('./new-valley-test.mjs');
+});
 test('upgrades: felt on the machines, the first one affordable when the first pit is done', async () => {
   await import('./upgrade-test.mjs');
 });
