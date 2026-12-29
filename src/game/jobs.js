@@ -59,6 +59,8 @@ const WISH_SHARE = 0.1, HARD_SHARE = 0.25; // of the contract, for a fulfilled w
 const WISH_FITS = 3, HARD_FITS = 5; // perfect fits in a row
 const WISH_WASTE = 0.5; // m³ of concrete; the hard wish allows none
 
+const RECORD_SHARE = 0.05; // of the contract, for building a design faster than ever before
+
 const SLAB_SLACK = 0.04; // m³ a slab may lack: the card already reads 6.0 / 6, and nobody drives back for a splash
 
 const slabComplete = p => p.poured >= p.pourTarget - SLAB_SLACK;
@@ -102,7 +104,7 @@ export class Jobs {
     this.current = 0;
     this.money = 0;
     this.earned = 0;
-    this.stats = { dug: 0, hauled: 0, smoothHauls: 0, bestSmoothRun: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, timed: 0, bestTimedRow: 0, bestValleyStars: 0, bestValleyWishes: 0, hardWishes: 0, built: 0 };
+    this.stats = { dug: 0, hauled: 0, smoothHauls: 0, bestSmoothRun: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, timed: 0, bestTimedRow: 0, bestValleyStars: 0, bestValleyWishes: 0, hardWishes: 0, built: 0, bestTimes: {} };
     this.priorWishes = 0; // the wishes to beat in this valley
     this.perfectRun = 0; // perfect fits in a row, across phases, plots and valleys
     this.cycle = 0;
@@ -495,6 +497,26 @@ export class Jobs {
     return Math.round(p.design.pay * this.payMultiplier());
   }
 
+  // Whole seconds the build has taken so far, as shown and compared (0: not begun, or not timed).
+  buildTime(p) {
+    return p.time > 0 ? Math.max(1, Math.round(p.time)) : 0;
+  }
+
+  // The career's fastest build of this design (0: none yet, or this contract is not timed).
+  timeToBeat(p) {
+    return p.time === null ? 0 : this.stats.bestTimes?.[p.def.design] || 0;
+  }
+
+  // At the handover: keeps the best time; `p.timed` is what the result card says about it.
+  recordTime(p) {
+    const time = this.buildTime(p), prior = this.timeToBeat(p);
+    if (!time) return 0;
+    const faster = !prior || time < prior;
+    if (faster) (this.stats.bestTimes ??= {})[p.def.design] = time;
+    p.timed = { time, prior, bonus: prior && faster ? Math.round(this.contractPay(p) * RECORD_SHARE) : 0 };
+    return p.timed.bonus;
+  }
+
   // What the next extra of a finished house costs (0 = nothing left to add).
   extraPrice(p) {
     const step = p.state === 'done' && EXTRAS[p.extras];
@@ -543,6 +565,7 @@ export class Jobs {
       this._tip = null;
     }
     if (!p) return;
+    if (p.time > 0 || (p.time === 0 && p.dugVol > 0)) p.time += dt; // only runs while the game does
     switch (p.state) {
       case 'dig': {
         this._measureT -= dt;
@@ -681,11 +704,12 @@ export class Jobs {
       p.wish.bonus = this.wishPay(p);
       if (p.wish.hard) this.stats.hardWishes = (this.stats.hardWishes || 0) + 1;
     }
+    const record = this.recordTime(p);
     p.moveIn();
     this.stats.built++;
     this.updateValleyRecord();
     // the result screen shows (and its ad doubles) exactly what was credited here
-    const paid = this.credit(contract + bonus + (p.wish?.bonus || 0), t('{name} handed over', { name: t(p.def.name) }));
+    const paid = this.credit(contract + bonus + (p.wish?.bonus || 0) + record, t('{name} handed over', { name: t(p.def.name) }));
     this.game.meta?.onHouseBuilt(contract); // the rent follows the contract, not the stars
     this.game.onPlotComplete?.(p, paid, bonus);
     // next plot
@@ -857,6 +881,8 @@ export class Jobs {
     const best = this.stats.bestPerfectRun;
     this.stats.bestPerfectRun = Number.isSafeInteger(best) ? Math.max(best, this.perfectRun) : this.perfectRun;
     for (const k of ['timed', 'bestTimedRow', 'hardWishes']) if (!(Number.isSafeInteger(this.stats[k]) && this.stats[k] >= 0)) this.stats[k] = 0; // none in older saves
+    const times = this.stats.bestTimes; // none in older saves
+    this.stats.bestTimes = Object.fromEntries(PLOTS.map((d) => [d.design, times?.[d.design]]).filter(([, s]) => Number.isSafeInteger(s) && s > 0));
     // careers from before the starter bonuses (or a new valley) are past their first job
     this.starters = Array.isArray(s.st) ? s.st : this.stats.hauled > 0 || this.current || this.cycle ? Object.keys(STARTERS) : [];
     this.finds = FINDS.map((f) => f.id).filter((id) => Array.isArray(s.fi) && s.fi.includes(id)); // none in older saves
@@ -867,6 +893,9 @@ export class Jobs {
       p.wish = ps.wish ? { ...ps.wish } : null; // without `hard` in older saves: the normal one
       p.spoil = ps.sp || 0;
       p.dugVol = ps.dv || 0;
+      // a contract with soil already dug but no time is from before builds were timed
+      const begun = ps.st && ps.st !== 'locked' && (ps.st !== 'dig' || ps.dv !== 0 || ps.sp > 0);
+      p.time = ps.tm > 0 && Number.isFinite(ps.tm) ? ps.tm : begun ? null : 0;
       p.found = !!ps.fd;
       p.heapTold = !!ps.hp;
       p.poured = ps.po || 0;

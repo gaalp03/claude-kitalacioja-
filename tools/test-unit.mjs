@@ -1312,6 +1312,9 @@ test('walls: a load that hangs too low is held back, asks to be raised and is ne
 test('client wishes: the normal or the hard one, every kind on every plot, pay, saves, card and gamepad', async () => {
   await import('./wish-test.mjs');
 });
+test('build times: from the first soil to the handover, the best per design for the career, 5% for beating it', async () => {
+  await import('./record-test.mjs');
+});
 test('valley map: places match the world, waypoint, pause state, no stuck controls, gamepad Back', async () => {
   const { execFileSync } = await import('node:child_process');
   const { fileURLToPath } = await import('node:url');

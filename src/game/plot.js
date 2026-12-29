@@ -71,6 +71,7 @@ export class Plot {
     this.cureTimer = 0;
     this.finishTimer = 0;
     this._tmp = new THREE.Vector3();
+    this.time = 0; // s played from the first soil dug to the handover; null: begun before builds were timed
     this.found = false; // the find in this pit was dug up
     this.heapTold = false; // the player knows that the crew clears the heaps
     this.extras = 0; // steps of EXTRAS bought for the finished house
@@ -680,6 +681,7 @@ export class Plot {
       ph: this.state === 'delivery' ? this.pendingPhase : this.phaseIndex,
       sp: this.spoil,
       dv: +(this.dugVol || 0).toFixed(2),
+      ...(this.time > 0 && { tm: +this.time.toFixed(3) }),
       ...(this.found && { fd: 1 }),
       ...(this.heapTold && { hp: 1 }),
       po: this.poured,

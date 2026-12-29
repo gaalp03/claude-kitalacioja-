@@ -126,6 +126,12 @@ export function formatMoney(v) {
   return '$' + s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
+// 754 s -> '12:34', from an hour on '1:02:34'
+export function formatTime(s) {
+  const two = (v) => String(v).padStart(2, '0'), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return (h ? h + ':' + two(m) : m) + ':' + two(Math.floor(s % 60));
+}
+
 export function formatVolume(v) {
   return v.toFixed(v < 10 ? 1 : 0) + ' m³';
 }

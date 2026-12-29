@@ -1,7 +1,7 @@
 import { placementScore } from '../game/placement-score.js';
 import { listen, later } from '../core/session.js';
 // Modal screens: pause, settings, controls, upgrades shop and the "house handed over" results.
-import { formatMoney } from '../core/util.js';
+import { formatMoney, formatTime } from '../core/util.js';
 import { ICON, pad } from './glyphs.js';
 import { houseSketch } from './blueprint.js';
 import { FINDS, FINDS_BONUS } from '../game/finds.js';
@@ -437,8 +437,10 @@ export class Menus {
 
   // the house being built, or the one that is up next: its drawing, what it pays and the rent after that
   houseCard(plot, title, label = '') {
-    const v = this.game.meta.houseValue(plot);
-    return `<div class="house-card">${houseSketch(plot)}<div>${label ? `<em>${label}</em>` : ''}<b>${title}</b><span>${t('Handover <b>{a}</b> · then <b>+{b}/h</b> rent', { a: formatMoney(v.price), b: formatMoney(v.rent) })}</span></div></div>`;
+    const v = this.game.meta.houseValue(plot), J = this.game.jobs, time = J.buildTime(plot), best = J.timeToBeat(plot);
+    const times = [time && [t('Build time'), time], best && [t('Time to beat'), best]].filter(Boolean)
+      .map(([text, s]) => `<i>${text} <b>${formatTime(s)}</b></i>`).join(' · ');
+    return `<div class="house-card">${houseSketch(plot)}<div>${label ? `<em>${label}</em>` : ''}<b>${title}</b><span>${t('Handover <b>{a}</b> · then <b>+{b}/h</b> rent', { a: formatMoney(v.price), b: formatMoney(v.rent) })}</span>${times && `<span class="hc-time">${times}</span>`}</div></div>`;
   }
 
   // the calendar in short: today's bonus while it is still there, and what tomorrow holds
@@ -587,18 +589,21 @@ export class Menus {
     const R = this.result, doubled = R.paid > pay;
     const canAd = g.sdk.active && !this.adUsedFor?.has(plot.id);
     const wish = plot.wish?.bonus || 0, wishes = g.jobs.valleyWishes;
+    const { timed } = plot, record = timed?.bonus || 0;
     const name = t(plot.def.name), pick = this.wishPick();
     this.show('result', `<h2>${t('{name} is finished!', { name })}</h2>
-      <div class="res${g.jobs.plot ? '' : ' last'}${pick ? ' pick' : ''}">
+      <div class="res${g.jobs.plot ? '' : ' last'}${pick ? ' pick' : ''}${timed ? ' timed' : ''}${record ? ' record' : ''}">
         <figure class="res-photo"><div class="ph">${houseSketch(plot)}</div><figcaption>${name}</figcaption></figure>
         <div class="res-score">
           <div class="stars">${'<i class="star">★</i>'.repeat(stars)}${'<i>☆</i>'.repeat(3 - stars)}</div>
           <div class="result-big">+${formatMoney(R.paid)}</div>
-          ${bonus || plot.wish ? `<div class="res-pay">
-            <div><span>${t('Contract')}</span><b>${formatMoney(pay - bonus - wish)}</b></div>
+          ${bonus || plot.wish || record ? `<div class="res-pay">
+            <div><span>${t('Contract')}</span><b>${formatMoney(pay - bonus - wish - record)}</b></div>
             ${bonus ? `<div class="res-star"><span>${t('Star bonus')}</span><b>+${formatMoney(bonus)}</b></div>` : ''}
             ${plot.wish ? `<div${wish ? ' class="res-star"' : ''}><span>${g.jobs.wishTitle(plot)} ${wishes.done}/${wishes.total}</span><b>${wish ? '+' + formatMoney(wish) : '✗'}</b></div>` : ''}
+            ${record ? `<div class="res-star"><span>${t('New record!')}</span><b>+${formatMoney(record)}</b></div>` : ''}
           </div>` : ''}
+          ${timed ? `<div class="res-time"><span>${t('Build time')} <b>${formatTime(timed.time)}</b></span> · <span>${t('Previous best')} <b>${timed.prior ? formatTime(timed.prior) : '—'}</b></span></div>` : ''}
         </div>
         ${pick ? '<div class="res-decision">' + pick : ''}
         <div class="mbtns">

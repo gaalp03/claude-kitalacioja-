@@ -575,6 +575,8 @@ export default {
   "Collect it from the calendar whenever you like.": "Ritirali dal calendario quando vuoi.",
   "Contract": "Contratto",
   "Star bonus": "Bonus stelle",
+  "Build time": "Tempo di cantiere",
+  "Time to beat": "Tempo da battere",
   "Garden": "Giardino",
   "Flower beds, small trees and a fence": "Aiuole, alberelli e una recinzione",
   "Terrace": "Terrazza",
