@@ -1,5 +1,7 @@
+import * as THREE from 'three';
 import { box, cyl, keep, outside } from '../world/geo.js';
 import { mats } from '../world/materials.js';
+import { decalTexture } from '../world/textures.js';
 
 // Keep the rotor separate from the baked cab. An off-axis reflector makes
 // the sweep visible even when looking down from the chase camera.
@@ -20,6 +22,14 @@ export function lights(v) {
     v.lenses.emissiveIntensity = 0;
   }
   return v.lenses;
+}
+
+// The machine's name on its bodywork. White letters tinted by the material, so that a fleet paint
+// can change their colour (see paintMachine() in grime.js).
+export function lettering(v, text, stock = '#1b1b1b', font) {
+  const material = new THREE.MeshStandardMaterial({ map: decalTexture(text, { color: '#ffffff', font }), color: stock, transparent: true, roughness: 0.5 });
+  v.lettering = { material, stock };
+  return material;
 }
 
 export function operatorCab(v, cab, roof, front) {

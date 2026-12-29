@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import * as TX from '../src/world/textures.js';
 import { mats, setSurfaceDetail, SURFACES } from '../src/world/materials.js';
 import { mesh, surfaceUV } from '../src/world/geo.js';
-import { machineMaterial, syncMachineColor } from '../src/vehicles/grime.js';
+import { machineMaterial, paintMachine } from '../src/vehicles/grime.js';
 import { makeTerrainMaterial } from '../src/world/terrain.js';
 import { World } from '../src/world/world.js';
 import { Post } from '../src/core/post.js';
@@ -74,7 +74,7 @@ for (const kind of Object.keys(SURFACES)) {
 
 // presets: full sets on high and medium, colour maps alone on low, nothing painted on the way down
 {
-  const M = mats(), paint = machineMaterial(M.paintYellow), bucket = machineMaterial(M.steelWorn);
+  const M = mats(), mud = { value: 0 }, paint = machineMaterial(M.paintYellow, mud), bucket = machineMaterial(M.steelWorn);
   const surfaced = [...Object.values(M).filter((m) => m.isMaterial && m.userData.surface), paint, bucket];
   for (const name of ['paintYellow', 'paintOrange', 'paintWhite', 'paintRed', 'paintBlue', 'paintGrey', 'steel', 'steelDark', 'steelWorn', 'asphalt', 'concrete', 'concreteDark', 'wood', 'dirt', 'gravel']) {
     assert.ok(M[name].userData.surface, `${name} wears a surface`);
@@ -112,14 +112,14 @@ for (const kind of Object.keys(SURFACES)) {
   check(false);
   assert.equal(freed, 1, 'low frees the GPU copies it bypasses');
   // a metallic fleet colour bought on low carries over to high, and back to the standard finish
-  M.paintYellow.color.setHex(0xd9a13a);
-  syncMachineColor(M.paintYellow, { metalness: 0.8, roughness: 0.28 });
+  const machine = { mud, livery: [M.paintYellow] };
+  paintMachine(machine, { color: 0xd9a13a, metal: true });
   assert.deepEqual([paint.metalness, paint.roughness], [0.8, 0.28]);
   preset('high');
   assert.equal(paint.roughness, 0.28 / TX.ROUGH_MEAN);
   assert.equal(paint.color.getHex(), 0xd9a13a);
-  M.paintYellow.color.setHex(0xf0b21a);
-  syncMachineColor(M.paintYellow);
+  paintMachine(machine);
+  assert.equal(paint.color.getHex(), 0xf0b21a);
   check(true);
   assert.equal(M.steel.normalMap, normalMap);
   assert.equal(painted, 0, 'presets that were seen before switch without painting');

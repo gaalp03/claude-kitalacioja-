@@ -1,11 +1,10 @@
-import { beacon, lights, operatorCab } from './details.js';
+import { beacon, lights, operatorCab, lettering } from './details.js';
 // All-terrain mobile crane: outriggers, slewing house, telescopic luffing boom, a hook on a real
 // pendulum, load moment limiter, and the logic for picking up and setting prefab elements.
 import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
 import { mats } from '../world/materials.js';
 import { box, rbox, cyl, cylX, cylZ, mesh, wheel, bake, keep, outside, extra, bakeExtra, Ram } from '../world/geo.js';
-import { decalTexture } from '../world/textures.js';
 import { clamp, damp, approach, angleDiff } from '../core/util.js';
 import { t } from '../core/i18n.js';
 import { lugAt } from '../game/plot.js';
@@ -84,6 +83,7 @@ export class Crane extends Vehicle {
   build() {
     const M = mats();
     const paint = M.paintYellow, dark = M.steelDark;
+    this.livery = [paint];
     const b = this.body;
     // ---------- carrier ----------
     const car = new THREE.Group();
@@ -145,7 +145,7 @@ export class Crane extends Vehicle {
         this.wheels.push({ obj: w, pivot, r: WHEEL_R, x: s * TRACK, z: AXLES[a], y: WHEEL_R, steer: a === 0 ? 1 : a === 1 ? 0.55 : 0 });
       }
     }
-    const decal = new THREE.MeshStandardMaterial({ map: decalTexture('HV LIFT 60', { color: '#1b1b1b' }), transparent: true, roughness: 0.5 });
+    const decal = lettering(this, 'HV LIFT 60');
     for (const s of [1, -1]) {
       const d = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), decal);
       d.position.set(s * 1.285, 1.4, 0.8);

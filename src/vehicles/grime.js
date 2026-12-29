@@ -95,12 +95,25 @@ export function machineMaterial(src, mud = clean) {
   return v;
 }
 
-// keep the machine copy of a shared colour in step (fleet paint); finish = metallic look or null
-export function syncMachineColor(src, finish = null) {
-  for (const v of variants.get(src)?.values() || []) {
-    v.color.copy(src.color);
-    if (!v.userData.base) v.userData.base = { metalness: v.metalness, roughness: v.userData.surface.rough };
-    setFinish(v, finish || v.userData.base);
+// Fleet paint on one machine: recolours its own copies of the materials in v.livery, so finds, props
+// and the supplier's truck keep the shared colours. paint = { color, metal } or null for the stock look.
+const METALLIC = { metalness: 0.8, roughness: 0.28 };
+const _c = new THREE.Color();
+export function paintMachine(v, paint = null) {
+  for (const src of v.livery || []) {
+    const m = variants.get(src)?.get(v.mud);
+    if (!m) continue;
+    if (paint) m.color.setHex(paint.color);
+    else m.color.copy(src.color);
+    setFinish(m, paint?.metal ? METALLIC : { metalness: src.metalness, roughness: src.userData.surface.rough });
+  }
+  // the lettering stays readable: dark on light paints, light on dark ones
+  if (!v.lettering) return;
+  const { material, stock } = v.lettering;
+  if (!paint) material.color.set(stock);
+  else {
+    const { r, g, b } = _c.setHex(paint.color);
+    material.color.set(0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? '#1b1b1b' : '#f4f2ea');
   }
 }
 

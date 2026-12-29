@@ -1,4 +1,4 @@
-import { beacon, operatorCab } from './details.js';
+import { beacon, operatorCab, lettering } from './details.js';
 // Crawler excavator: tracks, a 360° swinging house, boom / stick / bucket with hydraulics,
 // and a bucket that really digs into the height field.
 import { dustColor, SOIL_VY } from '../game/dirt.js';
@@ -6,7 +6,6 @@ import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
 import { mats } from '../world/materials.js';
 import { box, rbox, cyl, cylX, cylZ, mesh, profileX, Ram, bake, keep, outside, extra, bakeExtra, surfaceUV } from '../world/geo.js';
-import { decalTexture } from '../world/textures.js';
 import { clamp, damp, approach } from '../core/util.js';
 import { MAT } from '../world/terrain.js';
 import { DigAssist, ScoopFeel } from './dig-assist.js';
@@ -91,6 +90,7 @@ export class Excavator extends Vehicle {
   build() {
     const M = mats();
     const paint = M.paintYellow;
+    this.livery = [paint];
     const b = this.body;
     // ---------- undercarriage ----------
     const under = new THREE.Group();
@@ -155,7 +155,7 @@ export class Excavator extends Vehicle {
     cyl(0.09, 0.09, 0.08, 10, M.steel, shell, -0.95, 1.6, -0.55);
     this.exhaust = { pos: new THREE.Vector3(-0.95, 1.7, -0.55), parent: house };
     // brand decal on the counterweight sides
-    const decal = new THREE.MeshStandardMaterial({ map: decalTexture('HV 220', { color: '#1b1b1b' }), transparent: true, roughness: 0.5 });
+    const decal = lettering(this, 'HV 220');
     for (const s of [1, -1]) {
       const d = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), decal);
       d.position.set(s * 1.26, 0.82, -1.25);

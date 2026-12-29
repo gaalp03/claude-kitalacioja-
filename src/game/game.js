@@ -13,13 +13,13 @@ import { Uploads } from '../core/uploads.js';
 import { FOLIAGE_TIME } from '../world/foliage.js';
 import { GrassField } from '../world/grass.js';
 import { lotHalf, segDist } from '../world/world.js';
-import { applyGrime, syncMachineColor, setCabGlass } from '../vehicles/grime.js';
+import { applyGrime, paintMachine, setCabGlass } from '../vehicles/grime.js';
 import { Cockpit } from '../core/cockpit.js';
 import { World } from '../world/world.js';
 import { showOutside } from '../world/geo.js';
 import { LooseStores } from '../world/loose.js';
 import { Sky } from '../world/sky.js';
-import { initMaterials, mats, setHouseColors, setSurfaceDetail } from '../world/materials.js';
+import { initMaterials, setHouseColors, setSurfaceDetail } from '../world/materials.js';
 import { lookFor } from '../world/looks.js';
 import { Birds } from '../world/birds.js';
 import { FindShow } from './finds.js';
@@ -517,8 +517,7 @@ export class Game {
   applyPaint(id) {
     const p = PAINTS.find((x) => x.id === id) || PAINTS[0];
     this.paint = p.id;
-    mats().paintYellow.color.setHex(p.color);
-    syncMachineColor(mats().paintYellow, p.metal ? { metalness: 0.8, roughness: 0.28 } : null);
+    for (const v of this.vehicles) paintMachine(v, p === PAINTS[0] ? null : p); // the first one is the stock look
   }
 
   applyUpgrades() {

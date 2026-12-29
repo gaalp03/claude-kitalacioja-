@@ -1,11 +1,10 @@
-import { beacon, lights } from './details.js';
+import { beacon, lights, lettering } from './details.js';
 // Three-axle truck chassis + cab shared by the dump truck, the mixer and the delivery truck,
 // and the tipper itself.
 import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
 import { mats } from '../world/materials.js';
 import { box, rbox, cyl, cylX, cylZ, mesh, wheel, bake, keep, outside, extra, bakeExtra, Ram } from '../world/geo.js';
-import { decalTexture } from '../world/textures.js';
 import { clamp, damp, approach } from '../core/util.js';
 import { Heap, dustColor } from '../game/dirt.js';
 import { MAT } from '../world/terrain.js';
@@ -129,8 +128,9 @@ export function buildTruckBase(v, cabMat, opts = {}) {
     pipes.scale.y = 0.55 + 0.65 * Math.min(level, 2);
     v.exhaust.pos.y = level ? pipes.position.y + pipes.scale.y : 3.6;
   };
+  v.livery = [cabMat]; // what a fleet paint colours, see paintMachine()
   // brand decal on the doors
-  const decal = new THREE.MeshStandardMaterial({ map: decalTexture(opts.brand || 'HARDHAT', { color: opts.brandColor || '#1b1b1b', font: '900 70px Arial Black, Arial, sans-serif' }), transparent: true, roughness: 0.5 });
+  const decal = lettering(v, opts.brand || 'HARDHAT', opts.brandColor, '900 70px Arial Black, Arial, sans-serif');
   for (const s of [1, -1]) {
     const d = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.28), decal);
     d.position.set(s * 1.235, 1.8, 3.35);
@@ -199,6 +199,7 @@ export class DumpTruck extends Vehicle {
     this.body.add(bed);
     this.bed = bed;
     const steel = M.paintYellow;
+    this.livery.push(steel);
     const L = 5.35, W = 2.38, H = 1.2;
     this.bedDim = { L, W, H, floor: 0.12 };
     box(W, 0.12, L, M.steelDark, bed, 0, 0.06, L / 2);
