@@ -43,7 +43,9 @@ plot, until the whole valley is built.
   login streak pays a growing bonus (day 2 already buys an upgrade; a bonus left in the calendar is
   added to the next one) and comes with a copper paint job on day 2 and a gold one on day 7. One missed day
   is forgiven (the rain day, back after 7 claimed days). Three
-  daily jobs (haul, pour, set panels, earn, hand over...) pay extra and reset at midnight. The pause
+  daily jobs (haul, pour, set panels, earn, hand over...) pay extra and reset at midnight. Every one
+  finished from Monday to Sunday counts for the weekly goal: 3 and 6 jobs pay cash, 10 give one of
+  four fleet paints that are not for sale, one per week in a fixed order, then a larger sum. The pause
   menu, the result screen and the calendar show what tomorrow brings in exact numbers, next to a
   drawing of the house being built or up next; during play it is one line, once per visit, while the
   first delivery is on the road. A builder rank (Apprentice
@@ -158,7 +160,7 @@ src/game/elements.js     wall panels, roof halves and slabs (meshes)
 src/game/dirt.js         falling soil / concrete with real volume, dust, truck-body heaps
 src/game/delivery.js     the supplier's flatbed
 src/game/tutorial.js     the training course (steps, checks, world arrow)
-src/game/meta.js         daily streak, rent, daily jobs, what tomorrow brings, builder rank
+src/game/meta.js         daily streak, rent, daily jobs, weekly goal, what tomorrow brings, builder rank
 src/game/achievements.js the 24 medals and their steps
 src/vehicles/*.js        vehicle base (driving, suspension, collisions) and the four machines
 src/vehicles/grime.js    clear-coat paint, mud and dust on the machines

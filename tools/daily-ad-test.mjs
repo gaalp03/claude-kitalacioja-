@@ -2,7 +2,7 @@
 // stand-in DOM, with a platform SDK that answers when told to. Run from tools/test-unit.mjs.
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
-import { Meta, STREAK, dayKey } from '../src/game/meta.js';
+import { Meta, STREAK, WEEK, dayKey } from '../src/game/meta.js';
 import { Sdk } from '../src/core/sdk.js';
 import { Input } from '../src/core/input.js';
 import { Menus } from '../src/ui/menus.js';
@@ -103,7 +103,7 @@ try {
     assert.deepEqual(job, { id: other, target: tiers[i], base: 27, done: false });
     assert.equal(restored.jobInfo(job).reward, M.jobInfo(first).reward);
     assert.equal(restored.earthworksOffer(), null);
-    const total = restored.jobs.list.reduce((sum, j) => sum + restored.jobInfo(j).reward, restored.allBonus());
+    const total = restored.jobs.list.reduce((sum, j) => sum + restored.jobInfo(j).reward, restored.allBonus() + WEEK[0].cash); // three jobs: the first weekly step
     for (const key of ['dug', 'hauled', 'poured', 'lifted', 'perfect', 'built']) g.jobs.stats[key] = 100;
     g.jobs.earned = 50000;
     restored.checkJobs();

@@ -1,7 +1,7 @@
 import { later } from '../core/session.js';
 // Reasons to come back tomorrow: a daily login streak, rent from every house your company has
-// built (it keeps coming in while you are away, up to a cap), three fresh daily jobs, and a
-// builder rank that grows with everything you earn. All of it is saved with the game.
+// built (it keeps coming in while you are away, up to a cap), three fresh daily jobs that add up to
+// a weekly goal, and a builder rank that grows with everything you earn. All of it is saved with the game.
 import { makeRng, formatMoney } from '../core/util.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { PAINTS } from '../ui/menus.js';
@@ -32,6 +32,11 @@ export function daysBetween(a, b) {
   const pa = a.split('-').map(Number), pb = b.split('-').map(Number);
   return Math.round((new Date(pb[0], pb[1] - 1, pb[2]) - new Date(pa[0], pa[1] - 1, pa[2])) / 86400000);
 }
+// the Monday of a day's week
+export function weekStart(day) {
+  const [y, m, d] = day.split('-').map(Number);
+  return dayKey(new Date(y, m - 1, d - ((new Date(y, m - 1, d).getDay() + 6) % 7)));
+}
 function hash(s) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
@@ -59,6 +64,10 @@ const JOBS = [
 ];
 const ALL_JOBS = JOBS.flat();
 const ALL_BONUS = 3000;
+
+// Finished daily jobs from Monday to Sunday, in steps that pay once a week. The last one gives the
+// next paint marked `weekly` (see PAINTS), and its cash once all of those are owned.
+export const WEEK = [{ need: 3, cash: 4000 }, { need: 6, cash: 8000 }, { need: 10, cash: 20000, paint: true }];
 
 // A day's three jobs are drawn from its date: the same for everyone who knows all of them.
 function drawJobs(day, g) {
@@ -88,6 +97,7 @@ export class Meta {
     this.portfolio = 0; // total price of every house the company owns
     this.houses = 0;
     this.jobs = null; // { day, list: [{ id, target, base, done }], all }
+    this.week = null; // { start: its Monday, done: jobs finished, paid: steps paid, prize: paint it gave }
     this.rankShown = 1;
     this.sessions = 0;
     this.ach = []; // medal steps earned, by id (see achievements.js)
@@ -130,7 +140,11 @@ export class Meta {
       D.claimed = false;
       D.last = today;
     }
-    if (!this.jobs || this.jobs.day < today) this.makeJobs(today);
+    if (!this.jobs || this.jobs.day < today) {
+      this.finishJobs(); // reached in the last moment of the old day
+      this.makeJobs(today);
+    }
+    this.checkWeek();
     return fresh;
   }
 
@@ -185,15 +199,20 @@ export class Meta {
     g.ownedPaints = g.ownedPaints || ['yellow'];
     for (const p of PAINTS) {
       if (!p.streak || paintStreak < p.streak || g.ownedPaints.includes(p.id)) continue;
-      g.ownedPaints.push(p.id);
-      if (g.paint === 'yellow') g.applyPaint(p.id); // still in the factory colour: show the prize at once
+      this.unlockPaint(p);
       g.hud?.toast(t('{name} unlocked!', { name: t(p.title) }), t('Your {n}-day streak prize — find it in Upgrades', { n: p.streak }), 'money', 4);
     }
   }
 
+  unlockPaint(p) {
+    const g = this.game;
+    g.ownedPaints.push(p.id);
+    if (g.paint === 'yellow') g.applyPaint(p.id); // still in the factory colour: show the prize at once
+  }
+
   // ---------- the next visit ----------
   // What is waiting tomorrow: the next streak bonus (and the paint that comes with it), the rent of a
-  // night away and what the next day's three jobs pay. day: the streak day it will be.
+  // night away, what the next day's three jobs pay and the weekly step they can reach. day: the streak day it will be.
   // Bonus and jobs are 0 while the last visit lies in the future.
   tomorrow() {
     const n = new Date(), next = dayKey(new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1));
@@ -207,6 +226,7 @@ export class Meta {
       paint: bonus && PAINTS.find((p) => p.streak === day && !this.game.ownedPaints?.includes(p.id)) || null,
       rent: this.rentCap(),
       jobs: jobs.reduce((sum, j) => sum + Math.round(j.def.reward * this.mult), jobs.length && this.allBonus()),
+      week: this.weekStepOn(next, jobs.length),
     };
   }
 
@@ -274,18 +294,27 @@ export class Meta {
 
   checkJobs() {
     if (!this.jobs) return;
+    // a nudge halfway, so the daily jobs get noticed during play
+    for (const j of this.jobs.list) {
+      const info = !j.done && !j.half && this.jobInfo(j);
+      if (!info || info.progress < 0.5 || info.progress >= 1 || info.target <= 1) continue;
+      j.half = true;
+      this.news('toast', () => this.game.hud?.toast(t('Daily job halfway!'), info.text + ' · +' + formatMoney(info.reward), ''));
+    }
+    this.finishJobs();
+  }
+
+  // Pays the jobs that are reached and counts them for the week.
+  finishJobs() {
+    if (!this.jobs) return;
     let changed = false;
     for (const j of this.jobs.list) {
       if (j.done) continue;
       const info = this.jobInfo(j);
-      // a nudge halfway, so the daily jobs get noticed during play
-      if (info && !j.half && info.progress >= 0.5 && info.progress < 1 && info.target > 1) {
-        j.half = true;
-        this.news('toast', () => this.game.hud?.toast(t('Daily job halfway!'), info.text + ' · +' + formatMoney(info.reward), ''));
-      }
       if (info && info.progress >= 1) {
         j.done = true;
         changed = true;
+        this.countForWeek();
         this.credit(info.reward);
         this.news('toast', () => {
           this.celebratePayment(info.reward, t('Daily job done: {job}', { job: info.text }));
@@ -304,6 +333,7 @@ export class Meta {
       });
     }
     if (changed) {
+      this.checkWeek();
       this.game.hud?.refreshMeta?.();
       this.game.save?.mark(true);
     }
@@ -312,6 +342,71 @@ export class Meta {
   msToNewJobs() {
     const today = dayKey(), [y, m, d] = (this.jobs?.day > today ? this.jobs.day : today).split('-').map(Number);
     return new Date(y, m - 1, d + 1) - new Date();
+  }
+
+  // ---------- weekly goal ----------
+  // The week is the one of the current daily jobs. Their day never goes back, so neither does the week.
+  startWeek() {
+    const start = weekStart(this.jobs.day);
+    if (!this.week || this.week.start < start) this.week = { start, done: 0, paid: 0 };
+  }
+
+  countForWeek() {
+    this.startWeek();
+    this.week.done++;
+  }
+
+  // the paint the next completed week gives, or none when all of them are owned
+  weeklyPaint() {
+    return PAINTS.find((p) => p.weekly && !this.game.ownedPaints?.includes(p.id)) || null;
+  }
+
+  // The three steps: { need, cash, paint, got }. cash is 0 where a paint is the prize.
+  weekSteps(week = this.week) {
+    return WEEK.map((s, i) => {
+      const got = i < (week?.paid || 0);
+      const paint = !s.paint ? null : got ? PAINTS.find((p) => p.id === week.prize) || null : this.weeklyPaint();
+      return { need: s.need, cash: paint ? 0 : Math.round(s.cash * this.mult), paint, got };
+    });
+  }
+
+  // For the card: jobs finished, the steps, and the days left with today.
+  weekInfo() {
+    if (!this.week) return null;
+    const [y, m, d] = this.week.start.split('-').map(Number);
+    return { done: this.week.done, steps: this.weekSteps(), days: daysBetween(dayKey(), dayKey(new Date(y, m - 1, d + 7))) };
+  }
+
+  // the open step that this many new jobs can reach on that day, or null
+  weekStepOn(day, jobs) {
+    if (!jobs) return null;
+    const week = this.week && this.week.start >= weekStart(day) ? this.week : null; // a Monday starts at zero
+    const step = this.weekSteps(week).find((s) => !s.got);
+    return step && (week?.done || 0) + jobs >= step.need ? step : null;
+  }
+
+  // Pays the steps that are reached, each once: `paid` is saved with the money and the paint.
+  checkWeek() {
+    if (!this.jobs) return;
+    this.startWeek();
+    const W = this.week;
+    let changed = false;
+    while (W.paid < WEEK.length && W.done >= WEEK[W.paid].need) {
+      const { need, cash, paint } = this.weekSteps()[W.paid];
+      W.paid++;
+      changed = true;
+      if (paint) {
+        W.prize = paint.id;
+        this.unlockPaint(paint);
+        this.game.sdk?.happytime?.();
+      } else this.credit(cash);
+      this.news('toast', () => {
+        if (paint) this.game.hud?.toast(t('{name} unlocked!', { name: t(paint.title) }), t('Your weekly goal prize — find it in Upgrades'), 'money', 4);
+        else this.celebratePayment(cash, t('Weekly goal: {n} daily jobs done', { n: need }));
+        this.game.audio?.play('cashBig', { volume: 0.8 });
+      });
+    }
+    if (changed) this.game.save?.mark(true);
   }
 
   // ---------- rent ----------
@@ -555,7 +650,7 @@ export class Meta {
   }
 
   serialize() {
-    return { d: this.daily, r: { b: this.rent.bank, l: this.rent.last, p: this.rent.paid }, pf: this.portfolio, h: this.houses, j: this.jobs, rk: this.rankShown, s: this.sessions, a: this.ach, ms: this.stepsKnown };
+    return { d: this.daily, r: { b: this.rent.bank, l: this.rent.last, p: this.rent.paid }, pf: this.portfolio, h: this.houses, j: this.jobs, w: this.week, rk: this.rankShown, s: this.sessions, a: this.ach, ms: this.stepsKnown };
   }
   restore(s) {
     if (!s) return;
@@ -564,6 +659,7 @@ export class Meta {
     this.portfolio = s.pf || 0;
     this.houses = s.h || 0;
     this.jobs = s.j || null;
+    this.week = s.w ? { ...s.w } : null; // not in older saves: the current week begins at zero
     this.rankShown = s.rk || 1;
     this.sessions = s.s || 0;
     this.ach = Array.isArray(s.a) ? s.a : [];

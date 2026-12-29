@@ -75,7 +75,7 @@ try {
   assert.ok(!machines.has(g.delivery.lettering.material) && [...materials(g.delivery.root)].every((m) => rest.includes(m)), 'the flatbed is checked');
 
   const same = (list, label) => { for (const m of list) assert.deepEqual(look(m), stock.get(m), label); };
-  assert.equal(PAINTS.length, 8);
+  assert.equal(PAINTS.length, 12);
   for (const p of [...PAINTS, ...PAINTS.toReversed()]) {
     g.applyPaint(p.id);
     assert.equal(g.paint, p.id);

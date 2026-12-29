@@ -56,7 +56,7 @@ for (const [method, reward, delay] of [
         const meta = new Meta({ jobs, save: { mark() {
           saved = JSON.parse(JSON.stringify({ jobs, meta: meta.serialize() }));
         } } });
-        meta.jobs = { list: [{ done: true }, { done: true }, { done: true }], all: false };
+        meta.jobs = { day: '2026-12-22', list: [{ done: true }, { done: true }, { done: true }], all: false };
         meta.restore(state?.meta);
         return meta;
       }
@@ -1181,6 +1181,9 @@ test('daily card: nothing but the ad while it is pending, then exactly the shown
 
 test('login streak: one missed day forgiven, a clock set back keeps it, one bonus per calendar day, told on the card', async () => {
   await import('./streak-test.mjs');
+});
+test('weekly goal: every step once over clock changes, reloads and a clock set back, four paints in order, told on card and strip', async () => {
+  await import('./week-test.mjs');
 });
 test('new valley: its banner instead of a welcome card, nothing lost or paid twice, the next visit greeted once', async () => {
   await import('./new-valley-test.mjs');

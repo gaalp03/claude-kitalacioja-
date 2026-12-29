@@ -10,7 +10,7 @@ import { PadNav } from './pad-nav.js';
 import { SMOOTH_HELP, touchHelp } from './touch-help.js';
 import { deviceInUse } from '../core/input.js';
 import { Reveal } from './reveal.js';
-import { STREAK, RAIN_DAYS } from '../game/meta.js';
+import { STREAK, RAIN_DAYS, WEEK } from '../game/meta.js';
 import { EXTRAS } from '../game/extras.js';
 import { upgradeOffer } from '../game/build-estimate.js';
 import { t, tk, LANGS, lang } from '../core/i18n.js';
@@ -69,8 +69,15 @@ export const PAINTS = [
   // not for sale: these come with the streak bonus of that day
   { id: 'copper', title: tk('Sunrise Copper'), color: 0xc4693a, price: null, streak: 2, metal: true },
   { id: 'gold', title: tk('Streak Gold'), color: 0xd9a92b, price: null, streak: 7, metal: true },
+  // nor are these: one per completed weekly goal, in this order
+  { id: 'ruby', title: tk('Ruby Red'), color: 0xc02540, price: null, weekly: true, metal: true },
+  { id: 'lagoon', title: tk('Lagoon Teal'), color: 0x22b8c8, price: null, weekly: true, metal: true },
+  { id: 'violet', title: tk('Dusk Violet'), color: 0x8c58cf, price: null, weekly: true, metal: true },
+  { id: 'chrome', title: tk('Polished Chrome'), color: 0xbcc6cf, price: null, weekly: true, metal: true },
 ];
 const swatch = (p) => `<span class="swatch${p.metal ? ' metal' : ''}" style="background-color:#${p.color.toString(16).padStart(6, '0')}"></span>`;
+
+const weekPrize = ({ paint, cash }) => (paint ? t(paint.title) : formatMoney(cash));
 
 // What the next visit brings, as short labels: [icon, text]
 export function tomorrowItems(meta) {
@@ -80,6 +87,7 @@ export function tomorrowItems(meta) {
     T.paint && [swatch(T.paint), t(T.paint.title)],
     T.rent > 0 && [ICON.house, t('Rent up to <b>{v}</b>', { v: formatMoney(T.rent) })],
     T.jobs > 0 && [ICON.calendar, t('3 new jobs <b>{v}</b>', { v: formatMoney(T.jobs) })],
+    T.week && [T.week.paint ? swatch(T.week.paint) : ICON.target, t('Weekly goal: {n} jobs <b>{v}</b>', { n: T.week.need, v: weekPrize(T.week) })],
   ].filter(Boolean);
 }
 
@@ -419,12 +427,15 @@ export class Menus {
         <button class="mbtn ${can ? 'primary' : ''}" data-extra="${p.id}" ${can ? '' : 'disabled'}>${step ? formatMoney(price) : t('Maxed')}</button></div>`;
     }).join('');
     const heading = (text) => `<h2 style="font-size:26px;margin-top:16px">${text}</h2>`;
-    const paints = PAINTS.map((p) => {
+    const weekly = g.meta?.weeklyPaint();
+    const paints = PAINTS.map((p, i) => {
       const owned = (g.ownedPaints || []).includes(p.id) || p.price === 0;
       const on = g.paint === p.id;
       const can = owned || (p.price !== null && g.jobs.money >= p.price);
-      const label = on ? t('In use') : owned ? t('Paint') : p.streak ? t('{n}-day streak', { n: p.streak }) : formatMoney(p.price);
-      return `<div class="shop-item"><div style="display:flex;gap:10px;align-items:center">${swatch(p)}<div><div class="si-t">${t(p.title)}</div>${p.streak && !owned ? `<div class="si-d">${t('Log in {n} days in a row to unlock', { n: p.streak })}</div>` : ''}</div></div>
+      const label = on ? t('In use') : owned ? t('Paint') : p.streak ? t('{n}-day streak', { n: p.streak }) : p.weekly ? t('Weekly goal') : formatMoney(p.price);
+      const how = owned ? '' : p.streak ? t('Log in {n} days in a row to unlock', { n: p.streak })
+        : p.weekly ? (p === weekly ? t('Finish {n} daily jobs in one week to unlock', { n: WEEK[2].need }) : t('Comes after {name}', { name: t(PAINTS[i - 1].title) })) : '';
+      return `<div class="shop-item"><div style="display:flex;gap:10px;align-items:center">${swatch(p)}<div><div class="si-t">${t(p.title)}</div>${how && `<div class="si-d">${how}</div>`}</div></div>
         <button class="mbtn ${on ? '' : can ? 'primary' : ''}" data-paint="${p.id}" ${on || !can ? 'disabled' : ''}>${label}</button></div>`;
     }).join('');
     this.show('shop', `<h2>${t('Upgrades')}</h2><div class="money-line">${t('Cash: {v}', { v: formatMoney(g.jobs.money) })}</div>${items}${houses && heading(t('Your houses')) + houses}${heading(t('Fleet paint'))}${paints}
@@ -456,6 +467,17 @@ export class Menus {
   tomorrowHtml() {
     const items = tomorrowItems(this.game.meta);
     return !items.length ? '' : `<div class="tm"><b class="tm-h">${t('Tomorrow')}</b>${items.map(([icon, text]) => `<span class="tm-i">${icon}<span>${text}</span></span>`).join('')}</div>`;
+  }
+
+  // the weekly goal: a bar over its three steps, each with what it pays
+  weekHtml() {
+    const W = this.game.meta.weekInfo();
+    if (!W) return '';
+    const goal = W.steps[W.steps.length - 1].need, done = Math.min(W.done, goal), next = W.steps.find((s) => !s.got);
+    const steps = W.steps.map((s, i) => `<div class="wk-st${s.got ? ' got' : s === next ? ' next' : ''}" style="flex-grow:${s.need - (W.steps[i - 1]?.need || 0)}"><i>${s.got ? ICON.check : s.need}</i><b>${s.paint ? swatch(s.paint) : ''}${weekPrize(s)}</b></div>`).join('');
+    return `<h3 class="dj-h"><span>${t('Weekly goal')} <b class="wk-n">${done} / ${goal}</b></span><span class="dj-time">${W.days === 1 ? t('last day') : t('{n} days left', { n: W.days })}</span></h3>
+      <div class="wk"><div class="bar"><i style="width:${done / goal * 100}%"></i></div><div class="wk-row">${steps}</div>
+        <div class="wk-tx">${next ? t('Every finished daily job counts, from Monday to Sunday.') : t('All steps done! A new goal starts on Monday.')}</div></div>`;
   }
 
   wireStrip() {
@@ -526,6 +548,7 @@ export class Menus {
       <div class="sk-rain${rain ? ' used' : ''}">${ICON.umbrella}<span>${rain ? t('<b>Rain day used:</b> miss a day and the streak starts over. Back after {n} claimed days: {a} / {n}', { a: RAIN_DAYS - rain, n: RAIN_DAYS }) : t('<b>Rain day ready:</b> miss one day and your streak goes on.')}</span></div>
       ${claimBtns}
       ${this.tomorrowHtml()}
+      ${this.weekHtml()}
       <h3 class="dj-h"><span>${t('Daily jobs')}</span><span class="dj-time">${t('new jobs in {h}h {m}m', { h: hh, m: mm })}</span></h3>
       <div class="dj">${jobs}</div>
       <div class="dj-all ${M.jobs && M.jobs.all ? 'done' : ''}">${t('All three done: <b>+{v}</b>', { v: formatMoney(M.allBonus()) })}</div>
