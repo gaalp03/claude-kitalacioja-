@@ -90,6 +90,12 @@ export class Plot {
   inLot(x, z, m = 0) {
     return Math.abs(x - this.def.x) <= this.lot.hx + m && Math.abs(z - this.def.z) <= this.lot.hz + m;
   }
+  // On the lot or between it and the road, where the driveway is and the crane parks?
+  inYard(x, z, m = 0) {
+    const { def, lot } = this, { access } = def;
+    return x >= Math.min(def.x - lot.hx, access.x) - m && x <= Math.max(def.x + lot.hx, access.x) + m &&
+      z >= Math.min(def.z - lot.hz, access.z) - m && z <= Math.max(def.z + lot.hz, access.z) + m;
+  }
 
   // ---------- dig phase ----------
   measurePit() {

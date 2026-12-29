@@ -34,7 +34,7 @@ import { Meta } from './meta.js';
 import { takePhoto } from './photo.js';
 import { Guide } from './guide.js';
 import { pickQuality, presets, SAVER_SCALE } from '../core/gpu.js';
-import { DeliveryTruck } from './delivery.js';
+import { DeliveryTruck, ASIDE } from './delivery.js';
 import { Traffic } from './traffic.js';
 import { Crew } from './workers.js';
 import { Excavator } from '../vehicles/excavator.js';
@@ -558,6 +558,7 @@ export class Game {
   enterVehicle(v, quiet = false) {
     this.active = v;
     v.enter();
+    this.clearMixer(); // behind the fade or the camera's jump into the cab
     this.player.setVisible(false);
     // every machine starts in the normal chase camera (the hook view looked straight down at the dirt)
     this.rig.mode = 'orbit';
@@ -1183,10 +1184,19 @@ export class Game {
     }
   }
 
+  // The slab is poured and the player sits in another machine: the crew parks the mixer, with what is left
+  // in its drum, off the lot and the driveway, where the crane has to stand.
+  clearMixer() {
+    const { mixer, jobs, active } = this, p = jobs?.plot;
+    if (!mixer || !p || !active || active === mixer || this.switching === mixer) return;
+    if (['locked', 'dig', 'pour', 'done'].includes(p.state) || !p.inYard(mixer.pos.x, mixer.pos.z, mixer.boundR)) return;
+    if (this.moveAside(mixer, mixer.pos, ASIDE, true)) p.parkingPhase = null; // a mark chosen around it is out of date
+  }
+
   // Park a machine at least `clearance` off the roads, driveways and lots, with its tools folded.
-  // Returns false if there is no room.
-  moveAside(v, origin = v.pos, clearance = 6) {
-    const spot = this.findSafeSpot(v, origin, clearance);
+  // `yards`: off the ground between the lots and the road as well. Returns false if there is no room.
+  moveAside(v, origin = v.pos, clearance = 6, yards = false) {
+    const spot = this.findSafeSpot(v, origin, clearance, yards);
     if (!spot) return false;
     this.park(v, spot);
     return true;
@@ -1200,7 +1210,7 @@ export class Game {
   }
 
   // a flat, free spot near the machine, facing the same way
-  findSafeSpot(v, origin = v.pos, clearance = 0) {
+  findSafeSpot(v, origin = v.pos, clearance = 0, yards = false) {
     const T = this.world.terrain;
     const lim = L.BOUND - 6;
     const c = Math.cos(v.heading), sn = Math.sin(v.heading);
@@ -1218,6 +1228,7 @@ export class Game {
           // Reserve the entire lot (including laydown), and room for the folded arm.
           if (this.jobs.plots.some(p => Math.abs(x - p.def.x) < p.lot.hx + clearance &&
               Math.abs(z - p.def.z) < p.lot.hz + clearance)) continue;
+          if (yards && this.jobs.plots.some((p) => p.inYard(x, z, clearance))) continue;
           if (!this.active && Math.hypot(x - this.player.pos.x, z - this.player.pos.z) < clearance + 1) continue;
           if (this.vehicles.some(other => other !== v &&
               Math.hypot(x - other.pos.x, z - other.pos.z) < clearance + Math.max(6, other.boundR))) continue;

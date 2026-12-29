@@ -16,7 +16,7 @@ const DRIVE_SHARE = 0.9;
 // Giving way: the bodywork plus some air to both sides, seen from the centre.
 const HALF_W = 1.45, FRONT = 4.3, REAR = -4.2;
 const PATIENCE = 10; // s before it clears the road itself
-const ASIDE = 7.5; // m from the road edge to the middle of a machine moved aside: a crane's boom stays clear
+export const ASIDE = 7.5; // m from the road edge to the middle of a machine moved aside: a crane's boom or a mixer's chute stays clear
 const SHORT = 18; // m before the plot's driveway where an early load waits for the crane
 const LOOK = 9; // m ahead on its lane that it steers for on the way there
 

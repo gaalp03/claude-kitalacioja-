@@ -573,6 +573,7 @@ export class Jobs {
         p.updatePour(dt);
         if (p.cureTimer > 2.5) {
           p.finishSlab();
+          this.game.clearMixer?.(); // left before the last of the concrete had landed
           this.pay(PRICES.slabDone, t('Slab poured'));
           this.requestDelivery(p, 0);
           this.game.save?.mark(true);
