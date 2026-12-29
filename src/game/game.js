@@ -27,7 +27,7 @@ import { nextValley } from '../ui/valley-card.js';
 import { paintNextSurface } from '../world/textures.js';
 import { Player } from './player.js';
 import { DirtSystem } from './dirt.js';
-import { Jobs } from './jobs.js';
+import { Jobs, drumReady } from './jobs.js';
 import { digStand, nextStand, soilInReach, truckStand } from './parking.js';
 import { Tutorial } from './tutorial.js';
 import { Meta } from './meta.js';
@@ -1212,6 +1212,22 @@ export class Game {
         this.rig.snap();
       }
     }
+  }
+
+  // The formwork is up and the drum has too little for it: the crew parks the mixer in front of the plant's bay,
+  // so the player only has to roll under the chute. Not on the first plot, where the training teaches the drive.
+  // False if it stays where it is.
+  stageMixer(plot) {
+    const { mixer, player } = this, { x, z, heading } = L.PLANT_WAIT, plant = L.ZONES.plant;
+    if (!mixer || !plot.index || this.active === mixer || this.switching === mixer || drumReady(mixer, plot)) return false;
+    const { pos } = mixer;
+    if (Math.abs(pos.x - plant.x) < plant.w / 2 && Math.abs(pos.z - plant.z) < plant.d / 2) return false; // there already
+    // another machine or the player may be standing there
+    const taken = mixer.colliders.some((c) => this.collideWithVehicles({ x: x + c.x, z: z + c.z }, c.r + 0.5, mixer));
+    if (taken || (!this.active && Math.hypot(x - player.pos.x, z - player.pos.z) < mixer.boundR + 1)) return false;
+    this.park(mixer, { x, z, heading });
+    mixer.waiting = true;
+    return true;
   }
 
   // The slab is poured and the player sits in another machine: the crew parks the mixer, with what is left

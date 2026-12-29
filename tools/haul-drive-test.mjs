@@ -86,8 +86,9 @@ try {
     g.clearExcavation(p);
     p.startPour();
     mixer.load = 0;
-    mixer.place(PLANT_BAY.x, PLANT_BAY.z + 3.55, 0);
+    assert.ok(g.stageMixer(p), p.id + ': the crew has it waiting in front of the bay');
     seat(mixer);
+    drive(mixer, [[PLANT_BAY.x, PLANT_BAY.z + 3.55]]);
     while (mixer.load < Math.min(mixer.capacity, p.pourTarget)) step();
     // past the driveway, then back in to the formwork
     drive(mixer, [...PLANT, ...(side ? [[-42, 0], [-50, -8], [-50, az - 6], [-50, az - 16]] : [[ax - 6, 0], [ax - 15, -N]])]);

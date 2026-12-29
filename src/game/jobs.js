@@ -65,6 +65,9 @@ const SLAB_SLACK = 0.04; // m³ a slab may lack: the card already reads 6.0 / 6,
 
 const slabComplete = p => p.poured >= p.pourTarget - SLAB_SLACK;
 
+// Does the drum hold what this slab takes in one trip?
+export const drumReady = (mixer, plot) => mixer.load >= concreteGoal(mixer, plot) - SLAB_SLACK;
+
 // HUD bars round to whole percentages. Only a satisfied quota can fill one.
 function quotaProgress(value, target, complete) {
   return complete ? 1 : clamp(value / target, 0, 0.99);
@@ -86,9 +89,10 @@ export function concreteGoal(mixer, plot) {
 }
 
 // Stay at the chute during automatic filling, but allow a usable partial load to leave.
+// One the crew has parked at the plant fills up first, whatever is left in its drum.
 export function needsConcrete(mixer, plot) {
   const goal = concreteGoal(mixer, plot);
-  return mixer.loading ? mixer.load < goal : mixer.load < Math.min(0.5, goal - SLAB_SLACK / 2);
+  return mixer.loading || mixer.waiting ? mixer.load < goal : mixer.load < Math.min(0.5, goal - SLAB_SLACK / 2);
 }
 
 const PARKED_S = 0.5; // s the crane has to stand before it counts as parked: changing gear is no stop
@@ -585,7 +589,10 @@ export class Jobs {
           this.pay(PRICES.pitDone, t('Foundation pit finished'));
           this.game.clearExcavation(p);
           p.startPour();
-          this.game.hud?.banner(t('Pit done!'), t('The crew levelled the floor, cleared the heaps and set up the formwork. Bring concrete from the plant.'));
+          const waiting = this.game.stageMixer?.(p);
+          this.game.hud?.banner(t('Pit done!'), waiting
+            ? t('The crew levelled the floor, cleared the heaps and set up the formwork. The mixer is waiting at the plant.')
+            : t('The crew levelled the floor, cleared the heaps and set up the formwork. Bring concrete from the plant.'));
           this.game.audio?.play('stageDone', { volume: 0.8 });
           this.game.save?.mark(true);
         }

@@ -9,6 +9,7 @@ import { box, cyl, cylZ, mesh, bake, keep, extra, bakeExtra, Ram } from '../worl
 import { clamp, damp, approach } from '../core/util.js';
 import { PLANT_BAY } from '../world/layout.js';
 
+const WAIT_M = 16; // m around the bay in which a mixer the crew has parked there still waits to be filled
 const AIM_M = 6; // m around the open formwork in which the landing mark helps to aim
 
 function aimMarker(hit) {
@@ -88,6 +89,7 @@ export class Mixer extends Vehicle {
     this.pourAcc = 0;
     this.loading = false;
     this.bayTimer = 0;
+    this.waiting = false; // parked in front of the bay by the crew, not filled yet
     this.build();
     this.stream = new LoadingStream();
     this.game.scene.add(this.stream);
@@ -239,6 +241,7 @@ export class Mixer extends Vehicle {
       this.loading = this.load < this.capacity;
     }
     this.inBay = inBay;
+    if (this.waiting && (this.loading || Math.hypot(this.pos.x - PLANT_BAY.x, this.pos.z - PLANT_BAY.z) > WAIT_M)) this.waiting = false;
     // pouring
     if (this.slabFull(pourIn > 0)) this.pour = pourIn = 0;
     this.pour = damp(this.pour, this.load > 0 && pourIn > 0 ? pourIn : 0, 5, dt);
@@ -314,10 +317,12 @@ export class Mixer extends Vehicle {
   }
 
   serialize() {
-    return { ...super.serialize(), l: this.load };
+    return { ...super.serialize(), l: this.load, ...(this.waiting && { w: 1 }) };
   }
   restore(s) {
     super.restore(s);
-    if (s) this.load = s.l || 0;
+    if (!s) return;
+    this.load = s.l || 0;
+    this.waiting = s.w === 1;
   }
 }

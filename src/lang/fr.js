@@ -133,6 +133,7 @@ export default {
   "Foundation pit finished": "Fouille de fondation terminée",
   "Pit done!": "Fosse terminée !",
   "The crew levelled the floor, cleared the heaps and set up the formwork. Bring concrete from the plant.": "L'équipe a nivelé le fond, enlevé les tas de terre et monté le coffrage. Va chercher du béton à la centrale.",
+  "The crew levelled the floor, cleared the heaps and set up the formwork. The mixer is waiting at the plant.": "L'équipe a nivelé le fond, enlevé les tas de terre et monté le coffrage. La toupie t'attend à la centrale.",
   "Slab poured": "Dalle coulée",
   "Delivery on its way": "Livraison en route",
   "Delivery!": "Livraison !",

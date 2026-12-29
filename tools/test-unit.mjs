@@ -1340,6 +1340,9 @@ test('graphics message: the preset drops at once, the message waits for a quiet 
 test('mixer: parked out of the crane\'s way once the slab is done, on every plot', async () => {
   await import('./mixer-aside-test.mjs');
 });
+test('mixer: waiting in front of the plant\'s bay when a pit is done, on plots B to F of both streets', async () => {
+  await import('./mixer-wait-test.mjs');
+});
 test('truck: the crew brings it back from the yard when the excavator is called, on every plot with more to haul', async () => {
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');

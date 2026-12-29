@@ -133,6 +133,7 @@ export default {
   "Foundation pit finished": "Excavación de cimientos terminada",
   "Pit done!": "¡Foso terminado!",
   "The crew levelled the floor, cleared the heaps and set up the formwork. Bring concrete from the plant.": "El equipo niveló el fondo, retiró los montones de tierra y montó el encofrado. Trae hormigón de la planta.",
+  "The crew levelled the floor, cleared the heaps and set up the formwork. The mixer is waiting at the plant.": "El equipo niveló el fondo, retiró los montones de tierra y montó el encofrado. La hormigonera espera en la planta.",
   "Slab poured": "Losa hormigonada",
   "Delivery on its way": "Entrega en camino",
   "Delivery!": "¡Entrega!",
