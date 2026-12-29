@@ -43,7 +43,7 @@ const test = (name, fn) => {
 for (const [method, reward, delay] of [
   ['checkRank', 1000, 600],
   ['checkAchievements', 200, 500],
-  ['checkJobs', 3000, 900],
+  ['checkJobs', 3000], // its message only waits in the HUD
 ]) {
   test(method + ' saves the bonus once before celebration', () => {
     const original = globalThis.setTimeout;
@@ -72,8 +72,8 @@ for (const [method, reward, delay] of [
         assert.equal(restored.game.jobs.earned, 4000);
         restored.game.save.mark();
       }
-      assert.deepEqual(pending.map(p => p.ms), [delay]);
-      pending[0].run();
+      assert.deepEqual(pending.map(p => p.ms), delay ? [delay] : []);
+      pending[0]?.run();
       assert.equal(live.game.jobs.money, total);
       assert.equal(live.game.jobs.earned, 4000);
     } finally {
@@ -1324,6 +1324,12 @@ test('radio: stations, volume, damaged settings, B on the gamepad, never togethe
 });
 test('medal steps: order, pay, older saves, the menu and the result card', async () => {
   await import('./medal-test.mjs');
+});
+test('good news: paid at once, shown after the work and the result card, once each', async () => {
+  // Its own process: it replaces the clock and the page.
+  const { execFileSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  execFileSync(process.execPath, [fileURLToPath(new URL('./news-test.mjs', import.meta.url))], { stdio: 'inherit' });
 });
 test('finishdig restores either quota and Jobs pays once at the slack boundary', () => {
   const previous = globalThis.document;

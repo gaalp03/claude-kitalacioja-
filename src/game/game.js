@@ -693,6 +693,7 @@ export class Game {
       this.handovers.shift();
       if (this.active && Math.abs(this.active.speed) > 1) this.active.speed = 0;
       this.bringMachines();
+      this.hud.bannerTimer = 0; // the card says it from here on
       this.menus.openResult(cue.plot, cue.pay, cue.bonus);
     }
   }

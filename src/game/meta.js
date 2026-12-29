@@ -277,13 +277,16 @@ export class Meta {
       // a nudge halfway, so the daily jobs get noticed during play
       if (info && !j.half && info.progress >= 0.5 && info.progress < 1 && info.target > 1) {
         j.half = true;
-        this.game.hud?.toast(t('Daily job halfway!'), info.text + ' · +' + formatMoney(info.reward), '');
+        this.news('toast', () => this.game.hud?.toast(t('Daily job halfway!'), info.text + ' · +' + formatMoney(info.reward), ''));
       }
       if (info && info.progress >= 1) {
         j.done = true;
         changed = true;
-        this.give(info.reward, t('Daily job done: {job}', { job: info.text }));
-        this.game.audio?.play('stageDone', { volume: 0.7 });
+        this.credit(info.reward);
+        this.news('toast', () => {
+          this.celebratePayment(info.reward, t('Daily job done: {job}', { job: info.text }));
+          this.game.audio?.play('stageDone', { volume: 0.7 });
+        });
       }
     }
     if (!this.jobs.all && this.jobs.list.every((j) => j.done)) {
@@ -291,10 +294,10 @@ export class Meta {
       changed = true;
       const bonus = this.allBonus();
       this.credit(bonus);
-      later(() => {
+      this.news('toast', () => {
         this.celebratePayment(bonus, t('All three daily jobs done!'));
         this.game.audio?.play('cashBig', { volume: 0.8 });
-      }, 900);
+      });
     }
     if (changed) {
       this.game.hud?.refreshMeta?.();
@@ -381,6 +384,13 @@ export class Meta {
     this.game.audio?.play('cash', { volume: 0.6 });
   }
 
+  // Tells the player about something already paid once the screen has a moment for it (see Hud.reward).
+  news(kind, show) {
+    const { hud } = this.game;
+    if (hud?.reward) hud.reward(kind, show);
+    else show();
+  }
+
   // ---------- rank ----------
   rank() {
     return rankFor(this.game.jobs ? this.game.jobs.earned : 0);
@@ -394,10 +404,12 @@ export class Meta {
       for (let L = from + 1; L <= r.level; L++) bonus += L * 500;
       bonus = Math.round(bonus * this.mult);
       this.credit(bonus);
-      this.game.hud?.banner(t('Level {n}!', { n: r.level }), t('Your new rank: {rank}. Bonus: {v}', { rank: t(r.name), v: formatMoney(bonus) }), 3.5);
-      this.game.audio?.play('fanfare', { volume: 0.6 });
       this.game.sdk?.happytime();
-      later(() => this.celebratePayment(bonus, t('Level {n} bonus', { n: r.level })), 600);
+      this.news('banner', () => {
+        this.game.hud?.banner(t('Level {n}!', { n: r.level }), t('Your new rank: {rank}. Bonus: {v}', { rank: t(r.name), v: formatMoney(bonus) }), 3.5, true);
+        this.game.audio?.play('fanfare', { volume: 0.6 });
+        later(() => this.celebratePayment(bonus, t('Level {n} bonus', { n: r.level })), 600);
+      });
       this.game.hud?.refreshMeta?.();
       this.game.save?.mark(true);
     }
@@ -480,10 +492,12 @@ export class Meta {
     if (!due.length) return;
     const amount = due.reduce((sum, d) => sum + d.amount, 0), [{ a, need, step, steps }] = due;
     this.credit(amount);
-    if (due.length > 1) this.game.hud?.medals?.(due.reduce((sum, d) => sum + d.n, 0), amount);
-    else this.game.hud?.medal?.({ ...a, title: t(a.title), desc: this.medalText(a, need), step, steps }, amount);
-    this.game.audio?.play('perfect', { volume: 0.7 });
-    later(() => this.celebratePayment(amount), 500); // the medal card names it
+    this.news('card', () => {
+      if (due.length > 1) this.game.hud?.medals?.(due.reduce((sum, d) => sum + d.n, 0), amount);
+      else this.game.hud?.medal?.({ ...a, title: t(a.title), desc: this.medalText(a, need), step, steps }, amount);
+      this.game.audio?.play('perfect', { volume: 0.7 });
+      later(() => this.celebratePayment(amount), 500); // the medal card names it
+    });
     this.game.save?.mark(true);
   }
 

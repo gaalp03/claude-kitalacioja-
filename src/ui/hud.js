@@ -18,6 +18,10 @@ import { tomorrowItems } from './menus.js';
 // the minimap's picture of the valley: pixels, and metres from its middle to the edge
 const BASE = 720, BASE_M = 172;
 
+// good news waits its turn: a contract banner has at least this long to itself (2 s and its fading in),
+// a medal card stays up, a banner fades out, and one message follows the other (s)
+const READ_S = 2.4, CARD_S = 3.6, SLIDE_S = 0.6, FADE_S = 0.4, TOAST_GAP_S = 1.5;
+
 const ARC = 'M16.7 85 A50 50 0 1 1 103.3 85';
 const ARC2 = 'M24.5 80.5 A41 41 0 1 1 95.5 80.5';
 
@@ -113,6 +117,9 @@ export class Hud {
     this.lastMachine = '';
     this.hintTimer = 0;
     this.bannerTimer = 0;
+    this.news = []; // ranks, medals and daily jobs that still wait for their moment
+    this.newsWait = 0;
+    this.cardUp = null;
     this.shownMoney = 0;
     this._v = new THREE.Vector3();
     this.controls = new ControlsPanel(game, this.keysEl);
@@ -314,29 +321,76 @@ export class Hud {
   // something came up from the pit; have: how many of the finds the player owns now. The card waits
   // until the find itself was on show: on a phone it would cover it.
   find(f, amount, have) {
-    later(() => this.card(f.id, t('Found in the pit'), t(f.title), t('Collection: {a} / {b}', { a: have, b: FINDS.length }), amount), SHOW_S * 1000);
+    later(() => this.reward('card', () => this.card(f.id, t('Found in the pit'), t(f.title), t('Collection: {a} / {b}', { a: have, b: FINDS.length }), amount)), SHOW_S * 1000);
   }
 
-  // A card slides in under the minimap. One at a time: the next one waits until it is gone.
+  // A card slides in under the minimap. Goes through reward(), so there is only one at a time.
   card(icon, caption, title, desc, amount, tier = '') {
+    this.putCard(`<div class="mp-ic${tier}">${ICON[icon] || ICON.star}</div><div class="mp-tx"><span>${caption}</span><b>${title}</b><em>${desc}</em></div><div class="mp-r">+${formatMoney(amount)}</div>`);
+  }
+
+  putCard(html) {
     const el = document.createElement('div');
     el.className = 'medal-pop';
-    el.innerHTML = `<div class="mp-ic${tier}">${ICON[icon] || ICON.star}</div><div class="mp-tx"><span>${caption}</span><b>${title}</b><em>${desc}</em></div><div class="mp-r">+${formatMoney(amount)}</div>`;
-    const list = this.cards ??= [];
-    if (list.push(el) === 1) this.nextCard();
+    el.innerHTML = html;
+    this.root.appendChild(el);
+    this.cardUp = { el, html, time: 0, in: false };
+    this._stackT = 0;
   }
 
-  nextCard() {
-    const el = this.cards[0];
-    if (!el) return;
-    this.root.appendChild(el);
-    requestAnimationFrame(() => el.classList.add('in'));
-    later(() => el.classList.remove('in'), 3600);
-    later(() => {
-      el.remove();
-      this.cards.shift();
-      this.nextCard();
-    }, 4200);
+  // ---------- good news ----------
+  // Ranks, medals and daily jobs are paid and saved at once; telling the player waits for a quiet moment.
+  // kind: where show() puts it ('banner', 'card' or 'toast').
+  reward(kind, show) {
+    this.news.push({ kind, show });
+  }
+
+  // The work goes first: good news on the screen makes room. If it was hardly up, it comes back later.
+  makeRoom() {
+    if (this.bannerTimer > 0 && this.bannerAgain && this.bannerSeen < READ_S) this.news.unshift({ kind: 'banner', show: this.bannerAgain });
+    const card = this.cardUp;
+    if (!card) return;
+    this.cardUp = null;
+    if (card.time < READ_S) this.news.unshift({ kind: 'card', show: () => this.putCard(card.html) });
+    card.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 100, fill: 'forwards' }).onfinish = () => card.el.remove();
+  }
+
+  nextNews() {
+    const g = this.game, next = this.news[0];
+    // a handover belongs to the house, up to the result card and the ad behind it
+    if (!next || this.newsWait > 0 || g.handovers?.length || g.adPending) return;
+    const up = this.bannerTimer > 0;
+    if (up && !this.bannerAgain && this.bannerSeen < READ_S) return;
+    if (next.kind === 'banner' && ((up && this.bannerAgain) || this.cardUp)) return;
+    if (next.kind === 'card' && (up || this.cardUp)) return; // on phones they share a place
+    this.news.shift();
+    next.show();
+    if (next.kind === 'toast') this.newsWait = TOAST_GAP_S;
+  }
+
+  // Banner and medal card by the game's own clock: behind a menu they are hidden and keep their time.
+  updateNews(dt) {
+    const play = !this.game.paused, card = this.cardUp;
+    if (play) {
+      this.nextNews();
+      if (this.newsWait > 0) this.newsWait -= dt;
+    }
+    const banner = play && this.bannerTimer > 0;
+    if (banner) {
+      this.bannerTimer -= dt;
+      this.bannerSeen += dt;
+      if (this.bannerTimer <= 0) this.newsWait = Math.max(this.newsWait, FADE_S);
+    }
+    const show = play && this.bannerTimer > 0;
+    if (show !== this._bannerOn) { this._bannerOn = show; this.bannerEl.classList.toggle('show', show); }
+    if (!card) return; // a new one starts outside the screen and slides in from the next frame on
+    if (play) card.time += dt;
+    const visible = play && card.time < CARD_S;
+    if (visible !== card.in) { card.in = visible; card.el.classList.toggle('in', visible); }
+    if (card.time >= CARD_S + SLIDE_S) {
+      card.el.remove();
+      this.cardUp = null;
+    }
   }
 
   // the machine card lights up when an upgrade has just been fitted
@@ -371,10 +425,16 @@ export class Hud {
     if (items.length) this.toast(t('Tomorrow'), items.map(([, text]) => `<span>${text}</span>`).join(' · '), 'soon', 6);
   }
 
-  banner(title, text, time = 4.5) {
+  // What the work needs to say comes at once. good: good news that got its turn (see reward).
+  banner(title, text, time = 4.5, good = false) {
+    if (!good) this.makeRoom();
+    this.bannerAgain = good ? () => this.banner(title, text, time, true) : null;
+    this.bannerSeen = 0;
     this.bannerEl.querySelector('.b-title').textContent = title;
     this.bannerEl.querySelector('.b-text').textContent = text;
+    this._bannerOn = true;
     this.bannerEl.classList.add('show');
+    this._stackT = 0;
     this.titlePop?.cancel();
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.titlePop = this.bannerEl.querySelector('.b-title').animate([
@@ -469,10 +529,7 @@ export class Hud {
       this.hintTimer -= dt;
       if (this.hintTimer <= 0) this.hintEl.classList.remove('show');
     }
-    if (this.bannerTimer > 0) {
-      this.bannerTimer -= dt;
-      if (this.bannerTimer <= 0) this.bannerEl.classList.remove('show');
-    }
+    this.updateNews(dt);
     this._metaT = (this._metaT || 0) - dt;
     if (this._metaT <= 0) { this._metaT = 0.4; this.refreshMeta(); this.refreshGoal(); }
     this._stackT = (this._stackT || 0) - dt;
@@ -834,7 +891,7 @@ export class Hud {
     let hintTop = above ? above.bottom + 10 : 0;
     const tb = this.toastsEl.children.length ? box(this.toastsEl) : null;
     if (tb && tb.height > 4) hintTop = Math.max(hintTop, tb.bottom + 8);
-    const pop = this.root.querySelector('.medal-pop');
+    const pop = this.cardUp?.el; // never together with a banner (see nextNews)
     const medal = (portrait || this._medalMid) && pop?.classList.contains('in') && box(pop); // it stands in this column
     if (medal) hintTop = Math.max(hintTop, medal.bottom + 8);
     const bannerTop = hintTop > window.innerHeight * 0.3 ? Math.ceil(hintTop) + 'px' : '';
@@ -876,9 +933,6 @@ export class Hud {
     if (!touch && pop && tb && tb.right + 8 > window.innerWidth - pop.offsetWidth - 14) {
       this.medalTop = Math.max(this.medalTop, Math.ceil(tb.bottom + 8));
     }
-    // a banner that reaches into their column ("A new valley" comes with a medal) stays readable
-    const news = !portrait && this.bannerTimer > 0 && box(this.bannerEl);
-    if (news && pop && news.right > window.innerWidth - pop.offsetWidth - 22) this.medalTop = Math.max(this.medalTop, Math.round(news.bottom + 8));
     // phones held sideways: no room left between those buttons and the thumb's own? Then the middle column.
     const mid = touch && !portrait && !!panel && this.medalTop + (pop?.offsetHeight || 52) + 4 > this.lane.right;
     if (mid) {
