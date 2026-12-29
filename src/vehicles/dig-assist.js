@@ -407,7 +407,7 @@ export class DigAssist {
           if (this.heap) { next('swing'); return o; }
           if (!b) { this.cancel(); return none; }
           if (!this.inReach(b)) {
-            this.hint(tk('Bring the dump truck within reach of the arm - the bucket waits for it.'));
+            if (!g.fetchTruck?.()) this.hint(tk('Bring the dump truck within reach of the arm - the bucket waits for it.'));
             if (this.t > 3) this.t = 2.5;
             return o;
           }

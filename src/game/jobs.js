@@ -50,6 +50,7 @@ export const streakRate = (run) => stepRate(streakStep(run));
 // money starts moving seconds into the first job, long before the first trip to the yard.
 export const STARTERS = { bucket: 250, load: 250 };
 const SPOIL_SLACK = 0.2; // m³ lost on the way that nobody has to drive back for
+const EMPTY_TRUCK = 0.35; // m³ that may be left aboard after a tip: less cannot be tipped (DumpTruck.canTip)
 const SPOIL_SCRAP = 0.2; // m³: crumbs that trickle out late are added to the next delivery message
 const SPOIL_PAY_S = 1.4; // a long tip pays out in slices this far apart
 
@@ -191,6 +192,13 @@ export class Jobs {
   concreteForSlab(mixer) {
     const p = this.plot;
     return p?.state === 'pour' && mixer.load > 0 && mixer.load >= concreteGoal(mixer, p) - SLAB_SLACK;
+  }
+
+  // Does the pit need the truck back: empty, out of the excavator's reach and more spoil to haul?
+  get truckWanted() {
+    const { truck, excavator: ex } = this.game;
+    return !!truck?.heap && !!ex?.assist && this.yardNeeds() > 0 && truck.load() <= EMPTY_TRUCK
+      && !truck.unloading && !ex.assist.inReach(ex.assist.bed());
   }
 
   // The truck has enough aboard to go to the yard. Once there, the arrow stays until the tip has ended.

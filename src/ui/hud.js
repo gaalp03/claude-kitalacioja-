@@ -583,6 +583,11 @@ export class Hud {
         if (a.assist?.movesOn) txt = press('Space', 'A', t('Move to the next digging spot'), t('Tap SCOOP to move to the next digging spot'));
         else if (a.controlScheme !== 'assist') txt = press('Tab', 'X', t('Drive to the yellow outline'), t('Tap DRIVE and go to the yellow outline'));
       }
+      if (a.type === 'truck' && g.jobs.truckAtYard?.() && g.jobs.truckWanted) {
+        // the fleet's first machine is one step to the left of this one
+        const go = device === 'gamepad' ? pad('Y') + '<i class="kor">+</i><b>←</b>' : keycap(g.input, 'Digit1');
+        txt = device === 'touch' ? t('Tap EXCAVATOR - the crew brings the truck') : go + ' ' + t('To the excavator - the crew brings the truck');
+      }
       if (a.type === 'mixer') {
         const h = a.hud();
         if (h.loading && needsConcrete(a, g.jobs.plot)) txt = t('Loading concrete…') + ' ' + Math.floor(h.load / concreteGoal(a, g.jobs.plot) * 100) + '%';

@@ -23,7 +23,7 @@ try {
   const toasts = [], promptEl = document.createElement('div');
   const g = Object.assign(Object.create(Game.prototype), {
     input, touch: true, stuck: false, vehicles: [], nearestVehicle: () => ({ type: 'excavator' }),
-    rig: { mode: 'orbit', snap: nop }, jobs: { plot: { stand: {} }, pickupCandidate: () => ({}) },
+    rig: { mode: 'orbit', snap: nop }, jobs: { plot: { stand: {} }, truckWanted: true, truckAtYard: () => true, pickupCandidate: () => ({}) },
     hud: { toast: (title, sub) => toasts.push({ title, sub }) },
   });
   Object.defineProperty(g, 'valleyReady', { value: false });
@@ -42,6 +42,7 @@ try {
     ['stuck', { type: 'truck', stuck: true }, 'R', 'Back', () => t('Stuck? <b>Free the machine</b>')],
     ['next digging spot', { type: 'excavator', mode: 'dig', controlScheme: 'assist', assist: { movesOn: true } }, 'Space', 'A', () => t('Move to the next digging spot'), () => t('Tap SCOOP to move to the next digging spot')],
     ['yellow outline', { type: 'excavator', mode: 'dig', controlScheme: 'pro' }, 'Tab', 'X', () => t('Drive to the yellow outline'), () => t('Tap DRIVE and go to the yellow outline')],
+    ['truck comes back', { type: 'truck' }, '1', 'Y', () => t('To the excavator - the crew brings the truck'), () => t('Tap EXCAVATOR - the crew brings the truck')],
     ['hook on', crane(null), 'Space', 'A', () => t('Hook on'), () => t('Tap HOOK to hook on')],
     ['release', crane({}, { slot: { ok: true } }), 'Space', 'A', () => t('Release - it fits!'), () => t('Tap RELEASE - it fits!')],
     ['put down', crane({}, { resting: true }), 'Space', 'A', () => t('Put it down - not in place yet'), () => t('Not in place yet - tap RELEASE to put it down')],

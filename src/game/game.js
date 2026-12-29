@@ -28,7 +28,7 @@ import { paintNextSurface } from '../world/textures.js';
 import { Player } from './player.js';
 import { DirtSystem } from './dirt.js';
 import { Jobs } from './jobs.js';
-import { digStand, nextStand, soilInReach } from './parking.js';
+import { digStand, nextStand, soilInReach, truckStand } from './parking.js';
 import { Tutorial } from './tutorial.js';
 import { Meta } from './meta.js';
 import { takePhoto } from './photo.js';
@@ -628,8 +628,27 @@ export class Game {
       const d = next.doorWorld();
       this.player.setPosition(d.x, d.z, next.heading);
       this.enterVehicle(next);
+      if (next === this.excavator && this.jobs?.truckWanted) this.parkCrew({ truck: truckStand(this.jobs.plot, next, this.truck) });
       this.rig.snap();
     }, 280);
+  }
+
+  // The bucket is full and the empty truck still in the yard (it was tipping when the player left it, say):
+  // the crew brings it now, with a quick fade, or as soon as the last soil is out. False if it cannot.
+  fetchTruck() {
+    const { jobs, excavator: ex } = this, p = jobs?.plot;
+    if (this.moving || (jobs?.yardNeeds?.() > 0 && jobs.truckAtYard() && this.truck.airborne > 0)) return true;
+    if (this.switching || !jobs?.truckWanted || this.time < (this.fetchT ?? 0)) return false;
+    const truck = truckStand(p, ex, this.truck);
+    if (!truck) { this.fetchT = this.time + 8; return false; } // no room: look again later
+    this.moving = true;
+    this.hud.fade(true);
+    later(() => {
+      this.moving = false;
+      if (!this.switching) this.hud.fade(false);
+      if (this.active === ex && jobs.plot === p && jobs.truckWanted) this.parkCrew({ truck });
+    }, 280);
+    return true;
   }
 
   // Ground height including slabs and placed building elements (for aiming aids).

@@ -541,6 +541,8 @@ export default {
   "Move to the next digging spot": "Ir ao próximo ponto de escavação",
   "Tap DRIVE and go to the yellow outline": "Toque em DIRIGIR e vá até o contorno amarelo",
   "Drive to the yellow outline": "Dirija até o contorno amarelo",
+  "To the excavator - the crew brings the truck": "À escavadeira: a equipe traz o caminhão",
+  "Tap EXCAVATOR - the crew brings the truck": "Toque em ESCAVADEIRA: a equipe traz o caminhão",
   "Bring the dump truck within reach of the arm - the bucket waits for it.": "Traga o caminhão basculante ao alcance do braço - a concha espera por ele.",
   "Soil spilled - open the bucket only over the truck body.": "Terra derramada - abra a concha só em cima da caçamba do caminhão.",
   "First bucket loaded!": "Primeira concha carregada!",

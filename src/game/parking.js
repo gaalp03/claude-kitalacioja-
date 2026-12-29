@@ -103,6 +103,8 @@ const CELL = 0.6; // m between the samples of a pit
 const VIEW = 18; // m behind the excavator where no tree may hide it from the chase camera
 const GAIN = 0.5; // m³ that moving to another stand has to bring into reach
 const GAP = 0.8; // m of firm ground between the pit and the machines
+const BUCKET_R = 1.2; // m around the bucket
+const CLEAR_BODY = 4; // m above the ground at which the bucket clears a truck body
 
 // What is left to dig in the pit, as [x, z, m of soil].
 function soilLeft(plot) {
@@ -138,7 +140,8 @@ export function soilInReach(plot, ex) {
 // whole answer is null if that does not either.
 // `gain`: only stands that bring this many m³ more into reach than the current one.
 // `keepOff`: only stands the excavator can drive to with the truck left where it is now.
-export function digStand(plot, ex, truck, { gain = 0, keepOff = false } = {}) {
+// `at`: only the truck is wanted, beside this stand and clear of the excavator where it is now.
+export function digStand(plot, ex, truck, { gain = 0, keepOff = false, at: stay = null } = {}) {
   const { game, def, pit, design } = plot, { world, jobs } = game, T = world.terrain;
   const near = (c, r) => Math.abs(c.x - def.x) < plot.lot.hx + r && Math.abs(c.z - def.z) < plot.lot.hz + r;
   // only what stands around this lot
@@ -185,7 +188,7 @@ export function digStand(plot, ex, truck, { gain = 0, keepOff = false } = {}) {
   };
 
   // The truck's body within reach, a short swing from the pit, and free to drive off towards the road.
-  const truckBeside = (at, parked) => {
+  const truckBeside = (at, parked, bucket = null) => {
     let best = null;
     const fx = at.x + FOOT * Math.sin(at.heading), fz = at.z + FOOT * Math.cos(at.heading);
     for (let i = 0; i < 24; i++) {
@@ -201,6 +204,7 @@ export function digStand(plot, ex, truck, { gain = 0, keepOff = false } = {}) {
           const cost = Math.abs(swing) + away * 0.4 + Math.abs(d - 6.4) * 0.15;
           if (best && cost >= best.cost) continue;
           if (truck.colliders.some((col) => Math.hypot(x + col.z * s - at.x, z + col.z * c - at.z) < TAIL + col.r)) continue;
+          if (bucket && truck.colliders.some((col) => Math.hypot(x + col.z * s - bucket.x, z + col.z * c - bucket.z) < BUCKET_R + col.r)) continue;
           if (!fits(truck, x, z, heading, parked)) continue;
           if (![2.5, 5].every((m) => fits(truck, x + m * s, z + m * c, heading, parked, true))) continue;
           best = { x, z, heading, cost };
@@ -209,6 +213,14 @@ export function digStand(plot, ex, truck, { gain = 0, keepOff = false } = {}) {
     }
     return best;
   };
+
+  const others = game.vehicles.filter((v) => v !== ex && v !== truck);
+  if (stay) {
+    if (!near(stay, 8)) return null;
+    const bucket = ex.dropPoint(); // hanging low, it needs room as well
+    const beside = truckBeside(stay, [...others, ex], bucket.y < ex.y + CLEAR_BODY ? bucket : null);
+    return beside && { excavator: stay, truck: { x: beside.x, z: beside.z, heading: beside.heading } };
+  }
 
   const trees = world.colliders.filter((c) => c.tree && near(c, VIEW + 12));
   const hidden = (x, z, heading) => {
@@ -234,7 +246,7 @@ export function digStand(plot, ex, truck, { gain = 0, keepOff = false } = {}) {
     stands.push({ x, z, heading, rank });
   }
   stands.sort((a, b) => b.rank - a.rank);
-  const others = game.vehicles.filter((v) => v !== ex && v !== truck), withTruck = [...others, truck];
+  const withTruck = [...others, truck];
   let alone = null;
   for (const { x, z, heading } of stands) {
     if (!fits(ex, x, z, heading, keepOff ? withTruck : others)) continue;
@@ -292,4 +304,11 @@ function lowHeap(plot, ex, top) {
 export function nextStand(plot, ex, truck) {
   return digStand(plot, ex, truck, { gain: GAIN, keepOff: true })
     || (ex.controlScheme === 'assist' ? digStand(plot, ex, truck, { gain: GAIN }) : null);
+}
+
+// Where the crew parks the empty truck when it is fetched from the yard: beside the excavator, or beside
+// its next stand once nothing is left in reach of this one and the bucket is empty. Null if there is no room.
+export function truckStand(plot, ex, truck) {
+  const next = ex.fill <= ex.capacity * 0.35 && !soilInReach(plot, ex) && (plot.stand || nextStand(plot, ex, truck)?.excavator);
+  return digStand(plot, ex, truck, { at: next || { x: ex.pos.x, z: ex.pos.z, heading: ex.heading } })?.truck || null;
 }

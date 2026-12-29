@@ -1334,6 +1334,13 @@ test('good news: paid at once, shown after the work and the result card, once ea
 test('mixer: parked out of the crane\'s way once the slab is done, on every plot', async () => {
   await import('./mixer-aside-test.mjs');
 });
+test('truck: the crew brings it back from the yard when the excavator is called, on every plot with more to haul', async () => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { fileURLToPath } = await import('node:url');
+  const file = fileURLToPath(new URL('./return-test.mjs', import.meta.url));
+  await Promise.all([0, 1, 2].map((n) => promisify(execFile)(process.execPath, [file, '--part=' + n]))); // side by side
+});
 test('finishdig restores either quota and Jobs pays once at the slack boundary', () => {
   const previous = globalThis.document;
   const classList = { add() {}, remove() {}, toggle() {} };

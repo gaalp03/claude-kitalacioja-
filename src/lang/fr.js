@@ -541,6 +541,8 @@ export default {
   "Move to the next digging spot": "Passer à l'emplacement suivant",
   "Tap DRIVE and go to the yellow outline": "Touche CONDUIRE et va jusqu'au contour jaune",
   "Drive to the yellow outline": "Va jusqu'au contour jaune",
+  "To the excavator - the crew brings the truck": "À la pelleteuse : l'équipe ramène le camion",
+  "Tap EXCAVATOR - the crew brings the truck": "Touche PELLETEUSE : l'équipe ramène le camion",
   "Bring the dump truck within reach of the arm - the bucket waits for it.": "Amène le camion-benne à portée du bras : le godet l'attend.",
   "Soil spilled - open the bucket only over the truck body.": "Terre renversée : n'ouvre le godet qu'au-dessus de la benne.",
   "First bucket loaded!": "Premier godet chargé !",
