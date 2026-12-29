@@ -14,6 +14,7 @@ import { STREAK, RAIN_DAYS } from '../game/meta.js';
 import { EXTRAS } from '../game/extras.js';
 import { upgradeOffer } from '../game/build-estimate.js';
 import { t, tk, LANGS, lang } from '../core/i18n.js';
+import { nextGear } from '../vehicles/rank-gear.js';
 
 // Attribution for every third-party asset (CC BY 4.0 requires it to be shown in the game); mirrors
 // CREDITS.md and stays in English like the licences. Plain text only: URLs are written out but never
@@ -508,7 +509,7 @@ export class Menus {
     }).join('');
     const ms = M.msToNewJobs();
     const hh = Math.floor(ms / 3.6e6), mm = Math.floor(ms / 6e4) % 60;
-    const r = M.rank(), medals = M.medalCount();
+    const r = M.rank(), medals = M.medalCount(), kit = nextGear(M.rankShown);
     const offer = M.dailyOffer(), claimNow = offer.amount;
     const rentNow = welcome || M.pendingRent ? Math.floor(M.rent.bank) : 0;
     const total = claimNow + rentNow, kept = claimNow && M.daily.kept;
@@ -528,7 +529,7 @@ export class Menus {
       <h3 class="dj-h"><span>${t('Daily jobs')}</span><span class="dj-time">${t('new jobs in {h}h {m}m', { h: hh, m: mm })}</span></h3>
       <div class="dj">${jobs}</div>
       <div class="dj-all ${M.jobs && M.jobs.all ? 'done' : ''}">${t('All three done: <b>+{v}</b>', { v: formatMoney(M.allBonus()) })}</div>
-      <div class="rk-line"><div class="rk-big"><b>${r.level}</b></div><div class="rk-info"><div class="rk-name"><b>${t(r.name)}</b><span>${t('level {n}', { n: r.level })}</span></div><div class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, r.progress)) * 100)}%"></i></div><div class="small">${t('{v} more earnings to level {n}', { v: formatMoney(Math.max(0, r.next - g.jobs.earned)), n: r.level + 1 })}</div></div></div>
+      <div class="rk-line"><div class="rk-big"><b>${r.level}</b></div><div class="rk-info"><div class="rk-name"><b>${t(r.name)}</b><span>${t('level {n}', { n: r.level })}</span></div><div class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, r.progress)) * 100)}%"></i></div><div class="small">${t('{v} more earnings to level {n}', { v: formatMoney(Math.max(0, r.next - g.jobs.earned)), n: r.level + 1 })}</div><div class="small rk-kit">${kit ? t('Next for all machines: <b>{kit}</b> at level {n}', { kit: t(kit.title), n: kit.level }) : t('Your machines wear the equipment of every rank.')}</div></div></div>
       <button class="medal-link" id="d-medals">${ICON.star}<span>${t('Medals')} <b>${medals.have} / ${medals.all}</b></span><i>›</i></button>
       <div class="rent-info">${ICON.house}<span>${rph > 0 ? t('Your houses pay <b>{v}/h</b> in rent, even while you are away (up to 10 hours).', { v: formatMoney(rph) }) : t('Every house you hand over pays rent from then on — even while you are away.')}</span></div>
       <div class="mbtns${total > 0 ? '' : ' foot'}"><button class="mbtn" id="d-close">${total > 0 ? t('Later') : t('Back to work')}</button></div>`);

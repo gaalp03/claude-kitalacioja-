@@ -7,6 +7,7 @@ import { ACHIEVEMENTS } from './achievements.js';
 import { PAINTS } from '../ui/menus.js';
 import { EXTRA_RENT } from './extras.js';
 import { timingOpen } from '../vehicles/dig-assist.js';
+import { gearBetween } from '../vehicles/rank-gear.js';
 import { t, tk } from '../core/i18n.js';
 
 // day 1..7 (7 repeats). Day 2 makes the big jump, enough for a machine upgrade: it pays for the
@@ -407,9 +408,11 @@ export class Meta {
       for (let L = from + 1; L <= r.level; L++) bonus += L * 500;
       bonus = Math.round(bonus * this.mult);
       this.credit(bonus);
+      this.game.applyRank?.();
+      const kit = gearBetween(from, r.level).map((p) => t(p.title)).join(', ');
       this.game.sdk?.happytime();
       this.news('banner', () => {
-        this.game.hud?.banner(t('Level {n}!', { n: r.level }), t('Your new rank: {rank}. Bonus: {v}', { rank: t(r.name), v: formatMoney(bonus) }), 3.5, true);
+        this.game.hud?.banner(t('Level {n}!', { n: r.level }), t('Your new rank: {rank}. Bonus: {v}', { rank: t(r.name), v: formatMoney(bonus) }) + (kit ? '\n' + t('New on all your machines: {kit}', { kit }) : ''), kit ? 5 : 3.5, true);
         this.game.audio?.play('fanfare', { volume: 0.6 });
         later(() => this.celebratePayment(bonus, t('Level {n} bonus', { n: r.level })), 600);
       });

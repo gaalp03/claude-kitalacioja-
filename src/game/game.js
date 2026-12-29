@@ -14,6 +14,7 @@ import { FOLIAGE_TIME } from '../world/foliage.js';
 import { GrassField } from '../world/grass.js';
 import { lotHalf, segDist } from '../world/world.js';
 import { applyGrime, paintMachine, setCabGlass } from '../vehicles/grime.js';
+import { fitGear, hideGear, paintGear } from '../vehicles/rank-gear.js';
 import { Cockpit } from '../core/cockpit.js';
 import { World } from '../world/world.js';
 import { showOutside } from '../world/geo.js';
@@ -224,6 +225,7 @@ export class Game {
     this.meta.start(!data);
     this.applyUpgrades();
     this.truck.updateSuspension(this.truck.load()); // snap before the first frame with restored capacity
+    this.applyRank();
     this.applyPaint(this.paint);
     // grass blades (built after the restore so they see the saved ground)
     this.grass = new GrassField(this.world, this.scene);
@@ -285,12 +287,20 @@ export class Game {
   // One frame behind the loading screen. What first shows later on (lit windows and confetti at a
   // handover, the arrow and the beam to a far destination) is drawn along with it: the driver finishes a shader on its
   // first draw, which would stall the party. (The birds are in every frame, so in this one too.)
+  // The same goes for the ranks' equipment, which nobody wears at first.
   warmUp() {
     const pane = this.world.litPane, find = this.finds.mesh, { paper } = this.dirt, { arrow, beam } = this.guide;
+    const [gear] = this.excavator.rankGear, geared = gear.visible, { count } = gear.geometry.drawRange;
+    gear.visible = true;
+    gear.frustumCulled = false;
+    gear.geometry.setDrawRange(0, Infinity);
     find.visible = pane.visible = paper.visible = arrow.visible = beam.visible = true;
     paper.count = 1;
     this.post.render(this.scene, this.camera, 0, this.sky.sunDir);
     find.visible = pane.visible = arrow.visible = beam.visible = false;
+    gear.visible = geared;
+    gear.frustumCulled = true;
+    gear.geometry.setDrawRange(0, count);
     this.dirt.clearConfetti();
   }
 
@@ -520,7 +530,16 @@ export class Game {
   applyPaint(id) {
     const p = PAINTS.find((x) => x.id === id) || PAINTS[0];
     this.paint = p.id;
-    for (const v of this.vehicles) paintMachine(v, p === PAINTS[0] ? null : p); // the first one is the stock look
+    const paint = p === PAINTS[0] ? null : p; // the first one is the stock look
+    for (const v of this.vehicles) {
+      paintMachine(v, paint);
+      paintGear(v, paint);
+    }
+  }
+
+  // the machines wear what the builder ranks have brought so far
+  applyRank() {
+    for (const v of this.vehicles) fitGear(v, this.meta.rankShown);
   }
 
   applyUpgrades() {
@@ -1165,6 +1184,9 @@ export class Game {
       this._cabKey = key;
       setCabGlass(on);
       if (this._cabShell) showOutside(this._cabShell, true);
+      hideGear(this._cabOf, false);
+      this._cabOf = on ? a : null;
+      hideGear(this._cabOf, true);
       this._cabShell = on ? a.cabShell : null;
       if (on) showOutside(this._cabShell, false);
       this.camera.near = on ? 0.45 : 0.22;

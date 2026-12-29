@@ -1185,6 +1185,9 @@ test('login streak: one missed day forgiven, a clock set back keeps it, one bonu
 test('new valley: its banner instead of a welcome card, nothing lost or paid twice, the next visit greeted once', async () => {
   await import('./new-valley-test.mjs');
 });
+test('rank equipment: one piece per named rank on all four machines, kept on reload and in the next valley, room for moving parts', async () => {
+  await import('./rank-test.mjs');
+});
 test('upgrades: felt on the machines, the first one affordable when the first pit is done', async () => {
   await import('./upgrade-test.mjs');
 });
