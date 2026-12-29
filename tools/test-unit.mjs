@@ -1334,6 +1334,9 @@ test('good news: paid at once, shown after the work and the result card, once ea
   const { fileURLToPath } = await import('node:url');
   execFileSync(process.execPath, [fileURLToPath(new URL('./news-test.mjs', import.meta.url))], { stdio: 'inherit' });
 });
+test('graphics message: the preset drops at once, the message waits for a quiet moment after the first minute', async () => {
+  await import('./quality-news-test.mjs');
+});
 test('mixer: parked out of the crane\'s way once the slab is done, on every plot', async () => {
   await import('./mixer-aside-test.mjs');
 });

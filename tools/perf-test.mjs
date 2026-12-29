@@ -267,11 +267,12 @@ for (const quality of ['high', 'medium', 'low']) {
   g.settings = { quality: 'high' };
   g.resetFps();
   g.paused = false;
-  g.hud = { toast: (a) => toasts.push(a) };
+  g.hud = { quiet: true, toast: (a) => toasts.push(a) };
+  g.playTime = 60;
   g.preferredQuality = 'high';
   g.applyQuality = () => g.resetFps();
   g.save = { saveSettings: s => { g.saved = s; } };
-  const run = (seconds, fps) => { for (let i = 0; i < seconds * fps; i++) g.trackFps(1 / fps); };
+  const run = (seconds, fps) => { for (let i = 0; i < seconds * fps; i++) { g.trackFps(1 / fps); g.tellQuality(); } };
   run(20, 60);
   assert.equal(g.settings.quality, 'high', 'smooth frames keep high');
   g.paused = true;

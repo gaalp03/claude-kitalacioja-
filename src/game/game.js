@@ -56,6 +56,7 @@ import { formatMoney } from '../core/util.js';
 const FLATTEN_LONG = { truck: [2.3, 1.8], mixer: [2.3, 1.8], crane: [2.9, 1.9], delivery: [2.6, 1.8] };
 const byD2 = (a, b) => a.d2 - b.d2;
 const KIT_SPARKS = [[0.6, 2.4, 0.9], [2.4, 1.7, 0.4]]; // green like the money, and gold
+const FIRST_MINUTE_S = 60; // of a new career: no technical messages
 const DEFAULT_SETTINGS = { master: 0.85, sfx: 1, music: 0.45, radio: 0.6, station: 'brass', radioOn: false, quality: 'high', scheme: 'assist', hints: true, follow: true, lang: 'auto' };
 
 function bootProgress(p, msg) {
@@ -95,6 +96,7 @@ export class Game {
     this.paint = 'yellow';
     this.ownedPaints = ['yellow'];
     this.fps = 60;
+    this.qualityNews = false; // the watchdog lowered the preset, and the player has not heard of it yet
     this.resetFps();
   }
 
@@ -395,7 +397,7 @@ export class Game {
     }
     if (key === 'quality') {
       this.preferredQuality = value;
-      this.saver = false;
+      this.saver = this.qualityNews = false;
       this.applyQuality(value);
     }
     if (key === 'scheme') {
@@ -1009,6 +1011,7 @@ export class Game {
       this.audio.updateMachine(this.traffic.car, false, dt);
     }
     this.hud.update(dt);
+    this.tellQuality();
     if (this.touch) this.touchUi.update();
     this.dirt.sync();
     this.loose?.sync();
@@ -1086,9 +1089,17 @@ export class Game {
         }
         this.settings.quality = next;
         this.applyQuality(next);
-        this.hud?.toast((this.settings.quality === 'low' ? t('Graphics set to low') : t('Graphics set to medium')), t('to keep things smooth · change it in Settings'));
+        this.qualityNews = true;
       }
     }
+  }
+
+  // The watchdog lowers the preset at once; the player hears of it in a quiet moment, never during the
+  // first scoops of a career. By then it names the preset in use, however many steps down that took.
+  tellQuality() {
+    if (!this.qualityNews || this.playTime < FIRST_MINUTE_S || !this.hud.quiet) return;
+    this.qualityNews = false;
+    this.hud.toast(this.settings.quality === 'low' ? t('Graphics set to low') : t('Graphics set to medium'), t('to keep things smooth · change it in Settings'));
   }
 
   handleMenuInput() {

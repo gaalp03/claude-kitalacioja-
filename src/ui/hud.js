@@ -368,6 +368,18 @@ export class Hud {
     if (next.kind === 'toast') this.newsWait = TOAST_GAP_S;
   }
 
+  // No menu, ad, handover, banner, medal or training card: room for a message that is not about the work.
+  get quiet() {
+    const g = this.game;
+    return !g.paused && !g.adPending && !g.handovers?.length && !this.news.length && this.newsWait <= 0
+      && this.bannerTimer <= 0 && !this.cardUp && !g.tutorial?.el?.classList.contains('show');
+  }
+
+  // the training card fades out: its place is free after that
+  cardGone() {
+    this.newsWait = Math.max(this.newsWait, FADE_S);
+  }
+
   // Banner and medal card by the game's own clock: behind a menu they are hidden and keep their time.
   updateNews(dt) {
     const play = !this.game.paused, card = this.cardUp;

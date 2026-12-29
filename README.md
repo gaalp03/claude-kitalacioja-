@@ -53,6 +53,7 @@ plot, until the whole valley is built.
   doubled with a rewarded ad where the platform offers one.
 - **Smooth from the first second**: the first run picks Low / Medium / High from the graphics card
   (phones and Chromebooks start lighter), and the game steps down by itself if the frame rate drops.
+  The note about it waits for a quiet moment, never over the first scoops.
   The first house is a short one: three buckets, one trip with the spoil and one drum of concrete.
 - **Money from the first bucket**: a new player sits in the excavator, over the pit, and digs with
   `Space`, a click or a tap (hold it to keep digging; after nine idle seconds the machine shows the

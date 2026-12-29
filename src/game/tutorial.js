@@ -492,6 +492,7 @@ export class Tutorial {
 
   hide() {
     if (this.el) this.el.classList.remove('show', 'nudge');
+    this.game.hud?.cardGone?.();
     this.nudging = false;
     document.body.classList.remove('tut-on');
     this.marker.group.visible = false;
