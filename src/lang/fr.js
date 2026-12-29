@@ -586,6 +586,8 @@ export default {
   "Clean power from the roof": "De l'énergie propre depuis le toit",
   "{v}/h rent": "{v}/h de loyer",
   "Built: {name}": "Construit : {name}",
+  "Saves the most time on the next house": "Le plus gros gain de temps sur la prochaine maison",
+  "Installed: {name}": "Installé : {name}",
   "Your houses": "Tes maisons",
   "The delivery truck is waiting: clear the road.": "Le camion de livraison attend : dégage la route.",
   "Dinosaur bone": "Os de dinosaure",

@@ -12,6 +12,7 @@ import { deviceInUse } from '../core/input.js';
 import { Reveal } from './reveal.js';
 import { STREAK, RAIN_DAYS } from '../game/meta.js';
 import { EXTRAS } from '../game/extras.js';
+import { upgradeOffer } from '../game/build-estimate.js';
 import { t, tk, LANGS, lang } from '../core/i18n.js';
 
 // Attribution for every third-party asset (CC BY 4.0 requires it to be shown in the game); mirrors
@@ -92,7 +93,7 @@ export class Menus {
     this.game = game;
     const wrap = document.createElement('div');
     wrap.className = 'modal-wrap';
-    wrap.innerHTML = `<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header><button class="modal-close" aria-keyshortcuts="Escape"><b>Esc</b>${pad('B')}<i aria-hidden="true">×</i></button></header><div class="modal-body"></div></div>`;
+    wrap.innerHTML = `<div class="modal" id="modal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header><button class="modal-close" aria-keyshortcuts="Escape"><b>Esc</b>${pad('B')}<i aria-hidden="true">×</i></button></header><div class="modal-body"></div></div>`;
     document.body.appendChild(wrap);
     this.wrap = wrap;
     this.box = wrap.querySelector('.modal-body');
@@ -138,6 +139,7 @@ export class Menus {
     this.dismissButton.setAttribute('aria-label', name === 'result'
       ? this.box.querySelector('#m-next').textContent : t('Close'));
     this.wrap.classList.add('show');
+    if (fresh) this.wrap.querySelector('#modal').focus({ preventScroll: true }); // Tab starts in the menu, not at the HUD behind it
     this.box.scrollTop = scroll;
     this.nav.opened(name, fresh, fromPlay);
   }
@@ -584,15 +586,15 @@ export class Menus {
     const back = this.result?.plot === plot;
     if (!back) {
       this.dropResult();
-      this.result = { plot, paid: pay, photo: null, due: true };
+      this.result = { plot, paid: pay, photo: null, due: true, bought: [], offer: this.nextOffer() };
     }
     const R = this.result, doubled = R.paid > pay;
     const canAd = g.sdk.active && !this.adUsedFor?.has(plot.id);
     const wish = plot.wish?.bonus || 0, wishes = g.jobs.valleyWishes;
     const { timed } = plot, record = timed?.bonus || 0;
-    const name = t(plot.def.name), pick = this.wishPick();
+    const name = t(plot.def.name), pick = this.wishPick(), up = !!(R.offer || R.bought.length);
     this.show('result', `<h2>${t('{name} is finished!', { name })}</h2>
-      <div class="res${g.jobs.plot ? '' : ' last'}${pick ? ' pick' : ''}${timed ? ' timed' : ''}${record ? ' record' : ''}">
+      <div class="res${g.jobs.plot ? '' : ' last'}${pick ? ' pick' : ''}${up ? ' up' : ''}${timed ? ' timed' : ''}${record ? ' record' : ''}">
         <figure class="res-photo"><div class="ph">${houseSketch(plot)}</div><figcaption>${name}</figcaption></figure>
         <div class="res-score">
           <div class="stars">${'<i class="star">★</i>'.repeat(stars)}${'<i>☆</i>'.repeat(3 - stars)}</div>
@@ -605,13 +607,14 @@ export class Menus {
           </div>` : ''}
           ${timed ? `<div class="res-time"><span>${t('Build time')} <b>${formatTime(timed.time)}</b></span> · <span>${t('Previous best')} <b>${timed.prior ? formatTime(timed.prior) : '—'}</b></span></div>` : ''}
         </div>
-        ${pick ? '<div class="res-decision">' + pick : ''}
+        ${pick || up ? `<div${pick ? ' class="res-decision"' : ''}>${pick}` : ''}
+        ${up ? `<div class="res-up" role="group">${this.offerHtml()}</div>` : ''}
         <div class="mbtns">
           ${canAd || doubled ? `<button class="mbtn ad" id="m-double"${doubled ? ' disabled' : ''}>${doubled ? t('Payout doubled!') : t('Double the payout (watch an ad)')}</button>` : ''}
           ${this.valleyOffer('primary')}
           <button class="mbtn ${g.jobs.plot ? 'primary' : ''}" id="m-next">${g.jobs.plot ? t('Next plot: {name}', { name: t(g.jobs.plot.def.name) }) : t('Keep exploring')}</button>
         </div>
-        ${pick ? '</div>' : ''}
+        ${pick || up ? '</div>' : ''}
       </div>
       <p style="text-align:center"><strong>★ ${t('Valley stars')} ${g.jobs.valleyStars}/18 · ${t('Previous best')} ${g.jobs.priorBest || '—'}${g.jobs.plot || !wishes.total ? '' : `<br>${t('Client wishes')} ${wishes.done}/${wishes.total} · ${wishes.record ? `<span class="res-star">${t('New record!')}</span> · ` : ''}<span style="white-space:nowrap">${t('Previous best')} ${g.jobs.priorWishes ? g.jobs.priorWishes + '/5' : '—'}</span>`}</strong></p>
       <p style="text-align:center">${t('{a} of {b} elements set perfectly. The new owners are moving in!', { a: perfect, b: els })}<br><strong>${t('Best perfect streak')} · ${g.jobs.stats.bestPerfectRun}</strong></p>
@@ -629,6 +632,7 @@ export class Menus {
     this.bind('#m-valley', () => this.openValley(() => this.openResult(plot, pay, bonus)));
     this.wireStrip();
     this.wireWish();
+    this.wireOffer();
     this.bind('#m-double', async () => {
       const btn = this.box.querySelector('#m-double');
       if (!await this.watchAd(btn)) return;
@@ -639,6 +643,37 @@ export class Menus {
       R.paid = pay * 2;
       this.celebrate(pay, R.paid);
       btn.textContent = t('Payout doubled!');
+    });
+  }
+
+  // The upgrade that helps most with the house that is up next.
+  nextOffer() {
+    const g = this.game;
+    return upgradeOffer(g.jobs.plot, g.upgrades, g.jobs.money, g.jobs.cycle);
+  }
+
+  // One row, always as high: the offer, or what was bought last. The card offers one more after the first.
+  offerHtml() {
+    const { offer, bought } = this.result, last = bought.at(-1);
+    const row = (head, name, step, button = '') => `<div><div class="ru-h">${head}</div><div class="ru-t"><b>${name}</b> <span class="si-st">${step}</span></div></div>${button}`;
+    if (!offer) return row(t('Upgrade installed'), ICON.check + t(last.title), `<b>${last.show(last.at(this.game.upgrades[last.id]))}</b>`);
+    const { upgrade: u, level, price } = offer, name = t(u.title);
+    return row(last ? `<span class="ru-ok">${ICON.check}${t('Installed: {name}', { name: t(last.title) })}</span>` : t('Saves the most time on the next house'),
+      name, `${u.show(u.at(level))} → <b>${u.show(u.at(level + 1))}</b>`,
+      `<button class="mbtn" id="m-up" aria-label="${name}: ${formatMoney(price)}">${formatMoney(price)}</button>`);
+  }
+
+  wireOffer() {
+    this.bind('#m-up', (e) => {
+      const R = this.result, { upgrade } = R.offer, had = document.activeElement === e?.currentTarget;
+      if (e?.detail > 1 || !this.game.buyUpgrade(upgrade.id)) return; // a double click buys one, not the next as well
+      R.bought.push(upgrade);
+      R.offer = R.bought.length < 2 ? this.nextOffer() : null;
+      const el = this.box.querySelector('.res-up');
+      el.innerHTML = this.offerHtml();
+      el.classList.add('got');
+      this.wireOffer();
+      if (had) (this.box.querySelector('#m-up') || this.box.querySelector('#m-next')).focus();
     });
   }
 

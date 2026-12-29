@@ -1346,6 +1346,9 @@ test('mixer: waiting in front of the plant\'s bay when a pit is done, on plots B
 test('fleet paint: on all four machines and nothing else, stock look restored, kept on reload and in the next valley', async () => {
   await import('./paint-test.mjs');
 });
+test('upgrade offer: the result card sells what shortens the next house most, for all six designs', async () => {
+  await import('./offer-test.mjs');
+});
 test('truck: the crew brings it back from the yard when the excavator is called, on every plot with more to haul', async () => {
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');
@@ -2584,7 +2587,7 @@ test('client wishes rotate, survive saves and pay once on the result card', () =
         hud: { toast(title) { if (title.startsWith('Wish ')) notices.push(title); }, coinBurst() {} },
         onPlotComplete(plot, pay, bonus) {
           const menu = Object.assign(Object.create(Menus.prototype), {
-            game, result: { plot, paid: pay }, bind() {}, valleyOffer: () => '',
+            game, result: { plot, paid: pay, bought: [] }, bind() {}, valleyOffer: () => '',
             show(_, html) { card = html; },
           });
           menu.openResult(plot, pay, bonus);

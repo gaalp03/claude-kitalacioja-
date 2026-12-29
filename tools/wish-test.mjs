@@ -294,6 +294,8 @@ try {
     press(A);
     assert.deepEqual([jobs.plot.wish.hard, chosen(g)], [false, NORMAL]);
     press(DOWN);
+    assert.equal(at(), 'm-up', 'the upgrade that helps most');
+    press(DOWN);
     assert.equal(at(), 'm-next');
     press(A);
     assert.equal(menus.open, null);

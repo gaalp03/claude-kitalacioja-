@@ -1,6 +1,6 @@
 // Smooth hauls: a loaded trip to the Spoil Yard or the formwork without a hard bump and within a par time
 // pays a bonus that grows with every one in a row.
-import { DRIVES, ROADS, ZONES } from '../world/layout.js';
+import { DRIVES, PLANT_BAY, ROADS, ZONES } from '../world/layout.js';
 import { formatMoney } from '../core/util.js';
 import { t } from '../core/i18n.js';
 
@@ -29,6 +29,10 @@ export function roadMetres(plot, at, x, z = 0) {
   return Math.abs(from.x - access.x) + Math.abs(from.z - access.z) // to the end of the plot's driveway
     + Math.abs(access.x - turn) + Math.abs(access.z) + Math.abs(turn - x) + Math.abs(z);
 }
+
+// One way between a plot and the Spoil Yard ('truck') or the plant ('mixer'), from the middle of the plot.
+export const tripMetres = (type, plot) => (type === 'truck' ? roadMetres(plot, null, TARGETS.truck.x, TARGETS.truck.z)
+  : roadMetres(plot, null, driveX('plant'), PLANT_BAY.z));
 
 export const parTime = (type, metres) => SPARE * (metres / MPS + FIXED_S[type]);
 
