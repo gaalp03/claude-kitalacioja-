@@ -671,9 +671,8 @@ export class Menus {
     const hh = Math.floor(ms / 3.6e6), mm = Math.floor(ms / 6e4) % 60;
     const r = M.rank(), medals = M.medalCount(), kit = nextGear(M.rankShown);
     const offer = M.dailyOffer(), claimNow = offer.amount;
-    const rentNow = welcome || M.pendingRent ? Math.floor(M.rent.bank) : 0;
-    // rent from playing is paid along, but it did not come in while the player was away
-    const awayRent = Math.min(rentNow, M.away.rent), moreRent = rentNow - awayRent;
+    // only rent worth a line: smaller sums stay in the box and are paid later as usual
+    const { away: awayRent, more: moreRent, total: rentNow } = M.rentCard();
     const total = claimNow + rentNow, kept = claimNow && M.daily.kept;
     const rph = M.rentPerHour();
     const claimBtns = total > 0 ? `<div class="mbtns d-cta">

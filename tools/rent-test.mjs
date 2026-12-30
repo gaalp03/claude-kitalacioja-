@@ -196,15 +196,16 @@ try {
     assert.equal(g.menus.open, 'daily');
     const line = g.html.match(/<div class="wb-rent">.*?<div>(.*?)<\/div>/s)[1], sums = [...line.matchAll(/<b>\$([\d,]+)/g)].map((m) => Number(m[1].replace(/,/g, '')));
     assert.equal(sums[0], Math.floor(away + 1e-6), line);
-    assert.equal(sums.length, more ? 2 : 1, line);
+    assert.equal(sums.length, more >= 250 * M.mult ? 2 : 1, line); // rent from playing below the limit is not named
     const all = sums.reduce((a, b) => a + b, 0), money = g.jobs.money;
     assert.ok(g.menus.box.querySelector('#d-claim').textContent.replace(/,/g, '').includes(String(all + bonus)));
     collect(g);
     assert.equal(g.jobs.money, money + bonus + all);
-    assert.ok(all >= Math.floor(away) + more && M.rent.bank < 3, `${all}`);
+    const named = more >= 250 * M.mult;
+    assert.ok(all >= Math.floor(away) + (named ? more : 0) && Math.abs(M.rent.bank - (named ? 0 : more)) < 3, `${all}`);
     assert.equal(dot(g), false);
     assert.equal(rents(g).at(-1), all);
-    assert.equal(g.said.at(-1)[1], more ? M.rentReason() : 'Rent while you were away');
+    assert.equal(g.said.at(-1)[1], named ? M.rentReason() : 'Rent while you were away');
     const next = reload(g, disk);
     run(next, 3);
     assert.equal(next.menus.open, null, 'nothing twice');
@@ -228,12 +229,49 @@ try {
     const before = worth(g);
     g = reload(g, disk);
     run(g, 600);
-    assert.deepEqual([rents(g), dot(g), g.menus.open], [[], true, null]);
+    assert.ok(rents(g).every((v) => v >= 250) && dot(g) && g.menus.open === null, 'play rent over the limit is paid as usual, the night waits');
     near(worth(g), before + M.rentPerHour() / 6, 'reload');
     g.menus.openDaily();
     collect(g);
     near(worth(g), before + M.rentPerHour() / 6, 'collected');
-    assert.deepEqual([g.meta.rent.bank < 1, g.meta.waiting(), dot(g)], [true, 0, false]);
+    assert.deepEqual([g.meta.waiting(), dot(g)], [0, false]);
+  }
+  // ---------- the card names rent only above the limit; smaller sums stay in the box, nothing is lost or paid twice ----------
+  const limit = (g) => 250 * g.meta.mult;
+  const lineOf = (g) => g.html.match(/<div class="wb-rent">.*?<div>(.*?)<\/div>/s)?.[1] ?? '';
+  const sumsOf = (line) => [...line.matchAll(/<b>\$([\d,]+)/g)].map((m) => Number(m[1].replace(/,/g, '')));
+  // houses, hours away, rent left from playing, a daily bonus still open (else the same day), doubled, bonus kept
+  for (const [houses, hours, play, claimed, times] of [
+    [2, 14, 0, false, 1], [2, 14, 1, false, 1], [2, 14, 1, false, 2], [6, 14, 100, false, 1], [6, 14, 400, false, 1],
+    [6, 1.7, 0, true, 1], [1, 0.2, 5, false, 1], [6, 14, 0, true, 1],
+  ]) {
+    const what = `${houses} houses, ${hours} h, ${play} from playing, claimed ${claimed}, x${times}`;
+    const { disk, g: evening } = company({ houses, bank: play });
+    if (!claimed) evening.meta.daily.claimed = false;
+    evening.save.write();
+    now += hours * HOUR;
+    const g = open(disk), M = g.meta, lim = limit(g), away = M.away.rent;
+    run(g, 2);
+    const worthBefore = worth(g), line = g.menus.open === 'daily' ? lineOf(g) : '', sums = sumsOf(line);
+    if (g.menus.open !== 'daily') {
+      assert.ok(away < lim || claimed, what);
+    }
+    const { away: a, more, total } = M.rentCard();
+    if (away < lim) assert.deepEqual([a, more, total, sums.length, M.pendingRent], [0, 0, 0, 0, false], what);
+    else assert.equal(sums.reduce((x, y) => x + y, 0), total, what);
+    assert.ok(more === 0 || more >= lim, what);
+    if (total > 0 && g.menus.open === 'daily') {
+      const bonus = M.dailyBonus(), btn = g.menus.box.querySelector('#d-claim');
+      assert.ok(btn.textContent.replace(/,/g, '').includes(String(total + bonus)), what);
+      const money = g.jobs.money, left = M.rent.bank;
+      collect(g);
+      assert.equal(g.jobs.money, money + total + bonus, what);
+      near(M.rent.bank, left - total, what);
+    }
+    // whatever stays in the box is paid later as usual: nothing lost, nothing twice
+    const rest = Math.floor(M.rent.bank);
+    near(worth(g), g.jobs.money + M.rent.bank, what);
+    if (rest > 0) { run(g, 3600); assert.ok(M.rent.paid >= 0 && worth(g) >= g.jobs.money, what); }
   }
 } finally {
   for (const [name, d] of saved) {

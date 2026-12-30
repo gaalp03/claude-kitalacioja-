@@ -172,7 +172,22 @@ export class Meta {
 
   // everything the calendar holds for a returning player
   waiting() {
-    return this.dailyBonus() + (this.pendingRent ? Math.floor(this.rent.bank) : 0);
+    return this.dailyBonus() + this.rentCard().total;
+  }
+
+  // The smallest rent worth a message or a place on the card; the same while playing and when back.
+  rentLimit() {
+    return Math.max(1, Math.min(RENT_PAYOUT_MIN * this.mult, this.rentCap()));
+  }
+
+  // What the calendar names and pays of the rent: what came in while away, and what the box holds on top
+  // when that is worth a line itself. Smaller sums stay in the box and are paid later as usual.
+  rentCard() {
+    const bank = this.pendingRent ? Math.floor(this.rent.bank) : 0;
+    const away = Math.min(bank, Math.max(0, Math.floor(this.away.rent || 0)));
+    if (away < this.rentLimit()) return { away: 0, more: 0, total: 0 };
+    const more = bank - away >= this.rentLimit() ? bank - away : 0;
+    return { away, more, total: away + more };
   }
 
   // That bonus with its day and paints, so a card can pay what it shows even after midnight.
@@ -493,6 +508,7 @@ export class Meta {
     this.rent.bank -= due;
     this.pendingRent = false;
     this.heldRent = 0;
+    this.away.rent = 0;
     if (amount > 0) {
       this.rent.paid += amount;
       this.give(amount, reason);
@@ -694,17 +710,20 @@ export class Meta {
     if (isNewPlayer) this.stepsKnown = true;
     // what came in while away
     const awayH = Math.max(0, (Date.now() - this.rent.last) / 3.6e6);
-    const before = this.rent.bank, waited = this.pendingRent;
+    const before = this.rent.bank, waited = this.pendingRent, carried = waited ? this.away.rent : 0;
     this.accrueRent();
     // only the time away: the box may still hold rent from playing (the tiny bit absorbs rounding)
-    this.away = { rent: Math.floor(this.rent.bank - before + 1e-6), hours: awayH };
+    this.away = { rent: Math.floor(this.rent.bank - before + 1e-6) + carried, hours: awayH };
     const newDay = this.checkDay(), { move } = this;
     this.move = null;
     this.moved = !!move && !newDay && Math.abs(Date.now() - move.t) < MOVE_MS;
     if (move) this.game.save?.mark(true); // used up: the next reload is a visit again
     if (!this.moved) this.sessions++;
     this.pendingRent = this.rent.bank >= 1 && (this.moved ? move.rent === true : waited || this.wantsWelcome());
-    this.heldRent = this.pendingRent ? Math.floor(this.rent.bank) : 0;
+    // a night away below the limit is not worth the card: the rent stays in the box and is paid as usual
+    if (this.pendingRent && Math.min(Math.floor(this.rent.bank), this.away.rent) < this.rentLimit()) this.pendingRent = false;
+    this.heldRent = this.pendingRent ? this.rentCard().total : 0; // what the card names; the rest is paid while playing
+    if (!this.pendingRent) this.away.rent = 0;
     this.rankShown = Math.max(this.rankShown, this.rank().level);
     if (!isNewPlayer && this.ach.length === 0 && this.game.jobs && this.game.jobs.stats.built > 0) this.checkAchievementsAll();
     // older saves: count the houses already standing
@@ -731,21 +750,21 @@ export class Meta {
     else this.checkAchievements();
     // while playing, rent comes in every few minutes, once it is worth a message (or the box is full)
     if (this.payoutT > 0) this.payoutT--;
-    const least = Math.max(1, Math.min(RENT_PAYOUT_MIN * this.mult, this.rentCap()));
-    if (this.payoutT <= 0 && !this.game.menus?.open && this.boxRent() >= least) {
+    if (this.payoutT <= 0 && !this.game.menus?.open && this.boxRent() >= this.rentLimit()) {
       this.payoutT = RENT_PAYOUT_S;
       this.payBox(this.rentReason());
     }
   }
 
   serialize() {
-    return { d: this.daily, r: { b: this.rent.bank, l: this.rent.last, p: this.rent.paid, c: this.pendingRent }, pf: this.portfolio, h: this.houses, hq: this.hq, j: this.jobs, w: this.week, rk: this.rankShown, s: this.sessions, a: this.ach, ms: this.stepsKnown };
+    return { d: this.daily, r: { b: this.rent.bank, l: this.rent.last, p: this.rent.paid, c: this.pendingRent, a: this.pendingRent ? this.away.rent : 0 }, pf: this.portfolio, h: this.houses, hq: this.hq, j: this.jobs, w: this.week, rk: this.rankShown, s: this.sessions, a: this.ach, ms: this.stepsKnown };
   }
   restore(s) {
     if (!s) return;
     if (s.d) this.daily = Object.assign(this.daily, s.d);
     if (s.r) this.rent = { bank: s.r.b || 0, last: s.r.l || Date.now(), paid: s.r.p || 0 };
     this.pendingRent = s.r?.c === true; // not in older saves
+    this.away.rent = this.pendingRent ? (s.r.a ?? Math.floor(this.rent.bank)) : 0; // older saves: all of it came in while away
     this.heldRent = 0; // start() counts it
     this.portfolio = s.pf || 0;
     this.houses = s.h || 0;
