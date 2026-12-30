@@ -164,7 +164,9 @@ try {
   free(UP);
   assert.ok(steps >= 5 && steps <= 8, `${steps} steps in a second`);
   frame(2);
-  // ---------- B leaves; neither it nor A reaches the machine ----------
+  // ---------- B goes back, then leaves; neither it nor A reaches the machine ----------
+  press(B);
+  assert.deepEqual([menus.open, at()], ['pause', 'id m-shop']);
   const seen = acted;
   hold(B);
   frame(1);
@@ -236,8 +238,7 @@ try {
   for (let i = 0; i < 40; i++) { for (const m of tiles) if (visible(m)) read.add(m); press(DOWN); }
   assert.equal(read.size, tiles.length, 'every medal comes into view');
   press(B);
-  assert.equal(menus.open, 'daily', 'B goes back');
-  go('id d-medals');
+  assert.deepEqual([menus.open, at()], ['pause', 'id m-medals'], 'B goes back');
   press(B);
   assert.equal(menus.open, null);
 

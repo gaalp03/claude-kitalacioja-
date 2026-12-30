@@ -239,7 +239,7 @@ export class PadNav {
 
   // the menu's own way back where it has one, else what its close button does
   back() {
-    const own = this.menus.box.querySelector(this.menus.open === 'reset' ? '#m-no' : '#m-back');
+    const own = this.menus.box.querySelector(this.menus.open === 'reset' ? '#m-no' : '#m-back, #d-close');
     if (own) own.click();
     else this.menus.dismiss();
   }

@@ -77,6 +77,9 @@ export const PAINTS = [
 ];
 const swatch = (p) => `<span class="swatch${p.metal ? ' metal' : ''}" style="background-color:#${p.color.toString(16).padStart(6, '0')}"></span>`;
 
+// A card's own way out: "Back" where it has one to the menu before, else the label, and the game goes on.
+const leaveButton = (back, label, cls = '', id = 'm-back') => `<button class="mbtn${cls}${back ? ' back' : ''}" id="${id}">${back ? t('Back') : label}</button>`;
+
 const weekPrize = ({ paint, cash }) => (paint ? t(paint.title) : formatMoney(cash));
 
 // What the next visit brings, as short labels: [icon, text]
@@ -289,20 +292,33 @@ export class Menus {
       </div>`);
     this.wireStrip();
     this.wireWish();
-    this.bind('#m-valley', () => this.openValley(() => this.openPause()));
+    const back = (id) => this.backTo(() => this.openPause(), id);
+    this.bind('#m-valley', () => this.openValley(back('m-valley')));
     this.bind('#m-free', () => { this.close(); this.game.recoverVehicle(); });
     this.bind('#m-resume', () => this.close());
-    this.bind('#m-map', () => this.game.map.open(() => this.openPause()));
-    this.bind('#m-shop', () => this.openShop());
-    this.bind('#m-help', () => this.openHelp());
+    this.bind('#m-map', () => this.game.map.open(back('m-map')));
+    this.bind('#m-shop', () => this.openShop(null, null, back('m-shop')));
+    this.bind('#m-help', () => this.openHelp(back('m-help')));
     this.bind('#m-train', () => { this.game.tutorial.restart(); this.close(); });
-    this.bind('#m-daily', () => this.openDaily());
-    this.bind('#m-medals', () => this.openMedals());
-    this.bind('#m-settings', () => this.openSettings());
-    this.bind('#m-credits', () => this.openCredits('pause'));
+    this.bind('#m-daily', () => this.openDaily(false, back('m-daily')));
+    this.bind('#m-medals', () => this.openMedals(back('m-medals')));
+    this.bind('#m-settings', () => this.openSettings(back('m-settings')));
+    this.bind('#m-credits', () => this.openCredits(back('m-credits')));
   }
 
-  openSettings() {
+  // The way back from a card that a button of the open menu leads to: to that button, not to the top.
+  // draw: opens this menu again. Without a way back, a card closes and the game goes on.
+  backTo(draw, id) {
+    const { scrollTop } = this.box;
+    return () => {
+      draw();
+      this.box.scrollTop = scrollTop;
+      this.box.querySelector('#' + id)?.focus({ preventScroll: true });
+      this.nav.key = 'id ' + id;
+    };
+  }
+
+  openSettings(back) {
     const g = this.game, s = g.settings;
     const seg = (key, opts) => `<span class="seg" data-key="${key}">${opts.map(([v, label]) => `<button data-v="${v}" class="${String(s[key]) === String(v) ? 'on' : ''}">${t(label)}</button>`).join('')}</span>`;
     const langs = `<select class="lang-sel" data-key="lang"><option value="auto">${t('Automatic')}</option>${LANGS.map(([id, name]) => `<option value="${id}" ${s.lang === id ? 'selected' : ''}>${name}</option>`).join('')}</select>`;
@@ -316,7 +332,7 @@ export class Menus {
       <div class="setting"><span>${t('Excavator controls')}</span>${seg('scheme', [['assist', tk('Auto')], ['simple', tk('Simple')], ['pro', tk('Pro')]])}</div>
       <div class="setting"><span>${t('Key hints')}</span>${seg('hints', [['true', tk('On')], ['false', tk('Off')]])}</div>
       <div class="setting"><span>${t('Camera follows machine')}</span>${seg('follow', [['true', tk('On')], ['false', tk('Off')]])}</div>
-      <div class="mbtns"><button class="mbtn primary" id="m-back">${t('Done')}</button><div class="row2"><button class="mbtn" id="m-credits">${t('Credits')}</button><button class="mbtn" id="m-reset">${t('Start over')}</button></div></div>`);
+      <div class="mbtns">${leaveButton(back, t('Done'), ' primary')}<div class="row2"><button class="mbtn" id="m-credits">${t('Credits')}</button><button class="mbtn" id="m-reset">${t('Start over')}</button></div></div>`);
     for (const r of this.box.querySelectorAll('input[type=range]')) {
       r.oninput = () => g.setSetting(r.dataset.key, parseFloat(r.value));
     }
@@ -350,24 +366,25 @@ export class Menus {
         later(() => location.reload(), 120);
       };
     }
-    this.bind('#m-back', () => this.close());
-    this.bind('#m-reset', () => this.openReset());
-    this.bind('#m-credits', () => this.openCredits('settings'));
+    this.bind('#m-back', () => (back ? back() : this.close()));
+    this.bind('#m-reset', () => this.openReset(back));
+    this.bind('#m-credits', () => this.openCredits(this.backTo(() => this.openSettings(back), 'm-credits')));
   }
 
-  openCredits(back = 'settings') {
-    this.show('credits', `<h2>${t('Credits')}</h2>${creditsHtml()}<div class="mbtns foot"><button class="mbtn" id="m-back">${t('Back')}</button></div>`);
-    this.bind('#m-back', () => (back === 'pause' ? this.openPause() : this.openSettings()));
+  openCredits(back) {
+    this.show('credits', `<h2>${t('Credits')}</h2>${creditsHtml()}<div class="mbtns foot">${leaveButton(back)}</div>`);
+    this.bind('#m-back', () => back());
   }
 
-  openReset() {
+  // back: where the settings behind it lead
+  openReset(back) {
     this.show('reset', `<h2>${t('Start over?')}</h2><p>${t('This wipes your money, upgrades and every building in the valley.')}</p>
-      <div class="row2"><button class="mbtn" id="m-no">${t('Keep playing')}</button><button class="mbtn primary" id="m-yes">${t('Start over')}</button></div>`);
-    this.bind('#m-no', () => this.openSettings());
+      <div class="row2"><button class="mbtn back" id="m-no">${t('Keep playing')}</button><button class="mbtn primary" id="m-yes">${t('Start over')}</button></div>`);
+    this.bind('#m-no', () => this.openSettings(back));
     this.bind('#m-yes', () => this.game.resetProgress());
   }
 
-  openHelp() {
+  openHelp(back) {
     if (this.payoutPending) return;
     const g = this.game, device = deviceInUse(g);
     const k = (c) => `<kbd data-code="${c}">${g.input.keyLabel(c)}</kbd>`;
@@ -396,14 +413,14 @@ export class Menus {
       </div>
       <p class="small">${t('No arrow keys at hand? {letters} work like ↑ ↓ ← →, and {pair} like ↑ ↓.', { letters: ['KeyI', 'KeyK', 'KeyJ', 'KeyL'].map(k).join(' '), pair: k('KeyZ') + ' ' + k('KeyX') })}</p>
       <p class="small">${t('Gamepad: left stick drives, right stick works the tool, A = action, Y = get in/out, X = mode, B = camera.')}</p>`}
-      <div class="mbtns row2 foot"><button class="mbtn primary" id="m-back">${t('Got it')}</button><button class="mbtn" id="m-train2">${t('Replay training')}</button></div>`);
-    this.bind('#m-back', () => this.close());
+      <div class="mbtns row2 foot">${leaveButton(back, t('Got it'), ' primary')}<button class="mbtn" id="m-train2">${t('Replay training')}</button></div>`);
+    this.bind('#m-back', () => (back ? back() : this.close()));
     this.bind('#m-train2', () => { this.game.tutorial.restart(); this.close(); });
   }
 
   // goal: id of the upgrade, paint or plot the HUD's goal chip points at, brought into view
   // bought: id of the upgrade, or of the plot whose extra was just paid for
-  openShop(goal, bought) {
+  openShop(goal, bought, back) {
     if (this.payoutPending) return;
     const g = this.game;
     const up = g.upgrades;
@@ -439,14 +456,14 @@ export class Menus {
         <button class="mbtn ${on ? '' : can ? 'primary' : ''}" data-paint="${p.id}" ${on || !can ? 'disabled' : ''}>${label}</button></div>`;
     }).join('');
     this.show('shop', `<h2>${t('Upgrades')}</h2><div class="money-line">${t('Cash: {v}', { v: formatMoney(g.jobs.money) })}</div>${items}${houses && heading(t('Your houses')) + houses}${heading(t('Fleet paint'))}${paints}
-      <div class="mbtns"><button class="mbtn" id="m-back">${t('Close')}</button></div>`);
+      <div class="mbtns">${leaveButton(back, t('Close'))}</div>`);
     const aim = goal && this.box.querySelector(`[data-up="${goal}"], [data-extra="${goal}"], [data-paint="${goal}"]`)?.closest('.shop-item');
     aim?.classList.add('aim');
     (aim || this.box.querySelector('.bought'))?.scrollIntoView({ block: 'nearest' });
-    for (const b of this.box.querySelectorAll('[data-up]')) b.onclick = () => { if (g.buyUpgrade(b.dataset.up)) this.openShop(null, b.dataset.up); };
-    for (const b of this.box.querySelectorAll('[data-extra]')) b.onclick = () => { if (g.buyExtra(b.dataset.extra)) this.openShop(null, b.dataset.extra); };
-    for (const b of this.box.querySelectorAll('[data-paint]')) b.onclick = () => { if (g.buyPaint(b.dataset.paint)) this.openShop(); };
-    this.bind('#m-back', () => this.close());
+    for (const b of this.box.querySelectorAll('[data-up]')) b.onclick = () => { if (g.buyUpgrade(b.dataset.up)) this.openShop(null, b.dataset.up, back); };
+    for (const b of this.box.querySelectorAll('[data-extra]')) b.onclick = () => { if (g.buyExtra(b.dataset.extra)) this.openShop(null, b.dataset.extra, back); };
+    for (const b of this.box.querySelectorAll('[data-paint]')) b.onclick = () => { if (g.buyPaint(b.dataset.paint)) this.openShop(null, null, back); };
+    this.bind('#m-back', () => (back ? back() : this.close()));
   }
 
   // the house being built, or the one that is up next: its drawing, what it pays and the rent after that
@@ -508,7 +525,7 @@ export class Menus {
   }
 
   // daily streak, daily jobs, rank and rent — also the welcome-back card
-  openDaily(welcome = false) {
+  openDaily(welcome = false, back = null) {
     if (this.payoutPending) return;
     this.dailySeen = true;
     const g = this.game, M = g.meta;
@@ -555,7 +572,7 @@ export class Menus {
       <button class="rk-line" id="d-career"><div class="rk-big"><b>${r.level}</b></div><div class="rk-info"><div class="rk-name"><b>${t(r.name)}</b><span>${t('level {n}', { n: r.level })}<i>›</i></span></div><div class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, r.progress)) * 100)}%"></i></div><div class="small">${t('{v} more earnings to level {n}', { v: formatMoney(Math.max(0, r.next - g.jobs.earned)), n: r.level + 1 })}</div><div class="small rk-kit">${kit ? t('Next for all machines: <b>{kit}</b> at level {n}', { kit: t(kit.title), n: kit.level }) : t('Your machines wear the equipment of every rank.')}</div></div></button>
       <button class="medal-link" id="d-medals">${ICON.star}<span>${t('Medals')} <b>${medals.have} / ${medals.all}</b></span><i>›</i></button>
       <div class="rent-info">${ICON.house}<span>${rph > 0 ? t('Your houses pay <b>{v}/h</b> in rent, even while you are away (up to 10 hours).', { v: formatMoney(rph) }) : t('Every house you hand over pays rent from then on — even while you are away.')}</span></div>
-      <div class="mbtns${total > 0 ? '' : ' foot'}"><button class="mbtn" id="d-close">${total > 0 ? t('Later') : t('Back to work')}</button></div>`);
+      <div class="mbtns${total > 0 ? '' : ' foot'}">${leaveButton(back, total > 0 ? t('Later') : t('Back to work'), '', 'd-close')}</div>`);
     // pays what the buttons show, whatever came in since the card was drawn
     const collect = (times) => {
       M.claimDaily(times, offer);
@@ -565,26 +582,16 @@ export class Menus {
       g.hud?.refreshMeta();
     };
     if (swap) this.bind('#d-swap', () => {
-      if (!this.payoutPending && M.swapEarthworks(swap.job)) this.openDaily(welcome);
+      if (!this.payoutPending && M.swapEarthworks(swap.job)) this.openDaily(welcome, back);
     });
     this.bind('#d-claim', () => collect(1));
-    this.bind('#d-career', () => this.openCareer(this.backToDaily(welcome, 'd-career')));
-    this.bind('#d-medals', () => this.openMedals(this.backToDaily(welcome, 'd-medals')));
-    this.bind('#d-close', () => this.close());
+    const here = (id) => this.backTo(() => this.openDaily(welcome, back), id);
+    this.bind('#d-career', () => this.openCareer(here('d-career')));
+    this.bind('#d-medals', () => this.openMedals(here('d-medals')));
+    this.bind('#d-close', () => (back ? back() : this.close()));
     this.bind('#d-double', async () => {
       if (await this.watchAd(this.box.querySelector('#d-double'))) collect(2);
     });
-  }
-
-  // The way back from a card that a line of the calendar opened: to that line, not to the top.
-  backToDaily(welcome, id) {
-    const { scrollTop } = this.box;
-    return () => {
-      this.openDaily(welcome);
-      this.box.scrollTop = scrollTop;
-      this.box.querySelector('#' + id)?.focus({ preventScroll: true });
-      this.nav.key = 'id ' + id;
-    };
   }
 
   // the whole ladder of named ranks, with the equipment that each one brings
@@ -596,7 +603,7 @@ export class Menus {
       return `<li class="${cls}"${r.now ? ' aria-current="step"' : ''}><div class="md-ic">${ICON[r.kit ? r.kit.id : 'helmet']}</div><div class="md-tx"><b>${t(r.name)}</b><span>${r.kit ? t(r.kit.title) : t('No equipment yet')}</span>${way}</div><span class="cr-lv">${t('level {n}', { n: r.level })}</span><div class="md-r">${r.worn ? ICON.check : ''}</div></li>`;
     }).join('');
     this.show('career', `<h2>${t('Career')}</h2><p>${t('You are at level {n}. Every new piece of equipment goes on all your machines.', { n: M.rank().level })}</p><ol class="cr-list">${rows}</ol>
-      <div class="mbtns foot"><button class="mbtn" id="m-back">${t('Back')}</button></div>`);
+      <div class="mbtns foot">${leaveButton(back)}</div>`);
     this.bind('#m-back', () => back());
   }
 
@@ -608,7 +615,7 @@ export class Menus {
     const tiles = list.map((a) => `<div class="md${a.got ? ' got' : a.done ? ' part' : ''}"><div class="md-ic${a.steps > 1 && a.done ? ' t' + a.done : ''}">${ICON[a.icon] || ICON.star}</div><div class="md-tx"><b>${a.title}</b><span>${a.desc}</span>${a.steps > 1 ? pips(a) : ''}${a.got ? '' : `<div class="bar"><i style="width:${Math.round(a.progress * 100)}%"></i></div>`}</div><div class="md-r">${a.got ? ICON.check : '+' + formatMoney(a.reward)}</div></div>`).join('');
     this.show('medals', `<h2>${t('Medals')}</h2><p>${t('{a} of {b} medal steps done. Each one pays once.', { a: count.have, b: count.all })}</p><div class="md-list">${tiles}</div>
       ${this.findsHtml()}
-      <div class="mbtns foot"><button class="mbtn" id="m-back">${t('Back')}</button></div>`);
+      <div class="mbtns foot">${leaveButton(back)}</div>`);
     this.bind('#m-back', () => back());
   }
 

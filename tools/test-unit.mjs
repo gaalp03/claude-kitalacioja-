@@ -1191,6 +1191,9 @@ test('new valley: its banner instead of a welcome card, nothing lost or paid twi
 test('career card: eight ranks, ticks on what is worn, one current rank, and back to the line it was opened from', async () => {
   await import('./career-test.mjs');
 });
+test('way back: every card returns to the pause menu it was opened from, or to the game, with its button, close, Esc and B', async () => {
+  await import('./back-test.mjs');
+});
 test('rank equipment: one piece per named rank on all four machines, kept on reload and in the next valley, room for moving parts', async () => {
   await import('./rank-test.mjs');
 });

@@ -44,7 +44,7 @@ function makeGame(cycle) {
   // the dialog box: buttons exist when the markup has them
   const box = { html: '', buttons: {}, querySelectorAll: () => [], querySelector(sel) { return this.html.includes(`id="${sel.slice(1)}"`) ? this.buttons[sel] ??= { focus() {}, click() { this.onclick({}); }, textContent: '', insertAdjacentHTML(_, h) { box.failed = h; } } : null; } };
   g.menus = Object.assign(Object.create(Menus.prototype), {
-    game: g, open: null, box, wrap: { classList: { add() {}, remove() {} } },
+    game: g, open: null, box, nav: {}, wrap: { classList: { add() {}, remove() {} } },
     show(name, html) { this.open = name; box.html = html; box.buttons = {}; box.failed = ''; },
   });
   return g;
@@ -201,7 +201,7 @@ try {
     menus.box.querySelector('#m-valley').click();
     assert.equal(menus.open, 'valley');
     menus.box.querySelector('#m-no').click();
-    assert.equal(menus.open, 'pause');
+    assert.deepEqual([menus.open, menus.nav.key], ['pause', 'id m-valley'], 'back on the line it was opened from');
     menus.close();
     menus.openResult(first, 100, 10);
     menus.box.querySelector('#m-valley').click();
