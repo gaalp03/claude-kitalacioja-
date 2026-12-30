@@ -58,6 +58,7 @@ export class Plot {
     this.pitVolume = W * D * this.pitDepth;
     this.spoilTarget = Math.round(this.pitVolume * (this.design.spoilFactor || 0.5));
     this.digTarget = this.design.digTarget || 0.9; // share of the pit that must be dug out
+    if (def.maxDigVolume) this.digTarget = Math.min(this.digTarget, def.maxDigVolume / this.pitVolume);
     this.spoil = 0;
     this.dug = 0;
     this.poured = 0;
@@ -72,7 +73,7 @@ export class Plot {
     this.finishTimer = 0;
     this._tmp = new THREE.Vector3();
     this.time = 0; // s played from the first soil dug to the handover; null: begun before builds were timed
-    this.pitStage = 0; // PIT_STAGES reached; null: begun in an older save and not measured yet
+    this.pitStage = 0; // PIT_STAGES reached, including those passed before staged payments
     this.stagesPaid = 0; // how many of them were paid
     this.found = false; // the find in this pit was dug up
     this.heapTold = false; // the player knows that the crew clears the heaps
@@ -684,7 +685,7 @@ export class Plot {
       sp: this.spoil,
       dv: +(this.dugVol || 0).toFixed(2),
       ...(this.time > 0 && { tm: +this.time.toFixed(3) }),
-      ...(this.state === 'dig' && this.index > 0 && this.pitStage !== null && { pg: [this.pitStage, this.stagesPaid] }),
+      ...(this.state === 'dig' && this.index > 0 && { pg: [this.pitStage, this.stagesPaid] }),
       ...(this.found && { fd: 1 }),
       ...(this.heapTold && { hp: 1 }),
       po: this.poured,

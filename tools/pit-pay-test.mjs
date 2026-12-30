@@ -42,12 +42,24 @@ const stages = () => log.map(([, text]) => text);
 const names = PIT_STAGES.map((s) => `Pit ${s * 100}% dug`), DONE = 'Foundation pit finished';
 const paid = (m, n = 3) => [...names.slice(3 - n).map((s) => ['+' + formatMoney(300 * m), s]), ['+' + formatMoney((1500 - 300 * n) * m), DONE]];
 
-if (!street2) { // first, on ground nobody has touched
+{ // first, on ground nobody has touched, with each street's design for plot B
   const gap = await dig(1, 0, 0, true);
   assert.ok(gap < 50, `pit B with stock machines: ${gap.toFixed(1)} s without income`);
 }
 
 assert.equal(PRICES.pitDone, 1500, 'the pit pays what it always did');
+assert.deepEqual(PIT_STAGES, [0.25, 0.5, 0.75]);
+{
+  const J = contract(1, 0);
+  for (const stage of PIT_STAGES) {
+    dugTo(J, stage - 0.004);
+    const item = J.objectives().items[0];
+    assert.equal(item.label, stage * 100 - 1 + '%');
+    assert.equal(Math.round(item.progress * 100), stage * 100 - 1);
+    dugTo(J, stage);
+    assert.equal(J.objectives().items[0].label, stage * 100 + '%');
+  }
+}
 for (const [cycle, m] of [[0, 1], [1, 1.25], [2, 1.5]]) {
   for (let i = 1; i < 6; i++) {
     const label = `${'ABCDEF'[i]}, x${m}`;
@@ -102,13 +114,23 @@ for (const [cycle, m] of [[0, 1], [1, 1.25], [2, 1.5]]) {
       haulAll(J);
       assert.deepEqual([log, J.money], [paid(m, ahead), 1500 * m], `${label}: older save at ${share * 100}%`);
     }
+    { // the first scoop after an old save can reach the next stage before the first update
+      let J = contract(i, cycle);
+      dugTo(J, 0.49);
+      J.money = 0;
+      log = [];
+      J = reload(J, (s) => { delete s.pg; });
+      dugTo(J, 0.51);
+      assert.deepEqual([stages(), J.money], [[names[1]], 300 * m], label);
+    }
     { // a damaged entry counts as an older save
       let J = contract(i, cycle);
       dugTo(J, 0.6);
       for (const pg of [[9, 9], [1, 2], ['x', 0], [2], null]) {
         const save = J.serialize();
         save.plots[i].pg = pg;
-        assert.deepEqual([contract(0, 0, save).plot.pitStage, g.jobs.plot.stagesPaid], [null, 0]);
+        const p = contract(0, 0, save).plot;
+        assert.deepEqual([p.pitStage, p.stagesPaid], [2, 0]);
       }
     }
   }

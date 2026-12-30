@@ -250,11 +250,8 @@ export class Jobs {
   // Pays each stage the pit has reached, once and in order; soil falling back in changes nothing.
   payPitStages(p) {
     if (!p.index) return;
-    const known = p.pitStage !== null; // else begun in an older save: what is dug already pays with the rest
-    p.pitStage ??= 0;
     while (p.pitStage < PIT_STAGES.length && p.dug >= PIT_STAGES[p.pitStage] * p.digTarget) {
       const i = p.pitStage++;
-      if (!known) continue;
       p.stagesPaid++;
       this.pay(PRICES.pitStage, t('Pit {n}% dug', { n: PIT_STAGES[i] * 100 }));
       this.game.audio?.play('stageDone', { volume: 0.7, rate: stepRate(STAGE_NOTES[i]), vary: false });
@@ -762,7 +759,10 @@ export class Jobs {
     switch (p.state) {
       case 'dig': {
         sub = t('Dig the foundation pit and haul the spoil away');
-        const progress = quotaProgress(p.dug, p.digTarget, p.dug >= p.digTarget);
+        let progress = quotaProgress(p.dug, p.digTarget, p.dug >= p.digTarget);
+        // A rounded label and bar must not reach a notch before its payout.
+        const next = p.index > 0 && PIT_STAGES[p.pitStage];
+        if (next) progress = Math.min(progress, next - 0.01);
         items.push({ text: t('Dig the pit (white outline)'), progress, label: Math.round(progress * 100) + '%', stages: p.index > 0 });
         const haul = quotaProgress(p.spoil, p.spoilTarget, this.spoilNeeded(p) === 0);
         items.push(volumeItem(t('Haul spoil to the Spoil Yard'), p.spoil, p.spoilTarget, haul));
@@ -925,10 +925,6 @@ export class Jobs {
       const begun = ps.st && ps.st !== 'locked' && (ps.st !== 'dig' || ps.dv !== 0 || ps.sp > 0);
       p.time = ps.tm > 0 && Number.isFinite(ps.tm) ? ps.tm : begun ? null : 0;
       p.found = !!ps.fd;
-      const [stage, paid] = Array.isArray(ps.pg) ? ps.pg : []; // none in older saves
-      const staged = Number.isInteger(stage) && stage >= 0 && stage <= PIT_STAGES.length && Number.isInteger(paid) && paid >= 0 && paid <= stage;
-      p.pitStage = staged ? stage : ps.st === 'dig' ? null : 0;
-      p.stagesPaid = staged ? paid : 0;
       p.heapTold = !!ps.hp;
       p.poured = ps.po || 0;
       const pk = ps.pk; // none in older saves
@@ -941,6 +937,18 @@ export class Jobs {
         this.fastForward(p, ps, true);
       } else if (st === 'dig') {
         p.startDig();
+        if (i > 0) {
+          const [stage, paid] = Array.isArray(ps.pg) ? ps.pg : [];
+          if (Number.isInteger(stage) && stage >= 0 && stage <= PIT_STAGES.length && Number.isInteger(paid) && paid >= 0 && paid <= stage) {
+            p.pitStage = stage;
+            p.stagesPaid = paid;
+          } else {
+            // Measure the restored terrain before the first new scoop. Old stages pay with the remainder.
+            p.measurePit();
+            p.pitStage = PIT_STAGES.filter(s => p.dug >= s * p.digTarget).length;
+            p.stagesPaid = 0;
+          }
+        }
       } else if (st === 'pour' || st === 'cure') {
         p.startPour();
         if (st === 'cure') {

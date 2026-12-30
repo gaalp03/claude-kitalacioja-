@@ -1391,7 +1391,7 @@ test('finishdig restores either quota and Jobs pays once at the slack boundary',
   try {
     for (const digging of [true, false]) {
       let load = 0, payments = 0;
-      const plot = { state: 'dig', digTarget: 20, dug: digging ? 18.75 : 20,
+      const plot = { state: 'dig', pitVolume: 20, digTarget: 0.85, dug: digging ? 0.7875 : 0.85,
         spoilTarget: 10, spoil: digging ? 9.8 : 7.5, startPour() { this.state = 'pour'; }, updatePour() {} };
       const ex = { mode: 'dig', controlScheme: 'assist' };
       const game = { active: ex, excavator: ex, scene: { add() {} }, clearExcavation() {},
@@ -1422,7 +1422,7 @@ test('finishdig restores either quota and Jobs pays once at the slack boundary',
       }
       Jobs.prototype.update.call(game.jobs, 0.01);
       assert.equal(payments, 0);
-      plot.dug = 20;
+      plot.dug = plot.digTarget;
       plot.spoil = 9.8;
       Jobs.prototype.update.call(game.jobs, 0.01);
       Jobs.prototype.update.call(game.jobs, 0.01);

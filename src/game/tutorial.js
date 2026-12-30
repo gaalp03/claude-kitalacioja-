@@ -438,7 +438,8 @@ export class Tutorial {
       else action = assist() ? cards.auto : cards.fill;
 
       // Round up so even the last fraction shows a positive goal.
-      const n = Math.max(1, Math.ceil((digging ? p.digTarget - p.dug : spoil) * 10 - 1e-9)) / 10;
+      const remaining = digging ? (p.digTarget - p.dug) * p.pitVolume : spoil;
+      const n = Math.max(1, Math.ceil(remaining * 10 - 1e-9)) / 10;
       if (action !== lastAction || n !== lastVolume || digging !== lastDig) {
         lastAction = action;
         lastVolume = n;

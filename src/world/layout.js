@@ -27,7 +27,8 @@ export const ZONES = {
 // access = point on the road edge where the plot's gravel driveway starts.
 export const PLOTS = [
   { id: 'A', name: tk('Maple Bungalow'), x: -32, z: -24, lotW: 20, lotD: 18, yaw: 0, design: 'bungalow', access: { x: -32, z: -4 } },
-  { id: 'B', name: tk('Corner Garage'), x: -4, z: -26, lotW: 22, lotD: 20, yaw: 0, design: 'garage', access: { x: -4, z: -4 } },
+  // Keep the first staged pit within reach of stock machines even when the deeper Birch House moves here.
+  { id: 'B', name: tk('Corner Garage'), x: -4, z: -26, lotW: 22, lotD: 20, yaw: 0, design: 'garage', maxDigVolume: 13.6, access: { x: -4, z: -4 } },
   { id: 'C', name: tk('Birch House'), x: 26, z: -26, lotW: 22, lotD: 20, yaw: 0, design: 'house2', access: { x: 26, z: -4 } },
   { id: 'D', name: tk('Sunny Cottage'), x: -12, z: 28, lotW: 20, lotD: 18, yaw: Math.PI, design: 'cottage', access: { x: -12, z: 4 } },
   { id: 'E', name: tk('Valley Workshop'), x: 20, z: 30, lotW: 24, lotD: 20, yaw: Math.PI, design: 'workshop', access: { x: 20, z: 4 } },
