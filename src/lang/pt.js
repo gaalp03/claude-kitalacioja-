@@ -770,4 +770,6 @@ export default {
   "Tap to skip": "Toque para pular",
   "Press any key to skip": "Pressione qualquer tecla para pular",
   "Press any button to skip": "Pressione qualquer botão para pular",
+  "New in your valley": "Novidades no seu vale",
+  "{name} now pays {v}/h in rent": "{name} agora paga {v}/h de aluguel",
 };

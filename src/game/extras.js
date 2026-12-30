@@ -76,6 +76,12 @@ function smallTree(g, rng, x, z) {
   }
 }
 
+// Two in the back corners, one in front where the terrace will not go: [x, z] in building coordinates.
+export function gardenTrees(plot) {
+  const X = plot.def.lotW / 2 - 0.3, Z = plot.def.lotD / 2 - 0.3, deck = terraceArea(plot);
+  return [[1.8 - X, 1.8 - Z], [X - 1.8, 1.8 - Z], [(deck.x0 + deck.x1 > 0 ? -1 : 1) * (X - 1.7), Z - 2.2]];
+}
+
 function addGarden(g, plot) {
   const rng = makeRng(plot.index * 13 + 5), { W, D } = plot.design, white = shade(0xefeee8);
   const X = plot.def.lotW / 2 - 0.3, Z = plot.def.lotD / 2 - 0.3; // the fence line
@@ -103,8 +109,7 @@ function addGarden(g, plot) {
     if (x1 - x0 < 0.7 || (deck.z1 > D / 2 && deck.x0 < x1 && deck.x1 > x0)) continue;
     flowerBed(g, rng, x0, x1, D / 2 + 0.06, D / 2 + 0.55);
   }
-  for (const s of [-1, 1]) smallTree(g, rng, s * (X - 1.8), -Z + 1.8);
-  smallTree(g, rng, (deck.x0 + deck.x1 > 0 ? -1 : 1) * (X - 1.7), Z - 2.2);
+  for (const [x, z] of gardenTrees(plot)) smallTree(g, rng, x, z);
 }
 
 function addTerrace(g, plot) {
@@ -213,4 +218,35 @@ export function extraSpots(plot, step) {
   }
   const y = plot.elements.find(({ e }) => e.kind === 'roof').e.pos[1] + 1.2;
   return [[-W / 4, y, D / 4], [W / 4, y, D / 4]];
+}
+
+// Where a step can be recognised, [x, height above the lot, z] in building coordinates. seen: points that
+// must not be covered in a picture of it, edge: how far it reaches beyond them.
+export function extraView(plot, step) {
+  const { W, D } = plot.design;
+  if (step === 0) {
+    // the front of the garden; what lies behind the house only shows beside it
+    const X = plot.def.lotW / 2 - 0.3, Z = plot.def.lotD / 2 - 0.3, [x, z] = gardenTrees(plot)[2];
+    return {
+      seen: [...[-X, -(X + DRIVE) / 2, (X + DRIVE) / 2, X].map((at) => [at, 1, Z]), [-DRIVE - 1, 0.6, Z], [DRIVE + 1, 0.6, Z], [1 - X, 0.5, Z - 0.5], [X - 1, 0.5, Z - 0.5], [x, 3, z]],
+      edge: [[-X, 0, Z], [X, 0, Z]],
+    };
+  }
+  if (step === 1) {
+    const { x0, x1, z0, z1 } = terraceArea(plot), x = (x0 + x1) / 2, z = (z0 + z1) / 2, a = 0.3;
+    return {
+      seen: [[x0 + a, 0.3, z0 + a], [x1 - a, 0.3, z0 + a], [x0 + a, 0.3, z1 - a], [x1 - a, 0.3, z1 - a], [x, 2.65, z]],
+      edge: [[x0, 0, z1], [x1, 0, z1], [x - 1.25, 2.1, z], [x + 1.25, 2.1, z]],
+    };
+  }
+  const roof = plot.elements.find(({ e }) => e.kind === 'roof').e, base = plot.slabTop - plot.lotLevel + roof.pos[1], seen = [];
+  const half = W / 2 - 0.8;
+  if (roof.roof === 'gable') {
+    const top = (z) => base + roof.rise * (1 - z / (D / 2)) + 0.6; // just above the panels
+    for (const z of [0.5, D / 4, D / 2 - 0.2]) for (const x of [-half, 0, half]) seen.push([x, top(z), z]);
+  } else {
+    const rows = Math.floor((D - 1) / 2.3);
+    for (let r = 0; r < rows; r++) for (const x of [-half, 0, half]) seen.push([x, base + 1.1, (r - (rows - 1) / 2) * 2.3 - 0.45]);
+  }
+  return { seen, edge: [] };
 }

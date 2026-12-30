@@ -3,61 +3,11 @@
 // valley, machines, camera, menus, input and Game.frame() in plain Node (nothing is drawn).
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Raycaster, Vector3 } from 'three';
-import { El, makeDocument } from './mini-dom.mjs';
+import { DT, event, frame, g, log, media, near, nop, pads, playOut, puffs, sdk, seat, show, toasts, view } from './show-game.mjs';
+import { hqCamera, FLY, BEFORE, AFTER } from '../src/game/hq-show.js';
 
-const nop = () => {}, pads = [];
-let reduced = false;
-globalThis.window = Object.assign(new EventTarget(), { innerWidth: 1280, innerHeight: 720, matchMedia: () => ({ matches: reduced }) });
-globalThis.document = makeDocument();
-globalThis.location = { search: '', reload() {} };
-Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => pads }, configurable: true });
-const { boot } = await import('./stand-world.mjs');
-const { Game } = await import('../src/game/game.js');
-const { Meta } = await import('../src/game/meta.js');
-const { Input } = await import('../src/core/input.js');
-const { CameraRig } = await import('../src/core/camera.js');
-const { Menus } = await import('../src/ui/menus.js');
-const { Hud } = await import('../src/ui/hud.js');
-const { HqShow, hqCamera, FLY, BEFORE, AFTER } = await import('../src/game/hq-show.js');
-
-const g = boot({}), { world, jobs: J } = g, { hq } = world, DT = 1 / 60;
-const quiet = () => new Proxy({}, { get: () => nop }), log = [];
-Object.assign(g, {
-  camera: new PerspectiveCamera(58, 1280 / 720, 0.22, 1800), last: 0, playTime: 0, debugFixedDt: DT, touch: false,
-  sky: { update: nop, sunDir: new Vector3(0.4, 0.6, 0.3).normalize() }, post: quiet(), uploads: quiet(), cockpit: quiet(),
-  tutorial: { update: nop, onEnter: nop, serialize: () => ({ d: [] }) }, resetFps: nop, trackFps: nop, watchStuck: nop,
-  renderer: { getContext: () => ({ isContextLost: () => true }) },
-  audio: { settings: {}, play: (name) => log.push(name), setWorldPaused: nop, update: nop, updateMachine: nop },
-});
-world.terrain.flush = nop;
-let playing = 0;
-Object.assign(g.sdk, { active: false, gameplayStart: () => { playing = 1; }, gameplayStop: () => { playing = 0; } });
-g.input = new Input(new El('canvas'));
-g.rig = new CameraRig(g.camera, world.terrain);
-g.rig.buildings = [hq.building, ...world.houses, ...J.plots.map((p) => p.building)];
-g.meta = new Meta(g);
-g.meta.update = nop;
-const el = (cls) => { const e = new El('div', { class: cls }); document.body.append(e); return e; };
-g.hud = Object.assign(Object.create(Hud.prototype), {
-  game: g, root: el('root'), toastsEl: el('toasts'), newsEl: el('news'), bannerEl: el('banner'), bannerTimer: 0, news: [], newsWait: 0, cardUp: null,
-  refreshMeta: nop, drawMapBase: nop, hint: nop, fade: nop, update(dt) { this.updateNews(dt); },
-});
-g.menus = new Menus(g);
-g.hqShow = new HqShow(g);
-g.applyUpgrades();
-g.enterVehicle(g.excavator, true);
-const show = g.hqShow, setStep = hq.set.bind(hq);
+const { world, jobs: J } = g, { hq } = world, setStep = hq.set.bind(hq);
 hq.set = (n) => { log.push('hq' + n); setStep(n); };
-const puffs = [], { puff } = g.dirt;
-g.dirt.puff = (...a) => { puffs.push(a); puff.apply(g.dirt, a); };
-
-let clock = 1000;
-const frame = (n = 1) => { for (let i = 0; i < n; i++) g.frame(clock += DT * 1000); };
-const toasts = () => [...g.hud.toastsEl.children, ...g.hud.newsEl.children].map((d) => d.querySelector('b').textContent);
-const view = () => [...g.camera.position.toArray(), ...g.camera.quaternion.toArray(), g.camera.fov, g.camera.near];
-const seat = () => [g.active?.type, g.rig.mode, g.excavator.pos.toArray(), g.excavator.heading, g.excavator.speed, g.time];
-const near = (a, b, eps = 1e-9) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) <= eps, `${i}: ${v} for ${b[i]}`));
-const event = (type, more = {}) => { const e = Object.assign(new Event(type, { cancelable: true }), more); window.dispatchEvent(e); return e; };
 // from step `at`: opens the shop, buys `n` steps, closes it
 function visit(at, n) {
   setStep(g.meta.hq = at);
@@ -76,7 +26,6 @@ function visit(at, n) {
   g.menus.close();
   return before;
 }
-const playOut = () => { let n = 0; while (show.on && n < 1000) { frame(); n++; } return n * DT; };
 
 // `--part=0`: how it runs, `--part=1`: what is in the picture (all without it)
 const part = process.argv.find((x) => x.startsWith('--part='))?.slice(7);
@@ -87,7 +36,7 @@ if (part !== '1') {
   assert.ok(BEFORE + AFTER > 2.5 && BEFORE + AFTER < 3.5, 'about three seconds in front of the building');
   for (const [at, n, name] of [[0, 1, 'Brick office'], [1, 2, 'Second storey · Glass front'], [4, 1, 'Clock tower']]) {
     const before = visit(at, n);
-    assert.ok(show.on && g.paused && !playing && document.body.classList.contains('hq-show'));
+    assert.ok(show.on && g.paused && !sdk.playing && document.body.classList.contains('hq-show'));
     near(view(), before.view);
     assert.deepEqual([log.join(), hq.step], ['uiClose,hq' + at, at], 'first what was there before');
     const built = Math.round((FLY + BEFORE) / DT);
@@ -107,7 +56,7 @@ if (part !== '1') {
     assert.deepEqual(seat(), before.seat, 'the machine stands still');
     const total = (built + 3) * DT + playOut();
     assert.ok(Math.abs(total - whole) < 0.05, `${total} s for ${whole}`);
-    assert.ok(!g.paused && playing && !document.body.classList.contains('hq-show'));
+    assert.ok(!g.paused && sdk.playing && !document.body.classList.contains('hq-show'));
     near(view(), before.view, 1e-6);
     assert.deepEqual(seat().slice(0, 4), before.seat.slice(0, 4));
     assert.deepEqual(toasts(), ['Paid'], 'the other message has its time now');
@@ -192,7 +141,7 @@ if (part !== '1') {
     g.rig.mode = 'orbit';
   }
   g.enterVehicle(g.excavator, true);
-  reduced = true;
+  media.reduced = true;
   let before = visit(0, 1);
   frame();
   near(g.camera.position.toArray(), show.shot.eye.toArray(), 1e-6);
@@ -200,7 +149,7 @@ if (part !== '1') {
   near(g.camera.position.toArray(), show.shot.eye.toArray(), 1e-6);
   assert.ok(Math.abs(playOut() + 101 * DT - BEFORE - AFTER) < 0.05, 'cuts, and stands as long');
   near(view(), before.view, 1e-6);
-  reduced = false;
+  media.reduced = false;
   visit(4, 1);
   frame(80);
   const wide = show.shot.dist;
@@ -249,11 +198,11 @@ if (part !== '1') {
     before = visit(3, 1);
     frame(70);
     stop();
-    assert.deepEqual([show.on, g.paused, hq.step, playing], [false, true, 4, 0]);
+    assert.deepEqual([show.on, g.paused, hq.step, sdk.playing], [false, true, 4, 0]);
     near(view(), before.view, 1e-6);
     go();
     frame();
-    assert.deepEqual([show.on, g.paused, playing], [false, false, 1]);
+    assert.deepEqual([show.on, g.paused, sdk.playing], [false, false, 1]);
   }
 }
 

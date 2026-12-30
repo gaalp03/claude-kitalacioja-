@@ -39,9 +39,11 @@ plot, until the whole valley is built.
   and ads. The fastest time per design stays for the whole career, and beating it in a later valley
   pays 5% of the contract on top.
 - **Reasons to come back**: every house you hand over joins your rental portfolio and pays rent from
-  then on, also while you are away (up to 10 hours, collected on the welcome-back card). The company
+  then on, also while you are away (up to 10 hours, collected on the welcome-back card). A garden, a
+  terrace and solar panels raise the rent of each house. The company
   headquarters at the depot grows in five steps, from two cabins to a clock tower ($20,000 to
-  $250,000); each lets the rent box hold more, up to 24 hours, and they move on to every valley. A 7-day
+  $250,000); each lets the rent box hold more, up to 24 hours, and they move on to every valley. When the shop
+  closes, the camera shows what was just built there or at a house (any key skips it). A 7-day
   login streak pays a growing bonus (day 2 already buys an upgrade; a bonus left in the calendar is
   added to the next one) and comes with a copper paint job on day 2 and a gold one on day 7. One missed day
   is forgiven (the rain day, back after 7 claimed days). Three

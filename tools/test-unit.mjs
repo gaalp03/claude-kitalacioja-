@@ -1416,6 +1416,13 @@ test('headquarters show: the camera goes to the new step and exactly back, any k
   const file = fileURLToPath(new URL('./hq-show-test.mjs', import.meta.url));
   await Promise.all([0, 1].map((n) => promisify(execFile)(process.execPath, [file, '--part=' + n]))); // side by side
 });
+test('extra show: a new garden, terrace or roof is seen from the right side on every plot of both streets, one show and one message per visit', async () => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { fileURLToPath } = await import('node:url');
+  const file = fileURLToPath(new URL('./extra-show-test.mjs', import.meta.url));
+  await Promise.all([['--part=0'], ['--part=1'], ['--part=1', '--street2']].map((args) => promisify(execFile)(process.execPath, [file, ...args]))); // side by side
+});
 test('finishdig restores either quota and Jobs pays once at the slack boundary', () => {
   const previous = globalThis.document;
   const classList = { add() {}, remove() {}, toggle() {} };

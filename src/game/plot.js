@@ -78,6 +78,8 @@ export class Plot {
     this.found = false; // the find in this pit was dug up
     this.heapTold = false; // the player knows that the crew clears the heaps
     this.extras = 0; // steps of EXTRAS bought for the finished house
+    this.extrasUp = 0; // and those that stand there: the last ones wait for the shop to close (see HqShow)
+    this.extraParts = null;
   }
 
   // building coordinates -> world
@@ -660,17 +662,28 @@ export class Plot {
   }
 
   // ---------- extras for the finished house ----------
-  // The first n steps of EXTRAS, all in one group: a new step replaces it.
   setExtras(n) {
     this.extras = Math.min(EXTRAS.length, Math.max(0, Math.floor(n) || 0));
+    this.showExtras();
+  }
+
+  // Let the first n steps of EXTRAS stand (all that are paid for), in one group: a new step replaces it.
+  showExtras(n = this.extras) {
+    if (n === this.extrasUp) return;
+    this.extrasUp = n;
     if (this.extraParts) disposeTree(this.extraParts, { geometryOnly: true });
-    this.extraParts = this.extras ? buildExtras(this, this.extras) : null;
+    this.extraParts = n ? buildExtras(this, n) : null;
     if (this.extraParts) this.group.add(this.extraParts);
   }
 
   addExtra() {
     this.setExtras(this.extras + 1);
-    for (const [x, y, z] of extraSpots(this, this.extras - 1)) {
+    this.extraDust(this.extras - 1);
+  }
+
+  // `step` goes up (an index into EXTRAS)
+  extraDust(step) {
+    for (const [x, y, z] of extraSpots(this, step)) {
       const w = this.toWorld(x, z);
       this.game.dirt.puff(w.x, this.lotLevel + y, w.z, 8, 2.2, [0.85, 0.85, 0.8], 0.4, 0.8);
     }

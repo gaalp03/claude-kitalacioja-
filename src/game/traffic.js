@@ -191,7 +191,7 @@ export class Traffic {
     const dx = focus.x-eye.x, dz = focus.z-eye.z;
     spots: for (const p of this.parked) {
       p.root.visible = false;
-      if (p.plot.state !== 'done') continue;
+      if (p.plot.state !== 'done' || (g.hqShow?.on && g.hqShow.shot.inTheWay.includes(p.root))) continue;
       // Only project onto the portion of the sightline below roof height.
       const roof = p.root.position.y + 2.2;
       if (eye.y <= roof || focus.y <= roof) {

@@ -31,7 +31,7 @@ function treeSolids(trees, at, reach, out) {
 
 // A machine or a person as a row of small boxes along each of its parts, wherever its boom or arm is.
 const mid = new THREE.Vector3(), size = new THREE.Vector3(), p = new THREE.Vector3();
-function partSolids(root, out) {
+export function partSolids(root, out) {
   root.updateWorldMatrix(true, true);
   root.traverseVisible((o) => {
     if (!o.isMesh) return;

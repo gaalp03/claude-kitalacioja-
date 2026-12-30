@@ -9,7 +9,8 @@ import { AudioSystem } from '../core/audio.js';
 import { Sdk } from '../core/sdk.js';
 import { SaveSystem } from '../core/save.js';
 import { Post } from '../core/post.js';
-import { HqShow } from './hq-show.js';
+import { HqShow, hqItem } from './hq-show.js';
+import { houseItem } from './extra-show.js';
 import { Uploads } from '../core/uploads.js';
 import { FOLIAGE_TIME } from '../world/foliage.js';
 import { GrassField } from '../world/grass.js';
@@ -508,13 +509,16 @@ export class Game {
     this.audio.play('engineStart', { pos: v.pos, volume: 0.8 });
   }
 
-  // The next extra for the finished house on plot `id`: it stands there at once.
+  // The next extra for the finished house on plot `id`: it goes up when the shop closes.
   buyExtra(id) {
     const p = this.jobs.plots.find((x) => x.id === id), price = p ? this.jobs.extraPrice(p) : 0;
     if (!price || this.jobs.money < price) return false;
     this.jobs.money -= price;
     this.meta.onExtraBuilt(p);
-    p.addExtra();
+    if (this.hqShow) {
+      this.hqShow.bought(houseItem(this, p, p.extras), price);
+      p.extras++;
+    } else p.addExtra();
     this.audio.play('cashBig');
     this.audio.play('placed', { volume: 0.8 });
     this.hud?.refreshMeta?.();
@@ -527,7 +531,7 @@ export class Game {
     const M = this.meta, { hq } = this.world, price = M.hqPrice(), step = HQ_STEPS[M.hq];
     if (!price || this.jobs.money < price) return false;
     this.jobs.money -= price;
-    this.hqShow?.bought(M.hq); // shown when the shop closes
+    this.hqShow?.bought(hqItem(this, M.hq), price); // shown when the shop closes
     M.onHqBuilt();
     hq.set(M.hq);
     // it may be going up right where a machine is parked
