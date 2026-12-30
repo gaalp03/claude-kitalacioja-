@@ -842,7 +842,12 @@ body.portrait .prompt { max-width: 92vw; }
   body.is-touch:not(.portrait) .rescue { font-size: 13px; padding: 5px 8px; }
 }
 @media (max-height: 380px) {
-  body.is-touch:not(.portrait) .c-item.done:not(:last-child), body.is-touch:not(.portrait) .c-item:not(.done) ~ .c-item { display: none; }
+  /* pit and spoil both stay in view while hauling, one slim line each */
+  body.is-touch:not(.portrait) .c-item { margin-top: 3px; font-size: 13px; line-height: 1.15; }
+  body.is-touch:not(.portrait) .c-row { gap: 6px; }
+  body.is-touch:not(.portrait) .c-row span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.is-touch:not(.portrait) .c-val { flex: none; }
+  body.is-touch:not(.portrait) .c-item .bar { height: 5px; margin-top: 2px; }
 }
 @media (max-height: 345px) {
   body.is-touch:not(.portrait) #minimap, body.is-touch:not(.portrait) .tut-seg { display: none; }
