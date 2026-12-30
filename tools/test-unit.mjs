@@ -1340,6 +1340,12 @@ test('radio: stations, volume, damaged settings, B on the gamepad, never togethe
   const { fileURLToPath } = await import('node:url');
   execFileSync(process.execPath, [fileURLToPath(new URL('./radio-test.mjs', import.meta.url))], { stdio: 'inherit' });
 });
+test('crane view: hook and lifting point beside the boom on every plot, one side per lift, dragging left alone', async () => {
+  // Its own process: it replaces the page.
+  const { execFileSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  execFileSync(process.execPath, [fileURLToPath(new URL('./lift-view-test.mjs', import.meta.url))], { stdio: 'inherit' });
+});
 test('medal steps: order, pay, older saves, the menu and the result card', async () => {
   await import('./medal-test.mjs');
 });

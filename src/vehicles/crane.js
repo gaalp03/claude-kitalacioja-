@@ -873,12 +873,13 @@ export class Crane extends Vehicle {
     this.hang.z = lug.z - this.hook.z;
   }
 
-  // Horizontal clearance keeps the orbit still throughout the vertical approach.
+  // Horizontal clearance keeps the orbit still throughout the vertical approach. With a load only its own
+  // outline counts: while it is raised from the stack the view settles beside the boom again.
   nearLiftTarget() {
     const h = this.hook;
     if (this.load) {
       const s = this.load.slot, lug = lugAt(this.load, s);
-      if (Math.hypot(h.x - s.x, h.z - s.z) <= 1.5 || Math.hypot(h.x - lug.x, h.z - lug.z) <= 1.5) return true;
+      return Math.hypot(h.x - s.x, h.z - s.z) <= 1.5 || Math.hypot(h.x - lug.x, h.z - lug.z) <= 1.5;
     }
     const parts = this.game.jobs?.plotNear(h.x, h.z)?.elements;
     if (!parts) return false;
@@ -891,12 +892,34 @@ export class Crane extends Vehicle {
     return false;
   }
 
+  // The lifting point Jobs.waypoint() marks: over the outline with a load, else on the next part. Both
+  // stand still, so it is only worked out when another one is up.
+  liftTarget() {
+    let el = this.load;
+    if (!el) {
+      const parts = this.game.jobs?.plot?.elements;
+      if (!parts) return null;
+      for (let i = 0; i < parts.length; i++) {
+        if (parts[i].state === 'laydown' || parts[i].state === 'free') { el = parts[i]; break; }
+      }
+    }
+    const at = el && (this.load ? el.slot : el.pos);
+    if (at !== this._destination) {
+      this._destination = at;
+      this._lug = at ? lugAt(el, at) : null;
+    }
+    return this._lug;
+  }
+
   focus() {
     const f = super.focus();
     if (this.mode === 'work') {
       // centre the orbit camera between crane and hook
       f.pos = (this._fp || (this._fp = new THREE.Vector3())).set((this.pos.x + this.hook.x) / 2, Math.min(this.hook.y, this.pos.y + 6), (this.pos.z + this.hook.z) / 2);
-      f.follow = !this.nearLiftTarget();
+      // while the outriggers go down the view may still find its place, however close the part is
+      f.follow = this.outrig < 0.98 || !this.nearLiftTarget();
+      f.lug = this.liftTarget();
+      f.pivot = this.toWorld(0, this.pivotZ, this._pivot || (this._pivot = { x: 0, z: 0 }));
       f.height = 1;
       f.lift = this; // keep the hook and its load in sight instead of the chassis
       this.root.updateMatrixWorld(true);

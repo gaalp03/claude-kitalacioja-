@@ -585,7 +585,8 @@ export class Game {
     this.player.setVisible(false);
     // every machine starts in the normal chase camera (the hook view looked straight down at the dirt)
     this.rig.mode = 'orbit';
-    this.rig.setOrbitBehind(v.heading, v.camDist);
+    const heading = v === this.crane && v.mode === 'work' ? v.heading + v.slew : v.heading;
+    this.rig.setOrbitBehind(heading, v.camDist);
     this.rig.snap();
     if (!quiet) this.audio.play('door', { pos: v.pos, volume: 0.6 });
     this.tutorial?.onEnter(v);

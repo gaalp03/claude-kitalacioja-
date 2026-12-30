@@ -21,6 +21,9 @@ const CRUISE_BACK = 0.1; // further out, as a share of the distance
 const CRUISE_LENS = 6; // degrees wider
 const CRUISE_RATE = 6.5; // 1/s: settled within about a second
 const CRUISE_ROOM = [0.8, 2.6]; // m between the low line of sight and the ground: off below the first, full above the second
+const BOOM_ANGLE = 0.36; // rad to one side of the boom during lifts: right behind it the boom hides the hook
+const BOOM_RATE = 2; // 1/s: how closely that view keeps up with the slewing crane
+const FRAME_RATE = 2.5; // 1/s: how fast the picture moves on to the next lifting point
 const LOOK_HOLD = 1800; // ms after looking around until the camera takes over again
 
 // 0 = standing or manoeuvring, 1 = travelling; only for a machine on the move, not for digging, crane work or walking
@@ -42,7 +45,10 @@ export class CameraRig {
     this.smoothTarget = new THREE.Vector3();
     this.mode = 'orbit';
     this.lastLook = 0;
-    this.trackingBoom = false;
+    this.boomSide = 0; // 1 or -1: which side of the boom the automatic view stands on, 0 = not chosen
+    this.boomTarget = null; // the lifting point it was chosen for
+    this.manualOrbit = false; // turned by the player: left alone until the crane slews again
+    this.frameX = this.frameZ = 0; // m from the usual orbit centre towards hook and lifting point
     this.cabYaw = 0;
     this.cabPitch = -0.08;
     this.shake = 0;
@@ -114,26 +120,31 @@ export class CameraRig {
     const sens = 0.0055;
     if (mouse.dx || mouse.dy) this.lastLook = now;
     this.updateCruise(dt, focus, now);
-    // Start on slew, settle after release. Manual aim and precision work cancel the drift.
-    if (!focus.lift || !focus.follow || this.mode !== 'orbit' || now - this.lastLook <= LOOK_HOLD) {
-      this.trackingBoom = false;
-    } else if (focus.lift.vel.slew) this.trackingBoom = true;
+    if (!focus.lift) {
+      this.boomSide = 0;
+      this.boomTarget = null;
+    }
     if (this.mode === 'orbit') {
       this.yaw -= mouse.dx * sens;
       this.pitch = clamp(this.pitch + mouse.dy * sens, -0.15, 1.35);
       if (mouse.wheel) this.distTarget = clamp(this.distTarget * Math.pow(1.12, mouse.wheel), this.minDist, this.maxDist);
-      // drift back behind the machine while driving, unless the player looked around recently
-      if (this.trackingBoom) {
-        const rate = Math.abs(focus.lift.vel.slew);
-        const limit = (rate ? rate * .85 : 1.1) * dt;
-        const next = dampAngle(this.yaw, focus.heading + Math.PI, .8, dt);
-        this.yaw += clamp(next - this.yaw, -limit, limit);
-        if (!rate && Math.abs(wrapAngle(focus.heading + Math.PI - this.yaw)) < .001) this.trackingBoom = false;
-      } else if (!focus.lift && focus.follow && (Math.abs(focus.speed) > 1.2 || focus.followAlways) && now - this.lastLook > LOOK_HOLD) {
-        const behind = focus.heading + Math.PI + (focus.speed < -0.5 ? Math.PI : 0);
-        this.yaw = dampAngle(this.yaw, behind, focus.followAlways ? 1.1 : 1.6, dt);
-      }
       this.target.copy(focus.pos);
+      if (mouse.dx || mouse.dy) this.manualOrbit = true;
+      if (focus.follow && now - this.lastLook > LOOK_HOLD) {
+        if (focus.lift) {
+          if (this.manualOrbit && focus.lift.vel.slew) {
+            this.manualOrbit = false;
+            this.boomSide = 0; // choose afresh
+          }
+          if (!this.manualOrbit) this.followBoom(focus, dt);
+        } else if (Math.abs(focus.speed) > 1.2 || focus.followAlways) {
+          // drift back behind the machine while driving, unless the player looked around recently
+          this.manualOrbit = false;
+          const behind = focus.heading + Math.PI + (focus.speed < -0.5 ? Math.PI : 0);
+          this.yaw = dampAngle(this.yaw, behind, focus.followAlways ? 1.1 : 1.6, dt);
+        }
+      }
+      this.frameLift(focus, dt);
       this.target.y += focus.height || 1.6;
       if (this.first) {
         this.smoothTarget.copy(this.target);
@@ -199,6 +210,55 @@ export class CameraRig {
     }
     if (this.workshopRoof) this.clearWorkshop();
     this.first = false;
+  }
+
+  // Crane work: stand a little to one side of the boom and turn with it.
+  followBoom(focus, dt) {
+    const { lift, lug, heading } = focus;
+    // The side the lifting point is on: there the view looks past the boom at it, and trails on that side
+    // while the crane turns to it. Chosen on the way to the first part and again with a load on the hook,
+    // while it is raised. In between it is kept: neither a swinging hook nor the empty way back sends the
+    // view across the boom.
+    if (!this.boomSide || (lift.load && this.boomTarget !== lug)) {
+      this.boomTarget = lug;
+      const c = focus.pivot || focus.pos, at = lug || lift.hook;
+      const turn = wrapAngle(Math.atan2(at.x - c.x, at.z - c.z) - heading);
+      if (!this.boomSide || turn * this.boomSide > 0.1) this.boomSide = turn > 0 ? -1 : 1;
+    }
+    if (!lift.load) this.boomTarget = null; // set down and picked up again counts as new
+    const slew = lift.vel.slew, side = this.boomSide;
+    const limit = (slew ? Math.abs(slew) * 0.85 : 1.1) * dt;
+    let next = dampAngle(this.yaw, heading + Math.PI + side * BOOM_ANGLE, slew ? BOOM_RATE : 0.8, dt);
+    // The boom comes towards the camera: move off with it at once, or it sweeps across the hook. Only a
+    // view that is far out to the side has the room to wait for it.
+    if (slew * side > 0) {
+      const lead = wrapAngle(this.yaw - heading - Math.PI) * side;
+      next = lerp(this.yaw + slew * dt, next, smoothstep(BOOM_ANGLE * 1.5, BOOM_ANGLE * 3, lead));
+    }
+    this.yaw += clamp(wrapAngle(next - this.yaw), -limit, limit);
+  }
+
+  // The usual orbit centre is halfway between crane and hook. Beside the boom it goes further out, and
+  // towards a distant lifting point, so that narrow screens show hook and lugs together.
+  frameLift({ lift, lug }, dt) {
+    let x = 0, z = 0;
+    if (lift && this.boomSide) {
+      const h = lift.hook, t = this.target;
+      const dx = lug ? lug.x - h.x : 0, dz = lug ? lug.z - h.z : 0;
+      const wide = smoothstep(7, 12, Math.hypot(dx, dz)) * 0.25;
+      x = (h.x - t.x) * (0.75 - wide) + dx * wide;
+      z = (h.z - t.z) * (0.75 - wide) + dz * wide;
+    }
+    if (this.first) {
+      this.frameX = x;
+      this.frameZ = z;
+    } else {
+      this.frameX = damp(this.frameX, x, FRAME_RATE, dt);
+      this.frameZ = damp(this.frameZ, z, FRAME_RATE, dt);
+      if (!lift && Math.abs(this.frameX) + Math.abs(this.frameZ) < 0.005) this.frameX = this.frameZ = 0;
+    }
+    this.target.x += this.frameX;
+    this.target.z += this.frameZ;
   }
 
   // Pulling in and rising (as for walls) would put the lens through this low roof.
@@ -373,6 +433,8 @@ export class CameraRig {
   }
 
   setOrbitBehind(heading, dist = null) {
+    this.manualOrbit = false;
+    this.boomSide = 0;
     this.yaw = wrapAngle(heading + Math.PI);
     if (dist) this.distTarget = this.dist = dist;
   }
