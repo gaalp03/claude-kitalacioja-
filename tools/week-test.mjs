@@ -205,7 +205,6 @@ try {
     assert.equal(q.M.week.done, 1);
   }
 
-
   // ---------- a finished job names the count of its week; steps keep their own message ----------
   {
     const jobSays = (said) => said.filter((s) => /Daily job done/.test(s)).map((s) => s.split(' · ')[1] || null);
@@ -254,7 +253,7 @@ try {
     s.g.jobs.plot = { id: 1, def: { name: 'Cottage' } };
     s.g.menus ??= null;
     s.html((m) => { m.houseCard = () => ''; s.cardHtml = m.resultMeta(); });
-    assert.match(s.cardHtml, /Weekly goal 1 \/ 10 · Weekly goal: 3 jobs/);
+    assert.match(s.cardHtml, /Weekly goal: 3 jobs <b>[^<]+<\/b> · 1 \/ 3</);
     s.M.week = { start: '2027-01-04', done: 10, paid: 3, prize: WEEKLY[0] };
     s.g.ownedPaints.push(WEEKLY[0]);
     assert.equal(s.M.weekAhead(), null);

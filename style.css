@@ -1123,6 +1123,9 @@ body.is-touch .tbtn[data-btn="action"] i, body.is-touch .tbtn[data-btn="action"]
 /* passing messages take one line, so two of them stay clear of the controls */
 body.is-touch .toast:not(.soon) { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 8px; padding: 4px 14px; }
 body.is-touch .toast:not(.soon) b { font-size: 19px; }
+/* beside the goal chip, never over it: longer texts take a second line */
+body:not(.portrait):not(.is-touch) .toasts { width: max-content; max-width: min(50vw, max(100vw - 540px, 300px)); }
+body:not(.portrait):not(.is-touch) .toast { text-align: center; }
 body.is-touch .toasts { width: max-content; max-width: calc(100vw - 16px); }
 body.is-touch:not(.portrait) .toasts { max-width: calc(100vw - 424px); }
 body.is-touch:not(.portrait) #ui.medal-mid .medal-pop { right: calc(50vw - 135px); transform: translateY(-14px); opacity: 0; transition: transform .3s, opacity .3s, top .25s; }

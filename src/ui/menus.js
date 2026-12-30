@@ -519,7 +519,7 @@ export class Menus {
       ${next ? this.houseCard(next, t('Plot {id} · {name}', { id: next.id, name: t(next.def.name) }), t('Up next')) : ''}
       ${job ? `<div class="res-job">${ICON.calendar}<span><b>${t('Daily jobs')}</b> · ${job.text}<br>${jobCount(job)} · <b>+${formatMoney(job.reward)}</b>
         ${remaining.length === 1 ? '<br>' + t('All three done: <b>+{v}</b>', { v: formatMoney(M.allBonus()) }) : ''}
-        ${wk ? `<br>${t('Weekly goal')} ${wk.done} / ${wk.goal} · ${t('Weekly goal: {n} jobs <b>{v}</b>', { n: wk.step.need, v: weekPrize(wk.step) })}` : ''}</span></div>` : ''}
+        ${wk ? `<br>${t('Weekly goal: {n} jobs <b>{v}</b>', { n: wk.step.need, v: weekPrize(wk.step) })} · ${wk.done} / ${wk.step.need}` : ''}</span></div>` : ''}
       ${medal ? `<div class="res-job res-medal">${ICON[medal.icon]}<span><b>${t('Medals')}</b> · ${medal.text}<br>${jobCount(medal)} · <b>+${formatMoney(medal.reward)}</b></span></div>` : ''}
       <div id="strip">${this.dailyStrip()}</div>
     </div>`;

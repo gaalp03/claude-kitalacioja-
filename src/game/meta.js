@@ -372,7 +372,7 @@ export class Meta {
     if (!this.jobs) return null;
     const done = this.week && this.week.start >= weekStart(this.jobs.day) ? this.week.done : 0;
     const step = this.weekSteps(done ? this.week : null).find((s) => s.need > done);
-    return step ? { done, goal: WEEK[WEEK.length - 1].need, step } : null;
+    return step ? { done, step } : null;
   }
 
   // the paint the next completed week gives, or none when all of them are owned

@@ -1909,11 +1909,13 @@ test('handover previews the closest daily goal without awarding it', () => {
     .map(j => ({ ...j, base: 0, done: false }));
   const meta = { jobs: { list }, mult: 2, rentPerHour: () => 0,
     statNow: key => ({ earned: 4000, dug: 7.5, lifted: 1 })[key],
-    jobInfo: Meta.prototype.jobInfo, allBonus: Meta.prototype.allBonus, nearestMedal: () => null };
+    jobInfo: Meta.prototype.jobInfo, allBonus: Meta.prototype.allBonus, nearestMedal: () => null,
+    weekAhead: () => ({ done: 4, step: { need: 6, cash: 900 } }) };
   const menu = Object.assign(Object.create(Menus.prototype), {
     game: { meta, jobs: { plot: { def: { name: "House" } } } }, houseCard: () => '', dailyStrip: () => '',
   });
   assert.match(menu.resultMeta(), /7\.5 m³ \/ 10 m³/);
+  assert.match(menu.resultMeta(), /Weekly goal: 6 jobs <b>\$900<\/b> · 4 \/ 6/);
   assert.doesNotMatch(menu.resultMeta(), /All three done/);
   list[0].done = list[2].done = true;
   const before = JSON.stringify(meta), html = menu.resultMeta();

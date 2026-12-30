@@ -120,7 +120,7 @@ try {
     assert.equal(menus.open, null);
     const next = clock / 1000;
     run(g, 25, dt);
-    assert.deepEqual(news(), ['New contract', 'toast Daily job done: Hand over a house', 'toast All three daily jobs done!',
+    assert.deepEqual(news(), ['New contract', 'toast Daily job done: Hand over a house · Weekly goal 1 / 10', 'toast All three daily jobs done!',
       `Level ${levels}!`, `toast Level ${levels} bonus`, 'card'], label);
     const times = g.said.slice(from + 1).map(([s]) => s);
     assert.ok(times[1] - next > 2 - 1e-6, 'the new contract is read first');
