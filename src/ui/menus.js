@@ -513,12 +513,13 @@ export class Menus {
     if (!M) return '';
     const remaining = next && M.jobs ? M.jobs.list.map(j => M.jobInfo(j))
       .filter(f => f && !f.done).sort((a, b) => b.progress - a.progress) : [];
-    const job = remaining[0], medal = M.nearestMedal();
+    const job = remaining[0], medal = M.nearestMedal(), wk = job && M.weekAhead();
     return `<div class="res-meta">
       <div>${ICON.house}<span>${t('Your houses now pay <b>{v}/h</b> in rent — even while you are away.', { v: formatMoney(M.rentPerHour()) })}</span></div>
       ${next ? this.houseCard(next, t('Plot {id} · {name}', { id: next.id, name: t(next.def.name) }), t('Up next')) : ''}
       ${job ? `<div class="res-job">${ICON.calendar}<span><b>${t('Daily jobs')}</b> · ${job.text}<br>${jobCount(job)} · <b>+${formatMoney(job.reward)}</b>
-        ${remaining.length === 1 ? '<br>' + t('All three done: <b>+{v}</b>', { v: formatMoney(M.allBonus()) }) : ''}</span></div>` : ''}
+        ${remaining.length === 1 ? '<br>' + t('All three done: <b>+{v}</b>', { v: formatMoney(M.allBonus()) }) : ''}
+        ${wk ? `<br>${t('Weekly goal')} ${wk.done} / ${wk.goal} · ${t('Weekly goal: {n} jobs <b>{v}</b>', { n: wk.step.need, v: weekPrize(wk.step) })}` : ''}</span></div>` : ''}
       ${medal ? `<div class="res-job res-medal">${ICON[medal.icon]}<span><b>${t('Medals')}</b> · ${medal.text}<br>${jobCount(medal)} · <b>+${formatMoney(medal.reward)}</b></span></div>` : ''}
       <div id="strip">${this.dailyStrip()}</div>
     </div>`;

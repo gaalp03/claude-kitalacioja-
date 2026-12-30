@@ -316,10 +316,11 @@ export class Meta {
       if (info && info.progress >= 1) {
         j.done = true;
         changed = true;
-        this.countForWeek();
+        const count = this.countForWeek();
         this.credit(info.reward);
+        const note = this.weekNote(count); // fixed now: a message that waits keeps the count of its own job
         this.news('toast', () => {
-          this.celebratePayment(info.reward, t('Daily job done: {job}', { job: info.text }));
+          this.celebratePayment(info.reward, t('Daily job done: {job}', { job: info.text }) + (note ? ' · ' + note : ''));
           this.game.audio?.play('stageDone', { volume: 0.7 });
         });
       }
@@ -355,7 +356,23 @@ export class Meta {
 
   countForWeek() {
     this.startWeek();
-    this.week.done++;
+    return ++this.week.done;
+  }
+
+  // "Weekly goal 4 / 10" for a job that made the week this many. A job that reaches a step has the step's own
+  // message, and a finished week needs none.
+  weekNote(count) {
+    const goal = WEEK[WEEK.length - 1].need;
+    if (count >= goal || WEEK.some((s) => s.need === count)) return '';
+    return t('Weekly goal') + ' ' + count + ' / ' + goal;
+  }
+
+  // jobs of this week so far, and the open step they lead to (null once the last one is reached)
+  weekAhead() {
+    if (!this.jobs) return null;
+    const done = this.week && this.week.start >= weekStart(this.jobs.day) ? this.week.done : 0;
+    const step = this.weekSteps(done ? this.week : null).find((s) => s.need > done);
+    return step ? { done, goal: WEEK[WEEK.length - 1].need, step } : null;
   }
 
   // the paint the next completed week gives, or none when all of them are owned

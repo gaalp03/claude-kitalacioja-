@@ -131,7 +131,7 @@ try {
           assert.deepEqual([p.M.week.done, p.M.week.paid], [done, paid], label);
           assert.deepEqual(p.g.ownedPaints, paid === 3 && prize ? [...owned, prize] : owned, label);
           assert.ok(p.queue.every(([kind]) => kind === 'toast') && !p.said.length, 'told through the queue');
-          assert.deepEqual(p.tell().filter((s) => /goal/.test(s)), news, label);
+          assert.deepEqual(p.tell().filter((s) => /goal:|goal prize/.test(s)), news, label);
           // nothing comes twice: more ticks, a reload, and a clock set back by days, weeks and months
           const state = p.state();
           for (const back of [0, 1, 3, 8, 45]) {
@@ -146,7 +146,7 @@ try {
             p.tick();
             assert.deepEqual(p.state(), state, `${label}, and forward again`);
           }
-          assert.deepEqual(p.tell().filter((s) => /goal/.test(s)), []);
+          assert.deepEqual(p.tell().filter((s) => /goal:|goal prize/.test(s)), []);
         }
         // what the strip says in the evening
         const left = i < 6 ? done : 0, next = i < 6 ? paid : 0, coming = WEEKLY.find((id) => !p.g.ownedPaints.includes(id));
@@ -203,6 +203,64 @@ try {
     q.reload();
     q.tick();
     assert.equal(q.M.week.done, 1);
+  }
+
+
+  // ---------- a finished job names the count of its week; steps keep their own message ----------
+  {
+    const jobSays = (said) => said.filter((s) => /Daily job done/.test(s)).map((s) => s.split(' · ')[1] || null);
+    at(2026, 12, 21, 9); // a Monday
+    const q = player(null);
+    const seen = [];
+    // two jobs in one second, then one by one over the days, the messages told late
+    q.work(0); q.work(1);
+    q.tick();
+    q.work(2);
+    q.tick();
+    seen.push(...jobSays(q.tell()));
+    assert.deepEqual(seen, ['Weekly goal 1 / 10', 'Weekly goal 2 / 10', null], 'the third job is the first step');
+    let n = 3;
+    for (let day = 1; day <= 5; day++) {
+      at(2026, 12, 21 + day, 9);
+      q.tick(); q.tell();
+      for (let k = 0; k < 3 && n < 12; k++, n++) {
+        q.work(k);
+        q.tick();
+        const said = jobSays(q.tell());
+        const want = [6, 10].includes(n + 1) || n + 1 > 10 ? null : 'Weekly goal ' + (n + 1) + ' / 10';
+        assert.deepEqual(said, [want], 'job ' + (n + 1));
+      }
+    }
+    assert.equal(q.M.week.done, 12);
+    // a message that waits keeps the count of its own job
+    at(2026, 12, 28, 9);
+    const r = player(null);
+    r.work(0); r.tick();
+    r.work(1); r.tick();
+    at(2026, 12, 29, 9);
+    r.tick(); // the queue is still full
+    assert.equal(r.queue.length > 0, true);
+    assert.deepEqual(jobSays(r.tell()), ['Weekly goal 1 / 10', 'Weekly goal 2 / 10']);
+    // across a Monday: the week starts again at one
+    at(2027, 1, 3, 9);
+    const s = player({ w: { start: '2026-12-28', done: 4, paid: 1 } });
+    s.work(0); s.tick();
+    assert.deepEqual(jobSays(s.tell()), ['Weekly goal 5 / 10']);
+    at(2027, 1, 4, 9);
+    s.tick(); s.tell();
+    s.work(0); s.tick();
+    assert.deepEqual(jobSays(s.tell()), ['Weekly goal 1 / 10']);
+    // the result card names the week and the next prize; a completed week adds nothing
+    s.g.jobs.plot = { id: 1, def: { name: 'Cottage' } };
+    s.g.menus ??= null;
+    s.html((m) => { m.houseCard = () => ''; s.cardHtml = m.resultMeta(); });
+    assert.match(s.cardHtml, /Weekly goal 1 \/ 10 · Weekly goal: 3 jobs/);
+    s.M.week = { start: '2027-01-04', done: 10, paid: 3, prize: WEEKLY[0] };
+    s.g.ownedPaints.push(WEEKLY[0]);
+    assert.equal(s.M.weekAhead(), null);
+    assert.equal(s.M.weekNote(11), '');
+    s.html((m) => { s.cardHtml = m.resultMeta(); });
+    assert.ok(!/Weekly goal/.test(s.cardHtml), 'a completed week adds nothing');
   }
 
   // ---------- an older save: jobs of today that are already done were paid before there was a week ----------
