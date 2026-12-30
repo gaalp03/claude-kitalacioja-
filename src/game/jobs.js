@@ -7,6 +7,7 @@ import { MIN_TIP, tippable } from '../vehicles/truck.js';
 import * as THREE from 'three';
 import { Plot, SLOT_R, lugAt } from './plot.js';
 import { EXTRAS } from './extras.js';
+import { COLOR_PRICE } from './house-colors.js';
 import { FINDS, FIND_PAY, FINDS_BONUS } from './finds.js';
 import { PLOTS, ZONES, PLANT_BAY, streetAfter, streetPlots } from '../world/layout.js';
 import { DESIGNS } from './designs.js';
@@ -556,6 +557,11 @@ export class Jobs {
     return step ? Math.round(this.contractPay(p) * step.share) : 0;
   }
 
+  // Another colour for a finished house; going back to the original is free.
+  colorPrice(id) {
+    return id ? Math.round(COLOR_PRICE * this.payMultiplier()) : 0;
+  }
+
   // Pay a base amount scaled by the valley multiplier; returns what was credited.
   // `label` goes above the amount rising at `pos`.
   pay(amount, reason, pos = null, label = '') {
@@ -1014,6 +1020,7 @@ export class Jobs {
       p.state = 'done';
       p.moveIn();
       p.setExtras(ps.x);
+      p.setColor(ps.c); // none in older saves: as built
     }
   }
 }

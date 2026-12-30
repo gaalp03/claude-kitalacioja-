@@ -11,6 +11,7 @@ import { SaveSystem } from '../core/save.js';
 import { Post } from '../core/post.js';
 import { HqShow, hqItem } from './hq-show.js';
 import { houseItem } from './extra-show.js';
+import { houseColor } from './house-colors.js';
 import { Uploads } from '../core/uploads.js';
 import { FOLIAGE_TIME } from '../world/foliage.js';
 import { GrassField } from '../world/grass.js';
@@ -516,10 +517,32 @@ export class Game {
     this.jobs.money -= price;
     this.meta.onExtraBuilt(p);
     if (this.hqShow) {
-      this.hqShow.bought(houseItem(this, p, p.extras), price);
+      this.hqShow.bought(houseItem(this, p), price);
       p.extras++;
     } else p.addExtra();
     this.audio.play('cashBig');
+    this.audio.play('placed', { volume: 0.8 });
+    this.hud?.refreshMeta?.();
+    this.save.mark(true);
+    return true;
+  }
+
+  // Another colour for the finished house on plot `id`, null: the original again, for free. Like an extra
+  // it goes on when the shop closes.
+  buyColor(id, wanted) {
+    const p = this.jobs.plots.find((x) => x.id === id && x.state === 'done'), color = houseColor(wanted)?.id ?? null;
+    if (!p || p.color === color || (wanted && !color)) return false;
+    const price = this.jobs.colorPrice(color);
+    if (this.jobs.money < price) return false;
+    this.jobs.money -= price;
+    if (this.hqShow) {
+      this.hqShow.bought(houseItem(this, p), price);
+      p.color = color;
+    } else {
+      p.setColor(color);
+      p.colorDust();
+    }
+    if (price) this.audio.play('cashBig');
     this.audio.play('placed', { volume: 0.8 });
     this.hud?.refreshMeta?.();
     this.save.mark(true);

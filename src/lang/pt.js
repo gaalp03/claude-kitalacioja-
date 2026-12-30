@@ -778,4 +778,13 @@ export default {
   "Press any button to skip": "Pressione qualquer botão para pular",
   "New in your valley": "Novidades no seu vale",
   "{name} now pays {v}/h in rent": "{name} agora paga {v}/h de aluguel",
+  "Cream": "Creme",
+  "Sage": "Sálvia",
+  "Sky blue": "Azul-celeste",
+  "Terracotta": "Terracota",
+  "Slate": "Ardósia",
+  "Original colours": "Cores originais",
+  "Fresh paint: {name}": "Pintura nova: {name}",
+  "Colours: <b>{name}</b>": "Cores: <b>{name}</b>",
+  "New colours: {v}": "Cores novas: {v}",
 };

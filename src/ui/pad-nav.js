@@ -5,7 +5,7 @@
 import { deviceInUse } from '../core/input.js';
 
 const STOPS = 'button, .seg, input, select';
-const KEYS = ['id', 'up', 'extra', 'paint', 'key']; // what names a control when a menu is drawn anew
+const KEYS = ['id', 'up', 'extra', 'color', 'paint', 'key']; // what names a control when a menu is drawn anew
 const FIRST = 0.38, REPEAT = 0.12; // s until a held direction repeats, and between repeats
 const PUSH = 0.55, LET_GO = 0.35; // how far the stick moves for a step, and back to end it
 const STEP = 0.6; // of the visible height: scrolled at once where there is only text

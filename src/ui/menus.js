@@ -13,6 +13,7 @@ import { deviceInUse } from '../core/input.js';
 import { Reveal } from './reveal.js';
 import { STREAK, RAIN_DAYS, WEEK } from '../game/meta.js';
 import { EXTRAS } from '../game/extras.js';
+import { HOUSE_COLORS, ORIGINAL, houseColor, stockPaint } from '../game/house-colors.js';
 import { HQ_STEPS, hqHours } from '../world/headquarters.js';
 import { upgradeOffer } from '../game/build-estimate.js';
 import { t, tk, LANGS, lang } from '../core/i18n.js';
@@ -78,6 +79,18 @@ export const PAINTS = [
   { id: 'chrome', title: tk('Polished Chrome'), color: 0xbcc6cf, price: null, weekly: true, metal: true },
 ];
 const swatch = (p) => `<span class="swatch${p.metal ? ' metal' : ''}" style="background-color:#${p.color.toString(16).padStart(6, '0')}"></span>`;
+
+// The six colours of a finished house, each a round button with the roof above the wall. The one in use
+// stays a button that does nothing, so the focus has somewhere to be.
+function houseColors(g, p) {
+  const price = g.jobs.colorPrice(true), css = (hex) => '#' + hex.toString(16).padStart(6, '0');
+  const [wall, roof] = stockPaint(p.design).map((m) => m.color.getHex());
+  const buttons = [{ id: null, title: ORIGINAL, wall, roof }, ...HOUSE_COLORS].map((c) => {
+    const on = c.id === p.color, name = c.id ? `${t(c.title)} · ${formatMoney(price)}` : t(c.title);
+    return `<button class="hc-b${on ? ' on' : ''}" data-color="${p.id}-${c.id || ''}" style="--wall:${css(c.wall)};--roof:${css(c.roof)}" title="${on ? t(c.title) : name}" aria-label="${on ? t(c.title) : name}" aria-pressed="${on}" ${!on && c.id && g.jobs.money < price ? 'disabled' : ''}>${on ? `<i>${ICON.check}</i>` : ''}</button>`;
+  }).join('');
+  return `<div class="hc"><div class="hc-t"><span>${t('Colours: <b>{name}</b>', { name: t(houseColor(p.color)?.title ?? ORIGINAL) })}</span><span>${t('New colours: {v}', { v: formatMoney(price) })}</span></div><div class="hc-r">${buttons}</div></div>`;
+}
 
 // A card's own way out: "Back" where it has one to the menu before, else the label, and the game goes on.
 const leaveButton = (back, label, cls = '', id = 'm-back') => `<button class="mbtn${cls}${back ? ' back' : ''}" id="${id}">${back ? t('Back') : label}</button>`;
@@ -456,8 +469,8 @@ export class Menus {
       const rent = (n) => t('{v}/h rent', { v: formatMoney(g.meta.houseRent(p, n)) });
       const gain = `<span class="si-st">${step ? `${formatMoney(g.meta.houseRent(p))} → <b>${rent(p.extras + 1)}</b>` : rent(p.extras)}</span>`;
       const text = step ? `<b>${t(step.title)}</b> · ${t(step.desc)}` : EXTRAS.map((x) => t(x.title)).join(' · ');
-      return `<div class="shop-item${p.id === bought ? ' bought' : ''}"><div><div class="si-t">${t(p.def.name)}</div><div class="si-d">${text}</div><div class="si-lv">${t('Level {a} / {b}', { a: p.extras, b: EXTRAS.length })}${gain}</div>${p.id === bought ? `<div class="si-ok">${ICON.check}${t('Built: {name}', { name: t(EXTRAS[p.extras - 1].title) })}</div>` : ''}</div>
-        <button class="mbtn ${can ? 'primary' : ''}" data-extra="${p.id}" ${can ? '' : 'disabled'}>${step ? formatMoney(price) : t('Maxed')}</button></div>`;
+      return `<div class="shop-item house${p.id === bought ? ' bought' : ''}"><div><div class="si-t">${t(p.def.name)}</div><div class="si-d">${text}</div><div class="si-lv">${t('Level {a} / {b}', { a: p.extras, b: EXTRAS.length })}${gain}</div>${p.id === bought ? `<div class="si-ok">${ICON.check}${t('Built: {name}', { name: t(EXTRAS[p.extras - 1].title) })}</div>` : ''}</div>
+        <button class="mbtn ${can ? 'primary' : ''}" data-extra="${p.id}" ${can ? '' : 'disabled'}>${step ? formatMoney(price) : t('Maxed')}</button>${houseColors(g, p)}</div>`;
     }).join('');
     // the company's own building, with what it does for the rent
     const at = g.meta?.hq || 0, next = HQ_STEPS[at], price = g.meta?.hqPrice() || 0, can = !!next && g.jobs.money >= price;
@@ -483,6 +496,12 @@ export class Menus {
     (aim || this.box.querySelector('.bought'))?.scrollIntoView({ block: 'nearest' });
     for (const b of this.box.querySelectorAll('[data-up]')) b.onclick = () => { if (g.buyUpgrade(b.dataset.up)) this.openShop(null, b.dataset.up, back); };
     for (const b of this.box.querySelectorAll('[data-extra]')) b.onclick = () => { if (g.buyExtra(b.dataset.extra)) this.openShop(null, b.dataset.extra, back); };
+    for (const b of this.box.querySelectorAll('[data-color]')) b.onclick = () => {
+      const [id, color] = b.dataset.color.split('-'), focused = document.activeElement === b;
+      if (!g.buyColor(id, color || null)) return;
+      this.openShop(null, null, back);
+      if (focused) this.box.querySelector(`[data-color="${b.dataset.color}"]`)?.focus({ preventScroll: true });
+    };
     this.bind('[data-hq]', (e) => { if (!(e?.detail > 1) && g.buyHq()) this.openShop(null, 'hq', back); }); // a double click buys one step
     for (const b of this.box.querySelectorAll('[data-paint]')) b.onclick = () => { if (g.buyPaint(b.dataset.paint)) this.openShop(null, null, back); };
     this.bind('#m-back', () => (back ? back() : this.close()));

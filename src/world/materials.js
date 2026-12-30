@@ -47,6 +47,14 @@ export function forgetSurface(event) {
   worn.delete(event.target);
 }
 
+// A copy of `m` in another colour, for one owner, who also disposes of it. Textures and shader are shared.
+export function paintedCopy(m, hex) {
+  const copy = wear(m.clone());
+  copy.color.setHex(hex);
+  copy.addEventListener('dispose', forgetSurface);
+  return copy;
+}
+
 // Overall roughness and metalness of a material, whether or not a map varies them.
 export function setFinish(m, { roughness, metalness }) {
   const s = m.userData.surface;

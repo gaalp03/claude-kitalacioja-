@@ -278,11 +278,11 @@ export function drawPlot(ctx, p, current) {
     turned(ctx, at.x, at.z, at.yaw, () => {
       if (e.roof === 'gable') {
         ctx.translate(0, -e.D / 4);
-        roofHalf(ctx, e.W / 2 + 0.35, e.D / 2 + e.ov, css(M[e.style] || M.roofRed, '#b5533a'), at.yaw);
+        roofHalf(ctx, e.W / 2 + 0.35, e.D / 2 + e.ov, css(p.paint?.roof || M[e.style] || M.roofRed, '#b5533a'), at.yaw);
         return;
       }
       const [w, d] = e.roof ? [e.W, e.D] : [e.len, 0.5];
-      ctx.fillStyle = e.roof ? (e.kind === 'floor' ? '#c2c1ba' : css(M.roofFlat, '#64676c')) : '#f3ead8';
+      ctx.fillStyle = e.roof ? (e.kind === 'floor' ? '#c2c1ba' : css(p.paint?.roof || M.roofFlat, '#64676c')) : '#f3ead8';
       ctx.fillRect(-w / 2, -d / 2, w, d);
       ctx.strokeStyle = 'rgba(40,34,28,.6)';
       ctx.lineWidth = 0.14;

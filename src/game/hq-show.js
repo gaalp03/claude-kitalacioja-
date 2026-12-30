@@ -1,5 +1,5 @@
 // What the player just paid for, when it goes up far from the work: a new step of the headquarters or an
-// extra for a finished house. When the shop closes the camera flies there, stands in front of the building
+// extra or another colour for a finished house. When the shop closes the camera flies there, stands in front of the building
 // as it was, the new part goes up in dust, and the camera flies back to exactly the view before. The valley
 // stands still meanwhile (see Game.updatePause); any key, click, tap or gamepad button ends it at once and
 // does nothing else. Of several buildings in one visit only the dearest is shown, a message names the others.
@@ -123,6 +123,7 @@ export function hqItem(game, from) {
     key: 'hq',
     from,
     get to() { return game.meta.hq; },
+    changed: true,
     get at() { return hq.group.position; },
     set: (step) => hq.set(step),
     camera(aspect) { return hqCamera(game, from, this.to, aspect); },
@@ -191,9 +192,9 @@ export class HqShow {
 
   // The last menu has just closed. -> does the show begin?
   begin() {
-    const { items, game: g } = this;
+    const { game: g } = this, items = this.items.filter((x) => x.changed);
+    this.items = []; // (without a house that got its old colour back in the same visit)
     if (!items.length) return false;
-    this.items = [];
     const item = !this.on && this.free ? items.reduce((a, b) => (b.spent > a.spent ? b : a)) : null;
     for (const x of items) {
       if (x === item) continue;

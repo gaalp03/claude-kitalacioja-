@@ -1400,7 +1400,7 @@ test('big pits: paid in stages on the way, exactly what the pit pays, in every s
   const { promisify } = await import('node:util');
   const { fileURLToPath } = await import('node:url');
   const file = fileURLToPath(new URL('./pit-pay-test.mjs', import.meta.url));
-  await Promise.all([[], ['--street2'], ['--street3']].map((args) => promisify(execFile)(process.execPath, [file, ...args]))); // side by side
+  for (const part of ['--part=0', '--part=1', '--part=2']) await Promise.all(['', '--street2', '--street3'].map((street) => promisify(execFile)(process.execPath, [file, part, street]))); // side by side
 });
 test('truck: the crew brings it back from the yard when the excavator is called, on every plot with more to haul', async () => {
   const { execFile } = await import('node:child_process');
@@ -1429,6 +1429,13 @@ test('extra show: a new garden, terrace or roof is seen from the right side on e
   const { fileURLToPath } = await import('node:url');
   const file = fileURLToPath(new URL('./extra-show-test.mjs', import.meta.url));
   await Promise.all([['--part=0'], ['--part=1'], ['--part=1', '--street2'], ['--part=1', '--street3']].map((args) => promisify(execFile)(process.execPath, [file, ...args]))); // side by side
+});
+test('house colours: every design on every street, paid once per change, kept on reload, nothing left over, shown after the shop', async () => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { fileURLToPath } = await import('node:url');
+  const file = fileURLToPath(new URL('./house-color-test.mjs', import.meta.url));
+  for (const part of ['--part=0', '--part=1', '--part=2']) await Promise.all(['', '--street2', '--street3'].map((street) => promisify(execFile)(process.execPath, [file, part, street]))); // side by side
 });
 test('finishdig restores either quota and Jobs pays once at the slack boundary', () => {
   const previous = globalThis.document;

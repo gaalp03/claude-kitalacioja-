@@ -15,6 +15,7 @@ import { lotHalf } from '../world/world.js';
 import { Home, frontDoor } from './home.js';
 import { CLEARED } from './parking.js';
 import { EXTRAS, buildExtras, extraSpots, terraceArea } from './extras.js';
+import { houseColor, paintHouse } from './house-colors.js';
 
 export const PHASE_TITLES = {
   dig: 'Dig the foundation pit',
@@ -80,6 +81,9 @@ export class Plot {
     this.extras = 0; // steps of EXTRAS bought for the finished house
     this.extrasUp = 0; // and those that stand there: the last ones wait for the shop to close (see HqShow)
     this.extraParts = null;
+    this.color = null; // id in HOUSE_COLORS that is paid for, null: as built
+    this.colorUp = null; // and the one on the walls, which waits for the shop as well
+    this.paint = null; // { wall, roof }: this house's own materials while it is painted
   }
 
   // building coordinates -> world
@@ -689,6 +693,28 @@ export class Plot {
     }
   }
 
+  // ---------- colours of the finished house ----------
+  setColor(id) {
+    this.color = houseColor(id)?.id ?? null;
+    this.showColor();
+  }
+
+  showColor(id = this.color) {
+    if (id === this.colorUp || !this.house) return;
+    this.colorUp = id;
+    this.paint = paintHouse(this.house, this.design, id, this.paint);
+  }
+
+  // Along the front, in the colour that is going on.
+  colorDust() {
+    const { W, D } = this.design, high = this.elements.some(({ e }) => e.kind === 'wall2');
+    const color = (this.paint?.wall ?? mats()[this.design.wallMat]).color.toArray();
+    for (const x of [-W / 3, 0, W / 3]) for (const y of high ? [1.4, 4.2] : [1.6]) {
+      const w = this.toWorld(x, D / 2 + 0.5);
+      this.game.dirt.puff(w.x, this.lotLevel + y, w.z, 5, 1.7, color, 0.4, 0.5);
+    }
+  }
+
   // ---------- persistence ----------
   serialize() {
     return {
@@ -710,6 +736,7 @@ export class Plot {
       el: this.elements.map((el) => (el.state === 'placed' ? 1 : 0)),
       pf: this.elements.map((el) => (el.perfect ? 1 : 0)),
       ...(this.extras && { x: this.extras }),
+      ...(this.color && { c: this.color }),
     };
   }
 }
