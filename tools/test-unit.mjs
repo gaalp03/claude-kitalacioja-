@@ -1346,6 +1346,12 @@ test('crane view: hook and lifting point beside the boom on every plot, one side
   const { fileURLToPath } = await import('node:url');
   execFileSync(process.execPath, [fileURLToPath(new URL('./lift-view-test.mjs', import.meta.url))], { stdio: 'inherit' });
 });
+test('headquarters: five steps at a fixed price, a bigger rent box, kept over reloads and valleys, out of the way', async () => {
+  // Its own process: it brings its own page.
+  const { execFileSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  execFileSync(process.execPath, [fileURLToPath(new URL('./hq-test.mjs', import.meta.url))], { stdio: 'inherit' });
+});
 test('medal steps: order, pay, older saves, the menu and the result card', async () => {
   await import('./medal-test.mjs');
 });

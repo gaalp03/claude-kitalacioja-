@@ -190,6 +190,8 @@ for (const street of [0, 1]) {
   g.jobs.money = 1400;
   assert.equal(nextGoal(g).kind, 'upgrade', 'upgrades first');
   g.upgrades = Object.fromEntries(UPGRADES.map((u) => [u.id, u.prices.length]));
+  assert.equal(nextGoal(g).kind, 'hq', 'then the headquarters');
+  g.meta.hq = 5;
   let o = nextGoal(g);
   assert.deepEqual([o.kind, o.id, o.title, o.place, o.need, o.ready], ['extra', 'A', 'Garden', 'Maple Bungalow', 1350, true]);
   g.buyExtra('A');

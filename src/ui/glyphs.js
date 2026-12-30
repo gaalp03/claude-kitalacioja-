@@ -47,6 +47,7 @@ export const ICON = {
   umbrella: S(`<path d="M3 12.5a9 9 0 0 1 18 0z" ${ST}/><path d="M12 3.5V2M12 12.5v6.2a2.2 2.2 0 0 0 4.4 0" ${ST}/>`),
   calendar: S(`<rect x="3.5" y="5" width="17" height="15.5" rx="2" ${ST}/><path d="M3.5 10h17M8 3v4M16 3v4" ${ST}/><path d="M8.2 14.6l2.2 2.2 4.4-4.4" ${ST}/>`),
   house: S('<path d="M3 11.5L12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" fill="currentColor"/>'),
+  office: S('<path d="M3 21V9.5h9V21H9v-4H6.5v4zM13.5 21V6.2L17.2 2 21 6.2V21zM5 11.5v2h2v-2zM8.3 11.5v2h2v-2z" fill="currentColor" fill-rule="evenodd"/><circle cx="17.2" cy="9.4" r="2.1" fill="#fff3cf"/>'),
   gift: S(`<rect x="3.5" y="9" width="17" height="11.5" rx="1.5" ${ST}/><path d="M2.5 9h19M12 9v11.5M12 9c-1.5-4-6-4.5-6-1.5S10.5 9 12 9zm0 0c1.5-4 6-4.5 6-1.5S13.5 9 12 9z" ${ST}/>`),
   coin: S('<circle cx="12" cy="12" r="9" fill="currentColor"/><path d="M12 6.5v11M14.8 8.8c-.6-.9-1.6-1.3-2.8-1.3-1.6 0-2.8.8-2.8 2.1 0 3 5.7 1.6 5.7 4.6 0 1.3-1.2 2.2-2.9 2.2-1.3 0-2.4-.5-3-1.5" fill="none" stroke="#5a3e00" stroke-width="1.8" stroke-linecap="round"/>'),
   school: S(`<path d="M2 9l10-5 10 5-10 5z" fill="currentColor"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5M21 9v6" ${ST}/>`),

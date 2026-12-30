@@ -10,6 +10,7 @@ import { Forest } from './foliage.js';
 import { houseSolids } from './sightline.js';
 import { box, mesh, bake, tint } from './geo.js';
 import { loosen } from './loose.js';
+import { Headquarters } from './headquarters.js';
 import { disposeTree } from './dispose.js';
 import { t } from '../core/i18n.js';
 
@@ -357,15 +358,7 @@ export class World {
   buildDepot() {
     const M = mats();
     const z = L.ZONES.depot;
-    // office: two stacked containers
-    const o1 = P.containerOffice(M.paintWhite, true, t('SITE OFFICE'));
-    this.place(o1, z.x - 14, z.z + 4, -Math.PI / 2 + Math.PI);
-    const o2 = P.containerOffice(M.paintBlue, false, null);
-    o2.position.set(z.x - 14, this.terrain.heightAt(z.x - 14, z.z + 4) + 2.75, z.z + 4);
-    o2.rotation.y = Math.PI / 2;
-    this.props.add(o2);
-    this.addBoxCollider(z.x - 14, z.z + 4, 3.2, 1.4, 0, 5.4);
-    this.officePos = { x: z.x - 14, z: z.z + 1.3 };
+    this.hq = new Headquarters(this);
     const o3 = P.containerOffice(M.paintGrey, true, t('STORE'));
     this.place(o3, z.x + 15, z.z + 10, Math.PI / 2 + Math.PI);
     this.addBoxCollider(z.x + 15, z.z + 10, 3.2, 1.4, 0);

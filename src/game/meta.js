@@ -6,6 +6,7 @@ import { makeRng, formatMoney } from '../core/util.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { PAINTS } from '../ui/menus.js';
 import { EXTRA_RENT } from './extras.js';
+import { HQ_STEPS, hqHours, hqStep } from '../world/headquarters.js';
 import { timingOpen } from '../vehicles/dig-assist.js';
 import { RANK_GEAR, gearBetween } from '../vehicles/rank-gear.js';
 import { t, tk } from '../core/i18n.js';
@@ -15,7 +16,6 @@ import { t, tk } from '../core/i18n.js';
 export const STREAK = [500, 2500, 3000, 3500, 4500, 6000, 10000];
 export const RAIN_DAYS = 7; // claimed days until a used rain day (one missed day forgiven) is back
 const RENT_RATE = 0.02; // of a house's price, per hour
-const RENT_CAP_H = 10; // the rent box holds this many hours
 const RENT_PAYOUT_S = 240; // while playing, rent is paid out this often
 const NEAR = 0.8; // of a medal step: from here on the result card names it
 const MEDAL_WAIT = 3; // s of play before the first medal, so it does not come up behind the welcome card
@@ -98,6 +98,7 @@ export class Meta {
     this.rent = { bank: 0, last: Date.now(), paid: 0 };
     this.portfolio = 0; // total price of every house the company owns
     this.houses = 0;
+    this.hq = 0; // steps of the headquarters built (see HQ_STEPS)
     this.jobs = null; // { day, list: [{ id, target, base, done }], all }
     this.week = null; // { start: its Monday, done: jobs finished, paid: steps paid, prize: paint it gave }
     this.rankShown = 1;
@@ -432,8 +433,20 @@ export class Meta {
   rentPerHour() {
     return Math.round(this.portfolio * RENT_RATE);
   }
+  // The rent box holds this many hours, more with every step of the headquarters.
+  rentHours() {
+    return hqHours(this.hq);
+  }
   rentCap() {
-    return this.rentPerHour() * RENT_CAP_H;
+    return this.rentPerHour() * this.rentHours();
+  }
+  // What the next step of the headquarters costs, the same in every valley (0 = all built).
+  hqPrice() {
+    return HQ_STEPS[this.hq]?.price || 0;
+  }
+  onHqBuilt() {
+    this.accrueRent(); // up to now into the smaller box
+    this.hq++;
   }
   // what a house is worth: its contract price at the handover (stars pay extra) and the rent it pays from then on
   houseValue(plot) {
@@ -683,7 +696,7 @@ export class Meta {
   }
 
   serialize() {
-    return { d: this.daily, r: { b: this.rent.bank, l: this.rent.last, p: this.rent.paid }, pf: this.portfolio, h: this.houses, j: this.jobs, w: this.week, rk: this.rankShown, s: this.sessions, a: this.ach, ms: this.stepsKnown };
+    return { d: this.daily, r: { b: this.rent.bank, l: this.rent.last, p: this.rent.paid }, pf: this.portfolio, h: this.houses, hq: this.hq, j: this.jobs, w: this.week, rk: this.rankShown, s: this.sessions, a: this.ach, ms: this.stepsKnown };
   }
   restore(s) {
     if (!s) return;
@@ -691,6 +704,7 @@ export class Meta {
     if (s.r) this.rent = { bank: s.r.b || 0, last: s.r.l || Date.now(), paid: s.r.p || 0 };
     this.portfolio = s.pf || 0;
     this.houses = s.h || 0;
+    this.hq = hqStep(s.hq); // not in older saves
     this.jobs = s.j || null;
     this.week = s.w ? { ...s.w } : null; // not in older saves: the current week begins at zero
     this.rankShown = s.rk || 1;

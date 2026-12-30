@@ -203,10 +203,11 @@ export class Hud {
     this._goalKey = key;
     if (!was || was.kind !== o.kind || was.id !== o.id || was.ready !== o.ready || was.need !== o.need) {
       const name = o.kind === 'level' ? t('level {n}', { n: o.id }) : o.place ? `${t(o.title)} · ${t(o.place)}` : t(o.title);
-      E.ic.innerHTML = o.kind === 'level' ? ICON.star : o.kind === 'extra' ? ICON.house : ICON.wrench;
+      E.ic.innerHTML = o.kind === 'level' ? ICON.star : o.kind === 'extra' ? ICON.house : o.kind === 'hq' ? ICON.office : ICON.wrench;
       E.label.textContent = o.ready ? t('Ready to buy!') : o.kind === 'upgrade' ? t('Next upgrade') : t('Next goal');
       E.name.textContent = name;
       E.box.classList.toggle('ready', o.ready);
+      E.box.classList.toggle('hq', o.kind === 'hq');
       // only when it was just earned, not when a save with enough money loads
       if (was && o.ready && !was.ready) {
         // for the very first one the training card says it, between the pay, a medal and a banner
@@ -214,7 +215,9 @@ export class Hud {
         g.audio?.play('uiConfirm', { volume: 0.7 });
       }
     }
-    const val = o.ready ? formatMoney(o.need) : `${formatMoney(o.have)} / ${formatMoney(o.need)}`;
+    // six figures twice would leave no room for the name on a phone
+    const sum = o.kind === 'hq' ? (v) => `$${Math.floor(v / 1000)}k` : formatMoney;
+    const val = o.ready ? formatMoney(o.need) : `${sum(o.have)} / ${sum(o.need)}`;
     const route = controller ? `Start → ${t('Upgrades')}` : binding;
     E.val.innerHTML = controller ? `${val}<span class="g-route">${pad('Start')} → ${t('Upgrades')}</span>`
       : binding ? `${val} ${keycap(g.input, 'KeyO', { label: binding })}` : val;

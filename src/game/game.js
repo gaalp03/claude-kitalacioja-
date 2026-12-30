@@ -50,6 +50,7 @@ import { Nav } from './nav.js';
 import { Radio } from './radio.js';
 import { pad } from '../ui/glyphs.js';
 import * as L from '../world/layout.js';
+import { HQ_STEPS } from '../world/headquarters.js';
 import { t, tk, setLang, pickLang } from '../core/i18n.js';
 import { formatMoney } from '../core/util.js';
 
@@ -206,7 +207,7 @@ export class Game {
     await nextFrame();
     this.jobs = new Jobs(this);
     this.rig.workshopRoof = this.world.workshopRoof;
-    this.rig.buildings = [...this.world.houses, ...this.jobs.plots.map((p) => p.building)];
+    this.rig.buildings = [this.world.hq.building, ...this.world.houses, ...this.jobs.plots.map((p) => p.building)];
     this.traffic = new Traffic(this);
     this.tutorial = new Tutorial(this);
     this.meta = new Meta(this);
@@ -215,6 +216,7 @@ export class Game {
     this.loose = new LooseStores(this);
     // restore progress
     if (data) this.restore(data);
+    if (this.meta.hq) this.world.hq.set(this.meta.hq);
     if (!data || this.jobs.plots.every((p) => p.state === 'locked')) this.jobs.start();
     this.bringMachines(); // the page was closed before the result card opened
     this.finds = new FindShow(this);
@@ -513,6 +515,30 @@ export class Game {
     return true;
   }
 
+  // The next step of the headquarters at the depot. It comes along to every valley.
+  buyHq() {
+    const M = this.meta, { hq } = this.world, price = M.hqPrice(), step = HQ_STEPS[M.hq];
+    if (!price || this.jobs.money < price) return false;
+    this.jobs.money -= price;
+    M.onHqBuilt();
+    hq.set(M.hq);
+    // it may be going up right where a machine is parked
+    for (const v of this.vehicles) {
+      if (!v.colliders.some((c) => { const p = v.toWorld(c.x, c.z); return hq.touches(p.x, p.z, c.r + 0.2); })) continue;
+      if (!this.moveAside(v)) this.moveAside(v, v.pos, 0);
+      if (v === this.active) this.rig.snap();
+    }
+    for (const [x, y, z] of hq.spots()) this.dirt.puff(x, y, z, 8, 2.2, [0.85, 0.85, 0.8], 0.4, 0.8);
+    this.audio.play('cashBig');
+    this.audio.play('placed', { volume: 0.8 });
+    M.news('toast', () => this.hud?.toast(t(step.title), t('Your headquarters at the depot has grown'), 'money', 4));
+    this.hud?.refreshMeta?.();
+    this.hud?.drawMapBase?.();
+    this.sdk?.happytime?.();
+    this.save.mark(true);
+    return true;
+  }
+
   buyPaint(id) {
     const p = PAINTS.find((x) => x.id === id);
     if (!p) return false;
@@ -531,6 +557,7 @@ export class Game {
     const p = PAINTS.find((x) => x.id === id) || PAINTS[0];
     this.paint = p.id;
     const paint = p === PAINTS[0] ? null : p; // the first one is the stock look
+    this.world?.hq?.setColor(p.color);
     for (const v of this.vehicles) {
       paintMachine(v, paint);
       paintGear(v, paint);

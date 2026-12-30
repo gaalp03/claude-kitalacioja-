@@ -131,10 +131,14 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border-radius: 5
 .seg button { border: 0; background: transparent; color: #ccc; padding: 6px 12px; font: inherit; font-size: 17px; cursor: pointer; }
 .seg button.on { background: #f2b705; color: #1d1d1d; }
 .shop-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; margin: 8px 0; background: rgba(255,255,255,.05); border-radius: 12px; }
+.shop-item > div { flex: 1; min-width: 0; }
 .shop-item .si-t { font-size: 20px; font-weight: 800; }
 .shop-item .si-d { font-size: 15px; opacity: .8; }
 .shop-item .si-lv { color: #ffd23f; font-size: 14px; }
-.shop-item .mbtn { font-size: 18px; padding: 8px 14px; min-width: 120px; }
+.shop-item .mbtn { flex: none; font-size: 18px; padding: 8px 14px; min-width: 120px; }
+.si-hq { display: flex; align-items: center; gap: 12px; }
+.si-hq > svg { flex: none; width: 38px; height: 38px; color: #ffd23f; }
+.si-hq > div { min-width: 0; }
 .modal .shop-item .mbtn.locked { font-size: 15px; letter-spacing: 0; text-wrap: balance; }
 .money-line { font-size: 22px; color: #6cff8f; margin-bottom: 6px; }
 .help-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; font-size: 16px; }
@@ -690,6 +694,7 @@ body.portrait #ui .goal { margin-top: 6px; padding: 4px 10px 6px 6px; }
 body.portrait .g-tx { display: flex; align-items: baseline; gap: 7px; }
 body.portrait .g-tx em { flex: none; font-size: 11px; letter-spacing: .4px; }
 body.portrait .g-tx b { font-size: 15px; }
+@media (max-width: 400px) { body.portrait .goal.hq .g-tx em { display: none; } } /* the longest names and sums */
 body.portrait .g-v { font-size: 14px; }
 body.portrait .g-ic { width: 22px; height: 22px; }
 body.portrait .goal .bar { height: 5px; margin-top: 4px; }
@@ -885,8 +890,13 @@ body.portrait .prompt { max-width: 92vw; }
 }
 @media (max-width: 600px) {
   .modal .sk-row { grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); row-gap: 12px; }
-  .modal .shop-item { flex-wrap: wrap; gap: 6px; }
-  .modal .shop-item .mbtn { flex: auto; }
+  /* every row alike: the text wraps beside a button of one width */
+  .modal .shop-item { gap: 10px; padding: 10px; }
+  .modal .shop-item .mbtn { width: 112px; min-width: 0; line-height: 1.15; overflow-wrap: anywhere; text-wrap: balance; }
+  .modal .shop-item .mbtn.locked { font-size: 14px; padding: 8px 6px; }
+  .si-hq { gap: 9px; }
+  .si-hq > svg { width: 30px; height: 30px; }
+  .si-st { margin-left: 6px; }
   .modal .row2 { flex-wrap: wrap; }
   .modal .row2 .mbtn { flex: 1 1 138px; }
   .modal .p-go .mbtn { flex-basis: 100px; }

@@ -12,6 +12,7 @@ import { deviceInUse } from '../core/input.js';
 import { Reveal } from './reveal.js';
 import { STREAK, RAIN_DAYS, WEEK } from '../game/meta.js';
 import { EXTRAS } from '../game/extras.js';
+import { HQ_STEPS, hqHours } from '../world/headquarters.js';
 import { upgradeOffer } from '../game/build-estimate.js';
 import { t, tk, LANGS, lang } from '../core/i18n.js';
 import { nextGear } from '../vehicles/rank-gear.js';
@@ -457,6 +458,11 @@ export class Menus {
       return `<div class="shop-item${p.id === bought ? ' bought' : ''}"><div><div class="si-t">${t(p.def.name)}</div><div class="si-d">${text}</div><div class="si-lv">${t('Level {a} / {b}', { a: p.extras, b: EXTRAS.length })}${gain}</div>${p.id === bought ? `<div class="si-ok">${ICON.check}${t('Built: {name}', { name: t(EXTRAS[p.extras - 1].title) })}</div>` : ''}</div>
         <button class="mbtn ${can ? 'primary' : ''}" data-extra="${p.id}" ${can ? '' : 'disabled'}>${step ? formatMoney(price) : t('Maxed')}</button></div>`;
     }).join('');
+    // the company's own building, with what it does for the rent
+    const at = g.meta?.hq || 0, next = HQ_STEPS[at], price = g.meta?.hqPrice() || 0, can = !!next && g.jobs.money >= price;
+    const hours = (n) => t('{n} h of rent while away', { n: hqHours(n) });
+    const hq = `<div class="shop-item${bought === 'hq' ? ' bought' : ''}"><div class="si-hq">${ICON.office}<div><div class="si-t">${t('Headquarters')}</div><div class="si-d">${next ? `<b>${t(next.title)}</b> · ${t(next.desc)}` : HQ_STEPS.map((x) => t(x.title)).join(' · ')}</div><div class="si-lv">${t('Level {a} / {b}', { a: at, b: HQ_STEPS.length })}<span class="si-st">${next ? `${hqHours(at)} h → <b>${hours(at + 1)}</b>` : hours(at)}</span></div>${bought === 'hq' ? `<div class="si-ok">${ICON.check}${t('Built: {name}', { name: t(HQ_STEPS[at - 1].title) })}</div>` : ''}</div></div>
+        <button class="mbtn ${can ? 'primary' : ''}" data-hq="hq" ${can ? '' : 'disabled'}>${next ? formatMoney(price) : t('Maxed')}</button></div>`;
     const heading = (text) => `<h2 style="font-size:26px;margin-top:16px">${text}</h2>`;
     const weekly = g.meta?.weeklyPaint();
     const paints = PAINTS.map((p, i) => {
@@ -469,13 +475,14 @@ export class Menus {
       return `<div class="shop-item"><div style="display:flex;gap:10px;align-items:center">${swatch(p)}<div><div class="si-t">${t(p.title)}</div>${how && `<div class="si-d">${how}</div>`}</div></div>
         <button class="mbtn ${on ? '' : can ? 'primary' : ''}" data-paint="${p.id}" ${on || !can ? 'disabled' : ''}>${label}</button></div>`;
     }).join('');
-    this.show('shop', `<h2>${t('Upgrades')}</h2><div class="money-line">${t('Cash: {v}', { v: formatMoney(g.jobs.money) })}</div>${items}${houses && heading(t('Your houses')) + houses}${heading(t('Fleet paint'))}${paints}
+    this.show('shop', `<h2>${t('Upgrades')}</h2><div class="money-line">${t('Cash: {v}', { v: formatMoney(g.jobs.money) })}</div>${items}${hq}${houses && heading(t('Your houses')) + houses}${heading(t('Fleet paint'))}${paints}
       <div class="mbtns">${leaveButton(back, t('Close'))}</div>`);
-    const aim = goal && this.box.querySelector(`[data-up="${goal}"], [data-extra="${goal}"], [data-paint="${goal}"]`)?.closest('.shop-item');
+    const aim = goal && this.box.querySelector(`[data-up="${goal}"], [data-extra="${goal}"], [data-hq="${goal}"], [data-paint="${goal}"]`)?.closest('.shop-item');
     aim?.classList.add('aim');
     (aim || this.box.querySelector('.bought'))?.scrollIntoView({ block: 'nearest' });
     for (const b of this.box.querySelectorAll('[data-up]')) b.onclick = () => { if (g.buyUpgrade(b.dataset.up)) this.openShop(null, b.dataset.up, back); };
     for (const b of this.box.querySelectorAll('[data-extra]')) b.onclick = () => { if (g.buyExtra(b.dataset.extra)) this.openShop(null, b.dataset.extra, back); };
+    this.bind('[data-hq]', (e) => { if (!(e?.detail > 1) && g.buyHq()) this.openShop(null, 'hq', back); }); // a double click buys one step
     for (const b of this.box.querySelectorAll('[data-paint]')) b.onclick = () => { if (g.buyPaint(b.dataset.paint)) this.openShop(null, null, back); };
     this.bind('#m-back', () => (back ? back() : this.close()));
   }
@@ -586,7 +593,7 @@ export class Menus {
       <div class="dj-all ${M.jobs && M.jobs.all ? 'done' : ''}">${t('All three done: <b>+{v}</b>', { v: formatMoney(M.allBonus()) })}</div>
       <button class="rk-line" id="d-career"><div class="rk-big"><b>${r.level}</b></div><div class="rk-info"><div class="rk-name"><b>${t(r.name)}</b><span>${t('level {n}', { n: r.level })}<i>›</i></span></div><div class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, r.progress)) * 100)}%"></i></div><div class="small">${t('{v} more earnings to level {n}', { v: formatMoney(Math.max(0, r.next - g.jobs.earned)), n: r.level + 1 })}</div><div class="small rk-kit">${kit ? t('Next for all machines: <b>{kit}</b> at level {n}', { kit: t(kit.title), n: kit.level }) : t('Your machines wear the equipment of every rank.')}</div></div></button>
       <button class="medal-link" id="d-medals">${ICON.star}<span>${t('Medals')} <b>${medals.have} / ${medals.all}</b></span><i>›</i></button>
-      <div class="rent-info">${ICON.house}<span>${rph > 0 ? t('Your houses pay <b>{v}/h</b> in rent, even while you are away (up to 10 hours).', { v: formatMoney(rph) }) : t('Every house you hand over pays rent from then on — even while you are away.')}</span></div>
+      <div class="rent-info">${ICON.house}<span>${rph > 0 ? t('Your houses pay <b>{v}/h</b> in rent, even while you are away (up to {n} hours).', { v: formatMoney(rph), n: M.rentHours() }) : t('Every house you hand over pays rent from then on — even while you are away.')}</span></div>
       <div class="mbtns${total > 0 ? '' : ' foot'}">${leaveButton(back, total > 0 ? t('Later') : t('Back to work'), '', 'd-close')}</div>`);
     // pays what the buttons show, whatever came in since the card was drawn
     const collect = (times) => {

@@ -444,7 +444,10 @@ for (const [cycle, m] of [[0, 1], [2, 1.5]]) {
   assert.notEqual(nextGoal(g).id, o.id, 'bought: on to the next one');
   for (const u of UPGRADES) g.upgrades[u.id] = u.prices.length;
   o = nextGoal(g);
-  assert.equal(o.kind, 'paint', 'every upgrade bought: paint jobs');
+  assert.equal(o.kind, 'hq', 'every upgrade bought: the headquarters');
+  g.meta.hq = 5;
+  o = nextGoal(g);
+  assert.equal(o.kind, 'paint', 'then paint jobs');
   assert.notEqual(o.id, 'gold', 'the streak prize is not for sale');
   g.ownedPaints = PAINTS.map((p) => p.id);
   g.jobs.earned = 5000;
@@ -882,7 +885,7 @@ const roundTrip = (g) => {
     assert.ok(rows[id].row.includes(`Level 2 / 3<span class="si-st">${now} → <b>${next}</b>`), id + ' shows what comes next');
   }
   assert.equal(rows.boom.button, 'Maxed');
-  assert.equal(nextGoal(g).kind, 'paint', 'the chip skips what is not for sale yet');
+  assert.equal(nextGoal(g).kind, 'hq', 'the chip skips what is not for sale yet');
   g.upgrades.winch = 1;
   assert.deepEqual([nextGoal(g).id, nextGoal(g).need, shop(g).winch.button], ['winch', 6500, '$6,500'], 'and still names what is');
   g.upgrades.winch = 2;
@@ -980,7 +983,7 @@ const roundTrip = (g) => {
   assert.ok(g.ownedPaints.includes('gold'));
   assert.equal(g.jobs.earned, 0, 'bonuses are not wages and do not count toward rank');
 
-  // rent: 2% of the portfolio per hour, the box holds 10 hours
+  // rent: 2% of the portfolio per hour, the box holds 10 hours without a headquarters
   M.portfolio = 10000;
   assert.equal(M.rentPerHour(), 200);
   M.rent = { bank: 0, last: Date.now() - 3 * 3.6e6, paid: 0 };
