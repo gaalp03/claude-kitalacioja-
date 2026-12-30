@@ -99,7 +99,7 @@ o = nextGoal(g);
 assert.deepEqual([o.title, o.need, o.have, o.ready], ['Clock tower', 250000, 21000, false]);
 M.hq = 5;
 assert.notEqual(nextGoal(g).kind, 'hq');
-const menu = Object.assign(Object.create(Menus.prototype), { game: g, box: { querySelector: () => null, querySelectorAll: () => [] }, bind() {}, show(_, html) { this.html = html; } });
+const menu = Object.assign(Object.create(Menus.prototype), { game: Object.assign(g, { input: { keyLabel: (code) => code.slice(3) } }), box: { querySelector: () => null, querySelectorAll: () => [] }, bind() {}, show(_, html) { this.html = html; } });
 const row = (step, money, bought) => {
   M.hq = step;
   J.money = money;

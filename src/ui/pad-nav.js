@@ -1,11 +1,12 @@
 // Operates the menus with a gamepad: the D-pad or left stick moves a focus ring through the buttons,
 // sliders and choices, left and right change a slider or choice, A presses and B goes back.
+// LB and RB jump between the parts of a card with shortcuts at the top (the shop).
 // The ring goes by where things are on screen, so it follows every layout without a list per menu.
 
 import { deviceInUse } from '../core/input.js';
 
 const STOPS = 'button, .seg, input, select';
-const KEYS = ['id', 'up', 'extra', 'color', 'paint', 'key']; // what names a control when a menu is drawn anew
+const KEYS = ['id', 'up', 'extra', 'color', 'paint', 'hq', 'go', 'key']; // what names a control when a menu is drawn anew
 const FIRST = 0.38, REPEAT = 0.12; // s until a held direction repeats, and between repeats
 const PUSH = 0.55, LET_GO = 0.35; // how far the stick moves for a step, and back to end it
 const STEP = 0.6; // of the visible height: scrolled at once where there is only text
@@ -61,6 +62,8 @@ export class PadNav {
     if (dir || input.pressed('back') || input.pressed('confirm')) m.reveal?.finish();
     if (input.pressed('back')) this.back();
     else if (input.pressed('confirm')) this.press();
+    else if (input.pressed('partPrev')) this.jump(-1);
+    else if (input.pressed('partNext')) this.jump(1);
     else if (dir === 'up' || dir === 'down') this.move(dir === 'down');
     else if (dir) this.change(dir === 'right' ? 1 : -1);
   }
@@ -97,6 +100,11 @@ export class PadNav {
     return [...this.menus.box.querySelectorAll(STOPS)].filter((el) => !el.parentElement.closest('.seg') && this.usable(el));
   }
 
+  // the shortcuts between the title and the contents
+  bar() {
+    return [...(this.menus.bar?.querySelectorAll('button') || [])];
+  }
+
   start() {
     const m = this.menus, all = this.stops(), one = (sel) => all.find((el) => el.closest(sel));
     const main = all.find((el) => el.classList.contains('primary') && !el.disabled);
@@ -115,7 +123,7 @@ export class PadNav {
   }
 
   find(key) {
-    return key && this.stops().find((el) => this.keyOf(el) === key);
+    return key && [...this.bar(), ...this.stops()].find((el) => this.keyOf(el) === key);
   }
 
   // ---------- focus ----------
@@ -135,7 +143,7 @@ export class PadNav {
   focus(el) {
     this.mark(el);
     this.key = el === this.menus.dismissButton ? null : this.keyOf(el);
-    if (el === this.menus.dismissButton || el.closest('.foot')) return;
+    if (el === this.menus.dismissButton || el.closest('.foot, .modal-bar')) return;
     const box = this.menus.box, v = box.getBoundingClientRect(), r = (el.closest('.shop-item, .setting') || el).getBoundingClientRect();
     if (r.top < v.top + MARGIN) box.scrollTop -= v.top + MARGIN - r.top;
     else if (r.bottom > v.bottom - MARGIN) box.scrollTop += r.bottom - v.bottom + MARGIN;
@@ -146,6 +154,20 @@ export class PadNav {
     this.menus.game.audio?.play('uiTick');
   }
 
+  // into a part that was just brought into view
+  enter(part) {
+    const el = this.stops().find((x) => x.closest('[data-part]') === part);
+    if (el) this.focus(el);
+  }
+
+  // the part before or after the one the ring is in
+  jump(by) {
+    const go = this.bar(), at = this.el.dataset.go || this.el.closest('[data-part]')?.dataset.part;
+    // above the list the first part comes next, below it the last one comes before
+    const i = at ? go.findIndex((b) => b.dataset.go === at) + by : this.el === this.menus.dismissButton ? 0 : go.length - 1;
+    go[Math.max(0, Math.min(go.length - 1, i))]?.click();
+  }
+
   scroll(down) {
     const box = this.menus.box, was = box.scrollTop;
     box.scrollTop = was + (down ? 1 : -1) * box.clientHeight * STEP;
@@ -153,9 +175,10 @@ export class PadNav {
   }
 
   // One control up or down. Where the next one is far off, or there is none, the text scrolls instead,
-  // so nothing in a long menu is skipped. From top to bottom: close button, contents, pinned button.
+  // so nothing in a long menu is skipped. From top to bottom: close button, shortcuts, contents, pinned button.
   move(down) {
-    const { box, dismissButton: close } = this.menus, cur = this.el;
+    const { box, dismissButton: close } = this.menus, cur = this.el, bar = this.bar(), inBar = bar.includes(cur);
+    if (bar.length && (inBar ? !down : cur === close && down)) return this.step(inBar ? close : bar[0]);
     const v = box.getBoundingClientRect(), all = this.stops(), foot = all.filter((el) => el.closest('.foot'));
     // Settings can span two columns. Left/right edit the value, so visit both columns in order.
     if (this.menus.open === 'settings') {
@@ -166,7 +189,7 @@ export class PadNav {
     const list = all.filter((el) => !foot.includes(el)).map((el) => ({ el, r: el.getBoundingClientRect() }));
     const low = foot.length ? foot[0].getBoundingClientRect().top : v.bottom;
     let from = cur.getBoundingClientRect(), near = list;
-    if (cur === close) {
+    if (cur === close || inBar) {
       if (!down) return;
       from = { top: v.top - 1, bottom: v.top - 1, left: from.left, right: from.right };
     } else if (foot.includes(cur)) {
@@ -195,7 +218,7 @@ export class PadNav {
     if (this.scroll(down)) return;
     if (best) this.step(best.el);
     else if (down) { if (foot.length && !foot.includes(cur)) this.step(foot[0]); }
-    else if (cur !== close) this.step(close);
+    else if (cur !== close) this.step(bar[0] || close);
   }
 
   // Left or right: the next value, or the control beside this one.
@@ -218,7 +241,7 @@ export class PadNav {
       this.menus.game.audio?.play('uiTick');
     } else {
       const r = el.getBoundingClientRect(), side = (c) => (mid(c.getBoundingClientRect()) - mid(r)) * by;
-      const row = this.stops().filter((c) => {
+      const row = (el.closest('.modal-bar') ? this.bar() : this.stops()).filter((c) => {
         const q = c.getBoundingClientRect();
         return c !== el && q.top < r.bottom - 4 && q.bottom > r.top + 4 && side(c) > 1 && !!c.closest('.foot') === !!el.closest('.foot');
       });

@@ -206,12 +206,13 @@ for (const street of [0, 1, 2]) {
 
   g.jobs.plots[0].setExtras(1);
   g.jobs.money = 2250;
-  const menu = Object.assign(Object.create(Menus.prototype), { game: g, box: { querySelector: () => null, querySelectorAll: () => [] }, bind() {}, show(_, html) { this.html = html; } });
+  const input = { keyLabel: (code) => code.slice(3) };
+  const menu = Object.assign(Object.create(Menus.prototype), { game: Object.assign(g, { input }), box: { querySelector: () => null, querySelectorAll: () => [] }, bind() {}, show(_, html) { this.html = html; } });
   menu.openShop(null, 'A');
   const rows = menu.html.match(/<div class="shop-item[\s\S]*?<\/button><\/div>/g).filter((r) => r.includes('data-extra'));
   assert.equal(rows.length, 2, 'finished houses only');
   assert.match(rows[0], /Maple Bungalow.*Terrace.*Level 1 \/ 3.*\$270 → <b>\$360\/h rent.*Built: Garden/s);
   assert.ok(rows[0].includes(`data-extra="A" >${formatMoney(2250)}<`));
   assert.match(rows[1], /Corner Garage.*Level 3 \/ 3.*disabled>Maxed/s);
-  assert.ok(!(menu.game = boot(new Map()), menu.openShop(), menu.html).includes('Your houses'), 'no empty section');
+  assert.ok(!(menu.game = Object.assign(boot(new Map()), { input }), menu.openShop(), menu.html).includes('Your houses'), 'no empty section');
 }

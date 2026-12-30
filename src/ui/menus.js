@@ -2,7 +2,7 @@ import { placementScore } from '../game/placement-score.js';
 import { listen, later } from '../core/session.js';
 // Modal screens: pause, settings, controls, upgrades shop and the "house handed over" results.
 import { formatMoney, formatTime } from '../core/util.js';
-import { ICON, pad } from './glyphs.js';
+import { ICON, keycap, pad } from './glyphs.js';
 import { houseSketch } from './blueprint.js';
 import { FINDS, FINDS_BONUS } from '../game/finds.js';
 import { isHome } from '../game/home.js';
@@ -92,6 +92,8 @@ function houseColors(g, p) {
   return `<div class="hc"><div class="hc-t"><span>${t('Colours: <b>{name}</b>', { name: t(houseColor(p.color)?.title ?? ORIGINAL) })}</span><span>${t('New colours: {v}', { v: formatMoney(price) })}</span></div><div class="hc-r">${buttons}</div></div>`;
 }
 
+const PART_GAP = 10; // px above a part of the shop that was jumped to
+
 // A card's own way out: "Back" where it has one to the menu before, else the label, and the game goes on.
 const leaveButton = (back, label, cls = '', id = 'm-back') => `<button class="mbtn${cls}${back ? ' back' : ''}" id="${id}">${back ? t('Back') : label}</button>`;
 
@@ -145,6 +147,11 @@ export class Menus {
     for (const type of ['pointerdown', 'keydown', 'click']) listen(window, type, (e) => { if (!e.repeat) this.reveal?.finish(); }, true);
     // a key still held from the menu before must not press the button that has the focus now
     listen(wrap, 'keydown', (e) => { if (e.repeat && (e.code === 'Enter' || e.code === 'Space')) e.preventDefault(); });
+    // Q and E, the bumpers of the keyboard, change the part of the shop
+    listen(window, 'keydown', (e) => {
+      const by = { KeyQ: -1, KeyE: 1 }[e.code];
+      if (by && this.open === 'shop' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.nextPart(by);
+    });
   }
 
   show(name, html) {
@@ -163,6 +170,10 @@ export class Menus {
     title.id = 'modal-title';
     this.header.querySelector('h2')?.remove();
     this.dismissButton.before(title);
+    // shortcuts of a long card stay in place below the title while the rest scrolls
+    this.bar?.remove();
+    this.bar = this.box.querySelector('.modal-bar');
+    if (this.bar) this.box.before(this.bar);
     // the card's own "Back", also at the top: on a long card that button is far down
     const own = this.ownBack;
     this.backButton.hidden = !own;
@@ -497,22 +508,64 @@ export class Menus {
       return `<div class="shop-item"><div style="display:flex;gap:10px;align-items:center">${swatch(p)}<div><div class="si-t">${t(p.title)}</div>${how && `<div class="si-d">${how}</div>`}</div></div>
         <button class="mbtn ${on ? '' : can ? 'primary' : ''}" data-paint="${p.id}" ${on || !can ? 'disabled' : ''}>${label}</button></div>`;
     }).join('');
-    this.show('shop', `<h2>${t('Upgrades')}</h2><div class="money-line">${t('Cash: {v}', { v: formatMoney(g.jobs.money) })}</div>${items}${hq}${houses && heading(t('Your houses')) + houses}${heading(t('Fleet paint'))}${paints}
+    const parts = [['upgrades', t('Upgrades'), items + hq], ['houses', t('Your houses'), houses], ['paint', t('Fleet paint'), paints]].filter(([, , rows]) => rows);
+    this.show('shop', `<h2 class="shop-h"><span>${t('Upgrades')}</span> <span class="cash" title="${t('Cash: {v}', { v: formatMoney(g.jobs.money) })}">${formatMoney(g.jobs.money)}</span></h2>
+      <nav class="modal-bar">${pad('LB')}${keycap(g.input, 'KeyQ')}${parts.map(([id, name]) => `<button class="bar-b" data-go="${id}">${name}</button>`).join('')}${keycap(g.input, 'KeyE')}${pad('RB')}</nav>
+      ${parts.map(([id, name, rows], i) => `<section class="shop-part" data-part="${id}" tabindex="-1">${i ? heading(name) : ''}${rows}</section>`).join('')}
       <div class="mbtns">${leaveButton(back, t('Close'))}</div>`);
     const aim = goal && this.box.querySelector(`[data-up="${goal}"], [data-extra="${goal}"], [data-hq="${goal}"], [data-paint="${goal}"]`)?.closest('.shop-item');
     aim?.classList.add('aim');
     (aim || this.box.querySelector('.bought'))?.scrollIntoView({ block: 'nearest' });
-    for (const b of this.box.querySelectorAll('[data-up]')) b.onclick = () => { if (g.buyUpgrade(b.dataset.up)) this.openShop(null, b.dataset.up, back); };
-    for (const b of this.box.querySelectorAll('[data-extra]')) b.onclick = () => { if (g.buyExtra(b.dataset.extra)) this.openShop(null, b.dataset.extra, back); };
-    for (const b of this.box.querySelectorAll('[data-color]')) b.onclick = () => {
-      const [id, color] = b.dataset.color.split('-'), focused = document.activeElement === b;
-      if (!g.buyColor(id, color || null)) return;
-      this.openShop(null, null, back);
-      if (focused) this.box.querySelector(`[data-color="${b.dataset.color}"]`)?.focus({ preventScroll: true });
+    for (const b of this.bar?.querySelectorAll('[data-go]') || []) b.onclick = () => this.goToPart(b.dataset.go, document.activeElement === b);
+    // Draws the shop anew after a purchase. The keyboard stays where it was: on the same button, or on its
+    // row when there is nothing left to press.
+    const again = (b, sel, bought) => {
+      const focused = document.activeElement === b;
+      this.openShop(null, bought, back);
+      const now = focused && this.box.querySelector(sel);
+      if (!now) return;
+      const at = now.disabled ? now.closest('.shop-item') : now;
+      if (now.disabled) at.tabIndex = -1;
+      at.focus({ preventScroll: true });
     };
-    this.bind('[data-hq]', (e) => { if (!(e?.detail > 1) && g.buyHq()) this.openShop(null, 'hq', back); }); // a double click buys one step
-    for (const b of this.box.querySelectorAll('[data-paint]')) b.onclick = () => { if (g.buyPaint(b.dataset.paint)) this.openShop(null, null, back); };
+    const wire = (name, buy, mark) => {
+      for (const b of this.box.querySelectorAll(`[data-${name}]`)) b.onclick = (e) => {
+        const id = b.dataset[name];
+        if (buy(id, e)) again(b, `[data-${name}="${id}"]`, mark ? id : null);
+      };
+    };
+    wire('up', (id) => g.buyUpgrade(id), true);
+    wire('extra', (id) => g.buyExtra(id), true);
+    wire('color', (key) => {
+      const [id, color] = key.split('-');
+      return g.buyColor(id, color || null);
+    });
+    wire('hq', (_, e) => {
+      g.audio?.play('uiClick');
+      return !(e?.detail > 1) && g.buyHq(); // a double click buys one step
+    }, true);
+    wire('paint', (id) => g.buyPaint(id));
     this.bind('#m-back', () => (back ? back() : this.close()));
+  }
+
+  // Brings a part of the shop to the top of the list. focus: the keyboard goes along, to the part and not to
+  // its first button, so that a second press of Enter buys nothing.
+  goToPart(id, focus) {
+    const part = this.box.querySelector(`[data-part="${id}"]`);
+    if (!part) return;
+    this.game.audio?.play('uiTick');
+    this.box.scrollTop += part.getBoundingClientRect().top - this.box.getBoundingClientRect().top - PART_GAP;
+    if (this.nav.shown) this.nav.enter(part);
+    else if (focus) part.focus({ preventScroll: true });
+  }
+
+  // the part before or after the one with the focus, else the one in view
+  nextPart(by) {
+    const parts = [...this.box.querySelectorAll('[data-part]')], top = this.box.getBoundingClientRect().top + PART_GAP;
+    const own = document.activeElement?.closest?.('[data-part]');
+    const at = parts.includes(own) ? parts.indexOf(own) : parts.findIndex((p) => p.getBoundingClientRect().bottom > top);
+    const next = parts[Math.max(0, Math.min(parts.length - 1, at + by))];
+    if (next) this.goToPart(next.dataset.part, true);
   }
 
   // the house being built, or the one that is up next: its drawing, what it pays and the rent after that

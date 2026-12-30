@@ -1,7 +1,7 @@
 // Just enough of a DOM to run the game's real menus in plain Node: HTML from innerHTML, simple
 // selectors, events, and a rough layout (blocks below each other, the known rows side by side).
 const VOID = new Set(['input', 'br', 'img', 'path', 'rect', 'circle', 'polygon', 'line']);
-const ROWS = ['wish-row', 'row2', 'setting', 'shop-item', 'hc-r', 'house-card', 'sk-row', 'seg', 'tm', 'tm-now'];
+const ROWS = ['wish-row', 'row2', 'setting', 'shop-item', 'hc-r', 'house-card', 'sk-row', 'seg', 'tm', 'tm-now', 'modal-bar'];
 const HIGH = { button: 44, input: 44, select: 44 };
 const entity = (s) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 

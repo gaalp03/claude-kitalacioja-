@@ -9,8 +9,8 @@ import { listen, later } from './session.js';
 //          radio (U: next station)  radioDown / radioUp (, and .: volume)
 //          valley (N)  view (the gamepad's Back button goes down; a tap is then map, a long press reset)
 // Gamepad: Y held chooses a machine, B held is the radio: D-pad left / right for the station (radioPrev, radio), up / down for the volume
-// While a menu is open only pause gets through, and from a gamepad confirm (A) and back (B); the menus
-// read its D-pad and left stick from `pad` (src/ui/pad-nav.js).
+// While a menu is open only pause gets through, and from a gamepad confirm (A), back (B) and the
+// bumpers (partPrev, partNext); the menus read its D-pad and left stick from `pad` (src/ui/pad-nav.js).
 
 export const KEY_AXES = {
   KeyW: ['move', 'y', 1], KeyS: ['move', 'y', -1], KeyA: ['move', 'x', -1], KeyD: ['move', 'x', 1],
@@ -28,7 +28,7 @@ export const KEY_BUTTONS = {
   KeyU: 'radio', Comma: 'radioDown', Period: 'radioUp',
   Digit5: 'v5', KeyO: 'shop', KeyN: 'valley', KeyT: 'autodig', Digit0: 'shop', // the letter O reads like a zero next to the machines' 1 - 4
 };
-const MENU_PAD = { 0: 'confirm', 1: 'back', 8: 'map', 9: 'pause' };
+const MENU_PAD = { 0: 'confirm', 1: 'back', 4: 'partPrev', 5: 'partNext', 8: 'map', 9: 'pause' };
 const MENU_HELD = [0, 1, 9, 12, 13, 14, 15]; // still down when a menu closes, these do nothing until let go
 const BACK_HOLD = 600; // ms
 const RADIO_PAD = { 12: 'radioUp', 13: 'radioDown', 14: 'radioPrev', 15: 'radio' };

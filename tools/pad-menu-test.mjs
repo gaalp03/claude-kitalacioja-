@@ -6,6 +6,7 @@ import { Game } from '../src/game/game.js';
 import { Jobs } from '../src/game/jobs.js';
 import { Meta } from '../src/game/meta.js';
 import { Input } from '../src/core/input.js';
+import { formatMoney } from '../src/core/util.js';
 import { Menus } from '../src/ui/menus.js';
 import { Terrain, MAT } from '../src/world/terrain.js';
 import { El, makeDocument } from './mini-dom.mjs';
@@ -155,6 +156,70 @@ try {
   for (let i = 0; i < 20; i++) { press(DOWN); rows.add(at()); assert.ok(visible(nav.el), `${at()} in view`); }
   assert.ok(rows.has('up boom') && rows.has('paint gold') && rows.has('id m-back'), [...rows].join());
   assert.equal(at(), 'id m-back');
+  // ---------- the shop's shortcuts and the balance beside its title ----------
+  {
+    const cash = () => menus.header.querySelector('.cash').textContent, parts = () => menus.bar.querySelectorAll('button').map((b) => b.dataset.go);
+    const LB = 4, RB = 5, J = g.jobs, was = J.money;
+    assert.deepEqual([cash(), parts()], ['$600', ['upgrades', 'paint']], 'no houses before the first handover');
+    press(RB);
+    assert.ok(at().startsWith('paint ') && visible(nav.el), at());
+    press(LB);
+    assert.ok(at().startsWith('up ') && visible(nav.el), at());
+    press(LB);
+    assert.ok(at().startsWith('up '), 'nothing before the first part');
+    menus.close();
+    J.plots.forEach((p) => { p.oldState = p.state; p.state = 'done'; });
+    J.money = 50000;
+    menus.openShop(null, null, () => menus.openPause());
+    frame(2);
+    assert.deepEqual(parts(), ['upgrades', 'houses', 'paint']);
+    press(RB);
+    assert.equal(at(), 'extra A');
+    press(RB);
+    press(RB);
+    assert.ok(at().startsWith('paint '), 'two presses past 36 colours');
+    go('paint orange');
+    press(A);
+    const left = J.money;
+    assert.ok(left < 50000 && g.paint === 'orange');
+    assert.deepEqual([cash(), at(), rings()], [formatMoney(left), 'paint orange', 1]);
+    press(LB);
+    press(A);
+    assert.ok(J.money < left && J.plots[0].extras === 1);
+    assert.deepEqual([cash(), at()], [formatMoney(J.money), 'extra A']);
+    // the shortcuts are also a row of buttons between the close button and the list
+    press(LB);
+    for (let i = 0; i < 20 && !at()?.startsWith('go '); i++) press(UP);
+    press(UP);
+    assert.equal(nav.el, menus.dismissButton);
+    press(DOWN);
+    assert.equal(at(), 'go upgrades');
+    press(RIGHT);
+    press(RIGHT);
+    press(RIGHT);
+    assert.equal(at(), 'go paint');
+    press(A);
+    assert.ok(at().startsWith('paint '));
+    // Q and E do the same for the keyboard, with modifiers they belong to the browser
+    const gone = [], goToPart = menus.goToPart;
+    menus.goToPart = (id) => gone.push(id);
+    box.scrollTop = 0;
+    for (const props of [{ code: 'KeyE' }, { code: 'KeyQ' }, { code: 'KeyE', ctrlKey: true }, { code: 'KeyE', repeat: true }]) globalThis.window.dispatchEvent(Object.assign(new Event('keydown'), props));
+    assert.deepEqual(gone, ['houses', 'upgrades']);
+    menus.goToPart = goToPart;
+    menus.close();
+    assert.equal(menus.open, null);
+    globalThis.window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyE' }));
+    J.plots.forEach((p) => { p.state = p.oldState; p.extras = 0; });
+    J.money = was;
+    g.applyPaint?.('yellow');
+    frame(2);
+    press(START);
+    assert.equal(menus.bar, null, 'other cards have no shortcuts');
+    go('id m-shop');
+    press(A);
+    go('id m-back');
+  }
   // held down: one step, a pause, then a steady repeat
   press(UP);
   const from = at();
