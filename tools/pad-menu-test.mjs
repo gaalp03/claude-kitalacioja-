@@ -360,6 +360,17 @@ try {
   meta.daily.claimed = false;
   menus.openDaily();
   frame(2);
+  // the career card and back to its line, with B and with the button
+  for (const leave of [() => press(B), () => { go('id m-back'); press(A); }]) {
+    go('id d-career');
+    press(A);
+    assert.equal(menus.open, 'career');
+    for (let i = 0; i < 12; i++) press(DOWN);
+    assert.ok(box.scrollTop + box.clientHeight >= box.high - 1, 'read to the end');
+    leave();
+    assert.deepEqual([menus.open, at(), visible(nav.el), rings()], ['daily', 'id d-career', true, 1]);
+  }
+  go('id d-claim', UP);
   go('id d-double');
   press(A);
   for (const i of [B, UP, A, START]) press(i);

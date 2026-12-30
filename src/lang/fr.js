@@ -741,4 +741,7 @@ export default {
   "last day": "dernier jour",
   "Every finished daily job counts, from Monday to Sunday.": "Chaque mission du jour terminée compte, du lundi au dimanche.",
   "All steps done! A new goal starts on Monday.": "Toutes les étapes sont faites ! Un nouvel objectif commence lundi.",
+  "Career": "Carrière",
+  "No equipment yet": "Pas encore d’équipement",
+  "You are at level {n}. Every new piece of equipment goes on all your machines.": "Tu es au niveau {n}. Chaque nouvel équipement est monté sur toutes tes machines.",
 };

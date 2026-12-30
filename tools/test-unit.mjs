@@ -1188,6 +1188,9 @@ test('weekly goal: every step once over clock changes, reloads and a clock set b
 test('new valley: its banner instead of a welcome card, nothing lost or paid twice, the next visit greeted once', async () => {
   await import('./new-valley-test.mjs');
 });
+test('career card: eight ranks, ticks on what is worn, one current rank, and back to the line it was opened from', async () => {
+  await import('./career-test.mjs');
+});
 test('rank equipment: one piece per named rank on all four machines, kept on reload and in the next valley, room for moving parts', async () => {
   await import('./rank-test.mjs');
 });

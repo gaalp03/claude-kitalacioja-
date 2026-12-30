@@ -49,7 +49,8 @@ plot, until the whole valley is built.
   menu, the result screen and the calendar show what tomorrow brings in exact numbers, next to a
   drawing of the house being built or up next; during play it is one line, once per visit, while the
   first delivery is on the road. A builder rank (Apprentice
-  to Tycoon) grows with everything you earn and pays a bonus at every level. 24 medals (first scoop,
+  to Tycoon) grows with everything you earn and pays a bonus at every level; its line in the calendar
+  opens the career card with all eight ranks and the equipment each one brings. 24 medals (first scoop,
   full load, perfect fits, streaks, a whole valley...) pay once each, and nine of them go on in silver
   and gold for a longer career; the result screen names the next step when it is close. Rewards can be
   doubled with a rewarded ad where the platform offers one.

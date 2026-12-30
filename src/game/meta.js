@@ -7,7 +7,7 @@ import { ACHIEVEMENTS } from './achievements.js';
 import { PAINTS } from '../ui/menus.js';
 import { EXTRA_RENT } from './extras.js';
 import { timingOpen } from '../vehicles/dig-assist.js';
-import { gearBetween } from '../vehicles/rank-gear.js';
+import { RANK_GEAR, gearBetween } from '../vehicles/rank-gear.js';
 import { t, tk } from '../core/i18n.js';
 
 // day 1..7 (7 repeats). Day 2 makes the big jump, enough for a machine upgrade: it pays for the
@@ -79,11 +79,13 @@ function drawJobs(day, g) {
   });
 }
 
+// what a level needs, earned in total
+const earningsFor = (level) => 4000 * Math.pow(level - 1, 1.6);
+
 export function rankFor(earned) {
-  // level L needs 4000 * (L-1)^1.6 earned in total
   let L = 1;
-  while (4000 * Math.pow(L, 1.6) <= earned) L++;
-  const lo = 4000 * Math.pow(L - 1, 1.6), hi = 4000 * Math.pow(L, 1.6);
+  while (earningsFor(L + 1) <= earned) L++;
+  const lo = earningsFor(L), hi = earningsFor(L + 1);
   let name = RANK_NAMES[0][1];
   for (const [lv, n] of RANK_NAMES) if (L >= lv) name = n;
   return { level: L, name, progress: (earned - lo) / (hi - lo), next: hi };
@@ -493,6 +495,20 @@ export class Meta {
   // ---------- rank ----------
   rank() {
     return rankFor(this.game.jobs ? this.game.jobs.earned : 0);
+  }
+  // The named ranks, first to last: { level, name, kit: its equipment or null, worn, reached, now }. The one
+  // held now also has { to, missing, progress }: the level of the next name (or just the next level behind the
+  // last one) and the earnings on the way there.
+  career() {
+    const earned = this.game.jobs ? this.game.jobs.earned : 0, { level, name: current } = rankFor(earned);
+    return RANK_NAMES.map(([from, name], i) => {
+      const kit = RANK_GEAR.find((p) => p.level === from) || null, now = name === current;
+      const row = { level: from, name, kit, worn: !!kit && from <= this.rankShown, reached: from <= level, now };
+      if (!now) return row;
+      const next = RANK_NAMES[i + 1], to = next ? next[0] : level + 1;
+      const lo = earningsFor(next ? from : level), hi = earningsFor(to);
+      return { ...row, to, missing: hi - earned, progress: (earned - lo) / (hi - lo) };
+    });
   }
   checkRank() {
     const r = this.rank();

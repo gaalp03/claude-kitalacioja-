@@ -81,9 +81,8 @@ export class El extends EventTarget {
   // ---------- layout ----------
   get isRow() { return ROWS.some((c) => this.classList.contains(c)); }
   get high() {
-    if (HIGH[this.tagName.toLowerCase()]) return HIGH[this.tagName.toLowerCase()];
     const kids = this.children.map((c) => c.high);
-    return Math.max(this.nodes.length ? 20 : 0, this.isRow ? Math.max(0, ...kids) : kids.reduce((a, b) => a + b, 0));
+    return Math.max(HIGH[this.tagName.toLowerCase()] || (this.nodes.length ? 20 : 0), this.isRow ? Math.max(0, ...kids) : kids.reduce((a, b) => a + b, 0));
   }
   get clientHeight() { return this.view || this.high; }
   get scrollTop() { return this.top; }

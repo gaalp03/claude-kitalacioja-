@@ -552,7 +552,7 @@ export class Menus {
       <h3 class="dj-h"><span>${t('Daily jobs')}</span><span class="dj-time">${t('new jobs in {h}h {m}m', { h: hh, m: mm })}</span></h3>
       <div class="dj">${jobs}</div>
       <div class="dj-all ${M.jobs && M.jobs.all ? 'done' : ''}">${t('All three done: <b>+{v}</b>', { v: formatMoney(M.allBonus()) })}</div>
-      <div class="rk-line"><div class="rk-big"><b>${r.level}</b></div><div class="rk-info"><div class="rk-name"><b>${t(r.name)}</b><span>${t('level {n}', { n: r.level })}</span></div><div class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, r.progress)) * 100)}%"></i></div><div class="small">${t('{v} more earnings to level {n}', { v: formatMoney(Math.max(0, r.next - g.jobs.earned)), n: r.level + 1 })}</div><div class="small rk-kit">${kit ? t('Next for all machines: <b>{kit}</b> at level {n}', { kit: t(kit.title), n: kit.level }) : t('Your machines wear the equipment of every rank.')}</div></div></div>
+      <button class="rk-line" id="d-career"><div class="rk-big"><b>${r.level}</b></div><div class="rk-info"><div class="rk-name"><b>${t(r.name)}</b><span>${t('level {n}', { n: r.level })}<i>›</i></span></div><div class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, r.progress)) * 100)}%"></i></div><div class="small">${t('{v} more earnings to level {n}', { v: formatMoney(Math.max(0, r.next - g.jobs.earned)), n: r.level + 1 })}</div><div class="small rk-kit">${kit ? t('Next for all machines: <b>{kit}</b> at level {n}', { kit: t(kit.title), n: kit.level }) : t('Your machines wear the equipment of every rank.')}</div></div></button>
       <button class="medal-link" id="d-medals">${ICON.star}<span>${t('Medals')} <b>${medals.have} / ${medals.all}</b></span><i>›</i></button>
       <div class="rent-info">${ICON.house}<span>${rph > 0 ? t('Your houses pay <b>{v}/h</b> in rent, even while you are away (up to 10 hours).', { v: formatMoney(rph) }) : t('Every house you hand over pays rent from then on — even while you are away.')}</span></div>
       <div class="mbtns${total > 0 ? '' : ' foot'}"><button class="mbtn" id="d-close">${total > 0 ? t('Later') : t('Back to work')}</button></div>`);
@@ -568,14 +568,39 @@ export class Menus {
       if (!this.payoutPending && M.swapEarthworks(swap.job)) this.openDaily(welcome);
     });
     this.bind('#d-claim', () => collect(1));
-    this.bind('#d-medals', () => this.openMedals());
+    this.bind('#d-career', () => this.openCareer(this.backToDaily(welcome, 'd-career')));
+    this.bind('#d-medals', () => this.openMedals(this.backToDaily(welcome, 'd-medals')));
     this.bind('#d-close', () => this.close());
     this.bind('#d-double', async () => {
       if (await this.watchAd(this.box.querySelector('#d-double'))) collect(2);
     });
   }
 
-  openMedals() {
+  // The way back from a card that a line of the calendar opened: to that line, not to the top.
+  backToDaily(welcome, id) {
+    const { scrollTop } = this.box;
+    return () => {
+      this.openDaily(welcome);
+      this.box.scrollTop = scrollTop;
+      this.box.querySelector('#' + id)?.focus({ preventScroll: true });
+      this.nav.key = 'id ' + id;
+    };
+  }
+
+  // the whole ladder of named ranks, with the equipment that each one brings
+  openCareer(back = () => this.openDaily()) {
+    const M = this.game.meta;
+    const rows = M.career().map((r) => {
+      const cls = `md cr${r.worn ? ' got' : r.reached ? ' part' : ''}${r.now ? ' now' : ''}`;
+      const way = r.now ? `<div class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, r.progress)) * 100)}%"></i></div><span class="cr-to">${t('{v} more earnings to level {n}', { v: formatMoney(Math.max(0, r.missing)), n: r.to })}</span>` : '';
+      return `<li class="${cls}"${r.now ? ' aria-current="step"' : ''}><div class="md-ic">${ICON[r.kit ? r.kit.id : 'helmet']}</div><div class="md-tx"><b>${t(r.name)}</b><span>${r.kit ? t(r.kit.title) : t('No equipment yet')}</span>${way}</div><span class="cr-lv">${t('level {n}', { n: r.level })}</span><div class="md-r">${r.worn ? ICON.check : ''}</div></li>`;
+    }).join('');
+    this.show('career', `<h2>${t('Career')}</h2><p>${t('You are at level {n}. Every new piece of equipment goes on all your machines.', { n: M.rank().level })}</p><ol class="cr-list">${rows}</ol>
+      <div class="mbtns foot"><button class="mbtn" id="m-back">${t('Back')}</button></div>`);
+    this.bind('#m-back', () => back());
+  }
+
+  openMedals(back = () => this.openDaily()) {
     const g = this.game, M = g.meta;
     const list = M.achievementList(), count = M.medalCount(list);
     // a medal with several steps: a pip for each, and its icon in the metal of the last one earned
@@ -584,7 +609,7 @@ export class Menus {
     this.show('medals', `<h2>${t('Medals')}</h2><p>${t('{a} of {b} medal steps done. Each one pays once.', { a: count.have, b: count.all })}</p><div class="md-list">${tiles}</div>
       ${this.findsHtml()}
       <div class="mbtns foot"><button class="mbtn" id="m-back">${t('Back')}</button></div>`);
-    this.bind('#m-back', () => this.openDaily());
+    this.bind('#m-back', () => back());
   }
 
   // what came up from the pits so far, and which plot hides each of the others (never what it is)

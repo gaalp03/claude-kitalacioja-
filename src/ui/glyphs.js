@@ -61,6 +61,14 @@ export const ICON = {
   anchor: S(`<circle cx="12" cy="4.8" r="2.2" ${ST}/><path d="M12 7v13.5M8 10.5h8M4 13.5c.5 4.5 4 7 8 7s7.5-2.5 8-7" ${ST}/>`),
   bell: S('<path d="M12 3a5.5 5.5 0 0 1 5.5 5.5c0 5 1.5 6.5 2.5 8.5H4c1-2 2.5-3.5 2.5-8.5A5.5 5.5 0 0 1 12 3zM9.5 18.5h5a2.5 2.5 0 0 1-5 0z" fill="currentColor"/>'),
   crystal: S('<path d="M12 2l3.5 5v14h-7V7zM7 10.5V21H3.5v-7.5zM17 10.5V21h3.5v-7.5z" fill="currentColor"/>'),
+  // the ranks' equipment by its id, see src/vehicles/rank-gear.js, and the helmet of those without any
+  helmet: S(`<path d="M5 15a7 7 0 0 1 14 0z" fill="currentColor"/><path d="M2.8 18h18.4" ${ST}/><path d="M12 9V6.4" fill="none" stroke="currentColor" stroke-width="4"/>`),
+  stripes: S(`<rect x="2.8" y="5" width="18.4" height="14" rx="2.2" ${ST}/><path d="M3 12h18" fill="none" stroke="currentColor" stroke-width="4.4"/>`),
+  lightbar: S(`<path d="M3.5 19.5h17" ${ST}/><path d="M5 17v-3.5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2V17z" fill="currentColor"/><path d="M12 8V4.5M6.5 8.3L4.3 5.6M17.5 8.3l2.2-2.7" ${ST}/>`),
+  guards: S('<path d="M3 15a9 9 0 0 1 18 0" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle cx="12" cy="15.6" r="4.8" fill="currentColor"/>'),
+  chrome: S(`<path d="M5.5 20V9.5l6-3V20z" fill="currentColor"/><path d="M3.5 20.5h10" ${ST}/><path d="M18 3l1.2 3.3 3.3 1.2-3.3 1.2L18 12l-1.2-3.3-3.3-1.2 3.3-1.2z" fill="currentColor"/>`),
+  sign: S(`<rect x="2.8" y="3.5" width="18.4" height="12" rx="1.6" ${ST}/><path d="M7 16v5M17 16v5" ${ST}/><path d="M12 5.8l4.4 3.4v3.9H7.6V9.2z" fill="currentColor"/>`),
+  gold: S(`<path d="M3 8.5V3h5.5M15.5 3H21v5.5M21 15.5V21h-5.5M8.5 21H3v-5.5" ${ST}/><path d="M6.5 9.2l2.9 2.3L12 7.7l2.6 3.8 2.9-2.3-1.1 7H7.6z" fill="currentColor"/>`),
   crown: S('<path d="M3 7l4.8 4L12 4.5 16.2 11 21 7l-1.8 10H4.8zM4.8 18.5h14.4v2H4.8z" fill="currentColor"/>'),
 };
 
