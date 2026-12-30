@@ -67,7 +67,7 @@ try {
     const piece = RANK_GEAR.find((p) => p.level === level);
     assert.deepEqual(worn(g.truck).filter((id) => !had.includes(id)), piece ? [piece.id] : []);
     assert.equal(g.banners.length, 1);
-    for (const p of RANK_GEAR) assert.equal(g.banners[0].text.includes(p.title), p === piece, `the banner of level ${level} and ${p.id}`);
+    for (const p of RANK_GEAR) assert.equal(g.banners[0].text.includes('New on all your machines: ' + p.title), p === piece, `the banner of level ${level} and ${p.id}`);
   }
   assert.equal(nextGear(21), null);
   for (const v of g.vehicles) {

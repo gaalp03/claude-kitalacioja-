@@ -8,7 +8,7 @@ import { PAINTS } from '../ui/menus.js';
 import { EXTRA_RENT } from './extras.js';
 import { HQ_STEPS, hqHours, hqStep } from '../world/headquarters.js';
 import { timingOpen } from '../vehicles/dig-assist.js';
-import { RANK_GEAR, gearBetween } from '../vehicles/rank-gear.js';
+import { RANK_GEAR, gearBetween, nextGear } from '../vehicles/rank-gear.js';
 import { t, tk } from '../core/i18n.js';
 
 // day 1..7 (7 repeats). Day 2 makes the big jump, enough for a machine upgrade: it pays for the
@@ -82,13 +82,17 @@ function drawJobs(day, g) {
 // what a level needs, earned in total
 const earningsFor = (level) => 4000 * Math.pow(level - 1, 1.6);
 
+function rankName(level) {
+  let name = RANK_NAMES[0][1];
+  for (const [lv, n] of RANK_NAMES) if (level >= lv) name = n;
+  return name;
+}
+
 export function rankFor(earned) {
   let L = 1;
   while (earningsFor(L + 1) <= earned) L++;
   const lo = earningsFor(L), hi = earningsFor(L + 1);
-  let name = RANK_NAMES[0][1];
-  for (const [lv, n] of RANK_NAMES) if (L >= lv) name = n;
-  return { level: L, name, progress: (earned - lo) / (hi - lo), next: hi };
+  return { level: L, name: rankName(L), progress: (earned - lo) / (hi - lo), next: hi };
 }
 
 export class Meta {
@@ -540,6 +544,19 @@ export class Meta {
       return { ...row, to, missing: hi - earned, progress: (earned - lo) / (hi - lo) };
     });
   }
+  // The lines of a level-up banner: a new name with what it puts on the machines, or else how far the next
+  // name is and what it will bring. Behind the last name only the bonus is left to tell.
+  rankText(from, { level, name }, bonus) {
+    const v = formatMoney(bonus);
+    if (name !== rankName(from)) {
+      const kit = gearBetween(from, level).map((p) => t(p.title)).join(', ');
+      return [t('Your new rank: {rank}. Bonus: {v}', { rank: t(name), v }), ...(kit ? [t('New on all your machines: {kit}', { kit })] : [])];
+    }
+    const next = nextGear(level);
+    if (!next) return [t('Bonus: {v}', { v })];
+    const n = next.level - level, vars = { n, rank: t(rankName(next.level)), kit: t(next.title) };
+    return [t('Bonus: {v}', { v }), n === 1 ? t('1 more level to {rank}: {kit}', vars) : t('{n} more levels to {rank}: {kit}', vars)];
+  }
   checkRank() {
     const r = this.rank();
     if (r.level > this.rankShown) {
@@ -550,10 +567,10 @@ export class Meta {
       bonus = Math.round(bonus * this.mult);
       this.credit(bonus);
       this.game.applyRank?.();
-      const kit = gearBetween(from, r.level).map((p) => t(p.title)).join(', ');
+      const text = this.rankText(from, r, bonus);
       this.game.sdk?.happytime();
       this.news('banner', () => {
-        this.game.hud?.banner(t('Level {n}!', { n: r.level }), t('Your new rank: {rank}. Bonus: {v}', { rank: t(r.name), v: formatMoney(bonus) }) + (kit ? '\n' + t('New on all your machines: {kit}', { kit }) : ''), kit ? 5 : 3.5, true);
+        this.game.hud?.banner(t('Level {n}!', { n: r.level }), text.join('\n'), text.length > 1 ? 5 : 3.5, true);
         this.game.audio?.play('fanfare', { volume: 0.6 });
         later(() => this.celebratePayment(bonus, t('Level {n} bonus', { n: r.level })), 600);
       });

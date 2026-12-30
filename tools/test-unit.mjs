@@ -1194,6 +1194,9 @@ test('career card: eight ranks, ticks on what is worn, one current rank, and bac
 test('way back: every card returns to the pause menu it was opened from, or to the game, with its button, close, Esc and B', async () => {
   await import('./back-test.mjs');
 });
+test('level-ups: "new rank" only with a new name, otherwise the way to the next one and its equipment, in all languages', async () => {
+  await import('./level-text-test.mjs');
+});
 test('rank equipment: one piece per named rank on all four machines, kept on reload and in the next valley, room for moving parts', async () => {
   await import('./rank-test.mjs');
 });
