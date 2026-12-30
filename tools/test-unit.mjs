@@ -25,11 +25,12 @@ import { creditsHtml, Menus } from '../src/ui/menus.js';
 import { DigAssist, ScoopFeel } from '../src/vehicles/dig-assist.js';
 
 let passed = 0;
+const failures = [];
 // async tests run one after another, after the synchronous ones have been reported
 let queue = Promise.resolve();
 const test = (name, fn) => {
   const ok = () => { passed++; console.log('ok   ', name); };
-  const fail = (e) => { console.error('FAIL ', name, '\n', e); process.exitCode = 1; };
+  const fail = (e) => { failures.push(name); console.error('FAIL ', name, '\n', e); process.exitCode = 1; };
   if (fn.constructor.name === 'AsyncFunction') { queue = queue.then(fn).then(ok, fail); return; }
   try {
     const r = fn();
@@ -1397,7 +1398,10 @@ test('phones held sideways: money and jobs over the machine card, warnings at on
   execFileSync(process.execPath, [fileURLToPath(new URL('./toast-test.mjs', import.meta.url))], { stdio: 'inherit' });
 });
 test('step to low graphics: shaders are prepared behind the present preset, a few per frame', async () => {
-  await import('./step-down-test.mjs');
+  // Game.dispose() ends the session permanently, including all later() callbacks.
+  const { execFileSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  execFileSync(process.execPath, [fileURLToPath(new URL('./step-down-test.mjs', import.meta.url))], { stdio: 'inherit' });
 });
 test('graphics message: the preset drops at once, the message waits for a quiet moment after the first minute', async () => {
   await import('./quality-news-test.mjs');
@@ -2755,3 +2759,4 @@ test('client wishes rotate, survive saves and pay once on the result card', () =
 
 await queue;
 console.log(`\n${passed} passed`);
+if (failures.length) console.error(`${failures.length} failed:\n  ${failures.join('\n  ')}`);

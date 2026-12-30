@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GRAVEL_BAY } from '../world/layout.js';
 import { MAT } from '../world/terrain.js';
+import { tippable } from '../vehicles/truck.js';
 import { formatMoney } from '../core/util.js';
 import { t, tk } from '../core/i18n.js';
 
@@ -17,7 +18,7 @@ const ZONE = 4.2; // m around the spot where gravel counts
 const BACK = 3; // m from the spot to the back of the body: near enough to tip
 const NEAR = 15; // m: whoever is this close needs to know how to stop, not where to go
 const SWEEP_S = 1.2, WAIT_S = 4, SPREAD_S = 3; // s until the crew starts, at most while the truck still tips, and works
-const HINT_S = 5; // s after the pit, when its banner is gone
+const HOLD_S = 90; // at most one round trip per contract
 const DUST = [0.72, 0.7, 0.66];
 
 // Clear of the driveway (mixer), of every crane mark and the laydown strip on all three streets, and with the
@@ -40,7 +41,9 @@ export class Gravel {
     this.sweep = 0; // s until the crew levels the heap
     this.level = 0; // s it still works on it
     this.waited = 0;
-    this.openT = 0;
+    this.held = 0;
+    this.returning = this.spent = false;
+    this.wasSeated = this.hintDue = false;
     this.bayT = 0;
     this.acc = 0;
     this.loading = false;
@@ -50,7 +53,9 @@ export class Gravel {
 
   // The pit is finished and the house not handed over yet.
   get open() {
-    return !!this.spot && !this.done && !['locked', 'dig', 'done'].includes(this.plot.state);
+    if (!this.spot || this.done) return false;
+    const state = this.plot.state;
+    return state !== 'locked' && state !== 'dig' && state !== 'done';
   }
 
   // The next contract. Its pit is dug with an empty truck: the crew takes off gravel that is still aboard.
@@ -61,7 +66,9 @@ export class Gravel {
     }
     this.plot = plot;
     this.spot = SPOTS[plot?.id] || null;
-    this.fill = this.sweep = this.level = this.openT = 0;
+    this.fill = this.sweep = this.level = this.held = this.bayT = this.acc = 0;
+    this.returning = this.spent = false;
+    this.wasSeated = this.hintDue = false;
     this.grown = 1;
     this.done = this.loading = false;
     this.stale = true;
@@ -81,7 +88,8 @@ export class Gravel {
     const J = this.jobs, g = J.game, plot = J.plot?.state === 'locked' ? null : J.plot;
     if (plot !== this.plot) this.begin(plot);
     this.loading = this.fillTruck(dt);
-    if (this.open) this.tell(dt);
+    if (this.open) this.tell();
+    this.wasSeated = g.active === g.truck;
     this.crew(dt);
     if (!g.scene || g.partyStarts?.()) return; // the handover's first moments have enough to do
     if (!this.art && !this.spot && !this.drives.length) return; // nothing to show yet
@@ -97,14 +105,57 @@ export class Gravel {
     return this.art ||= new GravelArt(this.jobs.game);
   }
 
-  // Once in a career, not in the middle of the training.
-  tell(dt) {
-    const J = this.jobs, g = J.game, tut = g.tutorial;
-    this.openT += dt;
-    if (J.stats.gravelTold || this.openT < HINT_S || (tut && !tut.off && !tut.finished)) return;
+  // Keep the offer until the pit or dispatch banner has faded, even if the driver changes seats.
+  tell() {
+    const J = this.jobs, { active, truck, tutorial, hud } = J.game;
+    if (J.stats.gravelTold || !hud) return;
+    if (this.plot.state === 'delivery' ||
+        (!this.wasSeated && truck && active === truck && !tippable(truck.load()))) this.hintDue = true;
+    if (!this.hintDue || (tutorial && !tutorial.off && !tutorial.finished) || !hud.quiet || hud.hintTimer > 0) return;
+    hud.hint(t('Extra job for the dump truck: gravel from the Gravel Pit for the new driveway, for +{v}.', { v: this.offer() }), 8, true);
+    this.hintDue = false;
     J.stats.gravelTold = 1;
-    g.hud?.hint?.(t('Extra job for the dump truck: gravel from the Gravel Pit for the new driveway, for +{v}.', { v: this.offer() }), 8);
-    g.save?.mark();
+    J.game.save?.mark();
+  }
+
+  // The drive out of a lot (especially F) can lead away from the pit. Count setting off
+  // towards the valley road too, but not driving east along it to the Spoil Yard.
+  settingOff(truck) {
+    const { x, z } = truck.pos;
+    const vx = Math.sin(truck.heading) * truck.speed, vz = Math.cos(truck.heading) * truck.speed;
+    return vx * (GRAVEL_BAY.x - x) + vz * (GRAVEL_BAY.z - z) > 0 || (Math.abs(z) > 4 && vz * z < 0 && Math.abs(vz) > Math.abs(vx));
+  }
+
+  // Seconds of this frame spent on the side job. The slab and inbound flatbed run in parallel,
+  // so their time stays on the build clock. A load tipped short or lost cannot buy a second trip.
+  hold(dt) {
+    const J = this.jobs, { active, truck, delivery } = J.game;
+    if (!this.open || this.spent || this.held >= HOLD_S || !truck?.heap) return 0;
+    const atBay = this.atChute(truck);
+    // Auto-tip leaves crumbs in the body. Count the gravel still falling, too, until it lands.
+    if (this.returning) {
+      const load = truck.load();
+      if (atBay || (!this.enough(load) && !this.enough(load + truck.airborne))) {
+        this.spent = true;
+        return 0;
+      }
+    } else if (this.carries(truck) && (GRAVEL_BAY.x - truck.pos.x) ** 2 + (GRAVEL_BAY.z - truck.pos.z) ** 2 > NEAR * NEAR) this.returning = true; // rolling back and forth at the chute is still loading
+    if (active !== truck || this.plot.state === 'cure' || this.plot.state === 'delivery' ||
+        this.plot.state === 'finish') return 0;
+    // An early shipment can wait indefinitely for the crane after its drive.
+    if (delivery?.state === 'driving' && !delivery.waitingForCrane) return 0;
+    if (Math.abs(truck.speed) <= 0.3) {
+      const filling = atBay && this.bayT > 0 && truck.load() < GRAVEL_LOAD - 0.01;
+      if (!filling && !(truck.tip > 0 && this.takes(truck))) return 0;
+    } else if (!this.held && !atBay && !this.carries(truck) && !this.settingOff(truck)) return 0;
+    const held = Math.min(dt, HOLD_S - this.held);
+    this.held += held;
+    if (held > 0 && !J.stats.gravelClockTold) {
+      J.stats.gravelClockTold = 1;
+      J.game.hud?.toast(t('Build clock paused'), t('Gravel run · up to 90 s'), 'job', 4);
+      J.game.save?.mark();
+    }
+    return held;
   }
 
   // What the load pays in this valley.
@@ -241,8 +292,9 @@ export class Gravel {
 
   // ---------- save ----------
   serialize() {
-    const { fill, done, drives } = this;
-    return fill > 0 || done || drives.length ? { f: Math.floor(fill * 1e4) / 1e4, d: done ? 1 : 0, dr: drives } : undefined;
+    const { fill, done, drives, held, returning, spent, hintDue } = this;
+    if (!fill && !done && !drives.length && !held && !returning && !spent && !hintDue) return;
+    return { f: Math.floor(fill * 1e4) / 1e4, d: done ? 1 : 0, dr: drives, held, returning, spent, hintDue };
   }
 
   // Older saves have none of this: their contract still offers the whole job.
@@ -254,6 +306,10 @@ export class Gravel {
     this.drives = Array.isArray(s?.dr) ? [...new Set(s.dr)].filter(built) : [];
     if (!this.spot || !s) return;
     this.done = this.drives.includes(plot.id);
+    this.held = Number.isFinite(s.held) ? Math.min(HOLD_S, Math.max(0, s.held)) : 0;
+    this.returning = s.returning === true;
+    this.spent = s.spent === true;
+    this.hintDue = s.hintDue === true;
     if (!this.done && s.f > 0 && s.f < GRAVEL_NEED) this.fill = s.f;
     if (this.done) this.sweep = SWEEP_S; // a heap the crew was still busy with
   }

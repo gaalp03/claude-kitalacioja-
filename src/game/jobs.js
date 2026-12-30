@@ -644,7 +644,7 @@ export class Jobs {
       this._tip = null;
     }
     if (!p) return;
-    if (p.time > 0 || (p.time === 0 && p.dugVol > 0)) p.time += dt; // only runs while the game does
+    if (p.time > 0 || (p.time === 0 && p.dugVol > 0)) p.time += dt - (this.gravel?.hold(dt) || 0);
     switch (p.state) {
       case 'dig': {
         this._measureT -= dt;

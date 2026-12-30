@@ -691,6 +691,8 @@ export default {
   "Pothole filled ({a} / {b})": "Buraco tapado ({a} / {b})",
   "All potholes filled!": "Todos os buracos tapados!",
   "Fill the potholes: +{v} each": "Tape os buracos: +{v} cada",
+  "Build clock paused": "Cronômetro da obra em pausa",
+  "Gravel run · up to 90 s": "Transporte de cascalho · até 90 s",
   "Extra job for the dump truck: gravel from the Gravel Pit for the new driveway, for +{v}.": "Trabalho extra para o caminhão: cascalho da cascalheira para a nova entrada, por +{v}.",
   "Gravel delivered - the crew spreads it": "Cascalho entregue: a equipe espalha",
   "Gravel for the driveway": "Cascalho para a entrada",

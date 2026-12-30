@@ -104,26 +104,32 @@ for (const kind of Object.keys(SURFACES)) {
   painted = 0;
   let freed = 0;
   const { normalMap, map } = M.steel;
-  normalMap.addEventListener('dispose', () => freed++);
-  map.addEventListener('dispose', () => assert.fail('the colour map stays'));
-  preset('medium');
-  assert.equal(freed, 0, 'medium keeps the full set');
-  preset('low');
-  check(false);
-  assert.equal(freed, 1, 'low frees the GPU copies it bypasses');
-  // a metallic fleet colour bought on low carries over to high, and back to the standard finish
-  const machine = { mud, livery: [M.paintYellow] };
-  paintMachine(machine, { color: 0xd9a13a, metal: true });
-  assert.deepEqual([paint.metalness, paint.roughness], [0.8, 0.28]);
-  preset('high');
-  assert.equal(paint.roughness, 0.28 / TX.ROUGH_MEAN);
-  assert.equal(paint.color.getHex(), 0xd9a13a);
-  paintMachine(machine);
-  assert.equal(paint.color.getHex(), 0xf0b21a);
-  check(true);
-  assert.equal(M.steel.normalMap, normalMap);
-  assert.equal(painted, 0, 'presets that were seen before switch without painting');
-  Object.assign(TX.SURFACE_PAINTERS, real);
+  const onNormal = () => freed++, onColour = () => assert.fail('the colour map stays');
+  normalMap.addEventListener('dispose', onNormal);
+  map.addEventListener('dispose', onColour);
+  try {
+    preset('medium');
+    assert.equal(freed, 0, 'medium keeps the full set');
+    preset('low');
+    check(false);
+    assert.equal(freed, 1, 'low frees the GPU copies it bypasses');
+    // a metallic fleet colour bought on low carries over to high, and back to the standard finish
+    const machine = { mud, livery: [M.paintYellow] };
+    paintMachine(machine, { color: 0xd9a13a, metal: true });
+    assert.deepEqual([paint.metalness, paint.roughness], [0.8, 0.28]);
+    preset('high');
+    assert.equal(paint.roughness, 0.28 / TX.ROUGH_MEAN);
+    assert.equal(paint.color.getHex(), 0xd9a13a);
+    paintMachine(machine);
+    assert.equal(paint.color.getHex(), 0xf0b21a);
+    check(true);
+    assert.equal(M.steel.normalMap, normalMap);
+    assert.equal(painted, 0, 'presets that were seen before switch without painting');
+  } finally {
+    normalMap.removeEventListener('dispose', onNormal);
+    map.removeEventListener('dispose', onColour);
+    Object.assign(TX.SURFACE_PAINTERS, real);
+  }
 }
 
 // the shader patches still find every hook they replace in this three.js version

@@ -17,6 +17,7 @@ const DRIVE_SHARE = 0.9;
 const HALF_W = 1.45, FRONT = 4.3, REAR = -4.2;
 const PATIENCE = 10; // s before it clears the road itself
 export const ASIDE = 7.5; // m from the road edge to the middle of a machine moved aside: a crane's boom or a mixer's chute stays clear
+const STOP_GAP = 0.8; // m from the waiting point where an early delivery stops
 const SHORT = 18; // m before the plot's driveway where an early load waits for the crane
 const LOOK = 9; // m ahead on its lane that it steers for on the way there
 
@@ -217,6 +218,10 @@ export class DeliveryTruck extends RoadUser {
     return 1;
   }
 
+  get waitingForCrane() {
+    return this.early && this.holdAt - this.routeDistance() < STOP_GAP;
+  }
+
   // Metres driven along the route to the stop.
   routeDistance() {
     const a = this.path[this.target - 1], b = this.path[this.target];
@@ -272,7 +277,7 @@ export class DeliveryTruck extends RoadUser {
       const rest = this.early ? this.holdAt - this.routeDistance() : Infinity; // m to where it waits
       const vmax = Math.min(stopping ? clamp(dist * 0.7, 0, 13) : Math.abs(err) > 0.4 ? 5 : 13, Math.max(0, rest * 0.7));
       thr = this.speed < vmax ? 0.8 : this.speed > vmax + 1 ? -0.6 : 0;
-      if (rest < 0.8) hold = true; // the crane is not ready: nobody is asked to clear the road
+      if (rest < STOP_GAP) hold = true; // the crane is not ready: nobody is asked to clear the road
       else if (dist < this.reach(this.target)) {
         if (stopping) {
           this.state = 'unloading';

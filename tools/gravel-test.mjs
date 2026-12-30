@@ -30,6 +30,120 @@ try {
     F: { leave: [[-49, -48], [-50, -10], [-60, -1]], past: [[-58, -0.5], [-50, -10], [-50, -65]], back: [[-48.5, -57], [-43.1, -53]] },
   };
 
+  // Finish identical builds from the two saves on either side of the drive. The crew brings
+  // each phase straight away and each lift takes one second in both builds.
+  function handover(save) {
+    const game = boot({ save }), jobs = game.jobs, plot = jobs.plot;
+    game.delivery = null;
+    game.active = game.crane;
+    plot.poured = plot.pourTarget;
+    for (let n = 0; n < 150 && plot.state !== 'done'; n++) {
+      if (plot.state === plot.phases[plot.phaseIndex]?.id) {
+        const part = plot.activeElements().find((el) => el.state !== 'placed');
+        if (part) plot.place(part, true);
+      }
+      jobs.update(1);
+    }
+    assert.equal(plot.state, 'done');
+    assert.equal(plot.timed.time, jobs.stats.bestTimes[plot.def.design]);
+    assert.ok(plot.sealed.won & 4, plot.id + ': on schedule');
+    return plot.timed.time;
+  }
+
+  // A separate run from the pit on B, with long frames to exercise the exact limit.
+  function clockChecks(save) {
+    const disk = { save }, game = boot(disk, { flatbed: true }), jobs = game.jobs, plot = jobs.plot;
+    const truck = game.truck, messages = [];
+    game.meta.teaseTomorrow = () => {};
+    game.tutorial.off = true;
+    game.hud = {
+      quiet: true, toast(s) { if (s === 'Build clock paused') messages.push(s); },
+      hint: (s) => messages.push(s), banner() {}, coinBurst() {},
+    };
+    game.active = truck;
+    const design = plot.def.design;
+    jobs.stats.bestTimes[design] = 37;
+    jobs.stats.seals[design] = 7;
+    delete jobs.stats.gravelTold;
+    truck.heading = Math.PI / 2;
+    truck.speed = 4;
+    const before = plot.time;
+    jobs.update(2);
+    assert.equal(plot.time, before + 2, 'driving away from the Gravel Pit');
+    truck.heading = -Math.PI / 2;
+    truck.speed = 0;
+    const start = plot.time;
+    jobs.update(6);
+    assert.equal(plot.time, start + 6, 'parking');
+    assert.equal(messages.length, 0, 'no offer on a timer or in a truck full of soil');
+    truck.speed = 4;
+    jobs.update(13.25);
+    truck.speed = 0;
+    jobs.update(3);
+    assert.equal(plot.time, start + 9, 'parking mid-trip');
+    truck.speed = 4;
+    game.active = game.mixer;
+    jobs.update(5);
+    assert.equal(plot.time, start + 14, 'leaving the seat');
+    game.active = truck;
+    plot.startCure();
+    jobs.update(2);
+    game.hud.quiet = false;
+    jobs.update(1);
+    assert.equal(plot.state, 'delivery');
+    jobs.update(4);
+    assert.deepEqual(messages, ['Build clock paused'], 'the dispatch banner has the screen to itself');
+    game.hud.quiet = true;
+    jobs.update(1);
+    assert.match(messages[1], /Extra job/);
+    assert.equal(plot.time, start + 22, 'curing and delivery count in full');
+    game.save.write();
+    const after = boot(disk, { flatbed: true }), J = after.jobs;
+    assert.equal(J.stats.bestTimes[design], 37);
+    assert.equal(J.stats.seals[design], 7);
+    assert.equal(J.gravel.held, 13.25);
+    assert.equal(J.plot.time, plot.time);
+    after.hud = game.hud;
+    after.tutorial.off = true;
+    after.active = after.truck;
+    after.truck.speed = 4;
+    J.unloaded(J.plot, 0);
+    J.update(2);
+    assert.equal(J.gravel.held, 13.25, 'a flatbed still driving with an early shipment');
+    after.delivery.early = true;
+    after.delivery.holdAt = after.delivery.routeDistance();
+    J.update(3);
+    assert.equal(J.gravel.held, 16.25, 'an early delivery waiting for the crane has stopped advancing');
+    after.delivery.state = 'leaving';
+    J.update(80);
+    assert.equal(J.gravel.held, 90);
+    assert.ok(Math.abs(J.plot.time - plot.time - 8.25) < 1e-6, 'only the remainder is free');
+    assert.equal(messages.length, 2, 'neither the hint nor the clock message repeats');
+    J.plot.time = null;
+    J.update(1);
+    assert.equal(J.plot.time, null, 'older untimed build');
+  }
+
+  // Rolling out from under the chute and back in, half full or full, is one trip. Leaving with too little is not.
+  function chuteChecks(save) {
+    const game = boot({ save }, { flatbed: true }), jobs = game.jobs, plot = jobs.plot, job = jobs.gravel, truck = game.truck;
+    game.active = truck;
+    truck.heap.clear();
+    truck.heap.mat = MAT.GRAVEL;
+    const roll = (dz, speed = 2) => { truck.place(GRAVEL_BAY.x, GRAVEL_BAY.z + 1.1 + dz, 0); truck.speed = speed; const t = plot.time; job.hold(0); jobs.update(0.5); return plot.time - t; };
+    for (const vol of [3, 3]) {
+      truck.heap.addAt(0, 0, vol);
+      for (const dz of [-6, 0, 8, 0]) assert.equal(roll(dz), 0, `${truck.load()} m³ aboard, ${dz} m from the chute`);
+      assert.ok(!job.spent && !job.returning);
+    }
+    assert.equal(roll(20), 0, 'on the way back with a full load');
+    assert.ok(job.returning && !job.spent);
+    truck.heap.clear();
+    truck.heap.addAt(0, 0, 3);
+    assert.equal(roll(21), 0.5, 'too little left aboard');
+    assert.ok(job.spent);
+  }
+
   for (const street of only ? [+only] : [0, 1, 2]) for (const level of kit ? [+kit] : [0, 3]) {
     let disk = {};
     let g, J, G, tr, time = 0, tip = false, brake = false, hints = [];
@@ -41,7 +155,7 @@ try {
       g.finds = null;
       g.tutorial.off = true;
       hints = [];
-      g.hud = new Proxy({}, { get: (_, k) => (k === 'hint' ? (s) => hints.push(s) : () => {}) });
+      g.hud = new Proxy({ quiet: true, hintTimer: 0, hint: (s) => hints.push(s) }, { get: (hud, k) => hud[k] ?? (() => {}) });
       g.input = { fleetIndex: null, axis: (n) => (n === 'move' ? move : none), down: (n) => n === 'action' && brake, consume: (n) => n === 'tip' && tip && !(tip = false), keyLabel: (c) => c, fingerOn: () => false };
       seat(tr);
     };
@@ -93,8 +207,8 @@ try {
       J.haul.row = 2;
       tr.heap.clear();
       tr.heap.mat = MAT.DIRT;
-      tr.heap.addAt(0, 0, 3); // soil nobody needs any more
       p.startPour();
+      p.time = 60;
       const before = J.money, numbers = spoil(), earned = () => J.money - before, way = WAYS[p.id];
       const { spot } = G;
       place(spot.x + 4 * Math.sin(spot.yaw), spot.z + 4 * Math.cos(spot.yaw), spot.yaw);
@@ -106,12 +220,19 @@ try {
       assert.notEqual(J.waypoint().label, 'Gravel Pit', at + ': only while the player sits in the truck');
       G.update(0);
       assert.equal(G.art.mesh.geometry.drawRange.start, G.art.marks, 'no marks on the ground either');
+      assert.ok(!hints.some((h) => /Extra job/.test(h)), at + ': no offer right after the pit');
+      tr.heap.addAt(0, 0, 0.3); // crumbs too few to tip: still an empty truck
       seat(tr);
       G.update(0);
+      assert.equal(hints.filter((h) => /Extra job/.test(h)).length, i === 1 ? 1 : 0, at + ': back in the empty truck');
+      tr.heap.addAt(0, 0, 2.7); // soil nobody needs any more
       assert.equal(G.art.mesh.geometry.drawRange.start, 0);
 
       // there and back
       time = 0;
+      const start = p.time;
+      let skipped;
+      if (!street && !level) { g.save.write(); skipped = disk.save; }
       drive([...way.leave, ...IN]);
       assert.ok(G.atChute(tr), at + ': under the chute');
       while (gravel() < GRAVEL_LOAD - 0.02 && time < 90) step();
@@ -130,12 +251,22 @@ try {
       while (J.haul.trip && time < 150) step();
       const back = time, spare = trip.par / (trip.par - trip.left) - 1;
       while (!G.done && time < 150) step();
+      assert.ok(p.time - start <= 3, at + ': only ' + (p.time - start) + ' s on the build clock');
+      if (skipped) {
+        if (p.id === 'B') { clockChecks(skipped); chuteChecks(skipped); }
+        g.save.write();
+        const without = handover(skipped), withJob = handover(disk.save);
+        if (report) console.log(at, 'build seconds without and with gravel:', without, withJob);
+        assert.ok(Math.abs(withJob - without) <= 3, at + ': ' + withJob + ' vs ' + without);
+      }
       if (report) console.log(at, `full after ${full.toFixed(1)} s, tipping after ${back.toFixed(1)} s, paid after ${time.toFixed(1)} s, haul ${Math.round(spare * 100)}% to spare`);
       if (i === 1) assert.ok(time < 75, `${at}: ${time} s there and back`);
       assert.ok(trip.ok && spare > 0.2 && spare < 1.4, `${at}: smooth and in time, ${spare}`);
       const pay = Math.round(GRAVEL_PAY * k) + Math.round(haulPay(3) * k);
       assert.equal(earned(), pay, at + ': gravel and smooth haul');
+      const paidAt = p.time;
       step(60 * 14);
+      assert.ok(Math.abs(p.time - paidAt - 14) < 1e-6, 'clock runs again as soon as the job is done');
       assert.ok(tr.load() < 0.9 && tr.tip === 0 && G.grown === 1, `${at}: empty, body down, driveway laid, ${tr.load()} m³ left`);
       flat(at);
       assert.equal(earned(), pay, at + ': paid once');
@@ -150,14 +281,15 @@ try {
       load();
       assert.ok(G.done && !G.open && G.drives.includes(p.id) && G.art.laid > 0, at + ': the driveway stays');
       J.money = before;
-      load((s) => { s.jobs.gravel.dr.pop(); s.jobs.gravel.d = s.jobs.gravel.f = 0; });
+      load((s) => { s.jobs.gravel = { dr: s.jobs.gravel.dr.slice(0, -1) }; });
       assert.ok(G.open, at);
       for (let n = 0; n < 2; n++) {
         toChute();
         while (gravel() < (n ? GRAVEL_LOAD - 0.02 : GRAVEL_LOAD / 2)) step();
         step(n ? 60 : 0);
-        const had = gravel();
+        const had = gravel(), held = G.held;
         load();
+        assert.ok(held > 0 && G.held >= held && G.held <= held + DT, at + ': held time survives a reload');
         assert.ok(Math.abs(gravel() - had) < 0.1 && G.open, `${at}: ${gravel()} of ${had} m³ after the reload`);
       }
       // tipped anywhere else, and in the yard: no money and no spoil
@@ -165,6 +297,10 @@ try {
       place(yard.x, yard.z + 14, Math.PI);
       tipOut();
       assert.ok(J.money === before && spoil() === same && G.fill === 0, at + ': worth nothing in the Spoil Yard');
+      const second = J.plot.time;
+      tr.speed = 4;
+      J.update(2);
+      assert.equal(J.plot.time, second + 2, 'no second free trip after dumping the gravel elsewhere');
       // half of it, a reload, then the rest
       J.haul.trip = null;
       tr.heap.clear(); tr.heap.mat = MAT.GRAVEL; tr.heap.addAt(0, 0, 3);

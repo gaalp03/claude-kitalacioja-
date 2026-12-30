@@ -505,6 +505,10 @@ export class Hud {
 
   // What the work needs to say comes at once. good: good news that got its turn (see reward).
   banner(title, text, time = 4.5, good = false) {
+    if (this.quietHint) {
+      this.hintEl.hidden = true; // even the fade must be over before the banner appears
+      this.clearHint(this.quietHint);
+    }
     if (!good) this.makeRoom();
     this.bannerAgain = good ? () => this.banner(title, text, time, true) : null;
     this.bannerSeen = 0;
@@ -524,7 +528,11 @@ export class Hud {
     this.bannerTimer = time;
   }
 
-  hint(text, time = 4) {
+  hint(text, time = 4, quiet = false) {
+    this.quietHint = quiet ? text : null;
+    this.hintEl.hidden = false;
+    this._pr = null; // the waypoint must make room for the hint on this frame
+    this._stackT = 0;
     this.hintEl.textContent = text;
     this.hintEl.classList.add('show');
     this.hintTimer = time;
@@ -533,6 +541,7 @@ export class Hud {
   // the player did what this hint asks for: away with it, unless another one took its place
   clearHint(text) {
     if (!text || this.hintEl.textContent !== text) return;
+    this.quietHint = null;
     this.hintTimer = 0;
     this.hintEl.classList.remove('show');
   }
@@ -994,7 +1003,10 @@ export class Hud {
       if (bb) hintTop = Math.max(hintTop, bb.bottom + 10);
     }
     const hv = hintTop ? Math.round(hintTop) + 'px' : '';
-    if (this.hintEl.style.top !== hv) this.hintEl.style.top = hv;
+    if (this.hintEl.style.top !== hv) {
+      this.hintEl.style.top = hv;
+      if (this.hintTimer > 0) this._pr = null;
+    }
     // short screens: if the controls card reaches up into the contract card, drop its small print
     const cc = header, kc = box(this.root.querySelector('#keys'));
     const tight = !touch && !!(cc && kc && kc.height > 4 && kc.top < cc.bottom + 6);
@@ -1087,7 +1099,7 @@ export class Hud {
     const now = performance.now();
     if (this._pr && now - this._prT < 500) return this._pr;
     this._prT = now;
-    const sel = ['.hud-tl', '.hud-tr', '#keys', '#machine', '#digsw', '#fleet', '.tut.show', '#toasts', '#news', '#radio.show', '#banner.show', '.medal-pop.in', '.touch.show .stick', '.touch.show .tbtn'];
+    const sel = ['.hud-tl', '.hud-tr', '#keys', '#machine', '#digsw', '#fleet', '.tut.show', '#toasts', '#news', '#radio.show', '#banner.show', '#hint.show', '.medal-pop.in', '.touch.show .stick', '.touch.show .tbtn'];
     const out = [];
     for (const q of sel) for (const el of document.querySelectorAll(q)) {
       if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;

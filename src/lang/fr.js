@@ -691,6 +691,8 @@ export default {
   "Pothole filled ({a} / {b})": "Nid-de-poule bouché ({a} / {b})",
   "All potholes filled!": "Tous les nids-de-poule sont bouchés !",
   "Fill the potholes: +{v} each": "Bouche les nids-de-poule : +{v} chacun",
+  "Build clock paused": "Chrono du chantier en pause",
+  "Gravel run · up to 90 s": "Trajet pour le gravier · 90 s max.",
   "Extra job for the dump truck: gravel from the Gravel Pit for the new driveway, for +{v}.": "Travail en plus pour le camion-benne : du gravier de la gravière pour la nouvelle allée, pour +{v}.",
   "Gravel delivered - the crew spreads it": "Gravier livré : l'équipe l'étale",
   "Gravel for the driveway": "Gravier pour l'allée",
