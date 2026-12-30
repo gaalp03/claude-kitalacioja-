@@ -41,7 +41,9 @@ function open({ claimed = false, answer } = {}) {
   g.meta.portfolio = 10000;
   g.meta.houses = 1;
   g.meta.daily = { last: dayKey(), streak: 2, claimed };
-  g.meta.rent = { bank: 0, last: now - 5 * HOUR, paid: 0 };
+  g.meta.rent = { bank: 1000, last: now, paid: 0 };
+  g.meta.pendingRent = true;
+  g.meta.away = { rent: 1000, hours: 5 };
   g.meta.today = dayKey();
   g.meta.makeJobs(dayKey());
   g.input = new Input(new El('canvas'));

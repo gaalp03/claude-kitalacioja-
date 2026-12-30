@@ -138,7 +138,8 @@ try {
       if (!ended) assert.ok(c.marks.length < 2, label + ': the arrow waits for the end of the tip');
       return false;
     });
-    assert.deepEqual(c.marks, ['Spoil Yard', dug ? 'Formwork' : 'Pit'], label);
+    // plot B: with the pit done, the truck's next stop is the gravel for the driveway
+    assert.deepEqual(c.marks, ['Spoil Yard', dug ? 'Gravel Pit' : 'Pit'], label);
     assert.equal(delivered(c).length, 1, label + ': one message ' + JSON.stringify(delivered(c)));
     const out = J.stats.hauled - hauled, paid = J.money - money - (dug ? 1500 : 0);
     near(out, 8.3 - tr.load() - tr.airborne, 0.001, label + ': all soil arrived');

@@ -473,6 +473,7 @@ export class Game {
   }
 
   applyQuality(q) {
+    this.stepping?.dispose();
     this.stepping = null; // a choice in Settings wins over a step down that is still being prepared
     this.resetFps();
     for (const plot of this.jobs.plots) plot.clearRipples();
@@ -490,20 +491,22 @@ export class Game {
     this.onResize();
   }
 
-  // The watchdog's step to a lower preset. Without the post pass and the surface detail nearly every
-  // shader is another one, and linking them all in one frame stops the picture for a second. So they are
-  // prepared behind the present preset, which only gives up pixels and shadow updates until then.
+  // The watchdog's step to a lower preset. Low has no post pass and no surface detail, so nearly every
+  // shader is another one; Medium keeps the shaders of High, but has fewer samples, and many drivers build
+  // each shader again for that. All in one frame would stop the picture for a second. So they are prepared
+  // behind the present preset, which only gives up pixels and shadow updates until then.
   stepDown(to) {
-    const now = presets[this.settings.quality], next = presets[to];
-    if (now.detail === next.detail && !now.bloom === !next.bloom) return this.lowerTo(to); // same shaders
     this.stepping = this.prepareStep(to);
     this.sky.saver = true;
     this.onResize();
   }
 
   prepareStep(to) {
-    const { renderer, scene, camera } = this;
-    return new StepDown(to, { renderer, scene, camera, reveal: () => this.reveal(), as: (fn) => {
+    const { renderer, scene, camera } = this, now = presets[this.settings.quality], next = presets[to];
+    if (now.detail === next.detail && !now.bloom === !next.bloom) { // same shaders
+      return new StepDown(to, { renderer, scene, camera, as: (fn) => fn(), target: this.post.sceneTarget(8, 8, next.samples) });
+    }
+    return new StepDown(to, { renderer, scene, camera, as: (fn) => {
       const { fog } = scene;
       scene.fog = this.sky.fog;
       this.world.setQuality(to);
@@ -995,6 +998,7 @@ export class Game {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.stepping?.dispose();
     this.stepping = null;
     this.haptics?.stop();
     this.handovers = null;

@@ -111,7 +111,7 @@ try {
     assert.equal(p.state, 'pour', name);
     assert.equal(g.count('Foundation pit finished'), 1, name + ': paid once');
     assert.equal(g.count('Smooth haul'), trip ? 1 : 0, name + ': smooth haul');
-    assert.deepEqual(g.marks.slice(was), [...(was ? [] : ['Spoil Yard']), 'Formwork'], name + ': one change of the arrow');
+    assert.deepEqual(g.marks.slice(was), [...(was ? [] : ['Spoil Yard']), J.gravel.open ? 'Gravel Pit' : 'Formwork'], name + ': one change of the arrow');
   }
   // each valley gives one pit: the save from the pit serves them all
   g.truck.place(...PIT);

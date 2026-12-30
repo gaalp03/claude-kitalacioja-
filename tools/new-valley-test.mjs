@@ -86,6 +86,7 @@ function company({ claimed = true, bank = 0, pending = false } = {}) {
   const disk = {}, g = open(disk), M = g.meta;
   Object.assign(M, { daily: { last: dayKey(), streak: 2, claimed }, portfolio: 60000, houses: 6, sessions: 3, pendingRent: pending, stepsKnown: true });
   M.rent = { bank, last: now, paid: 0 };
+  M.away.rent = pending ? bank : 0; // what the calendar holds came in while away
   M.ach = ACHIEVEMENTS.flatMap((a) => [a.id, a.id + '-2', a.id + '-3']);
   M.jobs.list.forEach((j) => { j.done = true; });
   M.jobs.all = true;
@@ -127,14 +128,15 @@ try {
     assert.ok(M.rent.bank >= bank, `${what}: rent kept`);
     assert.equal('move' in JSON.parse(disk.save), false, `${what}: the mark is used up`);
 
-    // the calendar pays what it held before, once
-    const bonus = claimed ? 0 : Math.round(STREAK[1] * M.mult), due = bonus + (pending ? rent() : 0), box = rent();
+    // the calendar pays what it held before, once; the few dollars of these seconds stay in the box
+    const bonus = claimed ? 0 : Math.round(STREAK[1] * M.mult), box = rent(), held = pending ? Math.floor(M.away.rent) : 0, due = bonus + held;
+    assert.ok(pending ? held >= bank && held <= box && box - held < 5 : held === 0, `${what}: ${held} of ${box}`);
     assert.equal(M.waiting(), due, what);
     g.menus.openDaily();
     if (due) collect(g);
     else { assert.equal(g.menus.box.querySelector('#d-claim'), null, what); g.menus.close(); }
     assert.equal(g.jobs.money, 4000 + due, what);
-    assert.equal(rent(), pending ? 0 : box, `${what}: rent that was not in the calendar stays in the box`);
+    assert.equal(rent(), box - held, `${what}: rent that was not in the calendar stays in the box`);
     assert.equal(M.waiting(), 0);
     run(g, 1);
     assert.equal(dot(g), false, what);

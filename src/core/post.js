@@ -296,13 +296,18 @@ export class Post {
     else this.releaseTargets();
   }
 
-  alloc(w, h) {
-    this.releaseTargets();
-    const scene = new THREE.WebGLRenderTarget(w, h, {
+  // What the scene is drawn into. The step down from High prepares the shaders in a small one.
+  sceneTarget(w, h, samples = this.msaa) {
+    return new THREE.WebGLRenderTarget(w, h, {
       type: THREE.HalfFloatType,
-      samples: this.msaa,
+      samples,
       depthTexture: new THREE.DepthTexture(w, h, THREE.FloatType),
     });
+  }
+
+  alloc(w, h) {
+    this.releaseTargets();
+    const scene = this.sceneTarget(w, h);
     const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1);
     const lin = { type: THREE.HalfFloatType, depthBuffer: false };
     const t = { scene, ao: null, ao2: null, down: [], up: [] };

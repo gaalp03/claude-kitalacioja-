@@ -1,6 +1,7 @@
-// The watchdog's step from Medium to Low: the shaders of Low are prepared while the game goes on with Medium,
-// the pixel count drops at once, and the preset changes only when every program is ready. Settings, a lost
-// context, a pause, an ad and a reset meanwhile leave nothing half switched. Real Game, Post, StepDown and
+// The watchdog's steps to a lower preset: the shaders of Low are prepared while the game goes on with Medium,
+// the pixel count drops at once, and the preset changes only when every program is ready. From High to Medium
+// they stay the same, but each is drawn into a target with Medium's samples first. Settings, a lost context,
+// a pause, an ad and a reset meanwhile leave nothing half switched. Real Game, Post, StepDown and
 // materials on a stand-in renderer that keeps a program per variant, as three.js does.
 // Run from tools/test-unit.mjs (plain Node).
 import assert from 'node:assert/strict';
@@ -29,20 +30,38 @@ function boot({ parallel = true, quality = 'medium' } = {}) {
   const world = Object.assign(Object.create(World.prototype), { terrainMaterial: makeTerrainMaterial({}), tex: {}, terrain: { flush: nop } });
   world.terrainMaterial.defines.GROUND_DETAIL = '';
   [M.steel, M.wood, M.paintYellow, M.rubber, M.glass, M.concrete, world.terrainMaterial].forEach(add);
-  const hidden = add(M.plaster);
-  hidden.visible = false;
+  // what play hides: by itself, with its parent, without an instance, without a triangle; grass and cab layers
+  const hidden = add(M.plaster), shed = new THREE.Group();
+  hidden.visible = shed.visible = false;
+  scene.add(shed);
+  shed.add(new THREE.Mesh(box, M.brick), new THREE.PointLight());
+  const none = new THREE.InstancedMesh(box, M.gravel, 4), bare = new THREE.Mesh(box.clone(), M.asphalt);
+  none.count = 0;
+  bare.geometry.setDrawRange(0, 0);
+  const tufts = new THREE.Mesh(new THREE.InstancedBufferGeometry().copy(box), M.leaf), cab = new THREE.Mesh(box, M.seat);
+  tufts.geometry.instanceCount = 0;
+  tufts.layers.set(1);
+  cab.layers.set(2);
+  scene.add(none, bare, tufts, cab);
 
-  const props = new Map(), programs = [], log = { linked: [], drawn: [], size: null };
+  const props = new Map(), programs = [], log = { linked: [], drawn: [], targets: [], gone: [] };
   const gl = { lost: false, isContextLost: () => gl.lost };
   const r = {
     toneMapping: THREE.ACESFilmicToneMapping, target: null, ready: false, info: { programs }, domElement: {}, ratio: 1,
     shadowMap: { autoUpdate: true, needsUpdate: false }, extensions: { has: () => parallel }, getContext: () => gl,
     properties: { get: (m) => { if (!props.has(m)) props.set(m, {}); return props.get(m); } },
-    setRenderTarget(t) { r.target = t; }, getPixelRatio: () => r.ratio, setPixelRatio(v) { r.ratio = v; }, setSize: nop, setViewport: nop,
+    setRenderTarget(t) {
+      r.target = t;
+      if (!t || log.targets.includes(t)) return;
+      log.targets.push(t);
+      t.addEventListener('dispose', () => log.gone.push(t));
+    }, getPixelRatio: () => r.ratio, setPixelRatio(v) { r.ratio = v; }, setSize: nop, setViewport: nop,
     getSize: (v) => v.set(1280, 720),
     // the program a material needs in the present state
-    use(m) {
-      const key = [m.id, !!m.normalMap, !!m.roughnessMap, 'GROUND_DETAIL' in (m.defines || {}), !!scene.fog, !!r.target].join();
+    use(m, cam) {
+      let lights = 0;
+      scene.traverseVisible((o) => { if (o.isLight && o.layers.test(cam.layers)) lights++; });
+      const key = [m.id, lights, !!m.normalMap, !!m.roughnessMap, 'GROUND_DETAIL' in (m.defines || {}), !!scene.fog, !!r.target].join();
       let p = programs.find((x) => x.key === key);
       if (!p) {
         programs.push(p = { key, isReady: () => !parallel || r.ready });
@@ -50,17 +69,19 @@ function boot({ parallel = true, quality = 'medium' } = {}) {
       }
       return (r.properties.get(m).currentProgram = p);
     },
-    compile(one) { one.traverse((o) => r.use(o.material)); },
+    compile(one, cam) { one.traverse((o) => r.use(o.material, cam)); },
     render(s, cam) {
-      scene.traverseVisible((o) => { if (o.isMesh && o.layers.test(cam.layers)) log.drawn.push([g.frames, r.use(o.material), !!r.target]); });
+      scene.traverseVisible((o) => {
+        if (!o.isMesh || !o.layers.test(cam.layers) || o.count === 0 || o.geometry.instanceCount === 0 || !o.geometry.drawRange.count) return;
+        log.drawn.push([g.frames, r.use(o.material, cam), !!r.target, o.material, r.target?.samples, r.target?.width]);
+      });
     },
   };
   const g = Object.assign(Object.create(Game.prototype), {
     renderer: r, scene, camera, world, gl, log, frames: 0, settings: { quality }, preferredQuality: quality, debug: false, touch: false, saves: [],
     sky: { fog: new THREE.Fog(0xffffff), saver: false, setQuality(q, saver) { this.q = q; this.saver = !!saver; } },
     dirt: { setScale: nop, clearConfetti: nop }, jobs: { plots: [] }, sdk: { gameplayStart: nop, gameplayStop: nop }, hud: { quiet: true, toast: nop }, menus: { open: null },
-    reveal: () => { hidden.visible = true; return () => { hidden.visible = false; }; },
-    stepping: null, qualityNews: false, playTime: 0, hidden, world,
+    stepping: null, qualityNews: false, playTime: 0, hidden: { hidden, shed, none, bare, tufts, cab }, world,
   });
   g.save = { saveSettings: (s) => g.saves.push({ ...s }) };
   g.post = new Post(r);
@@ -103,7 +124,9 @@ function whole(g, q) {
   untouched(g);
 }
 function untouched(g) {
-  assert.equal(g.hidden.visible, false);
+  const { hidden, shed, none, bare, tufts, cab } = g.hidden;
+  assert.deepEqual([hidden.visible, shed.visible, none.count, bare.geometry.drawRange.count, tufts.geometry.instanceCount], [false, false, 0, 0, 0]);
+  assert.deepEqual([tufts.layers.mask, cab.layers.mask, g.renderer.target], [2, 4, null]);
   assert.equal(g.camera.layers.mask, 1);
   assert.equal(g.renderer.toneMapping, THREE.ACESFilmicToneMapping);
   assert.equal(g.renderer.shadowMap.autoUpdate, true);
@@ -139,7 +162,7 @@ try {
       known.add(p);
       fresh.set(frame, (fresh.get(frame) || 0) + 1);
     }
-    assert.ok(known.size === 8 && Math.max(...fresh.values()) === 1, `${[...fresh.values()]}`);
+    assert.ok(known.size === 13 && Math.max(...fresh.values()) === 1, `${[...fresh.values()]}`);
   }
 
   // ---------- without parallel compile: one program per frame, and still to Low ----------
@@ -174,30 +197,93 @@ try {
     whole(g, 'low');
   }
 
-  // ---------- High to Medium needs no new program and switches at once ----------
-  {
-    const g = boot({ quality: 'high' });
+  // ---------- High to Medium: the same programs, but each is drawn with Medium's samples first ----------
+  // The small target of the step, and what was drawn into it.
+  const small = (g) => g.log.targets.filter((t) => t.width === 8);
+  const sampled = (g) => g.log.drawn.filter((d) => d[5] === 8);
+  const closed = (g) => assert.ok(small(g).every((t) => g.log.gone.includes(t)), 'the extra target is disposed of');
+  for (const [parallel, dt, share] of [[true, 1 / 15, 1], [false, 1 / 15, 1], [false, 0.2, 2]]) {
+    const g = boot({ parallel, quality: 'high' }), full = pixels(g), all = new Set();
+    g.renderer.ready = true;
+    // the boot has compiled everything, as Post.compileAsync does
+    g.renderer.setRenderTarget(g.post.targets.scene);
+    g.scene.traverse((o) => { if (o.isMesh) { all.add(o.material); g.renderer.use(o.material, g.camera); } });
+    g.renderer.setRenderTarget(null);
     g.slow();
+    assert.ok(g.stepping && all.size === 13);
+    assert.equal(g.settings.quality, 'high');
+    assert.ok(pixels(g) < full && g.sky.saver, 'fewer pixels and shadow updates at once');
+    const linked = g.log.linked.length, versions = [...all].map((m) => m.version);
+    let frames = 0;
+    while (g.stepping && frames++ < 60) {
+      g.tick(dt);
+      if (!g.stepping) break;
+      assert.deepEqual([g.settings.quality, g.qualityNews, g.post.msaa, g.post.aoEnabled], ['high', false, 4, true], 'the picture is still High');
+      untouched(g);
+    }
     whole(g, 'medium');
     assert.equal(g.qualityNews, true);
+    const draws = sampled(g), fresh = new Map(), known = new Set();
+    assert.ok(draws.every((d) => d[4] === 2));
+    assert.deepEqual(new Set(draws.map((d) => d[3])), all, 'every material, visible or not');
+    const swap = g.log.drawn.findIndex((d) => d[4] === 2 && d[5] !== 8);
+    assert.ok(swap > g.log.drawn.lastIndexOf(draws.at(-1)), 'before the first picture on Medium');
+    for (const [frame, program] of draws) {
+      if (known.has(program)) continue;
+      known.add(program);
+      fresh.set(frame, (fresh.get(frame) || 0) + 1);
+    }
+    assert.ok(Math.max(...fresh.values()) <= share, `${[...fresh.values()]}`);
+    assert.equal(g.log.linked.length, linked, 'nothing is linked');
+    assert.deepEqual([...all].map((m) => m.version), versions, 'and no material is set up again');
+    const [target] = small(g), scene = g.post.targets.scene;
+    assert.equal(small(g).length, 1);
+    assert.deepEqual([target.samples, target.texture.type, target.texture.format, target.depthTexture.type, target.depthTexture.format],
+      [scene.samples, scene.texture.type, scene.texture.format, scene.depthTexture.type, scene.depthTexture.format], 'as on Medium');
+    closed(g);
+    // still too slow: on to Low by the same rules, prepared as ever
+    const before = g.frames;
+    for (let i = 0; i < 400 && !g.stepping; i++) g.tick();
+    assert.equal(g.stepping?.to, 'low');
+    assert.ok(g.frames - before >= 15 * 3 - 1, 'after a second to settle and two that crawl');
+    g.run(80);
+    whole(g, 'low');
+    closed(g);
+  }
+
+  // a renderer that refuses: Medium all the same
+  {
+    const g = boot({ quality: 'high' }), { warn } = console, { render } = g.renderer;
+    g.renderer.ready = true;
+    g.slow();
+    g.renderer.render = (s, cam) => { if (g.renderer.target?.width === 8) throw new Error('no'); render(s, cam); };
+    console.warn = nop;
+    try { g.run(20); } finally { console.warn = warn; }
+    whole(g, 'medium');
+    closed(g);
   }
 
   // ---------- Settings win ----------
-  for (const pick of ['medium', 'high', 'low']) {
-    const g = boot();
+  for (const quality of ['medium', 'high']) for (const pick of ['medium', 'high', 'low']) {
+    const g = boot({ quality });
+    if (quality === 'high') g.renderer.ready = true;
     g.slow();
     g.run(3);
+    assert.ok(g.stepping);
     g.setSetting('quality', pick);
     whole(g, pick);
     g.renderer.ready = true;
     g.run(20);
     whole(g, pick);
     assert.deepEqual([g.qualityNews, g.preferredQuality, g.saves.at(-1).quality], [false, pick, pick]);
+    assert.equal(small(g).length, quality === 'high' ? 1 : 0);
+    closed(g);
   }
 
-  // ---------- a lost context: all shaders are new after it, so it comes back on Low ----------
-  {
-    const g = boot(), events = {};
+  // ---------- a lost context: all shaders are new after it, so it comes back on the lower preset ----------
+  for (const [quality, to] of [['medium', 'low'], ['high', 'medium']]) {
+    const g = boot({ quality }), events = {};
+    g.renderer.ready = quality === 'high';
     g.slow();
     g.run(3);
     g.sky.envTarget = { dispose: nop };
@@ -210,36 +296,42 @@ try {
     g.gl.lost = true;
     g.run(1); // a frame before the event arrives
     events.webglcontextlost({ preventDefault: nop });
+    closed(g);
+    assert.equal(g.post.targets, null);
     g.run(5);
-    assert.deepEqual([g.settings.quality, g.stepping], ['low', null], 'what Medium had goes with the old context');
+    assert.deepEqual([g.settings.quality, g.stepping], [to, null], 'what the preset had goes with the old context');
     g.gl.lost = false;
     events.webglcontextrestored();
-    whole(g, 'low');
+    whole(g, to);
     assert.equal(g.qualityNews, true);
     g.run(20);
-    whole(g, 'low');
+    whole(g, to);
   }
 
   // ---------- pause and ads: nothing changes behind an ad, and it goes on after ----------
-  {
-    const g = boot();
+  for (const [quality, to] of [['medium', 'low'], ['high', 'medium']]) {
+    const g = boot({ quality });
+    g.renderer.ready = quality === 'high';
     g.slow();
     g.run(3);
+    const drawn = g.log.drawn.length;
     g.renderer.ready = g.paused = g.adPaused = true;
     g.run(100);
-    assert.equal(g.settings.quality, 'medium');
+    assert.deepEqual([g.settings.quality, g.log.drawn.length], [quality, drawn]);
     g.adPaused = false; // the pause menu is still open: its frames are drawn
     g.run(40);
-    whole(g, 'low');
+    whole(g, to);
+    closed(g);
   }
 
   // ---------- reset, a new valley: the page reloads from the saved choice ----------
-  {
-    const g = boot();
+  for (const quality of ['medium', 'high']) {
+    const g = boot({ quality });
+    g.renderer.ready = quality === 'high';
     g.slow();
     g.run(3);
     g.setSetting('follow', true);
-    assert.equal(g.saves.at(-1).quality, 'medium');
+    assert.equal(g.saves.at(-1).quality, quality);
     const { renderer } = g;
     Object.assign(renderer, { setAnimationLoop: nop, dispose: nop });
     Object.assign(g, { audio: { dispose: nop }, grass: { tex: null } });
@@ -247,7 +339,8 @@ try {
     g.sdk.dispose = nop;
     g.dispose();
     assert.equal(g.stepping, null);
-    assert.equal(g.settings.quality, 'medium');
+    closed(g);
+    assert.equal(g.settings.quality, quality);
   }
 } finally {
   setSurfaceDetail(true);

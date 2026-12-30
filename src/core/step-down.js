@@ -1,7 +1,8 @@
 // Gets the shaders of a lower graphics preset ready while the game goes on with the present one, a few
 // programs per frame, so the switch itself does not stop the picture (see Game.stepDown). Each program is
 // compiled, then waited for where the browser can tell (KHR_parallel_shader_compile), then drawn once:
-// drivers finish a program, and may stop for it, on its first draw.
+// drivers finish a program, and may stop for it, on its first draw. Vulkan and Metal do so again for every
+// sample count, so a step that keeps the shaders still draws them all once, into a small target of its own.
 import { Vector2 } from 'three';
 
 const LAYER = 30; // the drawn sample wears this layer for one call
@@ -12,11 +13,36 @@ export const WAIT_S = 15; // then the switch comes anyway
 // The variants three.js makes of one material for the objects that wear it.
 const variant = (o, m) => `${m.id} ${o.isInstancedMesh ? 1 : 0}${o.instanceColor ? 1 : 0}${o.geometry.attributes.color?.itemSize || 0}${Object.keys(o.geometry.morphAttributes).length}`;
 
+// Let the next call draw an object on the sample layer, also one that play hides at the moment or that has
+// nothing to show yet. Returns the way back.
+function show(o) {
+  const hidden = [], { frustumCulled, count, layers, geometry } = o, { drawRange, instanceCount } = geometry, { mask } = layers, { count: range } = drawRange;
+  for (let p = o; p; p = p.parent) {
+    if (p.visible) continue;
+    p.visible = true;
+    hidden.push(p);
+  }
+  layers.enable(LAYER);
+  o.frustumCulled = false;
+  if (o.isInstancedMesh && !count) o.count = Math.min(1, o.instanceMatrix.count);
+  if (instanceCount === 0) geometry.instanceCount = 1;
+  if (!range) drawRange.count = Infinity;
+  return () => {
+    for (const p of hidden) p.visible = false;
+    layers.mask = mask;
+    o.frustumCulled = frustumCulled;
+    if (o.isInstancedMesh) o.count = count;
+    if (instanceCount === 0) geometry.instanceCount = 0;
+    drawRange.count = range;
+  };
+}
+
 export class StepDown {
   // as(fn): runs fn with the scene's materials set up as on the lower preset
-  // reveal(): shows what play still hides, as at boot, and returns the way back
-  constructor(to, { renderer, scene, camera, as, reveal }) {
-    Object.assign(this, { to, renderer, scene, camera, as, reveal });
+  // target: a small one like the lower preset's own when it draws off screen, with the shaders of the
+  // present one; null when it draws to the canvas
+  constructor(to, { renderer, scene, camera, as, target = null }) {
+    Object.assign(this, { to, renderer, scene, camera, as, target });
     this.parallel = !!renderer.extensions.has('KHR_parallel_shader_compile');
     this.seen = new Set();
     this.queue = [];
@@ -27,6 +53,10 @@ export class StepDown {
     // stands in for an object without its children: compile() only walks it
     this.one = { object: null, traverse(fn) { fn(this.object); }, traverseVisible() {} };
     this.collect();
+  }
+
+  dispose() {
+    this.target?.dispose();
   }
 
   collect() {
@@ -68,15 +98,17 @@ export class StepDown {
     return false;
   }
 
-  // The lower preset draws all layers at once, straight to the canvas.
+  // Every layer at once, into the kind of target the lower preset draws to.
   lower(fn) {
-    const { camera, renderer } = this, { mask } = camera.layers, { shadowMap } = renderer, { autoUpdate, needsUpdate } = shadowMap;
+    const { camera, renderer, target } = this, { mask } = camera.layers, { shadowMap } = renderer, { autoUpdate, needsUpdate } = shadowMap;
     camera.layers.enable(1);
     camera.layers.enable(2);
     shadowMap.autoUpdate = shadowMap.needsUpdate = false;
     try {
+      if (target) renderer.setRenderTarget(target);
       this.as(fn);
     } finally {
+      if (target) renderer.setRenderTarget(null);
       camera.layers.mask = mask;
       shadowMap.autoUpdate = autoUpdate;
       shadowMap.needsUpdate = needsUpdate;
@@ -84,22 +116,25 @@ export class StepDown {
   }
 
   compileSome(share) {
-    const { renderer, one, queue } = this, { programs } = renderer.info, limit = programs.length + share;
+    const { renderer, one, queue, target } = this, { programs } = renderer.info, limit = programs.length + share;
     this.lower(() => {
       for (let n = 0; n < TRIES && this.at < queue.length && programs.length < limit; n++) {
         const entry = queue[this.at++];
         if (!this.inScene(entry.object)) continue; // gone since
-        one.object = entry.object;
-        renderer.compile(one, this.camera, this.scene);
-        entry.program = renderer.properties.get(entry.material).currentProgram;
-        entry.material.needsUpdate = true; // back to the present preset's program in this frame
+        const known = renderer.properties.get(entry.material);
+        if (!target || !known.currentProgram) {
+          one.object = entry.object;
+          renderer.compile(one, this.camera, this.scene);
+        }
+        entry.program = known.currentProgram;
+        if (!target) entry.material.needsUpdate = true; // back to the present preset's program in this frame
       }
       one.object = null;
     });
   }
 
   drawSome(share) {
-    const { queue, used, scene, camera, renderer } = this, batch = [], lights = [];
+    const { queue, used, scene, camera, renderer, target } = this, batch = [], back = [];
     for (let fresh = 0; this.drawn < queue.length && batch.length < DRAWS; this.drawn++) {
       const { object, material, program } = queue[this.drawn];
       if (!program || !this.inScene(object)) continue;
@@ -107,31 +142,28 @@ export class StepDown {
         if (fresh++ === share) break;
         used.add(program);
       }
-      batch.push({ object, material, mask: object.layers.mask, culled: object.frustumCulled });
+      batch.push({ object, material });
     }
     if (!batch.length) return;
     this.lower(() => {
-      const hide = this.reveal(), { x, y } = renderer.getSize(new Vector2());
-      scene.traverse((o) => { if (o.isLight) lights.push([o, o.layers.mask]); });
-      for (const [light] of lights) light.layers.enable(LAYER);
-      for (const { object } of batch) {
-        object.layers.enable(LAYER);
-        object.frustumCulled = false;
-      }
-      camera.layers.set(LAYER);
-      renderer.setViewport(0, 0, 8, 8);
+      const { x, y } = renderer.getSize(new Vector2());
       try {
+        // the lights that shine now and no others: their number is part of every shader
+        scene.traverseVisible((o) => {
+          if (!o.isLight) return;
+          const { mask } = o.layers;
+          back.push(() => { o.layers.mask = mask; });
+          o.layers.enable(LAYER);
+        });
+        for (const { object } of batch) back.push(show(object));
+        camera.layers.set(LAYER);
+        if (!target) renderer.setViewport(0, 0, 8, 8);
         renderer.render(scene, camera);
       } finally {
-        renderer.setViewport(0, 0, x, y);
-        for (const { object, mask, culled } of batch) {
-          object.layers.mask = mask;
-          object.frustumCulled = culled;
-        }
-        for (const [light, mask] of lights) light.layers.mask = mask;
-        hide();
+        if (!target) renderer.setViewport(0, 0, x, y);
+        while (back.length) back.pop()(); // last first: two samples may share an object or a parent
       }
     });
-    for (const { material } of batch) material.needsUpdate = true;
+    if (!target) for (const { material } of batch) material.needsUpdate = true;
   }
 }
