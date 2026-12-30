@@ -88,7 +88,7 @@ export const DESIGNS = {
   },
   garage: {
     title: 'Garage',
-    W: 10, D: 8, pitDepth: 0.25, digTarget: 0.85, concrete: 8, spoilFactor: 0.4, wallMat: 'plasterGrey', roofMat: 'roofFlat', pay: 10500,
+    W: 10, D: 8, pitDepth: 0.25, digTarget: 0.68, concrete: 8, spoilFactor: 0.4, wallMat: 'plasterGrey', roofMat: 'roofFlat', pay: 10500,
     phases() {
       const W = this.W, D = this.D;
       const walls = wallsRect(W, D, {

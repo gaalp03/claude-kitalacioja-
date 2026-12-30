@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { Scene, Vector4 } from 'three';
 import { Game } from '../src/game/game.js';
-import { Jobs } from '../src/game/jobs.js';
+import { Jobs, PRICES } from '../src/game/jobs.js';
 import { FINDS, FIND_PAY, FINDS_BONUS, FindShow } from '../src/game/finds.js';
 import { Menus } from '../src/ui/menus.js';
 import { DirtSystem } from '../src/game/dirt.js';
@@ -45,7 +45,7 @@ function makeSite(save) {
   g.finds = new FindShow(g);
   if (save) g.jobs.restore(JSON.parse(JSON.stringify(save)));
   else g.jobs.start();
-  g.jobs.starters = ['bucket', 'load']; // only the finds pay here
+  g.jobs.starters = ['bucket', 'load']; // only the finds pay here, and the stages of the bigger pits
   return g;
 }
 
@@ -161,6 +161,7 @@ for (const schemes of [['assist', 'simple'], ['simple', 'assist']]) {
       const mult = 1 + 0.25 * cycle;
       money += FIND_PAY * mult;
       all.push(g.found.at(-1)[0]);
+      if (p.index) money += 2 * PRICES.pitStage * mult; // the stages at 25 and 50% come with the same scoop
       if (all.length === FINDS.length) money += FINDS_BONUS * mult;
       assert.deepEqual(g.found.at(-1), [J.findIn(p).id, FIND_PAY * mult, all.length]);
       assert.equal(J.money, money, `plot ${p.id}, valley ${cycle + 1}`);

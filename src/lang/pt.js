@@ -131,6 +131,7 @@ export default {
   "Not quite - line it up with the blue outline.": "Quase — alinhe com o contorno azul.",
   "{v} m³ of spoil delivered": "{v} m³ de terra entregues",
   "Foundation pit finished": "Cava de fundação pronta",
+  "Pit {n}% dug": "Cava escavada a {n}%",
   "Pit done!": "Cava pronta!",
   "The crew levelled the floor, cleared the heaps and set up the formwork. Bring concrete from the plant.": "A equipe nivelou o fundo, tirou os montes de terra e montou a fôrma. Traga concreto da usina.",
   "The crew levelled the floor, cleared the heaps and set up the formwork. The mixer is waiting at the plant.": "A equipe nivelou o fundo, tirou os montes de terra e montou a fôrma. A betoneira está esperando na usina.",

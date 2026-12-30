@@ -131,6 +131,7 @@ export default {
   "Not quite - line it up with the blue outline.": "Fast – richte sie an der blauen Umrisslinie aus.",
   "{v} m³ of spoil delivered": "{v} m³ Aushub abgeliefert",
   "Foundation pit finished": "Baugrube fertig",
+  "Pit {n}% dug": "Grube zu {n} % ausgehoben",
   "Pit done!": "Grube fertig!",
   "The crew levelled the floor, cleared the heaps and set up the formwork. Bring concrete from the plant.": "Die Crew hat den Boden planiert, die Erdhaufen weggeräumt und die Schalung aufgebaut. Hol Beton vom Werk.",
   "The crew levelled the floor, cleared the heaps and set up the formwork. The mixer is waiting at the plant.": "Die Crew hat den Boden planiert, die Erdhaufen weggeräumt und die Schalung aufgebaut. Der Mischer wartet am Werk.",

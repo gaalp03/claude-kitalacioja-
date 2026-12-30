@@ -191,6 +191,9 @@ body.is-touch .waypoint .wp-label { font-size: 13px; }
 .money { border: 1px solid rgba(255,194,26,.55); box-shadow: 0 8px 22px rgba(0,0,0,.3), 0 0 0 3px rgba(255,194,26,.08), inset 0 1px 0 rgba(255,255,255,.08); }
 .contract { border-left: 4px solid var(--acc); border-radius: 6px 14px 14px 6px; }
 .bar { background: rgba(255,255,255,.1); box-shadow: inset 0 1px 2px rgba(0,0,0,.35); }
+/* a pit that pays in stages: a notch at 25, 50 and 75%, light on the empty bar and dark-edged on the full one */
+.bar.stages { position: relative; }
+.bar.stages::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(25% - 2px), rgba(10,14,18,.8) 0 calc(25% - 1px), #fff 0 calc(25% + 1px), rgba(10,14,18,.8) 0 calc(25% + 2px), transparent 0, transparent calc(50% - 2px), rgba(10,14,18,.8) 0 calc(50% - 1px), #fff 0 calc(50% + 1px), rgba(10,14,18,.8) 0 calc(50% + 2px), transparent 0, transparent calc(75% - 2px), rgba(10,14,18,.8) 0 calc(75% - 1px), #fff 0 calc(75% + 1px), rgba(10,14,18,.8) 0 calc(75% + 2px), transparent 0); }
 .bar i { background: linear-gradient(90deg, #f5a800, var(--acc2)); box-shadow: 0 0 10px rgba(255,194,26,.45); }
 .ibtn { display: grid; place-items: center; border-radius: 13px; padding: 0; color: #e9edf2; transition: transform .12s, color .12s, border-color .12s; }
 .ibtn svg { width: 22px; height: 22px; }

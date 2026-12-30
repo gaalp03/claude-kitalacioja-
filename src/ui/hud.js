@@ -560,7 +560,7 @@ export class Hud {
       } else {
         this._itemsShape = shape;
         this.itemsEl.innerHTML = o.items
-          .map((it) => `<div class="c-item ${it.progress >= 1 ? 'done' : ''}"><div class="c-row"><span>${it.text}</span><span class="c-val">${it.label}</span></div><div class="bar"><i style="width:${Math.round(it.progress * 100)}%"></i></div></div>`)
+          .map((it) => `<div class="c-item ${it.progress >= 1 ? 'done' : ''}"><div class="c-row"><span>${it.text}</span><span class="c-val">${it.label}</span></div><div class="bar${it.stages ? ' stages' : ''}"><i style="width:${Math.round(it.progress * 100)}%"></i></div></div>`)
           .join('');
       }
       // what the house is worth: the handover price and the rent it pays from then on

@@ -60,10 +60,10 @@ try {
   assert.equal(upgradeOffer(J.plots[1], kit(3), 1e6, 1), null, 'everything bought');
   assert.equal(upgradeOffer(J.plots[1], { ...kit(3), boom: 0 }, 1e6, 1), null, 'more reach saves no time');
   assert.equal(upgradeOffer(null, {}, 1e6, 1), null, 'no house is up next');
-  // the measured pit of the garage: 181 s with the stock excavator, 86 s with bucket and pump at level 2
+  // the measured pit of the garage: 130 s with the stock excavator, 71 s with the machines at level 2
   const garage = J.plots.find((p) => p.def.design === 'garage');
   const gain = buildSeconds(garage, {}) - buildSeconds(garage, { bucket: 2, hydraulics: 2 });
-  assert.ok(gain > 70 && gain < 110, `${gain} s`);
+  assert.ok(gain > 45 && gain < 75, `${gain} s`);
 
   // ---------- the card ----------
   const [a, b] = J.plots;

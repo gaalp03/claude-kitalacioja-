@@ -28,7 +28,8 @@ export const deliveryText = phase => DELIVERY_TEXT[phase?.title] || DELIVERY_TEX
 
 export const PRICES = {
   spoilPerM3: 45,
-  pitDone: 1500,
+  pitDone: 1500, // for the whole pit; the big ones pay a part of it on the way
+  pitStage: 300,
   slabDone: 1800,
   element: 300,
   perfect: 200,
@@ -45,6 +46,11 @@ export const streakBonus = (run) => PRICES.streakStep * streakStep(run);
 const perfectPay = (run) => PRICES.element + PRICES.perfect + streakBonus(run);
 const stepRate = (step) => 2 ** (step / 12);
 export const streakRate = (run) => stepRate(streakStep(run));
+
+// Every pit but the first, short one pays `pitStage` at these shares of its target and the rest when it is
+// done. The sound climbs towards the one of the finished pit.
+export const PIT_STAGES = [0.25, 0.5, 0.75];
+const STAGE_NOTES = [-8, -5, -3]; // semitones below it
 
 // Paid once in a career, on the spot: the first bucket in the truck and the first full load. The
 // money starts moving seconds into the first job, long before the first trip to the yard.
@@ -239,6 +245,20 @@ export class Jobs {
     // The labelled toast confirms the credit. Leave the world label for bucket volume.
     this.pay(STARTERS[id], id === 'bucket' ? t('First bucket loaded!') : t('Truck loaded!'));
     this.game.audio?.play('cashBig', { volume: 0.6 });
+  }
+
+  // Pays each stage the pit has reached, once and in order; soil falling back in changes nothing.
+  payPitStages(p) {
+    if (!p.index) return;
+    const known = p.pitStage !== null; // else begun in an older save: what is dug already pays with the rest
+    p.pitStage ??= 0;
+    while (p.pitStage < PIT_STAGES.length && p.dug >= PIT_STAGES[p.pitStage] * p.digTarget) {
+      const i = p.pitStage++;
+      if (!known) continue;
+      p.stagesPaid++;
+      this.pay(PRICES.pitStage, t('Pit {n}% dug', { n: PIT_STAGES[i] * 100 }));
+      this.game.audio?.play('stageDone', { volume: 0.7, rate: stepRate(STAGE_NOTES[i]), vary: false });
+    }
   }
 
   // ---------- events ----------
@@ -576,6 +596,7 @@ export class Jobs {
         if (this._measureT <= 0) {
           this._measureT = 0.25;
           p.measurePit();
+          this.payPitStages(p);
           this.updateStand(p);
           this.payStarters();
           if (!p.found) {
@@ -586,7 +607,7 @@ export class Jobs {
         }
         if (p.dug >= p.digTarget && this.spoilNeeded(p) === 0) {
           this.stats.pits = (this.stats.pits || 0) + 1;
-          this.pay(PRICES.pitDone, t('Foundation pit finished'));
+          this.pay(PRICES.pitDone - PRICES.pitStage * (p.stagesPaid || 0), t('Foundation pit finished'));
           this.game.clearExcavation(p);
           p.startPour();
           const waiting = this.game.stageMixer?.(p);
@@ -742,7 +763,7 @@ export class Jobs {
       case 'dig': {
         sub = t('Dig the foundation pit and haul the spoil away');
         const progress = quotaProgress(p.dug, p.digTarget, p.dug >= p.digTarget);
-        items.push({ text: t('Dig the pit (white outline)'), progress, label: Math.round(progress * 100) + '%' });
+        items.push({ text: t('Dig the pit (white outline)'), progress, label: Math.round(progress * 100) + '%', stages: p.index > 0 });
         const haul = quotaProgress(p.spoil, p.spoilTarget, this.spoilNeeded(p) === 0);
         items.push(volumeItem(t('Haul spoil to the Spoil Yard'), p.spoil, p.spoilTarget, haul));
         break;
@@ -904,6 +925,10 @@ export class Jobs {
       const begun = ps.st && ps.st !== 'locked' && (ps.st !== 'dig' || ps.dv !== 0 || ps.sp > 0);
       p.time = ps.tm > 0 && Number.isFinite(ps.tm) ? ps.tm : begun ? null : 0;
       p.found = !!ps.fd;
+      const [stage, paid] = Array.isArray(ps.pg) ? ps.pg : []; // none in older saves
+      const staged = Number.isInteger(stage) && stage >= 0 && stage <= PIT_STAGES.length && Number.isInteger(paid) && paid >= 0 && paid <= stage;
+      p.pitStage = staged ? stage : ps.st === 'dig' ? null : 0;
+      p.stagesPaid = staged ? paid : 0;
       p.heapTold = !!ps.hp;
       p.poured = ps.po || 0;
       const pk = ps.pk; // none in older saves

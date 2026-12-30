@@ -716,7 +716,7 @@ export class WorldMap {
     let html = `<div class="wc-t">${t('Choose a place')}</div><p>${device === 'touch' ? t('Tap the map to set a waypoint. Drag to move, pinch to zoom.') : t('Pick any spot on the map to set a waypoint there.')}</p>`;
     if (p) {
       const f = g.focusInfo().pos, dist = Math.hypot(p.x - f.x, p.z - f.z), on = this.isSet(p);
-      const bar = (text, val, share) => `<div class="c-item${share >= 1 ? ' done' : ''}"><div class="c-row"><span>${text}</span><span class="c-val">${val}</span></div><div class="bar"><i style="width:${Math.round(share * 100)}%"></i></div></div>`;
+      const bar = (text, val, share, stages) => `<div class="c-item${share >= 1 ? ' done' : ''}"><div class="c-row"><span>${text}</span><span class="c-val">${val}</span></div><div class="bar${stages ? ' stages' : ''}"><i style="width:${Math.round(share * 100)}%"></i></div></div>`;
       let title = t(p.label), tag = '', body = p.text ? `<p>${t(p.text)}</p>` : '';
       if (p.kind === 'point') title = t('Spot on the map');
       if (p.kind === 'plot') {
@@ -725,7 +725,7 @@ export class WorldMap {
         if (plot === o.plot) {
           const job = o.objectives();
           tag = `<em class="now">${t('Active contract')} · ${Math.round(share * 100)}%</em>`;
-          body = `<p>${job.sub}</p>${job.items.map((it) => bar(it.text, it.label, it.progress)).join('')}`;
+          body = `<p>${job.sub}</p>${job.items.map((it) => bar(it.text, it.label, it.progress, it.stages)).join('')}`;
         } else if (plot.state === 'done') {
           const { stars } = placementScore(plot);
           tag = `<em class="done">${t('Finished house')}</em>`;

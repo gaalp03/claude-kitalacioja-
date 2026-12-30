@@ -35,6 +35,7 @@ try {
       g.bringMachines();
       g.startDigging();
       J.starters = ['bucket', 'load'];
+      J.plot.pitStage = 3; // what the pit pays on the way is another test
     }
     g.finds = null;
     g.tutorial.off = true;

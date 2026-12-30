@@ -1370,6 +1370,13 @@ test('fleet paint: on all four machines and nothing else, stock look restored, k
 test('upgrade offer: the result card sells what shortens the next house most, for all six designs', async () => {
   await import('./offer-test.mjs');
 });
+test('big pits: paid in stages on the way, exactly what the pit pays, in both streets', async () => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { fileURLToPath } = await import('node:url');
+  const file = fileURLToPath(new URL('./pit-pay-test.mjs', import.meta.url));
+  await Promise.all([[], ['--street2']].map((args) => promisify(execFile)(process.execPath, [file, ...args]))); // side by side
+});
 test('truck: the crew brings it back from the yard when the excavator is called, on every plot with more to haul', async () => {
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');

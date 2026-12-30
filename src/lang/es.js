@@ -131,6 +131,7 @@ export default {
   "Not quite - line it up with the blue outline.": "Casi: alinéala con el contorno azul.",
   "{v} m³ of spoil delivered": "{v} m³ de tierra entregados",
   "Foundation pit finished": "Excavación de cimientos terminada",
+  "Pit {n}% dug": "Foso excavado al {n}%",
   "Pit done!": "¡Foso terminado!",
   "The crew levelled the floor, cleared the heaps and set up the formwork. Bring concrete from the plant.": "El equipo niveló el fondo, retiró los montones de tierra y montó el encofrado. Trae hormigón de la planta.",
   "The crew levelled the floor, cleared the heaps and set up the formwork. The mixer is waiting at the plant.": "El equipo niveló el fondo, retiró los montones de tierra y montó el encofrado. La hormigonera espera en la planta.",

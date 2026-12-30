@@ -61,7 +61,7 @@ plot, until the whole valley is built.
 - **Money from the first bucket**: a new player sits in the excavator, over the pit, and digs with
   `Space`, a click or a tap (hold it to keep digging; after nine idle seconds the machine shows the
   first scoop itself). The first bucket and the first full load each pay a bonus on the spot, spoil
-  pays while it is being tipped, and the training card says what a step pays before it is done. A chip
+  pays while it is being tipped, every pit after the first pays at 25, 50 and 75% on the way, and the training card says what a step pays before it is done. A chip
   under the cash always shows the next thing to save up for, and opens the shop there.
 - **Upgrades you can feel**: the first pit pays for the first one (after about 70 seconds), and prices
   follow the job: engines before the first concrete run, the winch before the first lifts, the excavator
