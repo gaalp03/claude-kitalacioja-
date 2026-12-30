@@ -62,5 +62,7 @@ export const SPAWNS = {
 export const PLANT_BAY = { x: 50, z: 44, r: 3.4 };
 // Where the crew leaves the empty mixer: beside the plant's drive, 3 m short of the bay and facing it.
 export const PLANT_WAIT = { x: PLANT_BAY.x, z: 33, heading: 0 };
+// Gravel Pit: dump trucks stop with their body under the chute of the screening plant (`y`: m above the ground).
+export const GRAVEL_BAY = { x: -82.5, z: -63, y: 4.5 };
 // Where delivery trucks drop prefab elements, in plot-local coordinates (+Z = front of the building).
 export const LAYDOWN_LOCAL = { x: -6.5, z: 6.2 };

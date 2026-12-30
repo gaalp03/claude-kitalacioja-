@@ -2,6 +2,8 @@ import { craneParking, craneStandsWell, nextStand } from './parking.js';
 import { placementScore, starBonus } from './placement-score.js';
 import { Haul, haulPay, haulStep } from './haul.js';
 import { Potholes } from './potholes.js';
+import { Gravel } from './gravel.js';
+import { MAT } from '../world/terrain.js';
 import { MIN_TIP, tippable } from '../vehicles/truck.js';
 // Contracts: which plot is being built, what has to be done next, and the money.
 import * as THREE from 'three';
@@ -135,6 +137,7 @@ export class Jobs {
     this._scoop = null; // where the bucket last cut into the pit, until the next measurement
     this.haul = new Haul(this);
     this.potholes = new Potholes(this);
+    this.gravel = new Gravel(this);
   }
 
   // Counted from the street of this valley, not from its number: an older save may have another one there.
@@ -273,7 +276,12 @@ export class Jobs {
   }
 
   // ---------- events ----------
-  onDeposit(x, z, vol) {
+  onDeposit(x, z, vol, mat) {
+    // gravel is no spoil (while a pit is dug, none of it comes from the chute)
+    if (mat === MAT.GRAVEL && this.plot?.state !== 'dig') {
+      this.gravel?.onDeposit(x, z, vol);
+      return;
+    }
     // a load tipped right at the yard's edge still counts
     if (this.inSpoilYard(x, z, 4)) {
       const p = this.plot;
@@ -342,6 +350,12 @@ export class Jobs {
     const label = run >= 2 ? t('Smooth haul x{n}', { n: run }) : t('Smooth haul');
     this.pay(haulPay(run), label, { x: v.pos.x, y: v.y + 3.4, z: v.pos.z }, label);
     this.game.audio?.play('perfect', { volume: 0.8, rate: stepRate(haulStep(run)), vary: false });
+  }
+
+  // Gravel for the driveway: the same bonus, but neither the row nor the counters of the spoil hauls.
+  onSmoothGravel(run, v) {
+    this.pay(haulPay(run), t('Smooth haul'), { x: v.pos.x, y: v.y + 3.4, z: v.pos.z }, t('Smooth haul'));
+    this.game.audio?.play('perfect', { volume: 0.8, vary: false });
   }
 
   assignWish(p) {
@@ -609,6 +623,7 @@ export class Jobs {
     this.craneStill = Math.abs(this.game.crane?.speed) >= 0.3 ? 0 : this.craneStill + dt;
     this.haul?.update(dt);
     this.potholes?.update(dt);
+    this.gravel?.update(dt);
     const slice = this.pendingSpoil;
     if (slice) {
       slice.remaining -= dt;
@@ -791,6 +806,7 @@ export class Jobs {
       this.plot.startDig();
       this.upNext = 'bring';
     }
+    this.gravel?.begin(this.plot); // before the save: digging starts with an empty truck
     this.game.save?.mark(true);
   }
 
@@ -877,6 +893,8 @@ export class Jobs {
     if (!p) return null;
     const a = g.active;
     if (a?.type === 'truck' && this.yardTrip()) return { x: ZONES.spoil.x, z: ZONES.spoil.z, label: tk('Spoil Yard') };
+    const gravel = a?.type === 'truck' && this.gravel?.target(a);
+    if (gravel) return gravel;
     if (a?.type === 'mixer' && p.state !== 'pour') { // what is left in the drum
       const hole = this.potholes?.target(a);
       if (hole) return hole;
@@ -923,6 +941,7 @@ export class Jobs {
       spoilDue: this.spoilDue || undefined,
       haul: this.haul?.serialize(),
       holes: this.potholes?.serialize(),
+      gravel: this.gravel?.serialize(),
       delivery: this.plot?.state === 'delivery' || this.plot?.shipment ? this.game.delivery?.serialize?.() : undefined,
       plots: this.plots.map((p) => p.serialize()) };
   }
@@ -1016,6 +1035,7 @@ export class Jobs {
     });
     this.upNext = ['bring', 'seat'].includes(s.next) && this.plot?.state === 'dig' ? s.next : null;
     this.potholes?.restore(s.holes);
+    this.gravel?.restore(s.gravel);
     this.updateValleyRecord(); // include completed valleys from older saves
   }
 

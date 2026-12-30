@@ -663,7 +663,7 @@ export class Hud {
         // the fleet's first machine is one step to the left of this one
         const go = device === 'gamepad' ? pad('Y') + '<i class="kor">+</i><b>←</b>' : keycap(g.input, 'Digit1');
         txt = device === 'touch' ? t('Tap EXCAVATOR - the crew brings the truck') : go + ' ' + t('To the excavator - the crew brings the truck');
-      }
+      } else if (a.type === 'truck') txt = g.jobs.gravel?.prompt(a) || '';
       if (a.type === 'mixer') {
         const h = a.hud();
         if (h.loading && needsConcrete(a, g.jobs.plot)) txt = t('Loading concrete…') + ' ' + Math.floor(h.load / concreteGoal(a, g.jobs.plot) * 100) + '%';

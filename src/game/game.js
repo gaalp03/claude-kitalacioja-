@@ -231,6 +231,8 @@ export class Game {
     if (!data || this.jobs.plots.every((p) => p.state === 'locked')) this.jobs.start();
     this.jobs.potholes.prepare();
     this.jobs.potholes.update(0);
+    this.jobs.gravel.prepare();
+    this.jobs.gravel.update(0);
     this.bringMachines(); // the page was closed before the result card opened
     this.finds = new FindShow(this);
     if (this.jobs.plot) this.finds.prepare(this.jobs.findIn(this.jobs.plot));
@@ -312,20 +314,21 @@ export class Game {
 
   // Show what play still hides, for a warm-up. Returns the way back.
   reveal() {
-    const pane = this.world.litPane, find = this.finds.mesh, { paper } = this.dirt, { arrow, beam } = this.guide, holes = this.jobs.potholes.art.mesh, dug = holes.visible;
+    const pane = this.world.litPane, find = this.finds.mesh, { paper } = this.dirt, { arrow, beam } = this.guide, holes = this.jobs.potholes.art.mesh, dug = holes.visible, gravel = this.jobs.gravel.art.mesh, laid = gravel.visible;
     const seen = [find, pane, paper, arrow, beam].map((o) => o.visible), { count: papers } = paper;
     const [gear] = this.excavator.rankGear, geared = gear.visible, { count } = gear.geometry.drawRange;
     gear.visible = true;
     gear.frustumCulled = false;
     gear.geometry.setDrawRange(0, Infinity);
-    find.visible = pane.visible = paper.visible = arrow.visible = beam.visible = holes.visible = true;
-    holes.frustumCulled = false;
+    find.visible = pane.visible = paper.visible = arrow.visible = beam.visible = holes.visible = gravel.visible = true;
+    holes.frustumCulled = gravel.frustumCulled = false;
     paper.count = Math.max(1, papers);
     return () => {
       [find, pane, paper, arrow, beam].forEach((o, i) => { o.visible = seen[i]; });
       paper.count = papers;
       holes.visible = dug;
-      holes.frustumCulled = true;
+      gravel.visible = laid;
+      holes.frustumCulled = gravel.frustumCulled = true;
       gear.visible = geared;
       gear.frustumCulled = true;
       gear.geometry.setDrawRange(0, count);

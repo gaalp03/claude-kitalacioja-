@@ -8,7 +8,7 @@ import { mats, SURFACES } from './materials.js';
 import * as P from './props.js';
 import { Forest } from './foliage.js';
 import { houseSolids } from './sightline.js';
-import { box, mesh, bake, tint } from './geo.js';
+import { box, cyl, mesh, bake, tint } from './geo.js';
 import { loosen } from './loose.js';
 import { Headquarters } from './headquarters.js';
 import { disposeTree } from './dispose.js';
@@ -473,15 +473,27 @@ export class World {
     const sign = P.signBoard([t('GRAVEL PIT'), t('Gravel & sand')], { width: 3.4, height: 1.6 });
     this.place(sign, -80, -6.5, 0);
     this.colliders.push({ x: -80, z: -6.5, r: 0.3 });
-    // a screening plant prop
-    const g = new THREE.Group();
+    // the screening plant: its conveyor carries the gravel up to a chute that fills trucks (see gravel.js)
+    const g = new THREE.Group(), OUT = 8.4, yaw = 1.9, bay = L.GRAVEL_BAY;
     box(3, 2.2, 6, M.paintGreen, g, 0, 1.9, 0);
     box(3.2, 0.3, 6.4, M.steelDark, g, 0, 0.8, 0);
-    const conv = box(1.0, 0.3, 9, M.steelDark, g, 0, 2.8, 6.5);
-    conv.rotation.x = -0.35;
+    const conv = new THREE.Group();
+    conv.position.set(0, 3.6, 5.3);
+    conv.rotation.x = -0.52;
+    g.add(conv);
+    box(1.0, 0.22, 7, M.steelDark, conv);
+    box(0.8, 0.08, 6.9, M.gravel, conv, 0, 0.14);
+    for (const s of [-1, 1]) {
+      box(0.08, 0.34, 7, M.paintGreen, conv, s * 0.52, 0.12);
+      box(0.16, 4.2, 0.16, M.hazard, g, s * 0.6, 2.1, 5.9);
+    }
+    box(1.3, 0.9, 1.1, M.paintGreen, g, 0, 5.75, OUT);
+    cyl(0.52, 0.3, 0.8, 12, M.steelDark, g, 0, 4.95, OUT);
     bake(g);
-    this.place(g, z.x - 12, z.z - 9, 0.3);
-    this.addBoxCollider(z.x - 12, z.z - 9, 1.6, 3.2, 0.3);
+    const px = bay.x - OUT * Math.sin(yaw), pz = bay.z - OUT * Math.cos(yaw);
+    this.place(g, px, pz, yaw);
+    this.addBoxCollider(px, pz, 1.6, 3.2, yaw);
+    this.colliders.push({ x: px + 5.9 * Math.sin(yaw), z: pz + 5.9 * Math.cos(yaw), r: 0.7 });
   }
 
   buildPlotDecor() {
@@ -657,9 +669,10 @@ export class World {
 }
 
 export const QUARRY_PILES = [
-  { x: 6, z: 2, r: 6, sand: false },
-  { x: 8, z: -9, r: 5, sand: true },
-  { x: -6, z: 8, r: 5.5, sand: false },
+  // trucks drive straight to the chute and out again around the middle one
+  { x: 12, z: 3.5, r: 5, sand: false },
+  { x: 12, z: -10.5, r: 5, sand: true },
+  { x: -1.5, z: 1, r: 4, sand: false },
 ];
 
 export function lotHalf(p) {

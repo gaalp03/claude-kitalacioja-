@@ -348,10 +348,10 @@ export class DumpTruck extends Vehicle {
   }
 
   // Tipping by itself pays here: a load on, or the rest of one in the raised body (after a reload, say),
-  // and the back of the body inside the Spoil Yard.
+  // and the back of the body inside the Spoil Yard, or gravel aboard and the driveway's spot behind it.
   canTip() {
-    const back = this.toWorld(0, -4.6), load = this.load();
-    return (tippable(load) || (this.tip > FLOWS && load > 0.05)) && !!this.game.jobs?.inSpoilYard(back.x, back.z, 2);
+    const back = this.toWorld(0, -4.6), load = this.load(), jobs = this.game.jobs;
+    return (tippable(load) || (this.tip > FLOWS && load > 0.05)) && (!!jobs?.inSpoilYard(back.x, back.z, 2) || !!jobs?.gravel?.takes(this));
   }
 
   // One tap on TIP: brake to a stop, raise the body, wait until it is empty, bring it down again.

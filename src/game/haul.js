@@ -1,6 +1,6 @@
 // Smooth hauls: a loaded trip to the Spoil Yard or the formwork without a hard bump and within a par time
 // pays a bonus that grows with every one in a row.
-import { DRIVES, PLANT_BAY, ROADS, ZONES } from '../world/layout.js';
+import { DRIVES, GRAVEL_BAY, PLANT_BAY, ROADS, ZONES } from '../world/layout.js';
 import { formatMoney } from '../core/util.js';
 import { t } from '../core/i18n.js';
 
@@ -15,7 +15,7 @@ const EMPTY = 0.05; // m³
 
 // Par: what an unhurried trip with the stock engine takes, and 40% to spare.
 const SPARE = 1.4, MPS = 8;
-const FIXED_S = { truck: 5, mixer: 17 }; // s to get going, turn off, line up and let the first of it out
+const FIXED_S = { truck: 5, mixer: 17, gravel: 13 }; // s to get going, turn off, line up and let the first of it out
 
 const BIRCH = ROADS.find((r) => r.id === 'birch').x0;
 const driveX = (id) => DRIVES.find((d) => d.id === id).x0;
@@ -40,11 +40,13 @@ export class Haul {
   constructor(jobs) {
     this.jobs = jobs;
     this.row = 0; // smooth hauls in a row, across plots and valleys
-    this.trip = null; // { type, left, par, ok }: the running trip; not ok = missed, until the load is delivered
+    // { type, left, par, ok }: the running trip; not ok = missed, until the load is delivered. `gravel`: with
+    // gravel for the driveway, which neither helps nor spoils the row and the client's wish
+    this.trip = null;
     // per machine: the load last seen, where it was taken on (`plot` < 0: nothing new aboard) and how much of
     // it is left over from a load that has been delivered from already. `fresh`: the plot it was taken on
     // for, when it could go straight there and has been on no trip yet
-    const cargo = () => ({ load: -1, x: 0, z: 0, plot: -1, fresh: -1, old: 0 });
+    const cargo = () => ({ load: -1, x: 0, z: 0, plot: -1, fresh: -1, old: 0, gravel: false });
     this.cargo = { truck: cargo(), mixer: cargo() };
   }
 
@@ -53,8 +55,9 @@ export class Haul {
     return !!J.plot && (J.current > 0 || J.cycle > 0);
   }
 
-  // The dump truck by the pit, or the mixer under the plant's chute.
-  atSource(v) {
+  // The dump truck by the pit or under the Gravel Pit's chute, or the mixer under the plant's.
+  atSource(v, gravel) {
+    if (gravel) return this.jobs.gravel.atChute(v);
     return v.type === 'mixer' ? !!v.inBay : this.jobs.plot.inLot(v.pos.x, v.pos.z, PIT_M);
   }
 
@@ -62,11 +65,13 @@ export class Haul {
   leaves(v, c) {
     const J = this.jobs, p = J.plot, truck = v.type === 'truck';
     if (c.plot !== J.current || c.old > c.load / 2 || Math.hypot(v.pos.x - c.x, v.pos.z - c.z) < LEAVE_M) return false;
+    if (c.gravel) return J.gravel.carries(v) && J.gravel.enough(c.load);
     return truck ? J.soilForYard(c.load) && !p.inLot(v.pos.x, v.pos.z, GATE_M) : J.concreteForSlab(v);
   }
 
   metres(type, c) {
     const p = this.jobs.plot;
+    if (c.gravel) return roadMetres(p, this.jobs.gravel.spot, driveX('quarry'), GRAVEL_BAY.z) + Math.abs(GRAVEL_BAY.x - driveX('quarry'));
     return type === 'truck' ? roadMetres(p, c, TARGETS.truck.x, TARGETS.truck.z)
       : roadMetres(p, null, driveX('plant'), c.z) + Math.abs(c.x - driveX('plant'));
   }
@@ -80,22 +85,24 @@ export class Haul {
     if (!trip) return;
     const p = this.jobs.plot;
     if (g.active?.type !== trip.type) this.leaveSeat();
-    else if (p?.state !== (trip.type === 'truck' ? 'dig' : 'pour')) this.trip = null;
+    else if (trip.gravel ? !this.jobs.gravel.open : p?.state !== (trip.type === 'truck' ? 'dig' : 'pour')) this.trip = null;
     else if (this.cargo[trip.type].load < EMPTY && g[trip.type].airborne < EMPTY) { // tipped out on the way
       this.trip = null;
-      if (!trip.holes) this.jobs.onRoughHaul(); // unless it went into the potholes
+      if (!trip.holes && !trip.gravel) this.jobs.onRoughHaul(); // unless it went into the potholes
     }
     // the clock stands still while the driver fills potholes on the way
     else if (trip.ok && !(trip.type === 'mixer' && this.jobs.potholes?.busy(g.mixer)) && (trip.left -= dt) <= 0) this.miss();
   }
 
   watch(v, load) {
-    const c = this.cargo[v.type];
-    if (load > c.load + 1e-3 && load > EMPTY && this.open && this.atSource(v)) { // also the first look after a reload
+    const c = this.cargo[v.type], gravel = v.type === 'truck' && !!this.jobs.gravel?.carries(v);
+    if (load > c.load + 1e-3 && load > EMPTY && this.open && this.atSource(v, gravel)) { // also the first look after a reload
       c.x = v.pos.x;
       c.z = v.pos.z;
       c.plot = this.jobs.current;
-      if (v.type === 'truck' || this.jobs.plot.state === 'pour') c.fresh = c.plot;
+      c.gravel = gravel;
+      if (gravel) c.fresh = -1;
+      else if (v.type === 'truck' || this.jobs.plot.state === 'pour') c.fresh = c.plot;
     }
     c.load = load;
     if (c.old > load) c.old = load;
@@ -105,9 +112,9 @@ export class Haul {
   }
 
   start(type, c) {
-    const J = this.jobs, S = J.stats, par = parTime(type, this.metres(type, c));
+    const J = this.jobs, S = J.stats, par = parTime(c.gravel ? 'gravel' : type, this.metres(type, c));
     c.plot = c.fresh = -1;
-    this.trip = { type, left: par, par, ok: true };
+    this.trip = { type, left: par, par, ok: true, ...(c.gravel && { gravel: true }) };
     const tut = J.game.tutorial;
     if (!S.haulTold && (!tut || tut.off || tut.finished)) { // once in a career, not in the middle of the training
       S.haulTold = 1;
@@ -124,8 +131,10 @@ export class Haul {
   // The bar goes grey, and that is all.
   miss() {
     this.trip.ok = false;
-    this.row = 0;
-    this.jobs.onRoughHaul();
+    if (!this.trip.gravel) {
+      this.row = 0;
+      this.jobs.onRoughHaul();
+    }
     this.jobs.game.save?.mark();
   }
 
@@ -148,18 +157,19 @@ export class Haul {
   delivered(v) {
     const trip = this.trip, c = this.cargo[v.type];
     // needed, but too little for the clock: no smooth haul either
-    const small = !trip && c.fresh === this.jobs.current && c.old <= c.load / 2 && (v.type === 'mixer' || this.jobs.yardNeeds() > 0);
+    const small = !trip && !c.gravel && c.fresh === this.jobs.current && c.old <= c.load / 2 && (v.type === 'mixer' || this.jobs.yardNeeds() > 0);
     c.old = v.type === 'truck' ? v.load() : v.load;
     c.plot = c.fresh = -1;
     if (small) this.jobs.onRoughHaul();
     if (trip?.type !== v.type) return;
     this.trip = null;
-    if (trip.ok) this.jobs.onSmoothHaul(++this.row, v);
+    if (trip.ok && trip.gravel) this.jobs.onSmoothGravel(this.row + 1, v);
+    else if (trip.ok) this.jobs.onSmoothHaul(++this.row, v);
   }
 
   serialize() {
-    const { row, trip, cargo } = this, { type, left, par, ok } = trip || {};
-    return { row, trip: trip ? { type, left, par, ok } : undefined, old: [cargo.truck.old, cargo.mixer.old] };
+    const { row, trip, cargo } = this, { type, left, par, ok, gravel } = trip || {};
+    return { row, trip: trip ? { type, left, par, ok, gravel } : undefined, old: [cargo.truck.old, cargo.mixer.old] };
   }
 
   // Older saves have none of this.
@@ -167,7 +177,7 @@ export class Haul {
     this.row = Number.isSafeInteger(s?.row) && s.row > 0 ? s.row : 0;
     const trip = s?.trip;
     this.trip = trip && this.cargo[trip.type] && trip.left <= trip.par && Number.isFinite(trip.left) && Number.isFinite(trip.par) && trip.par > 0
-      ? { type: trip.type, left: trip.left, par: trip.par, ok: trip.ok === true && trip.left > 0 } : null;
+      ? { type: trip.type, left: trip.left, par: trip.par, ok: trip.ok === true && trip.left > 0, ...(trip.gravel === true && { gravel: true }) } : null;
     [this.cargo.truck, this.cargo.mixer].forEach((c, i) => {
       c.load = -1;
       c.plot = c.fresh = -1;

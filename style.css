@@ -1317,6 +1317,7 @@ body.portrait:not(.is-touch) #ui .goal { width: calc(100% - 88px); }
 .delivery .wm-ic, .wm-ic.delivery { background: #2f8f5b; }
 .drop .wm-ic, .wm-ic.drop { background: #d8662c; border-radius: 8px; }
 .holes .wm-ic, .wm-ic.holes { background: #f0b21a; color: #1a1a1a; border-color: #1a1a1a; }
+.gravel .wm-ic, .wm-ic.gravel { background: #ddd3bf; color: #1a1a1a; border-color: #1a1a1a; }
 .spoil .wm-ic, .wm-ic.spoil { background: #7a4d2b; }
 .plant .wm-ic, .wm-ic.plant { background: #5d7486; }
 .depot .wm-ic, .wm-ic.depot { background: #34507c; }

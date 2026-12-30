@@ -50,6 +50,7 @@ function makeSite(index, save) {
   const d = g.delivery = new DeliveryTruck(g), dispatch = d.dispatch;
   d.dispatch = function (...args) { g.sent++; dispatch.apply(this, args); };
   g.jobs = new Jobs(g);
+  g.jobs.stats.gravelTold = 1; // its hint is not what is counted here
   if (save) g.jobs.restore(JSON.parse(JSON.stringify(save)));
   else {
     g.jobs.current = index;
