@@ -1,7 +1,7 @@
 // The big pits pay in stages: $300 at 25, 50 and 75% of the target and the rest when they are done.
 // Pits B to F of one street, dug with SCOOP from every stand, in one big jump, across reloads, with a save from
 // before the stages, and with soil falling back in. Run from tools/test-unit.mjs, one process per street
-// (plain Node, no renderer): `node tools/pit-pay-test.mjs [--street2] [--report]`.
+// (plain Node, no renderer): `node tools/pit-pay-test.mjs [--street2|--street3] [--report]`.
 import assert from 'node:assert/strict';
 import { makeDocument } from './mini-dom.mjs';
 
@@ -12,10 +12,10 @@ const { FIND_PAY } = await import('../src/game/finds.js');
 const { ZONES } = await import('../src/world/layout.js');
 const { formatMoney } = await import('../src/core/util.js');
 
-const DT = 1 / 60, report = process.argv.includes('--report'), street2 = process.argv.includes('--street2');
+const DT = 1 / 60, report = process.argv.includes('--report'), street = process.argv.includes('--street3') ? 2 : process.argv.includes('--street2') ? 1 : 0;
 const g = boot({});
 const T = g.world.terrain, ground = T.h.slice();
-assert.equal(g.jobs.street, street2 ? 1 : 0);
+assert.equal(g.jobs.street, street);
 let log, rates;
 g.hud = new Proxy({}, { get: (_, k) => (...a) => { if (k === 'toast') log.push([a[0], a[1]]); } });
 g.audio = { play: (id, o) => { if (id === 'stageDone') rates.push(o.rate || 1); }, setWorldPaused() {} };
@@ -197,4 +197,4 @@ async function dig(i, level, cycle, trips = false) {
   return gap;
 }
 for (let i = 1; i < 6; i++) await dig(i, 3, i % 3);
-console.log(`pit-pay-test${street2 ? ' (second street)' : ''}: ok`);
+console.log(`pit-pay-test (street ${street + 1}): ok`);

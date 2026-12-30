@@ -1,6 +1,6 @@
 // More spoil to haul after a tip: whoever calls the excavator from the Spoil Yard finds the empty truck
 // beside it, and the next bucket lands in it without any driving. Run from tools/test-unit.mjs (plain Node,
-// no renderer). `--part=0`, `1` or `2` runs one street or the rest alone, `CDEF 03 --report` digs and hauls
+// no renderer). `--part=0`, `1` or `3` runs one street alone, `2` the rest, `CDEF 03 --report` digs and hauls
 // the whole pits at these upgrade levels and prints every return.
 import assert from 'node:assert/strict';
 import { makeDocument } from './mini-dom.mjs';
@@ -104,7 +104,7 @@ try {
   globalThis.setTimeout = (cb) => timers.push(cb);
   if (report) {
     const ids = process.argv.find((a) => /^[A-F]+$/.test(a)) || 'CDEF', levels = process.argv.find((a) => /^[0123]+$/.test(a)) || '0';
-    for (const street of [0, 1].filter(part)) for (const level of levels) for (const id of ids) {
+    for (const street of [0, 1, 3].filter(part).map((n) => Math.min(n, 2))) for (const level of levels) for (const id of ids) {
       const g = pit(id, street, +level), { truck, excavator: ex, jobs: J } = g, p = J.plot, out = [];
       let guard = 0;
       while (p.state === 'dig' && J.spoilNeeded(p) > 0 && guard++ < 60) {
@@ -130,7 +130,7 @@ try {
       console.log(street + 1, id, level, p.state, guard, out.join(' | '));
     }
   } else {
-  for (const street of [0, 1].filter(part)) for (const id of 'CDEF') {
+  for (const street of [0, 1, 3].filter(part).map((n) => Math.min(n, 2))) for (const id of 'CDEF') {
     const g = pit(id, street), { truck, excavator: ex, jobs: J } = g, name = `street ${street + 1}, ${id}`;
     press(g, 'action');
     assert.ok(run(g, 25, () => truck.load() > 0.4), name);

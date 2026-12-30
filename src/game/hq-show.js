@@ -23,6 +23,7 @@ const DUST = [0.74, 0.69, 0.6];
 const rad = Math.PI / 180;
 // Where the camera may stand: angle off the front and above the ground (degrees), the best ones first.
 const TURNS = [26, -26, 18, -18, 34, -34, 10, -10, 42, -42, 0, 50, -50];
+const COVERED = 20; // what a covered point of the new part costs: more than the steepest view from the side
 const TILTS = [9, 13, 18, 24, 32];
 // The part of the picture that is left for the building (-1..1), above the caption.
 const SIDE = 0.93, TOP = 0.92;
@@ -88,13 +89,13 @@ export function showCamera(game, { front, points, seen = points, blocks, own = [
       } else {
         const n = seen.filter(covers).length;
         hidden += n;
-        score += n * 10 + rest.filter(covers).length * 1.5;
+        score += n * COVERED + rest.filter(covers).length * 1.5;
       }
     }
     if (best && score >= best.score) continue;
     const self = own.length ? seen.filter(by(own)).length : 0;
     hidden += self;
-    score += self * 10;
+    score += self * COVERED;
     if (!best || score < best.score) best = { score, hidden, inTheWay, turn, tilt, dist, eye: eye.clone(), out: out.clone() };
   }
   const look = new THREE.Matrix4().lookAt(best.eye, rel.copy(best.eye).sub(best.out), THREE.Object3D.DEFAULT_UP);

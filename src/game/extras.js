@@ -82,11 +82,16 @@ export function gardenTrees(plot) {
   return [[1.8 - X, 1.8 - Z], [X - 1.8, 1.8 - Z], [(deck.x0 + deck.x1 > 0 ? -1 : 1) * (X - 1.7), Z - 2.2]];
 }
 
+// Where the front fence leaves room for the driveway and the gates: [from, to] in building coordinates.
+function fenceGap(plot) {
+  const gates = frontOpenings(plot, 'garage');
+  return [Math.min(-DRIVE, ...gates.map(([a]) => a - 0.4)), Math.max(DRIVE, ...gates.map(([, b]) => b + 0.4))];
+}
+
 function addGarden(g, plot) {
   const rng = makeRng(plot.index * 13 + 5), { W, D } = plot.design, white = shade(0xefeee8);
   const X = plot.def.lotW / 2 - 0.3, Z = plot.def.lotD / 2 - 0.3; // the fence line
-  const gates = frontOpenings(plot, 'garage');
-  const left = Math.min(-DRIVE, ...gates.map(([a]) => a - 0.4)), right = Math.max(DRIVE, ...gates.map(([, b]) => b + 0.4));
+  const [left, right] = fenceGap(plot);
   const fence = (x0, z0, x1, z1) => {
     const len = Math.hypot(x1 - x0, z1 - z0), alongX = z0 === z1, n = Math.round(len / 0.36);
     for (const y of [0.32, 0.68]) box(alongX ? len : 0.04, 0.07, alongX ? 0.04 : len, white, g, (x0 + x1) / 2, y, (z0 + z1) / 2);
@@ -226,9 +231,9 @@ export function extraView(plot, step) {
   const { W, D } = plot.design;
   if (step === 0) {
     // the front of the garden; what lies behind the house only shows beside it
-    const X = plot.def.lotW / 2 - 0.3, Z = plot.def.lotD / 2 - 0.3, [x, z] = gardenTrees(plot)[2];
+    const X = plot.def.lotW / 2 - 0.3, Z = plot.def.lotD / 2 - 0.3, [x, z] = gardenTrees(plot)[2], [left, right] = fenceGap(plot);
     return {
-      seen: [...[-X, -(X + DRIVE) / 2, (X + DRIVE) / 2, X].map((at) => [at, 1, Z]), [-DRIVE - 1, 0.6, Z], [DRIVE + 1, 0.6, Z], [1 - X, 0.5, Z - 0.5], [X - 1, 0.5, Z - 0.5], [x, 3, z]],
+      seen: [...[-X, (left - X) / 2, (right + X) / 2, X].map((at) => [at, 1, Z]), [left - 1, 0.6, Z], [right + 1, 0.6, Z], [1 - X, 0.5, Z - 0.5], [X - 1, 0.5, Z - 0.5], [x, 3, z]],
       edge: [[-X, 0, Z], [X, 0, Z]],
     };
   }

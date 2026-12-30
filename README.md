@@ -16,8 +16,8 @@ plot, until the whole valley is built.
 - **Ground you can dig**: the terrain is a 0.5 m height field. The bucket cuts it, the soil goes into
   the bucket, falls out as real volume, lands in the truck body as a heap, slides out when you tip it
   and piles up where it lands at its natural angle of repose.
-- **Six plots, six designs**: bungalow, garage, two-storey house, cottage, workshop and villa. Each
-  one: pit → haul → pour → walls → (floor → upper walls) → roof → landscaping.
+- **Six plots, eight designs**: bungalow, garage, two-storey house, cottage, workshop and villa, and from
+  the third valley on a village school and a fire station. Each one: pit → haul → pour → walls → (floor → upper walls) → roof → landscaping.
 - **Contracts and money**: you're paid for every cubic metre hauled, every phase and every element set
   (more for a perfect fit). Spend it on upgrades (bigger bucket, faster hydraulics, bigger truck body,
   turbo engines, bigger drum, faster winch, longer boom) and fleet paint jobs.

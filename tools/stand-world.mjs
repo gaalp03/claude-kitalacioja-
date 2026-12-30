@@ -47,8 +47,8 @@ function makeGame(disk = {}, flatbed = false, street = 0) {
 }
 
 // what Game.bootGame() does with a save. `flatbed`: with the real delivery truck, `street`: of a new
-// valley (`--street2` on the command line runs any of these tests on the second one)
-export function boot(disk, { flatbed = false, street = process.argv.includes('--street2') ? 1 : 0 } = {}) {
+// valley (`--street2` or `--street3` on the command line runs any of these tests there)
+export function boot(disk, { flatbed = false, street = process.argv.includes('--street3') ? 2 : process.argv.includes('--street2') ? 1 : 0 } = {}) {
   const g = makeGame(disk, flatbed, street), data = g.save.load();
   if (data) assert.deepEqual(g.restore(data), []);
   if (!data || g.jobs.plots.every((p) => p.state === 'locked')) g.jobs.start();

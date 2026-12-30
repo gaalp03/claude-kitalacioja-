@@ -1,6 +1,6 @@
 // Once the slab is done and the player has left the mixer, the crew parks it out of the crane's way: the
 // crane's mark is the one of an empty lot. Real valley, real flatbed. Run from tools/test-unit.mjs (plain
-// Node, no renderer). `--report` prints the spots, `--part=0`, `1` or `2` runs one street or the rest alone.
+// Node, no renderer). `--report` prints the spots, `--part=0`, `1` or `3` runs one street alone, `2` the rest.
 import assert from 'node:assert/strict';
 import { makeDocument } from './mini-dom.mjs';
 const before = { document: globalThis.document, window: globalThis.window, setTimeout: globalThis.setTimeout };
@@ -89,8 +89,8 @@ function checkAside(g, spot, name) {
 
 try {
   globalThis.setTimeout = (run) => timers.push(run);
-  // ---------- all six plots of both streets ----------
-  for (const street of [0, 1].filter(part)) {
+  // ---------- all six plots of every street ----------
+  for (const street of [0, 1, 3].filter(part).map((n) => Math.min(n, 2))) {
     let g = start({}, street);
     for (let i = 0; i < 6; i++) {
       let p = poured(g, i);

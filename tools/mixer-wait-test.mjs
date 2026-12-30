@@ -1,5 +1,5 @@
 // The pit is done: from the second plot on, the crew has the empty mixer waiting in front of the plant's bay,
-// and holding the stick forward is all it takes to get under the chute. Real valley, both streets. Run from
+// and holding the stick forward is all it takes to get under the chute. Real valley, every street. Run from
 // tools/test-unit.mjs (plain Node, no renderer). `--report` prints the times.
 import assert from 'node:assert/strict';
 import { makeDocument } from './mini-dom.mjs';
@@ -100,7 +100,7 @@ function rollUnder(g, name) {
 
 try {
   globalThis.setTimeout = (run) => timers.push(run);
-  for (const street of [0, 1]) {
+  for (const street of [0, 1, 2]) {
     let g = start(street);
     // the first plot teaches the drive
     g.mixer.place(...DEPOT);

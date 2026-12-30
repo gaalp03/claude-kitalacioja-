@@ -1,5 +1,5 @@
 // The client's wish of the next plot, with raised stakes or without: the choice on the result card and in
-// the pause menu, every kind met and missed on every plot of both streets, pay, saves and older saves, and
+// the pause menu, every kind met and missed on every plot of the first two streets, pay, saves and older saves, and
 // that a careful pour spills nothing at all. The hard wish for smooth hauls: haul-test.mjs, haul-drive-test.mjs.
 // The medal for hard wishes: only a hard wish met at the handover counts, once, on both streets.
 // Run from tools/test-unit.mjs (plain Node, no renderer).
@@ -303,7 +303,7 @@ try {
   }
 
   // ---------- a whole slab poured with care spills nothing at all, on any plot ----------
-  for (const street of [0, 1]) {
+  for (const street of [0, 1, 2]) {
     const g = boot({}, { street }), J = g.jobs, m = g.mixer, tool = { x: 0, y: 1 }, idle = { x: 0, y: 0 };
     g.input = { fleetIndex: null, keyLabel: (c) => c, axis: (n) => (n === 'tool' ? tool : idle), down: () => false, consume: () => false, fingerOn: () => false };
     Object.assign(g.delivery, { dispatch() {}, resume() {}, serialize: () => ({}) });

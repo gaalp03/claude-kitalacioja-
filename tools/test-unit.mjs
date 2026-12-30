@@ -1281,11 +1281,18 @@ test('valley looks: today\'s light first, a new one each valley, kept on reload,
 test('next valley: offered once all plots are done, right look, pay and colours, asked once, on every device', async () => {
   await import('./valley-test.mjs');
 });
-test('street: other houses on the plots of every second valley, slabs, names and older saves', async () => {
+test('street: other houses on the plots of the second valley, slabs, names and older saves', async () => {
   await import('./street-test.mjs');
 });
 test('street: the second valley keeps its houses through a reload in every phase', async () => {
   await import('./street-save-test.mjs');
+});
+test('third street: school and fire station from pit to handover, reloads, street order, news on the card', async () => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { fileURLToPath } = await import('node:url');
+  const file = fileURLToPath(new URL('./village-test.mjs', import.meta.url));
+  for (const parts of [[1, 2, 4, 5], [0, 3]]) await Promise.all(parts.map((n) => promisify(execFile)(process.execPath, [file, '--part=' + n]))); // side by side
 });
 test('street: SCOOP alone digs every pit of the second valley', async () => {
   await import('./street-dig-test.mjs');
@@ -1379,28 +1386,28 @@ test('graphics message: the preset drops at once, the message waits for a quiet 
 test('mixer: parked out of the crane\'s way once the slab is done, on every plot', async () => {
   await import('./mixer-aside-test.mjs');
 });
-test('mixer: waiting in front of the plant\'s bay when a pit is done, on plots B to F of both streets', async () => {
+test('mixer: waiting in front of the plant\'s bay when a pit is done, on plots B to F of every street', async () => {
   await import('./mixer-wait-test.mjs');
 });
 test('fleet paint: on all four machines and nothing else, stock look restored, kept on reload and in the next valley', async () => {
   await import('./paint-test.mjs');
 });
-test('upgrade offer: the result card sells what shortens the next house most, for all six designs', async () => {
+test('upgrade offer: the result card sells what shortens the next house most, for all eight designs', async () => {
   await import('./offer-test.mjs');
 });
-test('big pits: paid in stages on the way, exactly what the pit pays, in both streets', async () => {
+test('big pits: paid in stages on the way, exactly what the pit pays, in every street', async () => {
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');
   const { fileURLToPath } = await import('node:url');
   const file = fileURLToPath(new URL('./pit-pay-test.mjs', import.meta.url));
-  await Promise.all([[], ['--street2']].map((args) => promisify(execFile)(process.execPath, [file, ...args]))); // side by side
+  await Promise.all([[], ['--street2'], ['--street3']].map((args) => promisify(execFile)(process.execPath, [file, ...args]))); // side by side
 });
 test('truck: the crew brings it back from the yard when the excavator is called, on every plot with more to haul', async () => {
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');
   const { fileURLToPath } = await import('node:url');
   const file = fileURLToPath(new URL('./return-test.mjs', import.meta.url));
-  await Promise.all([0, 1, 2].map((n) => promisify(execFile)(process.execPath, [file, '--part=' + n]))); // side by side
+  await Promise.all([0, 1, 2, 3].map((n) => promisify(execFile)(process.execPath, [file, '--part=' + n]))); // side by side
 });
 test('last load: Auto stop, arrow, smooth haul and TIP agree on it, and one tap finishes the quota, also after a reload', async () => {
   const { execFile } = await import('node:child_process');
@@ -1416,12 +1423,12 @@ test('headquarters show: the camera goes to the new step and exactly back, any k
   const file = fileURLToPath(new URL('./hq-show-test.mjs', import.meta.url));
   await Promise.all([0, 1].map((n) => promisify(execFile)(process.execPath, [file, '--part=' + n]))); // side by side
 });
-test('extra show: a new garden, terrace or roof is seen from the right side on every plot of both streets, one show and one message per visit', async () => {
+test('extra show: a new garden, terrace or roof is seen from the right side on every plot of every street, one show and one message per visit', async () => {
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');
   const { fileURLToPath } = await import('node:url');
   const file = fileURLToPath(new URL('./extra-show-test.mjs', import.meta.url));
-  await Promise.all([['--part=0'], ['--part=1'], ['--part=1', '--street2']].map((args) => promisify(execFile)(process.execPath, [file, ...args]))); // side by side
+  await Promise.all([['--part=0'], ['--part=1'], ['--part=1', '--street2'], ['--part=1', '--street3']].map((args) => promisify(execFile)(process.execPath, [file, ...args]))); // side by side
 });
 test('finishdig restores either quota and Jobs pays once at the slack boundary', () => {
   const previous = globalThis.document;

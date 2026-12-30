@@ -39,7 +39,13 @@ export function houseSketch(plot, house = null) {
     const part = (color, a, b, y0, y1) => face(on, color, k, [x + a * c, y + y0, z - a * s], [x + b * c, y + y0, z - b * s], [x + b * c, y + y1, z - b * s], [x + a * c, y + y1, z - a * s]);
     part(wallMat, -e.len / 2, e.len / 2, 0, e.h);
     if (e.side !== 'front' && e.side !== 'left') return; // the far walls show their inside
-    for (const [mid, w, h, b, type] of e.openings) part(type, mid - w / 2 - e.len / 2, mid + w / 2 - e.len / 2, b, b + h);
+    if (e.band) part(e.band, -e.len / 2, e.len / 2, 0, 0.45);
+    for (const [mid, w, h, b, type, paint] of e.openings) part(paint || type, mid - w / 2 - e.len / 2, mid + w / 2 - e.len / 2, b, b + h);
+    if (e.clock) {
+      const { y: cy, r } = e.clock, ring = (color, r) => face(on, color, k, ...Array.from({ length: 12 }, (_, i) => [x + Math.cos((i * Math.PI) / 6) * r, y + cy + Math.sin((i * Math.PI) / 6) * r, z]));
+      ring('steelDark', r);
+      ring('frameWhite', r * 0.8);
+    }
   };
   const gable = (e, on) => {
     const s = e.side === 'front' ? 1 : -1, H = e.pos[1], x = W / 2 + e.ov, z = s * (D / 2 + e.ov), eave = H - (e.rise * e.ov) / (D / 2);

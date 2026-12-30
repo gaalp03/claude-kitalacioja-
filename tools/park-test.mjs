@@ -94,8 +94,8 @@ function checkClear(g, p, parts, name) {
 }
 
 try {
-  // ---------- all six plots of both streets, stock and long boom ----------
-  for (const [boom, street] of [[0, 0], [6, 0], [0, 1], [6, 1]]) {
+  // ---------- all six plots of every street, stock and long boom ----------
+  for (const [boom, street] of [[0, 0], [6, 0], [0, 1], [6, 1], [0, 2], [6, 2]]) {
     const g = start({}, street), { crane } = g;
     crane.boomBoost = boom;
     for (let i = 0; i < 6; i++) {

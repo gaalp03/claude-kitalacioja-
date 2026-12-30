@@ -17,7 +17,7 @@ const unit = (v) => Math.max(-1, Math.min(1, v));
 const failures = [];
 // `--run=2` for one of them only
 const only = process.argv.find((a) => a.startsWith('--run='))?.slice(6);
-const runs = [[30, 1, 0], [60, 1, 0], [30, 2.05, 0], [60, 2.05, 0], [30, 2.05, 1]].filter((_, i) => i === +only);
+const runs = [[30, 1, 0], [60, 1, 0], [30, 2.05, 0], [60, 2.05, 0], [30, 2.05, 1], [30, 1, 2]].filter((_, i) => i === +only);
 
 // Sit in the crane with a stick for the hook and one for the winch.
 function seat(g) {
@@ -46,7 +46,7 @@ function ahead({ wall, hook, tipObj }) {
 if (!only) {
   // every run in a thread of its own
   const { Worker } = await import('node:worker_threads');
-  await Promise.all(['0', '1', '2', '3', '4', 'hold'].map((run) => new Promise((done, fail) => {
+  await Promise.all(['0', '1', '2', '3', '4', '5', 'hold'].map((run) => new Promise((done, fail) => {
     const w = new Worker(new URL(import.meta.url), { argv: [...process.argv.slice(2), '--run=' + run] });
     w.on('error', fail).on('exit', (code) => (code ? fail(new Error(`wall-test --run=${run} failed`)) : done()));
   })));
@@ -57,7 +57,7 @@ if (!only) {
     crane.winchBoost = winch;
     crane.controlScheme = 'simple';
     const step = () => { g.time += 1 / fps; crane.update(1 / fps, g.input); };
-    for (let i = 0; i < 6; i++) {
+    for (let i = street === 2 ? 4 : 0; i < 6; i++) { // (A to D of the third street are those of the first)
       const p = g.jobs.plots[i];
       g.jobs.current = i;
       g.jobs.fastForward(p, { ph: 0, el: [] }, false);

@@ -1,12 +1,26 @@
 // Meshes for prefab building elements: wall panels with openings, roof halves, slabs.
 import * as THREE from 'three';
 import { mats } from '../world/materials.js';
-import { box, mesh, bake, roofUV } from '../world/geo.js';
+import { box, cylZ, mesh, bake, roofUV } from '../world/geo.js';
 import { WALL_H, WALL_T } from './designs.js';
 
 function wallMaterial(name) {
   const M = mats();
   return M[name] || M.plaster;
+}
+
+// A round clock on the outer face of a panel, at ten past ten.
+function wallClock(g, { y, r }, z) {
+  const M = mats(), flat = (o) => { o.castShadow = false; return o; };
+  flat(cylZ(r, 0.08, 28, M.steelDark, g, 0, y, z + 0.03));
+  flat(cylZ(r * 0.88, 0.02, 28, M.frameWhite, g, 0, y, z + 0.075));
+  const hand = (turn, from, to, w) => {
+    const at = (from + to) / 2;
+    flat(box(w, to - from, 0.015, M.steelDark, g, Math.sin(turn) * at, y + Math.cos(turn) * at, z + 0.09)).rotation.z = -turn;
+  };
+  for (let i = 0; i < 12; i++) hand((i * Math.PI) / 6, r * (i % 3 ? 0.74 : 0.66), r * 0.82, i % 3 ? 0.025 : 0.045);
+  hand((-55 * Math.PI) / 180, -0.05, r * 0.45, 0.06);
+  hand(Math.PI / 3, -0.05, r * 0.68, 0.045);
 }
 
 // Panel in local coords: length along X (-len/2..len/2), y 0..h, outer face at +Z.
@@ -15,7 +29,7 @@ export function wallPanel(e, wallMatName) {
   const g = new THREE.Group();
   const { len, h, t } = e;
   const wm = wallMaterial(wallMatName);
-  const ops = (e.openings || []).map(([c, w, oh, b, type]) => ({ x0: c - w / 2 - len / 2, x1: c + w / 2 - len / 2, b, top: b + oh, type, w, oh })).sort((a, b) => a.x0 - b.x0);
+  const ops = (e.openings || []).map(([c, w, oh, b, type, paint]) => ({ x0: c - w / 2 - len / 2, x1: c + w / 2 - len / 2, b, top: b + oh, type, paint, w, oh })).sort((a, b) => a.x0 - b.x0);
   // solid pieces
   let x = -len / 2;
   const seg = (a, b2, y0, y1) => {
@@ -30,7 +44,9 @@ export function wallPanel(e, wallMatName) {
   }
   seg(x, len / 2, 0, h);
   // plinth band and top edge
-  box(len + 0.01, 0.28, 0.03, M.concreteDark, g, 0, 0.14, t / 2 + 0.012).castShadow = false;
+  if (e.band) box(len + 0.01, 0.45, 0.04, M[e.band], g, 0, 0.225, t / 2 + 0.012).castShadow = false;
+  else box(len + 0.01, 0.28, 0.03, M.concreteDark, g, 0, 0.14, t / 2 + 0.012).castShadow = false;
+  if (e.clock) wallClock(g, e.clock, t / 2);
   // openings
   for (const o of ops) {
     const cx = (o.x0 + o.x1) / 2, cy = (o.b + o.top) / 2;
@@ -45,6 +61,16 @@ export function wallPanel(e, wallMatName) {
       box(o.w - 0.1, o.oh - 0.1, 0.03, M.windowGlass, g, cx, cy, fz - 0.01).castShadow = false;
       // sill
       box(o.w + 0.12, 0.05, 0.16, M.concrete, g, cx, o.b - 0.03, t / 2 + 0.03);
+    } else if (o.type === 'door' && o.w > 1.6) {
+      // a wide entrance: two glazed leaves under a small canopy
+      const z = t / 2 - 0.08;
+      for (const s of [-1, 1]) {
+        box(o.w / 2 - 0.03, o.oh, 0.06, M.door, g, cx + s * (o.w / 4), o.oh / 2, z);
+        box(o.w / 2 - 0.4, o.oh * 0.5, 0.05, M.windowGlass, g, cx + s * (o.w / 4), o.oh * 0.63, z + 0.03).castShadow = false;
+        box(0.05, 0.5, 0.06, M.steel, g, cx + s * 0.12, 1.05, z + 0.06).castShadow = false;
+        box(0.08, o.oh, 0.12, M.frameWhite, g, cx + s * (o.w / 2), o.oh / 2, z + 0.02);
+      }
+      box(o.w + 0.5, 0.1, 0.34, M.concrete, g, cx, o.top + 0.1, t / 2 + 0.15);
     } else if (o.type === 'door') {
       box(o.w, o.oh, 0.06, M.door, g, cx, o.oh / 2, t / 2 - 0.08);
       box(0.06, o.oh, 0.12, M.frameWhite, g, o.x0, o.oh / 2, t / 2 - 0.06);
@@ -52,9 +78,10 @@ export function wallPanel(e, wallMatName) {
       box(0.12, 0.03, 0.05, M.steel, g, o.x1 - 0.18, 1.0, t / 2 - 0.02);
       box(0.3, 0.35, 0.05, M.windowGlass, g, cx, o.oh - 0.45, t / 2 - 0.045);
     } else if (o.type === 'garage') {
-      const gd = new THREE.MeshStandardMaterial({ color: 0xd8dadc, roughness: 0.5, metalness: 0.3 });
+      const gd = M[o.paint] || new THREE.MeshStandardMaterial({ color: 0xd8dadc, roughness: 0.5, metalness: 0.3 });
       box(o.w, o.oh, 0.05, gd, g, cx, o.oh / 2, t / 2 - 0.08);
       for (let i = 1; i < 5; i++) box(o.w, 0.03, 0.06, M.paintGrey, g, cx, (o.oh * i) / 5, t / 2 - 0.05).castShadow = false;
+      if (o.paint) for (let i = 0; i < 4; i++) box(o.w / 4 - 0.18, 0.32, 0.03, M.windowGlass, g, o.x0 + ((i + 0.5) * o.w) / 4, o.oh * 0.7, t / 2 - 0.045).castShadow = false;
     }
   }
   // lifting lugs

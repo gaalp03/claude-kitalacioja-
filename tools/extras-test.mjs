@@ -154,7 +154,7 @@ function driveways(g) {
 }
 
 // ---------- few meshes, inside the lot, off the path, the resident's spot and the driveway ----------
-for (const street of [0, 1]) {
+for (const street of [0, 1, 2]) {
   const g = boot(new Map(), street);
   for (let i = 0; i < 6; i++) {
     const p = build(g, i), { W, D } = p.design, v = new Vector3();

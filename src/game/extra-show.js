@@ -10,9 +10,9 @@ import { t } from '../core/i18n.js';
 
 const REACH = 55; // m around the house in which something could stand in front of it
 // Angles off the front, the best ones first: further round than at the headquarters, a terrace may lie beside the house.
-const TURNS = [26, -26, 34, -34, 18, -18, 44, -44, 10, -10, 54, -54, 0, 64, -64, 74, -74];
+const TURNS = [26, -26, 34, -34, 18, -18, 44, -44, 10, -10, 54, -54, 0, 64, -64, 74, -74, 50, -50]; // (the last two for a gap between the trees)
 // Above the ground. Panels on a flat roof only show from higher up.
-const LOW = [15, 19, 24, 11, 30, 37, 44, 51], HIGH = [38, 34, 42, 30, 47, 51];
+const LOW = [15, 19, 24, 11, 30, 37, 44, 51], HIGH = [38, 34, 42, 30, 47, 51, 55];
 
 // The camera for the house on `plot` with its extras from step `from` up to `to` in full view.
 export function houseCamera(game, plot, from, to, aspect) {

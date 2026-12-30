@@ -1,6 +1,6 @@
 // Every loaded trip driven along the roads with the real machines and stock engines: each makes the par of
 // its smooth haul with about 40% to spare. Run from tools/test-unit.mjs; `--report` prints the times, and
-// letters after it pick the plots, a digit the engine level (`--street2` last: the houses of the second valley).
+// letters after it pick the plots, a digit the engine level (`--street2` or `--street3` last: the houses of the second or third valley).
 import assert from 'node:assert/strict';
 import { makeDocument } from './mini-dom.mjs';
 
@@ -9,7 +9,7 @@ globalThis.document = makeDocument();
 try {
   const { boot, fitAll } = await import('./stand-world.mjs');
   const { PLANT_BAY } = await import('../src/world/layout.js');
-  const [, , flag, plots = 'BCDEF', level] = process.argv.filter((a) => a !== '--street2'), report = flag === '--report', DT = 1 / 60;
+  const [, , flag, plots = 'BCDEF', level] = process.argv.filter((a) => !a.startsWith('--street')), report = flag === '--report', DT = 1 / 60;
   const g = boot({}), J = g.jobs, { truck, mixer } = g;
   const move = { x: 0, y: 0 }, tool = { x: 0, y: 0 }, idle = { x: 0, y: 0 };
   let brake = false, tip = false, time = 0, bumps = 0;
@@ -57,7 +57,7 @@ try {
     run = null;
   };
 
-  const AROUND = J.street ? { D: [[-20, 16]], E: [[8, 18]] } : { D: [[-22, 37], [-26, 30], [-24, 14]], E: [[5, 36], [2, 28], [4, 14]] }; // the pit, on the way out of the lot
+  const AROUND = J.street === 1 ? { D: [[-20, 16]], E: [[8, 18]] } : { D: [[-22, 37], [-26, 30], [-24, 14]], E: [[5, 36], [2, 28], [4, 14]] }; // the pit, on the way out of the lot
   const PLANT = [[50.5, 53], [58, 59], [67, 56], [70, 46], [69, 36], [60, 29], [58, 18], [56, 6], [48, 0]]; // out of the bay, round the silo
   for (const p of J.plots.filter((q) => plots.includes(q.id))) {
     const i = J.plots.indexOf(p), { x: ax, z: az } = p.def.access, side = p.id === 'F', N = Math.sign(az);

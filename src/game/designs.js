@@ -35,6 +35,8 @@ function wallsRect(W, D, opts) {
 }
 
 const win = (c, w = 1.4, h = 1.3, b = 0.9) => [c, w, h, b, 'window'];
+// `paint`: a material instead of the plain grey
+const gate = (c, w, h, paint) => [c, w, h, 0, 'garage', paint];
 const door = (c, w = 1.0, h = 2.15) => [c, w, h, 0, 'door'];
 const garageDoor = (c, w = 3.0, h = 2.3) => [c, w, h, 0, 'garage'];
 
@@ -62,6 +64,17 @@ function floorSlabs(W, D, H, n) {
     els.push({ kind: 'floor', roof: 'flat', side: 'floor' + i, len: seg, W: seg, D, pos: [-W / 2 + (i + 0.5) * seg, H, 0], yaw: 0, weight: +(seg * 1.8).toFixed(1), style: 'floor' });
   }
   return els;
+}
+
+// The crane phases of a building with a flat roof on its second storey.
+function twoStoreys(d, ground, upper, slabs) {
+  const { W, D } = d;
+  return [
+    { id: 'walls', title: tk('Set the ground-floor walls'), elements: ground },
+    { id: 'floor', title: tk('Set the floor slabs'), elements: floorSlabs(W, D, WALL_H, slabs) },
+    { id: 'walls2', title: tk('Set the upper walls'), elements: upper },
+    { id: 'roof', title: tk('Set the roof slabs'), elements: flatRoof(W, D, 2 * WALL_H + FLOOR_T, slabs, 'flat') },
+  ];
 }
 
 export const DESIGNS = {
@@ -181,6 +194,46 @@ export const DESIGNS = {
         { id: 'walls2', title: tk('Set the upper walls'), elements: up },
         { id: 'roof', title: tk('Set the roof'), elements: gableRoof(W, D, 2 * WALL_H + FLOOR_T, 2.6, 0.5, 'roofGrey') },
       ];
+    },
+  },
+  // Third street. Both stand on the workshop's footprint, so its pit, heaps and stands fit them too, and
+  // both have two storeys: the crane's boom tip clears no third one.
+  school: {
+    title: 'Village School',
+    W: 13, D: 9, pitDepth: 0.4, concrete: 16, spoilFactor: 0.45, wallMat: 'plasterWarm', roofMat: 'roofFlat', pay: 26000,
+    phases() {
+      const row = (l, w = 1.0, n = 3) => Array.from({ length: n }, (_, i) => win((l * (i + 0.5)) / n, w));
+      const sides = { back: (i, l) => row(l, 1.3), side: () => row(this.D - 2 * WALL_T, 1.4) };
+      const ground = wallsRect(this.W, this.D, {
+        ...sides, frontSplit: 3,
+        front: (i, l) => (i === 1 ? [win(0.5, 0.6), door(l / 2, 2.2, 2.3), win(l - 0.5, 0.6)] : row(l)),
+      });
+      const upper = wallsRect(this.W, this.D, {
+        ...sides, frontSplit: 3, y: WALL_H + FLOOR_T, tag: 'wall2',
+        front: (i, l) => (i === 1 ? [win(0.7, 0.8), win(l - 0.7, 0.8)] : row(l)),
+      });
+      upper[1].clock = { y: 1.55, r: 0.55 }; // in the middle of the front, over the entrance
+      return twoStoreys(this, ground, upper, 3);
+    },
+  },
+  fireStation: {
+    title: 'Fire Station',
+    W: 13, D: 9, pitDepth: 0.4, concrete: 16, spoilFactor: 0.45, wallMat: 'plaster', roofMat: 'roofFlat', pay: 30000,
+    phases() {
+      const ground = wallsRect(this.W, this.D, {
+        frontSplit: 3,
+        front: (i, l) => [gate(l / 2, 3.3, 2.4, 'paintRed')],
+        back: (i, l) => [win(l * 0.3, 1.8, 0.8, 1.4), win(l * 0.72, 1.8, 0.8, 1.4)],
+        side: (s) => (s < 0 ? [door(2.6), win(6.0, 1.6, 0.8, 1.4)] : [win(2.5, 1.6, 0.8, 1.4), win(6.0, 1.6, 0.8, 1.4)]),
+      });
+      const upper = wallsRect(this.W, this.D, {
+        frontSplit: 3, y: WALL_H + FLOOR_T, tag: 'wall2',
+        front: (i, l) => [win(l * 0.27, 1.2), win(l * 0.73, 1.2)],
+        back: (i, l) => [win(l * 0.3, 1.4), win(l * 0.72, 1.4)],
+        side: () => [win(2.5, 1.4), win(6.0, 1.4)],
+      });
+      for (const e of upper) e.band = 'paintRed'; // a red stripe around the house
+      return twoStoreys(this, ground, upper, 3);
     },
   },
 };

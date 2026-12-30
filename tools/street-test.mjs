@@ -1,4 +1,4 @@
-// Every second valley has another street: the same six houses on other plots. Rules, names on signs and
+// The second valley has another street: the same six houses on other plots (the third one: village-test.mjs). Rules, names on signs and
 // cards, slabs and older saves. Run from tools/test-unit.mjs (plain Node, no renderer).
 // Digging is in street-dig-test.mjs, reloads in street-save-test.mjs, the crane and the flatbed in park-test.mjs.
 import assert from 'node:assert/strict';
@@ -42,7 +42,7 @@ try {
   assert.equal(savedStreet({ jobs: { street: 1 } }), 1);
 
   const names = (g) => g.jobs.plots.map((p) => p.def.name);
-  const NAMES = [PLOTS, other].map((list) => list.map((p) => p.name));
+  const NAMES = [PLOTS, other, streetPlots(2)].map((list) => list.map((p) => p.name));
   const keep = (g) => { g.save.write(); return JSON.parse(g.disk.save); };
   const load = (disk, options) => Object.assign(boot(disk, options), { disk });
 
@@ -51,18 +51,18 @@ try {
     const disk = {};
     let g = load(disk);
     for (let valley = 1; valley <= 3; valley++) {
-      const J = g.jobs, street = (valley + 1) % 2;
+      const J = g.jobs, street = (valley - 1) % 3, then = valley % 3;
       assert.deepEqual([J.cycle + 1, J.street], [valley, street]);
       assert.deepEqual(names(g), NAMES[street], 'valley ' + valley);
       J.current = 6;
       for (const p of J.plots) p.state = 'done';
       const next = nextValley(g);
-      assert.equal(next.plot.def.name, NAMES[1 - street][0], 'the card names the first house over there');
-      assert.ok(valleyText(next).includes(`Next valley · ${NAMES[1 - street][0]}</em>`));
+      assert.equal(next.plot.def.name, NAMES[then][0], 'the card names the first house over there');
+      assert.ok(valleyText(next).includes(`Next valley · ${NAMES[then][0]}</em>`));
       written.length = 0;
       assert.equal(g.newValley(), true);
       g = load(disk);
-      for (const name of NAMES[1 - street]) assert.ok(written.includes(name), `the sign of ${name}`);
+      for (const name of NAMES[then]) assert.ok(written.includes(name), `the sign of ${name}`);
     }
   }
 

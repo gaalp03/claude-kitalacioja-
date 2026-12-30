@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import { Plot, SLOT_R, lugAt } from './plot.js';
 import { EXTRAS } from './extras.js';
 import { FINDS, FIND_PAY, FINDS_BONUS } from './finds.js';
-import { PLOTS, ZONES, PLANT_BAY, streetPlots } from '../world/layout.js';
+import { PLOTS, ZONES, PLANT_BAY, streetAfter, streetPlots } from '../world/layout.js';
+import { DESIGNS } from './designs.js';
 import { clamp, formatMoney } from '../core/util.js';
 import { t, tk } from '../core/i18n.js';
 import { later } from '../core/session.js';
@@ -111,7 +112,7 @@ const SEND_AHEAD = 2;
 export class Jobs {
   constructor(game) {
     this.game = game;
-    this.street = game.world.street ? 1 : 0; // the plot signs already name its houses
+    this.street = game.world.street || 0; // the plot signs already name its houses
     this.plots = streetPlots(this.street).map((d, i) => new Plot(game, d, i));
     this.current = 0;
     this.money = 0;
@@ -134,9 +135,9 @@ export class Jobs {
     this.potholes = new Potholes(this);
   }
 
-  // The other one: also after a valley begun before there were two streets.
+  // Counted from the street of this valley, not from its number: an older save may have another one there.
   get nextStreet() {
-    return 1 - this.street;
+    return streetAfter(this.street);
   }
 
   get plot() {
@@ -927,7 +928,7 @@ export class Jobs {
     this.stats.bestPerfectRun = Number.isSafeInteger(best) ? Math.max(best, this.perfectRun) : this.perfectRun;
     for (const k of ['timed', 'bestTimedRow', 'hardWishes']) if (!(Number.isSafeInteger(this.stats[k]) && this.stats[k] >= 0)) this.stats[k] = 0; // none in older saves
     const times = this.stats.bestTimes; // none in older saves
-    this.stats.bestTimes = Object.fromEntries(PLOTS.map((d) => [d.design, times?.[d.design]]).filter(([, s]) => Number.isSafeInteger(s) && s > 0));
+    this.stats.bestTimes = Object.fromEntries(Object.keys(DESIGNS).map((id) => [id, times?.[id]]).filter(([, s]) => Number.isSafeInteger(s) && s > 0));
     // careers from before the starter bonuses (or a new valley) are past their first job
     this.starters = Array.isArray(s.st) ? s.st : this.stats.hauled > 0 || this.current || this.cycle ? Object.keys(STARTERS) : [];
     this.finds = FINDS.map((f) => f.id).filter((id) => Array.isArray(s.fi) && s.fi.includes(id)); // none in older saves

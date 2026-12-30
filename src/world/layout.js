@@ -35,12 +35,17 @@ export const PLOTS = [
   { id: 'F', name: tk('Hilltop Villa'), x: -26, z: -62, lotW: 24, lotD: 22, yaw: -Math.PI / 2, design: 'villa', access: { x: -47, z: -62 } },
 ];
 
-// The same plots with the houses of the next street: every second valley swaps those of equally wide lots
+// The same plots with the houses of the second street, which swaps those of equally wide lots
 // (A and D, B and C, E and F). Only the house moves, with its name; lot, driveway and letter stay.
 const SWAPPED = [3, 2, 1, 0, 5, 4].map((from, i) => ({ ...PLOTS[i], name: PLOTS[from].name, design: PLOTS[from].design }));
-export const streetPlots = (street) => (street ? SWAPPED : PLOTS);
-// The street a save was begun with (0 or 1). Saves from before there were two have the first one.
-export const savedStreet = (save) => (save?.jobs?.street === 1 ? 1 : 0);
+// The third street has two new buildings on the widest lots.
+const VILLAGE = PLOTS.map((p) => ({ ...p, ...{ E: { name: tk('Village School'), design: 'school' }, F: { name: tk('Fire Station'), design: 'fireStation' } }[p.id] }));
+const STREETS = [PLOTS, SWAPPED, VILLAGE];
+export const streetPlots = (street) => STREETS[street] || PLOTS;
+// They follow each other from valley to valley.
+export const streetAfter = (street) => (street + 1) % STREETS.length;
+// The street a save was begun with (0 to 2). Saves from before there were several have the first one.
+export const savedStreet = (save) => Math.max(0, [0, 1, 2].indexOf(save?.jobs?.street));
 
 // Spots where parked machines start (yaw: 0 faces +Z / south).
 export const SPAWNS = {

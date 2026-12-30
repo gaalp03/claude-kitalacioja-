@@ -12,7 +12,7 @@ import { elementSolid } from '../world/sightline.js';
 import { clamp, makeRng, angleDiff } from '../core/util.js';
 import * as P from '../world/props.js';
 import { lotHalf } from '../world/world.js';
-import { Home } from './home.js';
+import { Home, frontDoor } from './home.js';
 import { CLEARED } from './parking.js';
 import { EXTRAS, buildExtras, extraSpots, terraceArea } from './extras.js';
 
@@ -597,7 +597,7 @@ export class Plot {
       bush.scale.y = 0.8;
     }
     // mailbox
-    const mb = this.toWorld(1.2, this.design.D / 2 + 4.5);
+    const mb = this.toWorld(frontDoor(this).w ? 1.2 : Math.max(1.2, frontDoor(this).x), this.design.D / 2 + 4.5);
     box(0.08, 1.0, 0.08, M.steelDark, g, mb.x, T.heightAt(mb.x, mb.z) + 0.5, mb.z);
     box(0.25, 0.22, 0.4, M.paintRed, g, mb.x, T.heightAt(mb.x, mb.z) + 1.05, mb.z).rotation.y = this.yaw;
     const roof = this.elements.find((el) => el.e.roof === 'gable')?.e;

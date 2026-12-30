@@ -1,5 +1,5 @@
 // The map and its waypoint in plain Node: node tools/map-test.mjs
-// Markers against the real valley (both streets), making room, progress, the waypoint's way, opening and
+// Markers against the real valley (every street), making room, progress, the waypoint's way, opening and
 // closing with the pause state it found, and the gamepad's Back button.
 import assert from 'node:assert/strict';
 import { makeDocument } from './mini-dom.mjs';
@@ -23,7 +23,7 @@ const test = (name, fn) => {
 };
 const near = (a, b, m, text) => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) <= m, `${text}: ${a.x},${a.z} / ${b.x},${b.z}`);
 
-for (const street of [0, 1]) {
+for (const street of [0, 1, 2]) {
   const g = boot({}, { street, flatbed: true }), places = () => mapPlaces(g), at = (id) => places().find((p) => p.id === id);
   g.nav = new Nav(g);
   test(`street ${street}: every marker stands where the world has the thing`, () => {

@@ -38,9 +38,11 @@ try {
     cottage: ['drum', 'bucket', 'bucket'], // 10 m³: one trip less at once
     workshop: ['bucket', 'bucket', 'bucket'],
     villa: ['drum', 'bucket', 'bucket'],
+    school: ['bucket', 'bucket', 'bucket'],
+    fireStation: ['bucket', 'bucket', 'bucket'],
   };
   assert.deepEqual(Object.keys(PICKS).sort(), Object.keys(DESIGNS).sort());
-  for (const p of J.plots) for (const n of [0, 1, 2]) {
+  for (const p of [...J.plots, ...boot({}, { street: 2 }).jobs.plots.slice(4)]) for (const n of [0, 1, 2]) {
     const levels = kit(n), before = JSON.stringify(levels), label = `${p.def.design} at level ${n}`, base = buildSeconds(p, levels);
     const saves = UPGRADES.filter((u) => levels[u.id] < u.prices.length)
       .map((u) => [u.id, base - buildSeconds(p, { ...levels, [u.id]: levels[u.id] + 1 })]).sort((a, b) => b[1] - a[1]);

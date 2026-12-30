@@ -19,20 +19,27 @@ const LOOKS = [
   { skin: 0xe2b896, hair: 0x8a6a42, shirtColor: 0x7a4f86, trousersColor: 0x4b5262 },
 ];
 
-// The front door in building coordinates. A garage has none: its pier between the two gates will do.
+// Nobody lives in these: no curtains, and somebody who works there stands in front.
+const STAFF = {
+  school: { skin: 0xc68f66, hair: 0x3b2a1c, shirtColor: 0x3f7f78, trousersColor: 0x4a4038 },
+  fireStation: { skin: 0xe2b896, hair: 0x2a2420, shirtColor: 0x1f2c47, trousersColor: 0x1b2233 },
+};
+
+// The front door in building coordinates. A house with gates only has none: a pier between two of them will do.
 export function frontDoor(plot) {
   for (const { e } of plot.elements) {
     if (e.kind !== 'wall' || e.side !== 'front') continue;
     const o = e.openings.find((op) => op[4] === 'door');
     if (o) return { x: e.pos[0] - e.len / 2 + o[0], w: o[1] };
   }
-  return { x: 0, w: 0 };
+  const fronts = plot.elements.filter(({ e }) => e.kind === 'wall' && e.side === 'front');
+  return { x: fronts.length % 2 ? fronts[0].e.len / 2 : 0, w: 0 }; // an odd number has a gate in the middle
 }
 
 // Where the resident waits, in building coordinates: beside the door, off the garden path.
 export function doorstep(plot) {
   const door = frontDoor(plot);
-  return { x: door.w ? door.x + (door.x < 0 ? -1 : 1) * (door.w / 2 + 0.55) : 0, z: plot.design.D / 2 + 0.75 };
+  return { x: door.w ? door.x + (door.x < 0 ? -1 : 1) * (door.w / 2 + 0.55) : door.x, z: plot.design.D / 2 + 0.75 };
 }
 
 export class Home {
@@ -42,7 +49,7 @@ export class Home {
     this.smokeT = 0;
     // one mesh for the body and one for the waving arm
     const g = this.resident = new THREE.Group();
-    const person = buildPerson(g, { ...LOOKS[plot.index % LOOKS.length], casual: true });
+    const person = buildPerson(g, { ...(STAFF[plot.def.design] || LOOKS[plot.index % LOOKS.length]), casual: true });
     this.arm = person.armR;
     this.arm.userData.keep = true;
     person.armL.rotation.z = 0.11;
@@ -59,10 +66,10 @@ export class Home {
     plot.group.add(g);
   }
 
-  // The keys are handed over: lights on, and the resident steps out.
+  // The keys are handed over: lights on in a home, and the resident steps out.
   arrive() {
     const M = mats();
-    this.plot.house.traverse((o) => { if (o.material === M.windowGlass) o.material = M.windowLit; });
+    if (!STAFF[this.plot.def.design]) this.plot.house.traverse((o) => { if (o.material === M.windowGlass) o.material = M.windowLit; });
     this.pose();
   }
 

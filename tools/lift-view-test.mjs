@@ -121,10 +121,11 @@ function check(run, what, lug = HIDDEN) {
   }
 }
 
-for (const street of process.argv.includes('--street2') ? [1] : process.argv.includes('--street1') ? [0] : [0, 1]) {
+for (const street of process.argv.includes('--street2') ? [1] : process.argv.includes('--street1') ? [0] : process.argv.includes('--street3') ? [2] : [0, 1, 2]) {
   const g = boot({}, { street }), v = g.crane;
   g.settings.follow = true;
   for (const [i, plot] of g.jobs.plots.entries()) {
+    if (street === 2 && i < 4) continue; // the same as in the first one
     g.jobs.current = i;
     plot.startPour();
     plot.finishSlab();

@@ -1,6 +1,6 @@
 // Where the prefab parts wait for the crane: clear of the walls that stand already, inside the lot, on
 // their timber and off a crane that was parked for the walls. Hooking one on from beside its lugs leaves
-// it where it lies, and lifting it never throws it onto the house. All plots of both streets.
+// it where it lies, and lifting it never throws it onto the house. All plots of every street.
 // Run from tools/test-unit.mjs (plain Node, no renderer). `--report` prints the distances.
 import assert from 'node:assert/strict';
 import { Box3, Matrix4, Quaternion, Vector3 } from 'three';
@@ -48,9 +48,9 @@ function layBack(crane, el, at) {
 }
 
 try {
-  for (const street of [0, 1]) {
+  for (const street of [0, 1, 2]) {
     const g = boot({}, { street }), { crane } = g;
-    for (let i = 0; i < 6; i++) {
+    for (let i = street === 2 ? 4 : 0; i < 6; i++) { // (A to D of the third street are those of the first)
       const p = g.jobs.plots[i];
       g.jobs.current = i;
       g.jobs.fastForward(p, { ph: 0, el: [] }, false);
