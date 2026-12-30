@@ -105,13 +105,15 @@ export class Menus {
     this.game = game;
     const wrap = document.createElement('div');
     wrap.className = 'modal-wrap';
-    wrap.innerHTML = `<div class="modal" id="modal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header><button class="modal-close" aria-keyshortcuts="Escape"><b>Esc</b>${pad('B')}<i aria-hidden="true">×</i></button></header><div class="modal-body"></div></div>`;
+    wrap.innerHTML = `<div class="modal" id="modal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header><button class="modal-back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><button class="modal-close" aria-keyshortcuts="Escape"><b>Esc</b>${pad('B')}<i aria-hidden="true">×</i></button></header><div class="modal-body"></div></div>`;
     document.body.appendChild(wrap);
     this.wrap = wrap;
     this.box = wrap.querySelector('.modal-body');
     this.header = wrap.querySelector('header');
     this.dismissButton = wrap.querySelector('.modal-close');
     this.dismissButton.onclick = () => this.dismiss();
+    this.backButton = wrap.querySelector('.modal-back');
+    this.backButton.onclick = () => this.goBack();
     this.open = null;
     if (game.input) game.input.onLabelsChanged = () => {
       if (this.open !== 'help') return;
@@ -145,7 +147,11 @@ export class Menus {
     const title = this.box.querySelector('h2');
     title.id = 'modal-title';
     this.header.querySelector('h2')?.remove();
-    this.header.prepend(title);
+    this.dismissButton.before(title);
+    // the card's own "Back", also at the top: on a long card that button is far down
+    const own = this.ownBack;
+    this.backButton.hidden = !own;
+    if (own) this.backButton.setAttribute('aria-label', own.textContent);
     // The header shortcut also advances the plot. Tab through the offers first.
     this.dismissButton.tabIndex = name === 'result' && this.box.querySelector('#m-wish') ? -1 : 0;
     this.dismissButton.setAttribute('aria-label', name === 'result'
@@ -171,6 +177,14 @@ export class Menus {
     if (back) return back();
     this.game.audio?.play('uiClose');
     this.game.setPaused(false);
+  }
+
+  // the button of the open card that leads to the menu before, if it has one
+  get ownBack() { return this.box.querySelector('#m-back.back, #d-close.back'); }
+
+  goBack() {
+    if (!this.open || this.payoutPending || this.game.adPending) return;
+    this.ownBack?.click();
   }
 
   dismiss() {
@@ -203,7 +217,7 @@ export class Menus {
   async watchAd(btn) {
     if (btn.disabled || this.payoutPending) return false;
     this.payoutPending = true;
-    const controls = [this.dismissButton, ...this.box.querySelectorAll('button:enabled')];
+    const controls = [this.dismissButton, this.backButton, ...this.box.querySelectorAll('button:enabled')];
     for (const control of controls) control.disabled = true;
     btn.textContent = t('Loading ad…');
     let ok = false;

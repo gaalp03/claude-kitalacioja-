@@ -821,7 +821,7 @@ test('result waits for delayed rewarded callbacks before allowing navigation', a
       buttons[id] = { click() { if (!this.disabled) this.onclick(); } };
     }
     const menu = Object.assign(Object.create(Menus.prototype), {
-      game, dismissButton: {}, wrap: { classList: { remove() {} } },
+      game, dismissButton: {}, backButton: {}, wrap: { classList: { remove() {} } },
       box: { querySelector: id => buttons[id], querySelectorAll: () => Object.values(buttons) },
       show(name) { this.open = name; }, valleyOffer: () => '', openValley() { valleys++; },
     });
@@ -835,14 +835,14 @@ test('result waits for delayed rewarded callbacks before allowing navigation', a
     menu.openShop();
     assert.equal(menu.open, 'result');
     assert.equal(menu.dailySeen, undefined);
-    assert.equal(menu.dismissButton.disabled, true);
+    assert.deepEqual([menu.dismissButton.disabled, menu.backButton.disabled], [true, true]);
     assert.deepEqual([midgames, next, valleys, bonus], [0, 0, 0, 0]);
     if (success) callbacks.adStarted();
     callbacks[success ? 'adFinished' : 'adError']();
     callbacks.adFinished();
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(bonus, success ? 42 : 0);
-    assert.equal(menu.dismissButton.disabled, false);
+    assert.deepEqual([menu.dismissButton.disabled, menu.backButton.disabled], [false, false]);
     assert.equal(buttons['#m-valley'].disabled, false);
     menu.dismiss();
     await new Promise(resolve => setImmediate(resolve));

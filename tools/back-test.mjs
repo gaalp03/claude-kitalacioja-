@@ -71,7 +71,14 @@ try {
   const press = (i) => { pad.buttons[i] = { pressed: true, value: 1 }; frame(3); pad.buttons[i] = undefined; frame(2); };
   // the gamepad's first press after another device only brings the ring back; the bumper does nothing else in a menu
   const takePad = () => { press(4); assert.ok(nav.shown || !menus.open || menus.open === 'map', 'the gamepad is in use'); };
-  const ownButton = () => find('m-back') || find('d-close');
+  const ownButton = () => find('m-back') || find('d-close'), arrow = menus.backButton;
+  // the arrow at the top is there exactly when the card's own button is a way back, and named like it
+  const arrowFits = (way, what) => {
+    assert.equal(arrow.hidden, !way, 'arrow: ' + what);
+    if (way) assert.equal(arrow.getAttribute('aria-label'), 'Back', what);
+    assert.deepEqual(menus.header.children.map((e) => e.tagName), ['BUTTON', 'H2', 'BUTTON'], what);
+    assert.ok(!nav.stops().includes(arrow), 'the gamepad does not step over it');
+  };
 
   // name, its button in the pause menu, from the HUD, hotkey, label outside the pause menu
   const CARDS = [
@@ -84,6 +91,7 @@ try {
     ['map', 'm-map', () => g.map.open(), 'KeyM'],
   ];
   const WAYS = {
+    arrow: () => arrow.click(),
     button: () => (menus.open === 'map' ? g.map.close() : ownButton().click()),
     close: () => (menus.open === 'map' ? g.map.close() : menus.dismissButton.click()),
     beside: () => wrap.dispatchEvent(new Event('click')),
@@ -93,9 +101,10 @@ try {
 
   // ---------- from the pause menu ----------
   for (const [name, id] of CARDS) for (const [way, leave] of Object.entries(WAYS)) {
-    if (name === 'map' && way === 'beside') continue; // it covers everything
+    if (name === 'map' && (way === 'beside' || way === 'arrow')) continue; // it covers everything
     const what = `${name} from the pause menu, left with ${way}`;
     menus.openPause();
+    arrowFits(false, 'pause menu');
     box.scrollTop = 120;
     const { scrollTop } = box;
     assert.ok(scrollTop > 0);
@@ -103,10 +112,11 @@ try {
     find(id).click();
     assert.deepEqual([menus.open, box.scrollTop], [name, name === 'map' ? scrollTop : 0], what);
     if (name !== 'map') assert.deepEqual([ownButton().textContent, ownButton().classList.contains('back')], ['Back', true], what);
+    if (name !== 'map') arrowFits(true, what);
     frame(3);
     leave();
     frame(2);
-    if (way === 'button' || way === 'B' || name === 'map') {
+    if (way === 'button' || way === 'arrow' || way === 'B' || name === 'map') {
       assert.deepEqual([menus.open, box.scrollTop, g.starts], ['pause', scrollTop, 0], what);
       if (way === 'B') assert.equal(at(), 'id ' + id, 'the ring is on the button it came from');
       WAYS.Esc();
@@ -116,11 +126,16 @@ try {
 
   // ---------- from the HUD and with the hotkey: into the game as ever ----------
   for (const [name, , open, hotkey, label] of CARDS.filter((c) => c[2])) for (const start of [open, hotkey && (() => key(hotkey))].filter(Boolean)) for (const [way, leave] of Object.entries(WAYS)) {
-    if (name === 'map' && way === 'beside') continue;
+    if (way === 'arrow' || name === 'map' && way === 'beside') continue;
     const what = `${name} ${start === open ? 'from the HUD' : 'with its key'}, left with ${way}`;
     start();
     assert.equal(menus.open, name, what);
     if (label) assert.deepEqual([ownButton().textContent, !!box.querySelector('.back')], [label, false], what);
+    if (label) {
+      arrowFits(false, what);
+      arrow.click();
+      assert.equal(menus.open, name, 'a hidden arrow does nothing');
+    }
     leave();
     frame(2);
     assert.deepEqual([menus.open, g.paused], [null, false], what);
@@ -141,7 +156,7 @@ try {
   assert.equal(menus.open, null);
 
   // ---------- what is done on a card does not lose the way back ----------
-  const fromPause = (id) => { menus.openPause(); box.scrollTop = 120; find(id).click(); return () => { ownButton().click(); assert.deepEqual([menus.open, box.scrollTop > 0], ['pause', true]); menus.close(); }; };
+  const fromPause = (id) => { menus.openPause(); box.scrollTop = 120; find(id).click(); return () => { arrowFits(true, id); arrow.click(); assert.deepEqual([menus.open, box.scrollTop > 0], ['pause', true]); menus.close(); }; };
   let back = fromPause('m-shop');
   g.jobs.money = 1e6;
   g.jobs.plots[0].state = 'done';
@@ -169,17 +184,41 @@ try {
     const { scrollTop } = box, name = menus.open;
     find(line).click();
     assert.deepEqual([menus.open, box.scrollTop], [second, 0]);
-    ownButton().click();
+    arrowFits(true, second);
+    arrow.click();
     assert.deepEqual([menus.open, box.scrollTop, ownButton().textContent], [name, scrollTop, 'Back']);
     back();
   }
   back = fromPause('m-settings');
   find('m-reset').click();
   assert.equal(menus.open, 'reset');
+  arrowFits(false, 'the question before starting over');
   takePad();
   press(B);
   assert.deepEqual([menus.open, ownButton().textContent], ['settings', 'Back']);
   back();
+
+  // ---------- while an ad is pending nothing leads away, afterwards it does again ----------
+  g.meta.daily.claimed = false;
+  g.sdk.active = true;
+  let over;
+  g.showRewardedAd = () => new Promise((done) => { over = done; });
+  back = fromPause('m-daily');
+  find('d-double').click();
+  assert.deepEqual([menus.payoutPending, arrow.disabled], [true, true]);
+  arrow.click();
+  arrow.onclick(); // even past the disabled button
+  assert.equal(menus.open, 'daily');
+  over(false);
+  await new Promise((done) => setTimeout(done, 5));
+  assert.deepEqual([menus.payoutPending, arrow.disabled], [false, false]);
+  g.adPending = true;
+  arrow.click();
+  assert.equal(menus.open, 'daily');
+  g.adPending = false;
+  back();
+  g.sdk.active = false;
+  g.meta.daily.claimed = true;
 
   // ---------- these still go on with the game ----------
   fromPause('m-help');

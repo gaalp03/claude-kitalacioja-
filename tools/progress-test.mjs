@@ -227,7 +227,7 @@ for (const cycle of [0, 2]) for (const [stars, share] of [[1, 0], [2, 0.1], [3, 
   g.sdk.active = true;
   g.showRewardedAd = async () => true;
   const menus = Object.assign(Object.create(Menus.prototype), {
-    game: g, dismissButton: {}, box: { querySelector: () => btn, querySelectorAll: () => [btn] },
+    game: g, dismissButton: {}, backButton: {}, box: { querySelector: () => btn, querySelectorAll: () => [btn] },
     show: (_, h) => { html = h; }, bind: (sel, fn) => { handlers[sel] = fn; }, resultMeta: () => '',
   });
   menus.openResult(p, ...g.completed[0].slice(1));

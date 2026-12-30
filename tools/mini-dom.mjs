@@ -28,7 +28,7 @@ const ctx = new Proxy({}, { get: (_, key) => (key === 'getImageData' ? (x, y, w,
 export class El extends EventTarget {
   constructor(tag, attrs = {}) {
     super();
-    Object.assign(this, { tagName: tag.toUpperCase(), attrs, nodes: [], parentElement: null, style: { setProperty() {} }, top: 0, disabled: 'disabled' in attrs });
+    Object.assign(this, { tagName: tag.toUpperCase(), attrs, nodes: [], parentElement: null, style: { setProperty() {} }, top: 0, disabled: 'disabled' in attrs, hidden: 'hidden' in attrs });
     this.dataset = new Proxy(attrs, { get: (a, k) => a['data-' + String(k)], set: (a, k, v) => { a['data-' + k] = String(v); return true; } });
     const names = () => (attrs.class || '').split(/\s+/).filter(Boolean);
     this.classList = {
@@ -61,6 +61,7 @@ export class El extends EventTarget {
   append(...list) { for (const n of list) { this.nodes.push(n); if (n instanceof El) n.parentElement = this; } }
   appendChild(n) { n.remove(); this.append(n); return n; }
   prepend(n) { n.remove(); this.nodes.unshift(n); n.parentElement = this; }
+  before(n) { n.remove(); const l = this.parentElement.nodes; l.splice(l.indexOf(this), 0, n); n.parentElement = this.parentElement; }
   remove() { if (this.parentElement) this.parentElement.nodes = this.parentElement.nodes.filter((n) => n !== this); this.parentElement = null; }
   setAttribute(k, v) { this.attrs[k] = String(v); }
   getAttribute(k) { return this.attrs[k] ?? null; }
