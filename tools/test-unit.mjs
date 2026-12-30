@@ -1400,7 +1400,7 @@ test('big pits: paid in stages on the way, exactly what the pit pays, in every s
   const { promisify } = await import('node:util');
   const { fileURLToPath } = await import('node:url');
   const file = fileURLToPath(new URL('./pit-pay-test.mjs', import.meta.url));
-  for (const part of ['--part=0', '--part=1', '--part=2']) await Promise.all(['', '--street2', '--street3'].map((street) => promisify(execFile)(process.execPath, [file, part, street]))); // side by side
+  await Promise.all([[], ['--street2'], ['--street3']].map((args) => promisify(execFile)(process.execPath, [file, ...args]))); // side by side
 });
 test('truck: the crew brings it back from the yard when the excavator is called, on every plot with more to haul', async () => {
   const { execFile } = await import('node:child_process');

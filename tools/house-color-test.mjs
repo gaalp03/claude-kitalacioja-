@@ -220,13 +220,22 @@ if (!part || part === '0') {
   {
     const pad = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })) };
     pads[0] = pad;
-    menus.openShop();
+    menus.openPause();
+    menus.box.querySelector('#m-shop').click();
     const press = (i) => { for (const v of [1, 0]) { pad.buttons[i] = { pressed: !!v, value: v }; frame(3); } };
     press(12);
-    menus.nav.focus(button('F', 'slate'));
+    menus.nav.focus(button('F', 'sky'));
+    press(15);
+    assert.equal(menus.nav.el, button('F', 'terracotta'));
+    press(15);
+    assert.equal(menus.nav.el, button('F', 'slate'));
     press(0);
     assert.equal(plot('F').color, 'slate');
     assert.equal(menus.nav.el, button('F', 'slate'), 'the ring is on the same colour of the new list');
+    press(1);
+    assert.equal(menus.open, 'pause');
+    assert.equal(menus.nav.el, menus.box.querySelector('#m-shop'));
+    assert.equal(show.on, false, 'the show waits until the pause menu closes');
     pads.length = 0;
     frame(2);
     menus.close();
@@ -253,6 +262,7 @@ if (!part || part === '2') {
     menus.close();
     playOut();
     const old = JSON.parse(save), odd = [undefined, null, 'pink', 7, {}, ''];
+    assert.equal(old.jobs.plots.length, odd.length, 'each missing or invalid value gets its own plot');
     old.jobs.plots.forEach((p, i) => { if (odd[i] === undefined) delete p.c; else p.c = odd[i]; });
     h = load(JSON.stringify(old));
     h.jobs.plots.forEach((p, i) => {
