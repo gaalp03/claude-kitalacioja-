@@ -700,8 +700,11 @@ body.portrait .g-ic { width: 22px; height: 22px; }
 body.portrait .goal .bar { height: 5px; margin-top: 4px; }
 body.portrait .contract { margin-top: 8px; padding: 6px 10px 7px; max-width: calc(100vw - 16px); box-sizing: border-box; }
 body.portrait .contract .c-sub, body.portrait .contract .c-pay { display: none; }
-/* one line is enough there: the first thing still to do */
-body.portrait .c-item.done:not(:last-child), body.portrait .c-item:not(.done) ~ .c-item { display: none; }
+/* a contract has two rows at most (pit and spoil): keep both values in view, one slim line each */
+body.portrait .c-item { margin-top: 4px; font-size: 13px; line-height: 1.2; }
+body.portrait .c-row { gap: 6px; }
+body.portrait .c-row span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.portrait .c-item .bar { height: 5px; margin-top: 2px; }
 body.portrait .contract .c-title { font-size: 15px; }
 body.portrait .hud-tr { right: 8px; top: max(8px, env(safe-area-inset-top)); }
 body.portrait #minimap { display: none; }
