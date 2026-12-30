@@ -1,7 +1,7 @@
 import { cancel, later, listen } from '../core/session.js';
 // On-screen interface: contract card, money, machine panel, key hints, prompts, minimap, waypoint.
 import * as THREE from 'three';
-import { formatMoney, clamp } from '../core/util.js';
+import { formatMoney, formatTime, clamp } from '../core/util.js';
 import { MAT } from '../world/terrain.js';
 import { drawValley } from './map-art.js';
 import { ICON, keycap, pad } from './glyphs.js';
@@ -45,7 +45,10 @@ export class Hud {
         <button class="goal" id="goal"><span class="g-ic"></span><span class="g-tx"><em></em><b></b></span><span class="g-v"></span><span class="bar"><i></i></span></button>
         <div class="rent-line" id="rent-line"></div>
         <div class="contract" id="contract">
-          <div class="c-title" id="c-title"></div>
+          <div class="c-head">
+            <div class="c-title" id="c-title"></div>
+            <span id="c-clock" role="timer" aria-live="off" hidden></span>
+          </div>
           <div class="c-sub" id="c-sub"></div>
           <div class="c-rate"><span class="c-rating" id="c-rating"></span><b class="c-streak" id="c-streak"></b></div>
           <div class="c-wish" id="c-wish"></div>
@@ -82,6 +85,7 @@ export class Hud {
     this.el = (id) => root.querySelector('#' + id);
     this.moneyEl = this.el('money');
     this.titleEl = this.el('c-title');
+    this.clockEl = this.el('c-clock');
     this.subEl = this.el('c-sub');
     this.wishEl = this.el('c-wish');
     this.ratingEl = this.el('c-rating');
@@ -550,18 +554,46 @@ export class Hud {
     this.fadeEl.classList.toggle('on', on);
   }
 
-  // ---------- per frame ----------
-  update(dt) {
-    const g = this.game;
-    // money counter rolls up
-    const m = g.jobs.money;
-    this.shownMoney += (m - this.shownMoney) * Math.min(1, dt * 6);
-    if (Math.abs(m - this.shownMoney) < 1) this.shownMoney = m;
-    const money = formatMoney(this.shownMoney).slice(1);
-    if (money !== this._money) { this._money = money; this.moneyEl.textContent = money; }
-    if (m !== this._goalMoney) { this._goalMoney = m; this.refreshGoal(); }
-    // contract card
-    const o = g.jobs.objectives();
+  // Keep the clock out of the objective key. Only format and write on a new scored second.
+  updateBuildClock(p) {
+    const g = this.game, el = this.clockEl;
+    if (p !== this._clockPlot) {
+      this._clockPlot = p;
+      this._targets = g.jobs.buildTargets(p);
+      this._clockSecond = -1;
+      this._clockGoal = 0;
+    }
+    const hide = !this._targets || g.paused;
+    if (el.hidden !== hide) el.hidden = hide;
+    if (hide) return;
+    const time = g.jobs.buildTime(p);
+    if (time === this._clockSecond) return;
+
+    // A tie wins the seal, but misses the record. Once both are out of reach
+    // keep the last available target in grey, including after a reload.
+    const { seal, best } = this._targets;
+    const schedule = seal && (time <= seal || best <= seal + 1);
+    const goal = schedule ? seal : best;
+    const late = schedule ? time > seal : time >= best;
+    const amber = !late && goal - time <= 30;
+    const pulse = amber && this._clockSecond >= 0 && !p.timed &&
+      (this._clockGoal !== goal || goal - this._clockSecond > 30);
+    if (this._clockGoal !== goal) {
+      el.setAttribute('aria-label', schedule ? t('Build time and target for the On schedule seal') : t('Build time and personal best'));
+    }
+    el.textContent = formatTime(time) + ' / ' + formatTime(goal);
+    el.className = late ? 'late' : pulse ? 'amber pulse' : amber ? 'amber' : '';
+    if (pulse) g.audio?.play('uiClick', { volume: 0.35 });
+    this._clockSecond = time;
+    this._clockGoal = goal;
+  }
+
+  updateContract() {
+    const g = this.game, finished = g.handovers?.[0]?.plot;
+    this.updateBuildClock(finished || g.jobs.plot);
+    // Keep the finishing card with its final time until the results take over.
+    if (finished) return;
+    const o = g.jobs.objectives(!!this._targets);
     const key = JSON.stringify(o);
     // Training can mount after the contract has already rendered.
     const targets = g.tutorial?.targetValues;
@@ -610,6 +642,19 @@ export class Hud {
       // A changing progress bar shouldn't rebuild the house icon and rent line.
       if (pay !== this._pay) this.payEl.innerHTML = this._pay = pay;
     }
+  }
+
+  // ---------- per frame ----------
+  update(dt) {
+    const g = this.game;
+    // money counter rolls up
+    const m = g.jobs.money;
+    this.shownMoney += (m - this.shownMoney) * Math.min(1, dt * 6);
+    if (Math.abs(m - this.shownMoney) < 1) this.shownMoney = m;
+    const money = formatMoney(this.shownMoney).slice(1);
+    if (money !== this._money) { this._money = money; this.moneyEl.textContent = money; }
+    if (m !== this._goalMoney) { this._goalMoney = m; this.refreshGoal(); }
+    this.updateContract();
     this.refreshValley();
     // timers
     if (this.hintTimer > 0) {

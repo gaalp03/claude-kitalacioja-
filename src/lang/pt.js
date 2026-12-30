@@ -598,6 +598,8 @@ export default {
   "Collect it from the calendar whenever you like.": "Resgate no calendário quando quiser.",
   "Contract": "Contrato",
   "Star bonus": "Bônus de estrelas",
+  "Build time and target for the On schedule seal": "Tempo de obra e meta do selo “No prazo”",
+  "Build time and personal best": "Tempo de obra e recorde pessoal",
   "Build time": "Tempo de obra",
   "Time to beat": "Tempo a bater",
   "Garden": "Jardim",

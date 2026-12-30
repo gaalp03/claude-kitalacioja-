@@ -598,6 +598,8 @@ export default {
   "Collect it from the calendar whenever you like.": "Hol sie dir aus dem Kalender, wann immer du willst.",
   "Contract": "Auftrag",
   "Star bonus": "Sternebonus",
+  "Build time and target for the On schedule seal": "Bauzeit und Zielzeit für das Siegel „Im Zeitplan“",
+  "Build time and personal best": "Bauzeit und persönliche Bestzeit",
   "Build time": "Bauzeit",
   "Time to beat": "Bestzeit",
   "Garden": "Garten",

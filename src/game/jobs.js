@@ -13,7 +13,7 @@ import { COLOR_PRICE } from './house-colors.js';
 import { FINDS, FIND_PAY, FINDS_BONUS } from './finds.js';
 import { PLOTS, ZONES, PLANT_BAY, streetAfter, streetPlots } from '../world/layout.js';
 import { DESIGNS } from './designs.js';
-import { SEAL_SHARE, ALL_SEALS, sealsEarned, sealCount, cleanSeals } from './seals.js';
+import { SEAL_SHARE, ALL_SEALS, sealSeconds, sealsEarned, sealCount, cleanSeals } from './seals.js';
 import { clamp, formatMoney } from '../core/util.js';
 import { t, tk } from '../core/i18n.js';
 import { later } from '../core/session.js';
@@ -557,6 +557,16 @@ export class Jobs {
     return p.time === null ? 0 : this.stats.bestTimes?.[p.def.design] || 0;
   }
 
+  // Snapshot the targets once per contract. The handover updates both career records
+  // before the HUD draws the final second.
+  buildTargets(p) {
+    if (!p || p.index === 0 || p.time === null) return null;
+    const design = p.def.design;
+    const seal = this.sealMask(design) & 4 ? 0 : sealSeconds(design);
+    const best = this.timeToBeat(p);
+    return seal || best ? { seal, best } : null;
+  }
+
   // At the handover: keeps the best time; `p.timed` is what the result card says about it.
   recordTime(p) {
     const time = this.buildTime(p), prior = this.timeToBeat(p);
@@ -811,12 +821,14 @@ export class Jobs {
   }
 
   // Objective list for the HUD.
-  objectives() {
+  objectives(shortTitle = false) {
     const p = this.plot;
     if (!p) return { title: t('Valley complete!'), sub: t('Every plot is built. Thanks for the hard work!'), items: [] };
     const items = [];
     let rating = '', streak = '';
-    let title = t('Plot {id} · {name}', { id: p.id, name: t(p.def.name) }), sub = '';
+    const name = t(p.def.name);
+    const title = shortTitle ? `${p.id} · ${name}` : t('Plot {id} · {name}', { id: p.id, name });
+    let sub = '';
     switch (p.state) {
       case 'dig': {
         sub = t('Dig the foundation pit and haul the spoil away');

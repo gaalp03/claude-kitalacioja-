@@ -598,6 +598,8 @@ export default {
   "Collect it from the calendar whenever you like.": "Ritirali dal calendario quando vuoi.",
   "Contract": "Contratto",
   "Star bonus": "Bonus stelle",
+  "Build time and target for the On schedule seal": "Tempo di cantiere e obiettivo del sigillo «Nei tempi»",
+  "Build time and personal best": "Tempo di cantiere e record personale",
   "Build time": "Tempo di cantiere",
   "Time to beat": "Tempo da battere",
   "Garden": "Giardino",

@@ -21,6 +21,15 @@ body { -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;
 .money .coin { width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe27a, #f2b705 60%, #b88600); color: #5a3e00; display: grid; place-items: center; font-size: 18px; }
 .contract { margin-top: 10px; background: rgba(16,20,26,.74); border-left: 5px solid #f2b705; border-radius: 4px 10px 10px 4px; padding: 10px 14px 12px; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
 .c-title { font-size: 21px; font-weight: 800; color: #ffd23f; text-transform: uppercase; letter-spacing: .5px; }
+.c-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.c-head .c-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-head:has(#c-clock:not([hidden])) .c-title { font-size: 18px; text-transform: none; letter-spacing: .2px; }
+body.is-touch .c-head .c-title { font-size: 15px; }
+#c-clock { flex: none; white-space: nowrap; font-size: 16px; font-variant-numeric: tabular-nums; line-height: 1; color: #eef6ff; transform-origin: right center; }
+#c-clock.amber { color: #ffb32e; }
+#c-clock.late { color: #b7c0ca; }
+@keyframes clockPulse { 45% { transform: scale(1.07); text-shadow: 0 0 7px #ffae3080; } }
+@media (prefers-reduced-motion: no-preference) { #c-clock.pulse { animation: clockPulse .4s ease-out; } }
 .c-sub { font-size: 15px; opacity: .85; margin: 2px 0 8px; }
 .c-rate { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: #ffd23f; font-size: 15px; font-weight: 700; }
 .c-wish:not(:empty) { color: #a7ebff; font-size: 14px; line-height: 1.2; margin: 3px 0; }
