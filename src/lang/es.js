@@ -767,4 +767,7 @@ export default {
   "Clock tower": "Torre del reloj",
   "With a lit clock, in sight from all over the valley": "Con un reloj iluminado, visible en todo el valle",
   "Your headquarters at the depot has grown": "Tu sede en el depósito ha crecido",
+  "Tap to skip": "Toca para omitir",
+  "Press any key to skip": "Pulsa cualquier tecla para omitir",
+  "Press any button to skip": "Pulsa cualquier botón para omitir",
 };

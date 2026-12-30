@@ -767,4 +767,7 @@ export default {
   "Clock tower": "Uhrturm",
   "With a lit clock, in sight from all over the valley": "Mit beleuchteter Uhr, im ganzen Tal zu sehen",
   "Your headquarters at the depot has grown": "Dein Firmensitz am Betriebshof ist gewachsen",
+  "Tap to skip": "Zum Überspringen tippen",
+  "Press any key to skip": "Zum Überspringen eine Taste drücken",
+  "Press any button to skip": "Zum Überspringen einen Knopf drücken",
 };

@@ -1409,6 +1409,13 @@ test('last load: Auto stop, arrow, smooth haul and TIP agree on it, and one tap 
   const file = fileURLToPath(new URL('./last-load-test.mjs', import.meta.url));
   await Promise.all([0, 1].map((n) => promisify(execFile)(process.execPath, [file, '--part=' + n]))); // side by side
 });
+test('headquarters show: the camera goes to the new step and exactly back, any key ends it, not during a lift or a handover', async () => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { fileURLToPath } = await import('node:url');
+  const file = fileURLToPath(new URL('./hq-show-test.mjs', import.meta.url));
+  await Promise.all([0, 1].map((n) => promisify(execFile)(process.execPath, [file, '--part=' + n]))); // side by side
+});
 test('finishdig restores either quota and Jobs pays once at the slack boundary', () => {
   const previous = globalThis.document;
   const classList = { add() {}, remove() {}, toggle() {} };

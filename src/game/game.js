@@ -9,6 +9,7 @@ import { AudioSystem } from '../core/audio.js';
 import { Sdk } from '../core/sdk.js';
 import { SaveSystem } from '../core/save.js';
 import { Post } from '../core/post.js';
+import { HqShow } from './hq-show.js';
 import { Uploads } from '../core/uploads.js';
 import { FOLIAGE_TIME } from '../world/foliage.js';
 import { GrassField } from '../world/grass.js';
@@ -242,6 +243,7 @@ export class Game {
     this.map = new WorldMap(this);
     this.hud = new Hud(this);
     this.menus = new Menus(this);
+    this.hqShow = new HqShow(this);
     this.touchUi = new TouchControls(this);
     this.touchUi.show(this.touch);
     this.applyQuality(this.settings.quality);
@@ -525,6 +527,7 @@ export class Game {
     const M = this.meta, { hq } = this.world, price = M.hqPrice(), step = HQ_STEPS[M.hq];
     if (!price || this.jobs.money < price) return false;
     this.jobs.money -= price;
+    this.hqShow?.bought(M.hq); // shown when the shop closes
     M.onHqBuilt();
     hq.set(M.hq);
     // it may be going up right where a machine is parked
@@ -533,10 +536,12 @@ export class Game {
       if (!this.moveAside(v)) this.moveAside(v, v.pos, 0);
       if (v === this.active) this.rig.snap();
     }
-    for (const [x, y, z] of hq.spots()) this.dirt.puff(x, y, z, 8, 2.2, [0.85, 0.85, 0.8], 0.4, 0.8);
     this.audio.play('cashBig');
     this.audio.play('placed', { volume: 0.8 });
-    M.news('toast', () => this.hud?.toast(t(step.title), t('Your headquarters at the depot has grown'), 'money', 4));
+    const built = M.hq;
+    M.news('toast', () => {
+      if (!(this.hqShow?.told >= built)) this.hud?.toast(t(step.title), t('Your headquarters at the depot has grown'), 'money', 4);
+    });
     this.hud?.refreshMeta?.();
     this.hud?.drawMapBase?.();
     this.sdk?.happytime?.();
@@ -879,13 +884,18 @@ export class Game {
 
   setPaused(p, forAd = false) {
     if (forAd) this.adPaused = p;
-    else this.menuPaused = p;
+    else {
+      this.menuPaused = p;
+      if (!p) this.hqShow?.begin();
+    }
     this.updatePause();
   }
 
   updatePause() {
-    const before = this.paused;
-    this.paused = !!(this.contextLost || this.menuPaused || this.adPaused || this.inactive || this.menus?.open);
+    const before = this.paused, show = this.hqShow;
+    const held = !!(this.contextLost || this.menuPaused || this.adPaused || this.inactive || this.menus?.open);
+    if (held && show?.on) return show.end(); // comes back here
+    this.paused = held || !!show?.on;
     if (before && !this.paused) this.resetFps(); // also after a restored WebGL context
     this.input?.setPaused(this.paused);
     this.audio?.setWorldPaused(this.paused);
@@ -1011,6 +1021,8 @@ export class Game {
       this.input.endFrame();
       return;
     }
+    const show = this.hqShow;
+    if (show?.on) show.update(dt);
     if (!this.paused) this.handleGlobalInput();
     else if (this.menus.open) this.handleMenuInput();
     // the map covers the whole screen: nothing of the valley is drawn behind it
@@ -1040,17 +1052,22 @@ export class Game {
       this.watchStuck(dt);
       this.save.update(dt);
     }
-    const focus = this.focusInfo();
-    if (!this.debugCam) this.rig.update(dt, this.paused ? { dx: 0, dy: 0, wheel: 0 } : mouse, focus, t);
+    if (show?.on) {
+      this.dirt.updateDust(dt);
+      this.birds?.update(dt);
+    }
+    const focus = this.focusInfo(), lit = show?.focus || focus.pos;
+    if (show?.on) show.place(this.camera);
+    else if (!this.debugCam) this.rig.update(dt, this.paused ? { dx: 0, dy: 0, wheel: 0 } : mouse, focus, t);
     this.updateCabView(dt);
-    this.traffic?.park(focus.pos);
+    this.traffic?.park(lit);
     const plot = this.jobs.plot;
     // Leave room in the GPU queue before the last placement, too.
     const shadowStage = plot?.state === 'finish' ? (plot.garden?.parent ? plot.garden : plot)
       : this.handovers?.[0]?.plot.house ?? plot?.nextHouse;
-    this.sky.update(dt, this.debugFocus || focus.pos, this.camera, shadowStage);
+    this.sky.update(dt, this.debugFocus || lit, this.camera, shadowStage);
     FOLIAGE_TIME.value += dt;
-    this.guide?.update(dt);
+    if (!show?.on) this.guide?.update(dt);
     if (this.grass) {
       this.grass.setFlatteners(this.grassFlatteners());
       this.grass.update(dt, this.camera);
@@ -1211,7 +1228,7 @@ export class Game {
   // the eye, and the dashboard / pillars / roof frame drawn on top.
   updateCabView(dt) {
     const a = this.active;
-    const on = !!a && this.rig.mode === 'cab' && !this.debugCam;
+    const on = !!a && this.rig.mode === 'cab' && !this.debugCam && !this.hqShow?.on;
     const key = on ? a.type + ':' + (a.mode || '') : '';
     if (key !== this._cabKey) {
       this._cabKey = key;
@@ -1227,7 +1244,7 @@ export class Game {
       this.cockpit.show(on, a && a.type, a && a.mode);
       this.post.cockpitOn = on;
     }
-    const fov = on ? 66 : 58 + (this.debugCam ? 0 : this.rig.lens);
+    const fov = this.hqShow?.on ? this.hqShow.fov : on ? 66 : 58 + (this.debugCam ? 0 : this.rig.lens);
     if (fov !== this.camera.fov) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();

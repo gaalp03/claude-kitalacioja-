@@ -339,7 +339,10 @@ export class DirtSystem {
         list[--this.packetCount] = p;
       }
     }
-    // dust
+    this.updateDust(dt);
+  }
+
+  updateDust(dt) {
     const dl = this.dustList;
     for (let i = this.dustCount - 1; i >= 0; i--) {
       const d = dl[i];

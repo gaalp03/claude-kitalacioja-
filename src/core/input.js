@@ -35,7 +35,7 @@ const RADIO_PAD = { 12: 'radioUp', 13: 'radioDown', 14: 'radioPrev', 15: 'radio'
 const RADIO_REPEAT = new Set(['radioUp', 'radioDown']);
 // a press on the open screen that is shorter and moves less than this is a tap, not a camera drag
 const TAP_MS = 350, TAP_PX = 8;
-const PREVENT = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F1', 'Slash']);
+export const PREVENT = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F1', 'Slash']);
 
 export class Input {
   constructor(dom) {
@@ -61,6 +61,7 @@ export class Input {
     this.cancelFleet();
     this.gamepadPrev = {};
     this.padMuted = new Set();
+    this.padPressed = false; // a gamepad button went down in this frame while the game is held
     this.pad = { connected: false, buttons: [], axes: [0, 0, 0, 0] }; // raw state, for on-screen glyphs
     this._bind();
     if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
@@ -280,7 +281,7 @@ export class Input {
       for (const i in MENU_PAD) if (this.pad.buttons[i] && !this.gamepadPrev[i]) this.pressedSet.add(MENU_PAD[i]);
       let used = Math.abs(this.pad.axes[0]) > 0.5 || Math.abs(this.pad.axes[1]) > 0.5;
       for (let i = 0; i < 16; i++) {
-        used ||= this.pad.buttons[i] && !this.gamepadPrev[i];
+        if (this.pad.buttons[i] && !this.gamepadPrev[i]) used = this.padPressed = true;
         this.gamepadPrev[i] = this.pad.buttons[i];
       }
       if (used) this.lastDevice = 'gamepad';
@@ -408,6 +409,7 @@ export class Input {
     return m;
   }
   endFrame() {
+    this.padPressed = false;
     this.pressedSet.clear();
     this.touchPressed.clear();
   }

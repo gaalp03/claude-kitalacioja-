@@ -767,4 +767,7 @@ export default {
   "Clock tower": "Tour de l'horloge",
   "With a lit clock, in sight from all over the valley": "Avec une horloge éclairée, visible de toute la vallée",
   "Your headquarters at the depot has grown": "Ton siège au dépôt s'est agrandi",
+  "Tap to skip": "Touche l'écran pour passer",
+  "Press any key to skip": "Appuie sur une touche pour passer",
+  "Press any button to skip": "Appuie sur un bouton pour passer",
 };

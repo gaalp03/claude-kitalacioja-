@@ -24,6 +24,7 @@ export const hqStep = (n) => Math.min(HQ_STEPS.length, Math.max(0, Math.floor(n)
 // Building coordinates: +Z is the front, which faces the road (north), so the group is turned round.
 const W = 8.8, D = 7.4, STOREY = 3.3, BASE = 0.3;
 const AT = { x: L.ZONES.depot.x - 15, z: L.ZONES.depot.z + 6.4 };
+const CABINS = { x: L.ZONES.depot.x - 14, z: L.ZONES.depot.z + 4 };
 const TOWER = { x: 3, z: 2.35, w: 3.1, h: 12.6 };
 const GLASS = { x: -1.55, w: 5.1 }; // the glazed part of the front, beside the tower
 const POLES = [0.8, 2.3, 3.8], POLE_Z = D / 2 + 4;
@@ -262,7 +263,7 @@ export class Headquarters {
     bake(tint(g, M.tinted, [M.brick, M.windowGlass, this.face]));
     for (const o of [...g.children]) if (!o.isMesh) g.remove(o); // emptied groups
     for (const o of g.children) if (o.material !== M.brick && o.material !== M.tinted) o.castShadow = false;
-    const at = this.step ? AT : { x: L.ZONES.depot.x - 14, z: L.ZONES.depot.z + 4 }, y = world.terrain.heightAt(at.x, at.z);
+    const at = this.step ? AT : CABINS, y = world.terrain.heightAt(at.x, at.z);
     g.position.set(at.x, y, at.z);
     g.rotation.y = Math.PI;
     world.group.add(g);
@@ -273,7 +274,7 @@ export class Headquarters {
   // What machines and people bump into, and what the camera keeps clear of.
   stand(y) {
     const { step, world } = this, box = (x, z, hx, hz, top) => ({ box: true, x: AT.x - x, z: AT.z - z, hx, hz, yaw: 0, top });
-    if (!step) this.solids = [{ box: true, x: L.ZONES.depot.x - 14, z: L.ZONES.depot.z + 4, hx: 3.2, hz: 1.4, yaw: 0, top: 5.4 }];
+    if (!step) this.solids = [{ box: true, x: CABINS.x, z: CABINS.z, hx: 3.2, hz: 1.4, yaw: 0, top: 5.4 }];
     else {
       const h = BASE + STOREY * (step > 1 ? 2 : 1) + 0.6, out = step > 2 ? 0.35 : 0;
       this.solids = [box(0, out / 2, W / 2 + 0.1, D / 2 + 0.1 + out / 2, h)];
@@ -307,13 +308,44 @@ export class Headquarters {
     this.face.map.needsUpdate = true;
   }
 
-  // where the dust goes up when a step is built
-  spots() {
+  // where the dust goes up when `step` is built
+  spots(step = this.step) {
     const y = this.group.position.y, at = (x, h, z) => [AT.x - x, y + h, AT.z - z];
-    if (this.step === 4) return POLES.concat(-3).map((x) => at(x, 0.6, POLE_Z - 1));
-    if (this.step === 5) return [2, 6, 10].map((h) => at(TOWER.x, h, TOWER.z + 1.8));
-    const h = this.step === 2 ? STOREY + 1.5 : 1.2;
-    return [-3.5, 0, 3.5].map((x) => at(x, h, D / 2 + 0.6));
+    const row = (from, to, n, f) => Array.from({ length: n }, (_, i) => f(from + ((to - from) * i) / (n - 1), i % 2));
+    if (step === 4) return row(-W / 2, W / 2, 9, (x, odd) => at(x, 0.4, odd ? POLE_Z : D / 2 + 1.6));
+    if (step === 5) return row(0.5, TOWER.h + 1, 10, (h, odd) => at(TOWER.x + (odd ? 1.3 : -1.3), h, TOWER.z + 1.9));
+    const low = step === 2 ? STOREY + 0.8 : 0.5;
+    return row(-W / 2 - 0.3, W / 2 + 0.3, 12, (x, odd) => at(x, low + odd * 1.7, D / 2 + 0.7));
+  }
+
+  // Points around everything that stands after `step` steps, in world space: all of it is in a picture that
+  // has these in it.
+  outline(step) {
+    const T = this.world.terrain, out = [];
+    const block = (at, x0, x1, y0, y1, z0, z1) => {
+      const y = T.heightAt(at.x, at.z);
+      for (const x of [x0, (x0 + x1) / 2, x1]) for (const h of [y0, (y0 + y1) / 2, y1]) for (const z of [z0, z1]) out.push(new THREE.Vector3(at.x - x, y + h, at.z - z));
+    };
+    if (!step) {
+      block(CABINS, -3.3, 3.3, 0, 5.6, -1.5, 2.8);
+      return out;
+    }
+    const top = BASE + STOREY * (step > 1 ? 2 : 1);
+    block(AT, -W / 2 - 0.25, W / 2 + 0.25, 0, top + 1.1, -D / 2 - 0.3, D / 2 + 1.1);
+    if (step > 2) block(AT, GLASS.x - 2.7, GLASS.x + 2.7, top, top + 2.6, D / 2 - 1, D / 2);
+    if (step > 3) block(AT, -W / 2 - 0.1, POLES[2] + 1.5, 0, 7.6, D / 2, POLE_Z + 0.4);
+    if (step > 4) {
+      const r = TOWER.w / 2 + 0.3, { x, z, h } = TOWER;
+      block(AT, x - r, x + r, h / 2, h + 0.3, z - r, z + r);
+      block(AT, x - 0.1, x + 0.1, h + 2.6, h + 3.6, z - 0.1, z + 0.1);
+    }
+    return out;
+  }
+
+  // the ground in front, up to where visitors would stop
+  apron() {
+    const y = this.group.position.y + 0.3;
+    return [-4, 0, 4].flatMap((x) => [5, 8, 11].map((z) => new THREE.Vector3(AT.x - x, y, AT.z - D / 2 - z)));
   }
 
   dispose() {

@@ -64,12 +64,12 @@ export function housePoints(plot) {
   return out;
 }
 
-// Everything that could stand between the camera and the house: [{ solids, movable }]
-function obstacles(game, plot, reach) {
-  const { world } = game, at = plot.def, fixed = [];
+// Everything that could stand between the camera and the building `own` at { x, z }: [{ solids, movable }]
+export function obstacles(game, at, own, reach) {
+  const { world } = game, fixed = [];
   treeSolids(world.trees || [], at, reach, fixed);
   for (const b of game.rig?.buildings || []) {
-    if (b !== plot.building && Math.hypot(b.x - at.x, b.z - at.z) < reach + b.r) fixed.push(...b.solids);
+    if (b !== own && Math.hypot(b.x - at.x, b.z - at.z) < reach + b.r) fixed.push(...b.solids);
   }
   // lamps and sign posts
   for (const c of world.colliders) {
@@ -100,7 +100,7 @@ export function photoCamera(game, plot, canvasAspect = ASPECT) {
     frame.push(new THREE.Vector3(c.x, T.heightAt(c.x, c.z), c.z));
   }
   const people = (game.crew?.workers || []).filter((w) => w.group.visible).map((w) => new THREE.Vector3(w.pos.x, w.pos.y + 1, w.pos.z));
-  const houseR = box.getSize(size).length() / 2, blocks = obstacles(game, plot, 45);
+  const houseR = box.getSize(size).length() / 2, blocks = obstacles(game, plot.def, plot.building, 45);
   const tv = Math.tan(FOV / 2 * rad), th = tv * ASPECT;
   const out = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), rel = new THREE.Vector3(), eye = new THREE.Vector3();
   const near = (s) => { // could the solid touch a line from the eye to the house at all?

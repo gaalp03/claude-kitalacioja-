@@ -1,4 +1,4 @@
-import { listen, later } from '../core/session.js';
+import { cancel, later, listen } from '../core/session.js';
 // On-screen interface: contract card, money, machine panel, key hints, prompts, minimap, waypoint.
 import * as THREE from 'three';
 import { formatMoney, clamp } from '../core/util.js';
@@ -432,12 +432,35 @@ export class Hud {
     d.className = 'toast ' + type + (note ? ' noted' : '');
     if (note) sub = `<em>${sub}</em><i> · </i><em class="t-note">${note}</em>`;
     d.innerHTML = `<b>${text}</b>${sub ? `<span>${sub}</span>` : ''}`;
+    this.putToast(d, time);
+  }
+
+  putToast(d, time) {
+    if (this.heldToasts) { this.heldToasts.push([d, time]); return; }
     const home = this.toastHome(d);
     home.appendChild(d);
     this._stackT = 0; // make room for the new toast before the next paint
-    later(() => { d.classList.add('out'); this._stackT = 0; }, time * 1000);
-    later(() => d.remove(), time * 1000 + 600);
+    d.timers = [later(() => { d.classList.add('out'); this._stackT = 0; }, time * 1000), later(() => d.remove(), time * 1000 + 600)];
     this.trimToasts(home);
+  }
+
+  // The screen belongs to something else for a while (see HqShow): what is up, and what comes meanwhile,
+  // is shown afterwards for its full time.
+  holdToasts() {
+    this.heldToasts = [];
+    for (const box of [this.toastsEl, this.newsEl]) {
+      for (const d of [...box.children]) {
+        d.timers.forEach(cancel);
+        d.remove();
+        if (!d.classList.contains('out')) this.heldToasts.push([d, 2.3]);
+      }
+    }
+  }
+
+  releaseToasts() {
+    const held = this.heldToasts || [];
+    this.heldToasts = null;
+    for (const [d, time] of held) this.putToast(d, time);
   }
 
   // the oldest message goes when there are too many
