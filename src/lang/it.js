@@ -511,6 +511,7 @@ export default {
   "Back": "Indietro",
   "{name} is finished!": "Lavoro finito: {name}!",
   "{a} of {b} elements set perfectly. The new owners are moving in!": "{a} elementi su {b} posati alla perfezione. I nuovi proprietari si stanno trasferendo!",
+  "{a} of {b} elements set perfectly. Open to the whole village!": "{a} elementi su {b} posati alla perfezione. Aperto a tutto il paese!",
   "Double the payout (watch an ad)": "Raddoppia la paga (guarda una pubblicità)",
   "Next plot: {name}": "Prossimo lotto: {name}",
   "Keep exploring": "Continua a esplorare",

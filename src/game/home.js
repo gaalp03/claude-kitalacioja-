@@ -24,6 +24,7 @@ const STAFF = {
   school: { skin: 0xc68f66, hair: 0x3b2a1c, shirtColor: 0x3f7f78, trousersColor: 0x4a4038 },
   fireStation: { skin: 0xe2b896, hair: 0x2a2420, shirtColor: 0x1f2c47, trousersColor: 0x1b2233 },
 };
+export const isHome = (plot) => !STAFF[plot.def?.design];
 
 // The front door in building coordinates. A house with gates only has none: a pier between two of them will do.
 export function frontDoor(plot) {
@@ -69,7 +70,7 @@ export class Home {
   // The keys are handed over: lights on in a home, and the resident steps out.
   arrive() {
     const M = mats();
-    if (!STAFF[this.plot.def.design]) this.plot.house.traverse((o) => { if (o.material === M.windowGlass) o.material = M.windowLit; });
+    if (isHome(this.plot)) this.plot.house.traverse((o) => { if (o.material === M.windowGlass) o.material = M.windowLit; });
     this.pose();
   }
 

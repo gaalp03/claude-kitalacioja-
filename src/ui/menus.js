@@ -5,6 +5,7 @@ import { formatMoney, formatTime } from '../core/util.js';
 import { ICON, pad } from './glyphs.js';
 import { houseSketch } from './blueprint.js';
 import { FINDS, FINDS_BONUS } from '../game/finds.js';
+import { isHome } from '../game/home.js';
 import { nextValley, valleyCard } from './valley-card.js';
 import { PadNav } from './pad-nav.js';
 import { SMOOTH_HELP, touchHelp } from './touch-help.js';
@@ -695,7 +696,7 @@ export class Menus {
         ${pick || up ? '</div>' : ''}
       </div>
       <p style="text-align:center"><strong>★ ${t('Valley stars')} ${g.jobs.valleyStars}/18 · ${t('Previous best')} ${g.jobs.priorBest || '—'}${g.jobs.plot || !wishes.total ? '' : `<br>${t('Client wishes')} ${wishes.done}/${wishes.total} · ${wishes.record ? `<span class="res-star">${t('New record!')}</span> · ` : ''}<span style="white-space:nowrap">${t('Previous best')} ${g.jobs.priorWishes ? g.jobs.priorWishes + '/5' : '—'}</span>`}</strong></p>
-      <p style="text-align:center">${t('{a} of {b} elements set perfectly. The new owners are moving in!', { a: perfect, b: els })}<br><strong>${t('Best perfect streak')} · ${g.jobs.stats.bestPerfectRun}</strong></p>
+      <p style="text-align:center">${isHome(plot) ? t('{a} of {b} elements set perfectly. The new owners are moving in!', { a: perfect, b: els }) : t('{a} of {b} elements set perfectly. Open to the whole village!', { a: perfect, b: els })}<br><strong>${t('Best perfect streak')} · ${g.jobs.stats.bestPerfectRun}</strong></p>
       ${this.resultMeta()}
       <p class="small" style="text-align:center">${t('Total earned: {v} · Houses built: {n}', { v: formatMoney(g.jobs.earned), n: g.jobs.stats.built })}</p>`);
     if (R.photo) this.box.querySelector('.ph').append(R.photo);
