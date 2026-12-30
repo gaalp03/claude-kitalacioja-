@@ -11,6 +11,7 @@ import { ZONES, PLANT_BAY } from '../world/layout.js';
 import { wrapAngle, formatMoney } from '../core/util.js';
 import { PRICES, deliveryText, concreteGoal, needsConcrete, pourProgress } from './jobs.js';
 import { nextGoal } from './goals.js';
+import { tippable } from '../vehicles/truck.js';
 import { t, tk } from '../core/i18n.js';
 import { deviceInUse } from '../core/input.js';
 
@@ -129,12 +130,12 @@ export class Tutorial {
     const unloading = () => this.cur?.id === 'tip' && (tr().tip > 0 || !!tr().autoTip);
     const delivered = () => {
       if (st() !== 'dig') return true;
-      // While tipping, allow the last trickle. Once lowered, TIP is unavailable at ≤0.35 m³.
+      // While tipping, allow the last trickle. Once lowered, TIP is unavailable below MIN_TIP.
       const load = tr().load();
-      if (load > 0.35 || (load >= 0.3 && unloading())) return false;
+      if (tippable(load) || (load >= 0.3 && unloading())) return false;
       return plot().spoil > (this.cur?.id === 'tip' ? this.mem.creditTarget : 0);
     };
-    const loaded = () => g.active === tr() && (tr().load() > 0.35 || unloading());
+    const loaded = () => g.active === tr() && (tippable(tr().load()) || unloading());
     const reload = (dev) => g.active !== tr() ? back('dump truck', '2')(dev) : t('The truck is empty — head back and load it up again.');
     const assist = () => ex().controlScheme === 'assist';
     // "get back into X" in the words of the device in use
@@ -430,7 +431,7 @@ export class Tutorial {
       if (digging === (spoil > 0)) return null;
       const tipping = tr().tip > 0 || tr().autoTip;
       let action;
-      if (!digging && (tr().load() > 0.35 || tipping)) {
+      if (!digging && (g.jobs.soilForYard(tr().load()) || tipping)) {
         if (g.active !== tr()) action = cards.totruck;
         else action = tipping || tr().canTip() ? cards.tip : cards.haul;
       } else if (g.active !== ex()) action = enter;

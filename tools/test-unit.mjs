@@ -1402,6 +1402,13 @@ test('truck: the crew brings it back from the yard when the excavator is called,
   const file = fileURLToPath(new URL('./return-test.mjs', import.meta.url));
   await Promise.all([0, 1, 2].map((n) => promisify(execFile)(process.execPath, [file, '--part=' + n]))); // side by side
 });
+test('last load: Auto stop, arrow, smooth haul and TIP agree on it, and one tap finishes the quota, also after a reload', async () => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { fileURLToPath } = await import('node:url');
+  const file = fileURLToPath(new URL('./last-load-test.mjs', import.meta.url));
+  await Promise.all([0, 1].map((n) => promisify(execFile)(process.execPath, [file, '--part=' + n]))); // side by side
+});
 test('finishdig restores either quota and Jobs pays once at the slack boundary', () => {
   const previous = globalThis.document;
   const classList = { add() {}, remove() {}, toggle() {} };
@@ -1415,7 +1422,8 @@ test('finishdig restores either quota and Jobs pays once at the slack boundary',
       const game = { active: ex, excavator: ex, scene: { add() {} }, clearExcavation() {},
         input: { keyLabel: k => k }, truck: { load: () => load, canTip: () => false } };
       game.jobs = { game, plot, stats: {}, _measureT: 1, payMultiplier: () => 1,
-        spoilNeeded: Jobs.prototype.spoilNeeded, pay: () => payments++ };
+        spoilNeeded: Jobs.prototype.spoilNeeded, yardNeeds: Jobs.prototype.yardNeeds, soilForYard: Jobs.prototype.soilForYard,
+        truckAtYard: () => false, pay: () => payments++ };
       let save, tut;
       for (let pass = 0; pass < 2; pass++) {
         tut = new Tutorial(game);

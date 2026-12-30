@@ -15,6 +15,13 @@ export const TRUCK = {
   trackX: 1.02,
 };
 
+// The least a load has to be for the TIP button, and with it for a trip to the Spoil Yard: the Auto loading
+// stop, the arrow, the smooth hauls and the crew's empty return all go by it.
+export const MIN_TIP = 0.35; // m³
+export const tippable = (load) => load > MIN_TIP - 1e-6; // a save rounds the last digits
+
+const FLOWS = 0.2; // rad: soil runs out of a body raised further than this
+
 export function truckColliders() {
   return [{ x: 0, z: 3.3, r: 1.25 }, { x: 0, z: 1.3, r: 1.25 }, { x: 0, z: -0.8, r: 1.25 }, { x: 0, z: -2.8, r: 1.25 }];
 }
@@ -335,14 +342,16 @@ export class DumpTruck extends Vehicle {
   }
 
   // Soil is running out of the raised body or still falling. The last crumbs don't count.
+  // They do when the plot still needs them.
   get unloading() {
-    return (this.tip > 0.2 && this.load() > 0.05) || this.game.dirt.fallingFrom(this) > 0;
+    return (this.tip > FLOWS && (this.load() > 0.05 || !!this.game.jobs?.lastLoad)) || this.game.dirt.fallingFrom(this) > 0;
   }
 
-  // Tipping by itself pays here: a load on, and the back of the body inside the Spoil Yard.
+  // Tipping by itself pays here: a load on, or the rest of one in the raised body (after a reload, say),
+  // and the back of the body inside the Spoil Yard.
   canTip() {
-    const back = this.toWorld(0, -4.6);
-    return this.load() > 0.35 && !!this.game.jobs?.inSpoilYard(back.x, back.z, 2);
+    const back = this.toWorld(0, -4.6), load = this.load();
+    return (tippable(load) || (this.tip > FLOWS && load > 0.05)) && !!this.game.jobs?.inSpoilYard(back.x, back.z, 2);
   }
 
   // One tap on TIP: brake to a stop, raise the body, wait until it is empty, bring it down again.
@@ -359,7 +368,9 @@ export class DumpTruck extends Vehicle {
       // fully up with only crumbs left: they trickle for seconds and are not worth the wait
       if (this.tip > 0.88) this.tipT += dt;
       // ...nor is a long tail, unless the plot still needs it: that would take a second tip
-      if (load > 0.05 && (this.tip < 0.88 || (load > 0.25 && (this.tipT < 5 || this.game.jobs?.yardNeeds?.() > 0)))) return 1;
+      const more = this.game.jobs?.yardNeeds?.() > 0;
+      if (load > 0.05 && (this.tip < 0.88 || (load > 0.25 && (this.tipT < 5 || more)))) return 1;
+      if (more && this.game.jobs.lastLoad) return 1; // down to the crumbs, if they finish the quota
       this.autoTip = 'down';
     }
     if (this.tip === 0) this.autoTip = '';

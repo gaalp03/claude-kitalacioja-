@@ -2,6 +2,7 @@ import { craneParking, craneStandsWell, nextStand } from './parking.js';
 import { placementScore, starBonus } from './placement-score.js';
 import { Haul, haulPay, haulStep } from './haul.js';
 import { Potholes } from './potholes.js';
+import { MIN_TIP, tippable } from '../vehicles/truck.js';
 // Contracts: which plot is being built, what has to be done next, and the money.
 import * as THREE from 'three';
 import { Plot, SLOT_R, lugAt } from './plot.js';
@@ -57,7 +58,7 @@ const STAGE_NOTES = [-8, -5, -3]; // semitones below it
 // money starts moving seconds into the first job, long before the first trip to the yard.
 export const STARTERS = { bucket: 250, load: 250 };
 const SPOIL_SLACK = 0.2; // m³ lost on the way that nobody has to drive back for
-const EMPTY_TRUCK = 0.35; // m³ that may be left aboard after a tip: less cannot be tipped (DumpTruck.canTip)
+const LITRE = 0.001; // m³: the film of soil a tipped body keeps is not worth another trip
 const SPOIL_SCRAP = 0.2; // m³: crumbs that trickle out late are added to the next delivery message
 const SPOIL_PAY_S = 1.4; // a long tip pays out in slices this far apart
 
@@ -177,8 +178,9 @@ export class Jobs {
   }
 
   spoilNeeded(p) {
-    // Remove subtraction noise so an exact final load meets the target.
-    return Math.max(0, Math.round((p.spoilTarget - SPOIL_SLACK - p.spoil) * 1e10) / 1e10);
+    // Remove subtraction noise and the last film so an exact final load meets the target.
+    const needed = Math.round((p.spoilTarget - SPOIL_SLACK - p.spoil) * 1e10) / 1e10;
+    return needed < LITRE ? 0 : needed;
   }
 
   // The truck's back is where its soil counts as delivered (see onDeposit()).
@@ -196,10 +198,16 @@ export class Jobs {
     return Math.max(0, this.spoilNeeded(p) - (this.truckAtYard() ? this.game.truck.airborne : 0));
   }
 
-  // Is this load worth the way to the yard?
+  // Is this load worth the way to the yard? Only one that the TIP button takes there.
   soilForYard(load) {
     const needed = this.yardNeeds();
-    return needed > 0 && (load > 4 || load >= needed);
+    return needed > 0 && tippable(load) && (load > 4 || load >= needed);
+  }
+
+  // Does what is in the truck and falling from it finish the quota?
+  get lastLoad() {
+    const p = this.plot, tr = this.game.truck, needed = p?.state === 'dig' ? this.spoilNeeded(p) : 0;
+    return needed > 0 && tr.load() + tr.airborne >= needed - LITRE / 2;
   }
 
   // Does the mixer hold all the slab still takes, or as much as fits in?
@@ -211,7 +219,7 @@ export class Jobs {
   // Does the pit need the truck back: empty, out of the excavator's reach and more spoil to haul?
   get truckWanted() {
     const { truck, excavator: ex } = this.game;
-    return !!truck?.heap && !!ex?.assist && this.yardNeeds() > 0 && truck.load() <= EMPTY_TRUCK
+    return !!truck?.heap && !!ex?.assist && this.yardNeeds() > 0 && !tippable(truck.load())
       && !truck.unloading && !ex.assist.inReach(ex.assist.bed());
   }
 
@@ -223,12 +231,13 @@ export class Jobs {
     return this._yardTrip;
   }
 
-  // Spoil the truck should carry on this trip: what the plot still needs, or a full body.
+  // Spoil the truck should carry on this trip: what the plot still needs, but enough to tip, or a full body.
   loadTarget() {
     const p = this.plot;
     const full = this.game.truck.capacity * 0.9;
     // Keep a positive loading goal for tutorial progress and bonuses after quota.
-    return Math.min(full, p ? this.spoilNeeded(p) || full : 5);
+    const needed = p ? this.spoilNeeded(p) : 5;
+    return needed ? Math.min(full, Math.max(MIN_TIP, needed)) : full;
   }
 
   // What a starter bonus is worth now (0 once it was paid).
