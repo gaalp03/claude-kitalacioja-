@@ -456,6 +456,7 @@ export default {
   "Excavator controls": "Controles da escavadeira",
   "Simple": "Simples",
   "Pro": "Pro",
+  "Vibration": "Vibração",
   "Key hints": "Dicas de teclas",
   "On": "Ligado",
   "Off": "Desligado",

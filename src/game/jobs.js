@@ -465,6 +465,7 @@ export class Jobs {
     if (!p) { el.state = 'free'; return; }
     const chk = p.checkSlot(el);
     if (chk.ok) {
+      this.game.haptics?.play(chk.perfect ? 'perfect' : 'fit');
       p.place(el, chk.perfect);
       const w = p.wish;
       if (w?.kind === 'fits' && w.state === 'open') {
@@ -602,6 +603,7 @@ export class Jobs {
       }
     } else if (this._tip?.vol > SPOIL_SCRAP && !(this.truckAtYard() && this.game.truck.unloading) && (this._tip.idle += dt) > 0.6) {
       this.game.hud?.toast('+' + formatMoney(this._tip.paid), t('{v} m³ of spoil delivered', { v: this._tip.vol.toFixed(1) }), 'money');
+      this.game.haptics?.play('tip');
       this._tip = null;
     }
     if (!p) return;
@@ -639,6 +641,7 @@ export class Jobs {
         p.updatePour(dt);
         if (slabComplete(p)) {
           p.poured = Math.max(p.poured, p.pourTarget);
+          this.game.haptics?.play('pour');
           p.startCure();
           this.game.audio?.play('stageDone', { volume: 0.8 });
         }

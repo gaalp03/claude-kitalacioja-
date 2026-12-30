@@ -1166,6 +1166,9 @@ test('R recovers all machines and the worker, crane signals wall and roof alignm
 test('input: keyboard defaults, interruptions, pointer ownership and gamepad pause', async () => {
   await import('./input-test.mjs');
 });
+test('haptics: work cues, active device, interruption, rate limit and unplugging', async () => {
+  await import('./haptics-test.mjs');
+});
 test('per-frame work: pooled scratch, skipped uploads, one realloc per quality step, FPS watchdog', async () => {
   await import('./perf-test.mjs');
 });

@@ -72,6 +72,12 @@ export class Input {
     }
   }
 
+  get lastDevice() { return this._lastDevice; }
+  set lastDevice(device) {
+    if (device !== this._lastDevice) this.onDeviceChange?.();
+    this._lastDevice = device;
+  }
+
   // What the player has in hand before anything was pressed: a phone starts with its touch controls.
   startWith(device) {
     this.homeDevice = this.lastDevice = device;
@@ -259,7 +265,11 @@ export class Input {
     catch { this.padBlocked = true; pads = []; } // Embedding policy may block gamepad access.
     let gp = null;
     for (const p of pads) if (p && p.connected) { gp = p; break; }
+    // Retain the pad driving these controls. Feedback must never go to another connected pad.
+    const changed = this.pad.connected !== !!gp || this.gamepad?.index !== gp?.index;
+    this.gamepad = gp;
     this.pad.connected = !!gp;
+    if (changed) this.onPadChange?.();
     if (!gp) {
       this.cancelFleet();
       this.bSince = null;

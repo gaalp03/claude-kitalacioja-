@@ -3,6 +3,7 @@ import { listen, later, endSession } from '../core/session.js';
 import { disposeTree } from '../world/dispose.js';
 // The game: owns the renderer, the world, the machines, the jobs and the main loop.
 import * as THREE from 'three';
+import { Haptics } from '../core/haptics.js';
 import { Input, deviceInUse } from '../core/input.js';
 import { CameraRig } from '../core/camera.js';
 import { AudioSystem } from '../core/audio.js';
@@ -62,7 +63,7 @@ const FLATTEN_LONG = { truck: [2.3, 1.8], mixer: [2.3, 1.8], crane: [2.9, 1.9], 
 const byD2 = (a, b) => a.d2 - b.d2;
 const KIT_SPARKS = [[0.6, 2.4, 0.9], [2.4, 1.7, 0.4]]; // green like the money, and gold
 const FIRST_MINUTE_S = 60; // of a new career: no technical messages
-const DEFAULT_SETTINGS = { master: 0.85, sfx: 1, music: 0.45, radio: 0.6, station: 'brass', radioOn: false, quality: 'high', scheme: 'assist', hints: true, follow: true, lang: 'auto' };
+const DEFAULT_SETTINGS = { master: 0.85, sfx: 1, music: 0.45, radio: 0.6, station: 'brass', radioOn: false, quality: 'high', scheme: 'assist', hints: true, vibration: true, follow: true, lang: 'auto' };
 
 function bootProgress(p, msg) {
   const f = document.getElementById('boot-fill');
@@ -165,6 +166,11 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.22, 1800);
     this.input = new Input(renderer.domElement);
     if (this.touch) this.input.startWith('touch');
+    this.haptics = new Haptics(this);
+    this.input.onPadChange = () => {
+      if (this.input.lastDevice === 'gamepad') this.haptics.stop();
+      this.menus?.refreshVibration();
+    };
     this.scene.add(this.camera); // the cab dashboard hangs off the camera
     this.cockpit = new Cockpit(this.camera);
     this.audio = new AudioSystem();
@@ -384,6 +390,7 @@ export class Game {
     });
     if (document.hidden) updateFocus();
     listen(window, 'pagehide', (event) => {
+      this.haptics?.stop();
       try { this.save.write(); }
       finally { if (!event.persisted) this.dispose(); }
     });
@@ -414,6 +421,7 @@ export class Game {
   // ---------- settings / quality ----------
   setSetting(key, value) {
     this.settings[key] = value;
+    if (key === 'vibration' && !value) this.haptics?.stop();
     if (key === 'master' || key === 'sfx' || key === 'music' || key === 'radio') {
       this.audio.settings[key] = value;
       this.audio.applyVolumes();
@@ -779,6 +787,7 @@ export class Game {
   onPlotComplete(plot, pay, bonus = 0) {
     this.sdk.happytime();
     this.audio.play('fanfare');
+    this.haptics?.play('handover');
     (this.handovers ??= []).push({ plot, pay, bonus, elapsed: 0, sounded: false });
     this.confetti(plot);
     this.hud.banner(t('Handed over!'), t('{name} is finished.', { name: t(plot.def.name) }), 3);
@@ -926,7 +935,10 @@ export class Game {
     if (before && !this.paused) this.resetFps(); // also after a restored WebGL context
     this.input?.setPaused(this.paused);
     this.audio?.setWorldPaused(this.paused);
-    if (this.paused) this.excavator?.assist?.endRow();
+    if (this.paused) {
+      this.haptics?.stop();
+      this.excavator?.assist?.endRow();
+    }
     if (this.paused) this.sdk.gameplayStop();
     else this.sdk.gameplayStart();
   }
@@ -934,6 +946,7 @@ export class Game {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.haptics?.stop();
     this.handovers = null;
     this.dirt?.clearConfetti();
     this.trackMarks?.clear();

@@ -689,6 +689,7 @@ export class Excavator extends Vehicle {
     if (f.bite) {
       g.audio?.play('bucketThud', { pos: t, volume: 0.55 });
       if (g.active === this) {
+        g.haptics?.play('bite');
         const p = g.jobs?.plot;
         if (p?.state === 'dig' && p.inPit(t.x, t.z, 0.6)) g.hud?.tickObjective(0);
         if (g.rig) g.rig.shake = Math.max(g.rig.shake || 0, 0.35);

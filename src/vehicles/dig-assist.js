@@ -125,6 +125,7 @@ export class DigAssist {
     }
     g.hud?.clearHint?.(this.told);
     g.hud?.floatText?.(n > 1 ? t('Good timing x{n}', { n }) : t('Good timing!'), this.ring.position, 'float-money streak', 1.2);
+    g.haptics?.play('timed');
     g.audio?.play('perfect', { volume: 0.55, rate: streakRate(n), vary: false });
   }
 

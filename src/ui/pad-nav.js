@@ -157,6 +157,12 @@ export class PadNav {
   move(down) {
     const { box, dismissButton: close } = this.menus, cur = this.el;
     const v = box.getBoundingClientRect(), all = this.stops(), foot = all.filter((el) => el.closest('.foot'));
+    // Settings can span two columns. Left/right edit the value, so visit both columns in order.
+    if (this.menus.open === 'settings') {
+      const next = all[all.indexOf(cur) + (down ? 1 : -1)];
+      if (next || (!down && cur !== close)) this.step(next || close);
+      return;
+    }
     const list = all.filter((el) => !foot.includes(el)).map((el) => ({ el, r: el.getBoundingClientRect() }));
     const low = foot.length ? foot[0].getBoundingClientRect().top : v.bottom;
     let from = cur.getBoundingClientRect(), near = list;

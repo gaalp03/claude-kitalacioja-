@@ -188,6 +188,7 @@ export class LooseStores {
     g.dirt?.puff(pos.x, pos.y - 0.1, pos.z, 3, 0.5 + 0.3 * power, dustColor(g.world.terrain.matAt(pos.x, pos.z)), 0.22, 0.3);
     if (v !== g.active) return;
     g.rig.shake = Math.max(g.rig.shake || 0, 0.08 + 0.12 * power);
+    g.haptics?.play('collision', kick * (p.kind === 'cone' ? 0.3 : 0.6)); // it gives way: softer than a wall
     v.speed *= 0.985;
   }
 

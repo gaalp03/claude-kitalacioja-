@@ -347,21 +347,29 @@ export class Menus {
     };
   }
 
+  refreshVibration() {
+    if (this.open === 'settings') this.box.querySelector('.vibration').hidden = !this.game.haptics?.supported;
+  }
+
   openSettings(back) {
     const g = this.game, s = g.settings;
     const seg = (key, opts) => `<span class="seg" data-key="${key}">${opts.map(([v, label]) => `<button data-v="${v}" class="${String(s[key]) === String(v) ? 'on' : ''}">${t(label)}</button>`).join('')}</span>`;
     const langs = `<select class="lang-sel" data-key="lang"><option value="auto">${t('Automatic')}</option>${LANGS.map(([id, name]) => `<option value="${id}" ${s.lang === id ? 'selected' : ''}>${name}</option>`).join('')}</select>`;
     this.show('settings', `<h2>${t('Settings')}</h2>
-      <div class="setting"><span>${t('Language')}</span>${langs}</div>
-      <div class="setting"><span>${t('Master volume')}</span><input type="range" min="0" max="1" step="0.05" value="${s.master}" data-key="master"></div>
-      <div class="setting"><span>${t('Effects')}</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-key="sfx"></div>
-      <div class="setting"><span>${t('Music')}</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-key="music"></div>
-      <div class="setting"><span>${t('Radio')}</span><input type="range" min="0" max="1" step="0.05" value="${s.radio}" data-key="radio"></div>
-      <div class="setting"><span>${t('Graphics')}</span>${seg('quality', [['low', tk('Low')], ['medium', tk('Medium')], ['high', tk('High')]])}</div>
-      <div class="setting"><span>${t('Excavator controls')}</span>${seg('scheme', [['assist', tk('Auto')], ['simple', tk('Simple')], ['pro', tk('Pro')]])}</div>
-      <div class="setting"><span>${t('Key hints')}</span>${seg('hints', [['true', tk('On')], ['false', tk('Off')]])}</div>
-      <div class="setting"><span>${t('Camera follows machine')}</span>${seg('follow', [['true', tk('On')], ['false', tk('Off')]])}</div>
+      <div class="settings-options">
+        <div class="setting"><span>${t('Language')}</span>${langs}</div>
+        <div class="setting"><span>${t('Master volume')}</span><input type="range" min="0" max="1" step="0.05" value="${s.master}" data-key="master"></div>
+        <div class="setting"><span>${t('Effects')}</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-key="sfx"></div>
+        <div class="setting"><span>${t('Music')}</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-key="music"></div>
+        <div class="setting"><span>${t('Radio')}</span><input type="range" min="0" max="1" step="0.05" value="${s.radio}" data-key="radio"></div>
+        <div class="setting"><span>${t('Graphics')}</span>${seg('quality', [['low', tk('Low')], ['medium', tk('Medium')], ['high', tk('High')]])}</div>
+        <div class="setting"><span>${t('Excavator controls')}</span>${seg('scheme', [['assist', tk('Auto')], ['simple', tk('Simple')], ['pro', tk('Pro')]])}</div>
+        <div class="setting"><span>${t('Key hints')}</span>${seg('hints', [['true', tk('On')], ['false', tk('Off')]])}</div>
+        <div class="setting"><span>${t('Camera follows machine')}</span>${seg('follow', [['true', tk('On')], ['false', tk('Off')]])}</div>
+        <div class="setting vibration"><span>${t('Vibration')}</span>${seg('vibration', [['true', tk('On')], ['false', tk('Off')]])}</div>
+      </div>
       <div class="mbtns">${leaveButton(back, t('Done'), ' primary')}<div class="row2"><button class="mbtn" id="m-credits">${t('Credits')}</button><button class="mbtn" id="m-reset">${t('Start over')}</button></div></div>`);
+    this.refreshVibration();
     for (const r of this.box.querySelectorAll('input[type=range]')) {
       r.oninput = () => g.setSetting(r.dataset.key, parseFloat(r.value));
     }

@@ -456,6 +456,7 @@ export default {
   "Excavator controls": "Baggersteuerung",
   "Simple": "Einfach",
   "Pro": "Profi",
+  "Vibration": "Vibration",
   "Key hints": "Tastenhinweise",
   "On": "An",
   "Off": "Aus",

@@ -1510,3 +1510,18 @@ body.portrait .hqs b { font-size: 32px; }
 .hqs b.many, body.portrait .hqs b.many { font-size: 23px; }
 @keyframes hqs-in { from { opacity: 0; transform: scale(.75); } 58% { opacity: 1; transform: scale(1.05); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .hqs b:not(:empty) { animation: none; } }
+
+.setting[hidden] { display: none; }
+@media (min-width: 760px) and (min-height: 541px) and (max-height: 760px) { .modal .settings-options .setting { padding: 5px 0; } }
+@media (min-width: 760px) and (max-height: 540px) {
+  .modal:has(.settings-options) { width: min(820px, 100%); }
+  .settings-options { display: grid; grid-template: repeat(5, auto) / minmax(0, 0.9fr) minmax(0, 1.1fr); grid-auto-flow: column; column-gap: 22px; }
+  .modal .settings-options .setting { flex-wrap: nowrap; padding: 3px 0; font-size: 17px; }
+  .settings-options .seg, .settings-options input { flex: none; }
+  .settings-options .seg button { padding: 5px 9px; font-size: 16px; min-width: 44px; }
+  .settings-options input[type=range] { width: 48%; height: 36px; }
+  .settings-options .lang-sel { min-height: 40px; }
+  .settings-options + .mbtns { flex-direction: row; margin-top: 8px; }
+  .settings-options + .mbtns > button { flex: 1; }
+  .settings-options + .mbtns > .row2 { flex: 2; }
+}

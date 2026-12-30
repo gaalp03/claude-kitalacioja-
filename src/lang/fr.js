@@ -456,6 +456,7 @@ export default {
   "Excavator controls": "Commandes de la pelleteuse",
   "Simple": "Simple",
   "Pro": "Pro",
+  "Vibration": "Vibration",
   "Key hints": "Aide des touches",
   "On": "Oui",
   "Off": "Non",

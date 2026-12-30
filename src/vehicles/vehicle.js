@@ -282,6 +282,7 @@ export class Vehicle {
     if (hit) {
       const impact = Math.abs(this.speed);
       if (impact > 2.2 && this.bumpCooldown <= 0) {
+        if (this.game.active === this) this.game.haptics?.play('collision', impact);
         this.game.audio?.play('bump', { pos: this.pos, volume: clamp(impact / 8, 0.3, 1) });
         this.game.rig.shake = Math.min(1, impact / 6);
         this.bumpCooldown = 0.6;
