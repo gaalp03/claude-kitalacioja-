@@ -517,6 +517,7 @@ export default {
   "Keep exploring": "Continua a esplorare",
   "Total earned: {v} · Houses built: {n}": "Totale guadagnato: {v} · Case costruite: {n}",
   "Bonus from the happy owners": "Bonus dai proprietari felici",
+  "Bonus from the grateful village": "Bonus dal paese riconoscente",
   "Payout doubled!": "Paga raddoppiata!",
   "Turn": "Ruota",
   "Boom · Bucket": "Braccio · Benna",

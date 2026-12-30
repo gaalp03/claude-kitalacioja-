@@ -717,7 +717,7 @@ export class Menus {
       if (!await this.watchAd(btn)) return;
       (this.adUsedFor ??= new Set()).add(plot.id);
       this.watchedReward = true;
-      g.jobs.credit(pay, t('Bonus from the happy owners')); // pay is already scaled
+      g.jobs.credit(pay, isHome(plot) ? t('Bonus from the happy owners') : t('Bonus from the grateful village')); // pay is already scaled
       g.audio?.play('cashBig');
       R.paid = pay * 2;
       this.celebrate(pay, R.paid);

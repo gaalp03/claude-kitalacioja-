@@ -517,6 +517,7 @@ export default {
   "Keep exploring": "Weiter erkunden",
   "Total earned: {v} · Houses built: {n}": "Insgesamt verdient: {v} · Gebaute Häuser: {n}",
   "Bonus from the happy owners": "Bonus von den glücklichen Besitzern",
+  "Bonus from the grateful village": "Bonus vom dankbaren Dorf",
   "Payout doubled!": "Lohn verdoppelt!",
   "Turn": "Drehen",
   "Boom · Bucket": "Ausleger · Schaufel",

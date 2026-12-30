@@ -517,6 +517,7 @@ export default {
   "Keep exploring": "Seguir explorando",
   "Total earned: {v} · Houses built: {n}": "Total ganado: {v} · Casas construidas: {n}",
   "Bonus from the happy owners": "Bonus de los dueños contentos",
+  "Bonus from the grateful village": "Bonus del pueblo agradecido",
   "Payout doubled!": "¡Paga duplicada!",
   "Turn": "Girar",
   "Boom · Bucket": "Pluma · Cazo",

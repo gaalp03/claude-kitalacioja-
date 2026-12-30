@@ -517,6 +517,7 @@ export default {
   "Keep exploring": "Continuar explorando",
   "Total earned: {v} · Houses built: {n}": "Total ganho: {v} · Casas construídas: {n}",
   "Bonus from the happy owners": "Bônus dos donos felizes",
+  "Bonus from the grateful village": "Bônus da vila agradecida",
   "Payout doubled!": "Pagamento dobrado!",
   "Turn": "Girar",
   "Boom · Bucket": "Lança · Concha",
