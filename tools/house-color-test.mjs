@@ -252,13 +252,13 @@ if (!part || part === '2') {
     assert.equal(JSON.parse(disk.save).jobs.plots[1].c, 'sage');
     menus.close();
     playOut();
-    for (const c of [undefined, null, 'pink', 7, {}]) {
-      const old = JSON.parse(save);
-      old.jobs.plots.forEach((p) => { if (c === undefined) delete p.c; else p.c = c; });
-      h = load(JSON.stringify(old));
-      assert.ok(h.jobs.plots.every((p) => p.color === null && p.colorUp === null && !p.paint && p.state === 'done'), `saved as ${c}`);
-      assert.ok(h.jobs.plots.every((p) => !('c' in p.serialize())), 'and written as before');
-    }
+    const old = JSON.parse(save), odd = [undefined, null, 'pink', 7, {}, ''];
+    old.jobs.plots.forEach((p, i) => { if (odd[i] === undefined) delete p.c; else p.c = odd[i]; });
+    h = load(JSON.stringify(old));
+    h.jobs.plots.forEach((p, i) => {
+      assert.ok(p.color === null && p.colorUp === null && !p.paint && p.state === 'done', `saved as ${odd[i]}`);
+      assert.ok(!('c' in p.serialize()), 'and written as before');
+    });
   }
 }
 
