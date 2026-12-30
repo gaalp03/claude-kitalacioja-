@@ -24,12 +24,13 @@ import { World } from '../world/world.js';
 import { showOutside } from '../world/geo.js';
 import { LooseStores } from '../world/loose.js';
 import { Sky } from '../world/sky.js';
-import { initMaterials, setHouseColors, setSurfaceDetail } from '../world/materials.js';
+import { initMaterials, setHouseColors, setSurfaceDetail, withoutSurfaceDetail } from '../world/materials.js';
 import { lookFor } from '../world/looks.js';
 import { Birds } from '../world/birds.js';
 import { FindShow } from './finds.js';
 import { nextValley } from '../ui/valley-card.js';
 import { paintNextSurface } from '../world/textures.js';
+import { StepDown } from '../core/step-down.js';
 import { Player } from './player.js';
 import { DirtSystem } from './dirt.js';
 import { Jobs, drumReady } from './jobs.js';
@@ -103,6 +104,7 @@ export class Game {
     this.ownedPaints = ['yellow'];
     this.fps = 60;
     this.qualityNews = false; // the watchdog lowered the preset, and the player has not heard of it yet
+    this.stepping = null; // a lower preset whose shaders are being prepared, see stepDown()
     this.resetFps();
   }
 
@@ -303,22 +305,31 @@ export class Game {
   // first draw, which would stall the party. (The birds are in every frame, so in this one too.)
   // The same goes for the ranks' equipment, which nobody wears at first.
   warmUp() {
+    const hide = this.reveal();
+    this.post.render(this.scene, this.camera, 0, this.sky.sunDir);
+    hide();
+  }
+
+  // Show what play still hides, for a warm-up. Returns the way back.
+  reveal() {
     const pane = this.world.litPane, find = this.finds.mesh, { paper } = this.dirt, { arrow, beam } = this.guide, holes = this.jobs.potholes.art.mesh, dug = holes.visible;
+    const seen = [find, pane, paper, arrow, beam].map((o) => o.visible), { count: papers } = paper;
     const [gear] = this.excavator.rankGear, geared = gear.visible, { count } = gear.geometry.drawRange;
     gear.visible = true;
     gear.frustumCulled = false;
     gear.geometry.setDrawRange(0, Infinity);
     find.visible = pane.visible = paper.visible = arrow.visible = beam.visible = holes.visible = true;
     holes.frustumCulled = false;
-    paper.count = 1;
-    this.post.render(this.scene, this.camera, 0, this.sky.sunDir);
-    find.visible = pane.visible = arrow.visible = beam.visible = false;
-    holes.visible = dug;
-    holes.frustumCulled = true;
-    gear.visible = geared;
-    gear.frustumCulled = true;
-    gear.geometry.setDrawRange(0, count);
-    this.dirt.clearConfetti();
+    paper.count = Math.max(1, papers);
+    return () => {
+      [find, pane, paper, arrow, beam].forEach((o, i) => { o.visible = seen[i]; });
+      paper.count = papers;
+      holes.visible = dug;
+      holes.frustumCulled = true;
+      gear.visible = geared;
+      gear.frustumCulled = true;
+      gear.geometry.setDrawRange(0, count);
+    };
   }
 
   scheduleWelcome() {
@@ -342,6 +353,8 @@ export class Game {
       this.contextLost = true;
       ui.inert = true;
       // Release old handles before Three installs a fresh WebGL context.
+      // Every shader will be new then: a step down that was being prepared needs no more preparing.
+      if (this.stepping) this.lowerTo(this.stepping.to);
       this.post.releaseTargets();
       this.sky.envTarget.dispose();
       const shadow = this.sky.sun.shadow;
@@ -397,7 +410,7 @@ export class Game {
   }
 
   // device pixels, capped by a pixel budget so big Retina / 4K screens stay smooth
-  pixelRatio(q = this.settings.quality) {
+  pixelRatio(q = this.stepping?.to ?? this.settings.quality) {
     const dpr = window.devicePixelRatio || 1;
     const { cap, pixels, scale } = presets[q];
     const area = Math.max(1, window.innerWidth * window.innerHeight);
@@ -457,6 +470,7 @@ export class Game {
   }
 
   applyQuality(q) {
+    this.stepping = null; // a choice in Settings wins over a step down that is still being prepared
     this.resetFps();
     for (const plot of this.jobs.plots) plot.clearRipples();
     this.sky.setQuality(q, this.saver);
@@ -471,6 +485,38 @@ export class Game {
     this.camera.far = q === 'low' ? 700 : 1800;
     this.camera.updateProjectionMatrix();
     this.onResize();
+  }
+
+  // The watchdog's step to a lower preset. Without the post pass and the surface detail nearly every
+  // shader is another one, and linking them all in one frame stops the picture for a second. So they are
+  // prepared behind the present preset, which only gives up pixels and shadow updates until then.
+  stepDown(to) {
+    const now = presets[this.settings.quality], next = presets[to];
+    if (now.detail === next.detail && !now.bloom === !next.bloom) return this.lowerTo(to); // same shaders
+    this.stepping = this.prepareStep(to);
+    this.sky.saver = true;
+    this.onResize();
+  }
+
+  prepareStep(to) {
+    const { renderer, scene, camera } = this;
+    return new StepDown(to, { renderer, scene, camera, reveal: () => this.reveal(), as: (fn) => {
+      const { fog } = scene;
+      scene.fog = this.sky.fog;
+      this.world.setQuality(to);
+      try {
+        withoutSurfaceDetail(fn);
+      } finally {
+        scene.fog = fog;
+        this.world.setQuality(this.settings.quality);
+      }
+    } });
+  }
+
+  lowerTo(q) {
+    this.settings.quality = q;
+    this.applyQuality(q);
+    this.qualityNews = true;
   }
 
   // Every valley has its own light, sky and house colours, chosen by its number alone, so a reload
@@ -946,6 +992,7 @@ export class Game {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.stepping = null;
     this.haptics?.stop();
     this.handovers = null;
     this.dirt?.clearConfetti();
@@ -1077,6 +1124,7 @@ export class Game {
     // (a lost WebGL context is known here before its event arrives: the picture waits for the new one)
     if (this.menus.photoDue && !this.renderer.getContext().isContextLost()) this.menus.showPhoto(takePhoto(this, this.menus.photoDue));
     this.radio?.update();
+    if (this.stepping?.update(elapsed)) this.lowerTo(this.stepping.to);
     this.updateHandover(dt);
     const mouse = this.cameraInput(dt);
     if (!this.paused && dt > 0) {
@@ -1188,6 +1236,7 @@ export class Game {
       const settling = this.fpsSettling;
       this.fpsSettling = false;
       const next = presets[this.settings.quality].next;
+      if (this.stepping) return; // on its way
       if ((!next && (this.saver || !this.touch)) || this.debug) return;
       // Below 20 FPS the game is barely playable: two such seconds in a row are enough. (19.9 keeps
       // a screen locked to 20 FPS, which measures a hair less, on the slower rule.)
@@ -1201,9 +1250,7 @@ export class Game {
           this.applyQuality(this.settings.quality);
           return;
         }
-        this.settings.quality = next;
-        this.applyQuality(next);
-        this.qualityNews = true;
+        this.stepDown(next);
       }
     }
   }

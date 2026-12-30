@@ -1386,6 +1386,9 @@ test('phones held sideways: money and jobs over the machine card, warnings at on
   const { fileURLToPath } = await import('node:url');
   execFileSync(process.execPath, [fileURLToPath(new URL('./toast-test.mjs', import.meta.url))], { stdio: 'inherit' });
 });
+test('step to low graphics: shaders are prepared behind the present preset, a few per frame', async () => {
+  await import('./step-down-test.mjs');
+});
 test('graphics message: the preset drops at once, the message waits for a quiet moment after the first minute', async () => {
   await import('./quality-news-test.mjs');
 });
@@ -1835,7 +1838,7 @@ test('crawler impressions follow ground travel, skip asphalt and lose support af
   marks.update(18, v);
   assert.ok(marks.colors.getW(0) < 0.42);
   const game = { settings: { quality: 'medium' }, fpsAcc: 0, fpsN: 0, lowFpsTime: 0,
-    applyQuality: q => marks.setQuality(q) };
+    applyQuality: q => marks.setQuality(q), stepDown: Game.prototype.lowerTo };
   for (let i = 0; i < 140; i++) Game.prototype.trackFps.call(game, 0.05);
   assert.equal(game.settings.quality, 'low');
   assert.equal(drive(1, 1), 0);

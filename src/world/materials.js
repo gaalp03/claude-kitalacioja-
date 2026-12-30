@@ -75,6 +75,21 @@ export function setSurfaceDetail(on) {
   while (TX.paintNextSurface());
 }
 
+// Run fn with every surface as on the low preset, colour maps only: to compile its shaders ahead of time.
+export function withoutSurfaceDetail(fn) {
+  const was = detail;
+  const wearAll = (on) => {
+    detail = on;
+    for (const m of worn) dress(m);
+  };
+  if (was) wearAll(false);
+  try {
+    fn();
+  } finally {
+    if (was) wearAll(true);
+  }
+}
+
 // The surfaces' textures are still blank after this: the boot paints them, see Game.bootGame.
 export function initMaterials(withDetail = true) {
   if (M) return M;

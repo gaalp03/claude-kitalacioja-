@@ -271,6 +271,7 @@ for (const quality of ['high', 'medium', 'low']) {
   g.playTime = 60;
   g.preferredQuality = 'high';
   g.applyQuality = () => g.resetFps();
+  g.stepDown = g.lowerTo; // the wait for shaders: tools/step-down-test.mjs
   g.save = { saveSettings: s => { g.saved = s; } };
   const run = (seconds, fps) => { for (let i = 0; i < seconds * fps; i++) { g.trackFps(1 / fps); g.tellQuality(); } };
   run(20, 60);
@@ -308,6 +309,7 @@ for (const quality of ['high', 'medium', 'low']) {
     g.sdk = { gameplayStart() {}, gameplayStop() {} };
     g.save = { saveSettings: s => { g.saved = JSON.parse(JSON.stringify(s)); } };
     g.applyQuality = () => g.resetFps();
+    g.stepDown = g.lowerTo; // the wait for shaders: tools/step-down-test.mjs
     g.resetFps();
     return g;
   };

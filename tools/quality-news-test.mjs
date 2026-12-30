@@ -41,6 +41,7 @@ try {
       excavator: { type: 'excavator', pos: at(0, 0), mode: 'dig', controlScheme: 'assist', capacity: 1, fill: 0, predictsCatch: () => false, assist: { state: 'idle', auto: false, start: nop, endRow: nop } },
     });
     g.applyQuality = (q) => { steps.push([+(g.now / 1000).toFixed(1), q]); g.resetFps(); };
+    g.stepDown = g.lowerTo; // the wait for shaders: tools/step-down-test.mjs
     const plot = { state: 'dig', def: at(2, 0), dug: 0, digTarget: 10, spoil: 0, spoilTarget: 8.2, poured: 0, pourTarget: 5 };
     g.jobs = Object.assign(Object.create(Jobs.prototype), { game: g, current: 0, plots: [plot], starters: [], stats: { lifted: 0 }, money: 0, payMultiplier: () => 1, waypoint: () => null, update: nop });
     g.active = g.excavator;
