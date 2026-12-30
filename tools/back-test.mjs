@@ -117,7 +117,7 @@ try {
     leave();
     frame(2);
     if (way === 'button' || way === 'arrow' || way === 'B' || name === 'map') {
-      assert.deepEqual([menus.open, box.scrollTop, g.starts], ['pause', scrollTop, 0], what);
+      assert.deepEqual([menus.open, box.scrollTop >= scrollTop && box.scrollTop - scrollTop <= 40, g.starts], ['pause', true, 0], what); // the ring may bring its button into view
       if (way === 'B') assert.equal(at(), 'id ' + id, 'the ring is on the button it came from');
       WAYS.Esc();
     }

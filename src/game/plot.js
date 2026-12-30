@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { DESIGNS, WALL_H, FLOOR_T } from './designs.js';
 import { buildElement } from './elements.js';
 import { mats, wear, forgetSurface } from '../world/materials.js';
-import { box, mesh, bake, surfaceUV } from '../world/geo.js';
+import { box, cyl, mesh, bake, tint, surfaceUV } from '../world/geo.js';
 import { MAT } from '../world/terrain.js';
 import { elementSolid } from '../world/sightline.js';
 import { clamp, makeRng, angleDiff } from '../core/util.js';
@@ -691,6 +691,33 @@ export class Plot {
       const w = this.toWorld(x, z);
       this.game.dirt.puff(w.x, this.lotLevel + y, w.z, 8, 2.2, [0.85, 0.85, 0.8], 0.4, 0.8);
     }
+  }
+
+  // ---------- the mark of a house with all three seals ----------
+  // A weathervane on the roof: one mesh in the shared vertex-coloured material, so one draw call, no shadow.
+  setMark(on) {
+    if (!!this.mark === !!on) return;
+    if (!on) {
+      disposeTree(this.mark, { geometryOnly: true });
+      this.mark = null;
+      return;
+    }
+    const M = mats(), g = new THREE.Group(), roof = this.elements.find(({ e }) => e.kind === 'roof')?.e;
+    const gold = { color: new THREE.Color(0xf0b21a) }, dark = { color: new THREE.Color(0x3a3a3c) };
+    const { W, D } = this.design, flat = roof?.roof !== 'gable';
+    const x = flat ? 0 : -W * 0.25, z = flat ? -D * 0.3 : 0, y = (roof ? roof.pos[1] + (flat ? 0.15 : roof.rise) : 3) + this.slabTop - this.lotLevel;
+    cyl(0.03, 0.04, 1.3, 6, dark, g, x, y + 0.65, z);
+    cyl(0.01, 0.07, 0.5, 6, gold, g, x + 0.12, y + 1.2, z).rotation.z = Math.PI / 2; // the arrow
+    box(0.34, 0.26, 0.02, gold, g, x - 0.34, y + 1.2, z);
+    mesh(new THREE.IcosahedronGeometry(0.09, 0), gold, g, x, y + 1.34, z);
+    box(0.5, 0.025, 0.025, dark, g, x, y + 0.9, z);
+    box(0.025, 0.025, 0.5, dark, g, x, y + 0.9, z);
+    bake(tint(g, M.tinted, []));
+    for (const o of g.children) o.castShadow = false;
+    g.position.set(this.def.x, this.lotLevel, this.def.z);
+    g.rotation.y = this.yaw;
+    this.mark = g;
+    this.group.add(g);
   }
 
   // ---------- colours of the finished house ----------

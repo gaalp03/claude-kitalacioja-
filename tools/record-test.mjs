@@ -112,7 +112,7 @@ try {
     assert.ok(plot === p);
     assert.ok(time > idle && time < idle + 60, `${time} s after ${idle}`);
     const record = pays ? Math.round(contract * 0.05) : 0;
-    assert.equal(pay, contract + bonus + wish + record, `${design} after ${idle} s: credited`);
+    assert.equal(pay, contract + bonus + wish + record + p.sealed.pay, `${design} after ${idle} s: credited`);
     assert.deepEqual(p.timed, { time, prior, bonus: record });
     assert.equal(J.stats.bestTimes[design], prior ? Math.min(prior, time) : time);
     g.frames(3); // the card comes by itself

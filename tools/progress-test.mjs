@@ -159,7 +159,7 @@ function finishPlot(J, p, how) {
   assert.equal(p.state, 'done');
   const stars = p.design.pay * 0.1; // three of six set perfectly
   assert.equal(placementScore(p).stars, 2);
-  expected += p.design.pay + stars;
+  expected += p.design.pay + stars + p.sealed.pay;
   assert.equal(J.money, expected);
   assert.equal(J.earned, expected);
   assert.equal(J.stats.built, 1);

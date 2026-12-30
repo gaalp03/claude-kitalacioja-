@@ -16,6 +16,9 @@ import { EXTRAS } from '../game/extras.js';
 import { HOUSE_COLORS, ORIGINAL, houseColor, stockPaint } from '../game/house-colors.js';
 import { HQ_STEPS, hqHours } from '../world/headquarters.js';
 import { upgradeOffer } from '../game/build-estimate.js';
+import { SEALS, SEAL_SHARE, ALL_SEALS, sealSeconds, sealCount } from '../game/seals.js';
+import { DESIGNS } from '../game/designs.js';
+import { streetPlots } from '../world/layout.js';
 import { t, tk, LANGS, lang } from '../core/i18n.js';
 import { nextGear } from '../vehicles/rank-gear.js';
 
@@ -568,12 +571,27 @@ export class Menus {
     if (next) this.goToPart(next.dataset.part, true);
   }
 
+  // The three seals of a design as small icons: earned ones lit, `fresh` (bits) stamped in just now. The hard
+  // wish of the training house cannot be fulfilled there.
+  sealsOf(design) {
+    return this.game.jobs.sealMask?.(design) || 0;
+  }
+
+  sealIcons(design, fresh = 0, index = -1) {
+    const mask = this.sealsOf(design), icons = ['flawless', 'client', 'onTime'];
+    return `<span class="seals">${SEALS.map((x, i) => {
+      const na = x.bit === 2 && index === 0;
+      return `<i class="seal${mask & x.bit ? ' got' : ''}${fresh & x.bit ? ' new' : ''}${na ? ' na' : ''}" title="${t(x.title)}">${ICON[icons[i]]}</i>`;
+    }).join('')}</span>`;
+  }
+
   // the house being built, or the one that is up next: its drawing, what it pays and the rent after that
   houseCard(plot, title, label = '') {
     const v = this.game.meta.houseValue(plot), J = this.game.jobs, time = J.buildTime(plot), best = J.timeToBeat(plot);
     const times = [time && [t('Build time'), time], best && [t('Time to beat'), best]].filter(Boolean)
       .map(([text, s]) => `<i>${text} <b>${formatTime(s)}</b></i>`).join(' · ');
-    return `<div class="house-card">${houseSketch(plot)}<div>${label ? `<em>${label}</em>` : ''}<b>${title}</b><span>${t('Handover <b>{a}</b> · then <b>+{b}/h</b> rent', { a: formatMoney(v.price), b: formatMoney(v.rent) })}</span>${times && `<span class="hc-time">${times}</span>`}</div></div>`;
+    const note = plot.index === 0 && !(this.sealsOf(plot.def.design) & 2) ? `<span class="hc-note">${t('Demanding client: when this house stands on another plot')}</span>` : '';
+    return `<div class="house-card"><div class="hc-pic">${houseSketch(plot)}${this.sealIcons(plot.def.design, 0, plot.index)}</div><div>${label ? `<em>${label}</em>` : ''}<b>${title}</b><span>${t('Handover <b>{a}</b> · then <b>+{b}/h</b> rent', { a: formatMoney(v.price), b: formatMoney(v.rent) })}</span>${times && `<span class="hc-time">${times}</span>`}${note}</div></div>`;
   }
 
   // the calendar in short: today's bonus while it is still there, and what tomorrow holds
@@ -722,7 +740,28 @@ export class Menus {
     const pips = (a) => `<div class="md-st">${[1, 2, 3].map((n) => `<i class="${n <= a.done ? 't' + n : ''}"></i>`).join('')}<span>${t('{a} of {b} steps done', { a: a.done, b: a.steps })}</span></div>`;
     const tiles = list.map((a) => `<div class="md${a.got ? ' got' : a.done ? ' part' : ''}"><div class="md-ic${a.steps > 1 && a.done ? ' t' + a.done : ''}">${ICON[a.icon] || ICON.star}</div><div class="md-tx"><b>${a.title}</b><span>${a.desc}</span>${a.steps > 1 ? pips(a) : ''}${a.got ? '' : `<div class="bar"><i style="width:${Math.round(a.progress * 100)}%"></i></div>`}</div><div class="md-r">${a.got ? ICON.check : '+' + formatMoney(a.reward)}</div></div>`).join('');
     this.show('medals', `<h2>${t('Medals')}</h2><p>${t('{a} of {b} medal steps done. Each one pays once.', { a: count.have, b: count.all })}</p><div class="md-list">${tiles}</div>
+      <button class="medal-link" id="md-seals">${ICON.client}<span>${t('Building seals')} <b>${this.sealTotal()} / ${Object.keys(DESIGNS).length * 3}</b></span><i>›</i></button>
       ${this.findsHtml()}
+      <div class="mbtns foot">${leaveButton(back)}</div>`);
+    this.bind('#m-back', () => back());
+    this.bind('#md-seals', () => this.openSeals(this.backTo(() => this.openMedals(back), 'md-seals')));
+  }
+
+  sealTotal() {
+    return Object.keys(DESIGNS).reduce((n, d) => n + sealCount(this.sealsOf(d)), 0);
+  }
+
+  // all eight designs with their three seals, and what is still missing for each
+  openSeals(back = () => this.openMedals()) {
+    const g = this.game, J = g.jobs, names = {}, icons = ['flawless', 'client', 'onTime'];
+    for (let s = 0; s < 3; s++) for (const d of streetPlots(s)) names[d.design] ??= d.name;
+    const rows = Object.keys(DESIGNS).map((id) => {
+      const mask = this.sealsOf(id), left = SEALS.filter((x) => !(mask & x.bit));
+      const how = (x) => x.bit === 4 ? t('Build in {time} or less', { time: formatTime(sealSeconds(id)) }) : t(x.how);
+      const text = !left.length ? t('All three seals: a weathervane on the house') : left.map((x) => `${t(x.title)}: ${x.bit === 2 && id === 'bungalow' ? t('{how} (only when it stands on another plot)', { how: how(x) }) : how(x)}`).join(' · ');
+      return `<li class="md sl${mask === ALL_SEALS ? ' got' : ''}"><div class="md-tx"><b>${t(names[id])}</b><span>${text}</span></div><span class="seals">${SEALS.map((x, i) => `<i class="seal${mask & x.bit ? ' got' : ''}" title="${t(x.title)}">${ICON[icons[i]]}</i>`).join('')}</span></li>`;
+    }).join('');
+    this.show('seals', `<h2>${t('Building seals')}</h2><p>${t('Earn three seals for each design: {a}, {b} and {c}. Each new seal pays <b>{v}%</b> of the contract; all three put a weathervane on the house.', { a: t(SEALS[0].title), b: t(SEALS[1].title), c: t(SEALS[2].title), v: SEAL_SHARE * 100 })}</p><ul class="sl-list">${rows}</ul>
       <div class="mbtns foot">${leaveButton(back)}</div>`);
     this.bind('#m-back', () => back());
   }
@@ -755,19 +794,20 @@ export class Menus {
     const R = this.result, doubled = R.paid > pay;
     const canAd = g.sdk.active && !this.adUsedFor?.has(plot.id);
     const wish = plot.wish?.bonus || 0, wishes = g.jobs.valleyWishes;
-    const { timed } = plot, record = timed?.bonus || 0;
+    const { timed } = plot, record = timed?.bonus || 0, seals = plot.sealed?.pay || 0;
     const name = t(plot.def.name), pick = this.wishPick(), up = !!(R.offer || R.bought.length);
     this.show('result', `<h2>${t('{name} is finished!', { name })}</h2>
-      <div class="res${g.jobs.plot ? '' : ' last'}${pick ? ' pick' : ''}${up ? ' up' : ''}${timed ? ' timed' : ''}${record ? ' record' : ''}">
-        <figure class="res-photo"><div class="ph">${houseSketch(plot)}</div><figcaption>${name}</figcaption></figure>
+      <div class="res${g.jobs.plot ? '' : ' last'}${pick ? ' pick' : ''}${up ? ' up' : ''}${timed ? ' timed' : ''}${record ? ' record' : ''}${seals ? ' sealed' : ''}">
+        <figure class="res-photo"><div class="ph">${houseSketch(plot)}</div><figcaption>${name}${this.sealIcons(plot.def.design, plot.sealed?.won || 0, plot.index)}</figcaption></figure>
         <div class="res-score">
           <div class="stars">${'<i class="star">★</i>'.repeat(stars)}${'<i>☆</i>'.repeat(3 - stars)}</div>
           <div class="result-big">+${formatMoney(R.paid)}</div>
-          ${bonus || plot.wish || record ? `<div class="res-pay">
-            <div><span>${t('Contract')}</span><b>${formatMoney(pay - bonus - wish - record)}</b></div>
+          ${bonus || plot.wish || record || seals ? `<div class="res-pay">
+            <div><span>${t('Contract')}</span><b>${formatMoney(pay - bonus - wish - record - seals)}</b></div>
             ${bonus ? `<div class="res-star"><span>${t('Star bonus')}</span><b>+${formatMoney(bonus)}</b></div>` : ''}
             ${plot.wish ? `<div${wish ? ' class="res-star"' : ''}><span>${g.jobs.wishTitle(plot)} ${wishes.done}/${wishes.total}</span><b>${wish ? '+' + formatMoney(wish) : '✗'}</b></div>` : ''}
             ${record ? `<div class="res-star"><span>${t('New record!')}</span><b>+${formatMoney(record)}</b></div>` : ''}
+            ${seals ? `<div class="res-star"><span>${sealCount(plot.sealed.won) > 1 ? t('New seals') : t('New seal')}</span><b>+${formatMoney(seals)}</b></div>` : ''}
           </div>` : ''}
           ${timed ? `<div class="res-time"><span>${t('Build time')} <b>${formatTime(timed.time)}</b></span> · <span>${t('Previous best')} <b>${timed.prior ? formatTime(timed.prior) : '—'}</b></span></div>` : ''}
         </div>

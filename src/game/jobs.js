@@ -11,6 +11,7 @@ import { COLOR_PRICE } from './house-colors.js';
 import { FINDS, FIND_PAY, FINDS_BONUS } from './finds.js';
 import { PLOTS, ZONES, PLANT_BAY, streetAfter, streetPlots } from '../world/layout.js';
 import { DESIGNS } from './designs.js';
+import { SEAL_SHARE, ALL_SEALS, sealsEarned, sealCount, cleanSeals } from './seals.js';
 import { clamp, formatMoney } from '../core/util.js';
 import { t, tk } from '../core/i18n.js';
 import { later } from '../core/session.js';
@@ -118,7 +119,7 @@ export class Jobs {
     this.current = 0;
     this.money = 0;
     this.earned = 0;
-    this.stats = { dug: 0, hauled: 0, smoothHauls: 0, bestSmoothRun: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, timed: 0, bestTimedRow: 0, bestValleyStars: 0, bestValleyWishes: 0, hardWishes: 0, built: 0, bestTimes: {} };
+    this.stats = { dug: 0, hauled: 0, smoothHauls: 0, bestSmoothRun: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, timed: 0, bestTimedRow: 0, bestValleyStars: 0, bestValleyWishes: 0, hardWishes: 0, built: 0, bestTimes: {}, seals: {} };
     this.priorWishes = 0; // the wishes to beat in this valley
     this.perfectRun = 0; // perfect fits in a row, across phases, plots and valleys
     this.cycle = 0;
@@ -552,6 +553,27 @@ export class Jobs {
     return p.timed.bonus;
   }
 
+  // The seals the career holds for a design (bits of SEALS).
+  sealMask(design) {
+    return this.stats.seals?.[design] || 0;
+  }
+
+  // At the handover, after recordTime(): the seals this house earns that the career lacks, and what they pay.
+  // `p.sealed` is what the result card says about them.
+  awardSeals(p) {
+    const design = p.def.design, have = this.sealMask(design), { perfect, total } = placementScore(p);
+    const earned = sealsEarned({ perfect, total, hard: p.wish?.state === 'done' && !!p.wish.hard, time: p.timed?.time || 0, design });
+    const won = earned & ~have, pay = sealCount(won) * Math.round(this.contractPay(p) * SEAL_SHARE);
+    if (won) (this.stats.seals ??= {})[design] = have | won;
+    p.sealed = { won, pay };
+    return pay;
+  }
+
+  // The weathervane stands on every finished house of a design with all three seals.
+  showMark(p) {
+    p.setMark(p.state === 'done' && this.sealMask(p.def.design) === ALL_SEALS);
+  }
+
   // What the next extra of a finished house costs (0 = nothing left to add).
   extraPrice(p) {
     const step = p.state === 'done' && EXTRAS[p.extras];
@@ -751,12 +773,13 @@ export class Jobs {
       p.wish.bonus = this.wishPay(p);
       if (p.wish.hard) this.stats.hardWishes = (this.stats.hardWishes || 0) + 1;
     }
-    const record = this.recordTime(p);
+    const record = this.recordTime(p), seals = this.awardSeals(p);
     p.moveIn();
+    this.showMark(p);
     this.stats.built++;
     this.updateValleyRecord();
     // the result screen shows (and its ad doubles) exactly what was credited here
-    const paid = this.credit(contract + bonus + (p.wish?.bonus || 0) + record, t('{name} handed over', { name: t(p.def.name) }));
+    const paid = this.credit(contract + bonus + (p.wish?.bonus || 0) + record + seals, t('{name} handed over', { name: t(p.def.name) }));
     this.game.meta?.onHouseBuilt(contract); // the rent follows the contract, not the stars
     this.game.onPlotComplete?.(p, paid, bonus);
     // next plot
@@ -938,6 +961,7 @@ export class Jobs {
     for (const k of ['timed', 'bestTimedRow', 'hardWishes']) if (!(Number.isSafeInteger(this.stats[k]) && this.stats[k] >= 0)) this.stats[k] = 0; // none in older saves
     const times = this.stats.bestTimes; // none in older saves
     this.stats.bestTimes = Object.fromEntries(Object.keys(DESIGNS).map((id) => [id, times?.[id]]).filter(([, s]) => Number.isSafeInteger(s) && s > 0));
+    this.stats.seals = cleanSeals(this.stats.seals, this.stats.bestTimes); // none in older saves
     // careers from before the starter bonuses (or a new valley) are past their first job
     this.starters = Array.isArray(s.st) ? s.st : this.stats.hauled > 0 || this.current || this.cycle ? Object.keys(STARTERS) : [];
     this.finds = FINDS.map((f) => f.id).filter((id) => Array.isArray(s.fi) && s.fi.includes(id)); // none in older saves
@@ -1024,6 +1048,7 @@ export class Jobs {
       p.moveIn();
       p.setExtras(ps.x);
       p.setColor(ps.c); // none in older saves: as built
+      this.showMark(p);
     }
   }
 }

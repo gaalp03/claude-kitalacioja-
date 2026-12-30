@@ -1349,6 +1349,9 @@ test('client wishes: the normal or the hard one, every kind on every plot, pay, 
 test('build times: from the first soil to the handover, the best per design for the career, 5% for beating it', async () => {
   await import('./record-test.mjs');
 });
+test('building seals: each earned alone and together, paid once, the weathervane, old and damaged saves', async () => {
+  await import('./seal-test.mjs');
+});
 test('valley map: places match the world, waypoint, pause state, no stuck controls, gamepad Back', async () => {
   const { execFileSync } = await import('node:child_process');
   const { fileURLToPath } = await import('node:url');
@@ -2733,7 +2736,7 @@ test('client wishes rotate, survive saves and pay once on the result card', () =
       const balance = j.money;
       j.completePlot(p);
       const contract = cycle ? 15000 : 10000;
-      const expected = contract + (stars ? contract / 4 : 0) + (success ? contract / 10 : 0);
+      const expected = contract + (stars ? contract / 4 : 0) + (success ? contract / 10 : 0) + p.sealed.pay; // a flawless house earns its seal
       assert.equal(j.money - balance, expected);
       assert.ok(card.includes('class="result-big">+' + formatMoney(expected)));
       assert.ok(card.includes(`Client wish ${success ? 1 : 0}/1</span><b>${success ? '+' + formatMoney(contract / 10) : '✗'}</b>`));

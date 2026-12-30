@@ -147,7 +147,7 @@ try {
       jobs.completePlot(p);
       const won = i && met ? share : 0;
       met5 += won ? 1 : 0;
-      assert.equal(jobs.money - before, contract + won, label + ': pay');
+      assert.equal(jobs.money - before, contract + won + p.sealed.pay, label + ': pay'); // the hard wish earns its seal
       assert.equal(jobs.stats.hardWishes, told + (won && hard ? 1 : 0), label + ': statistics');
       if (i) assert.deepEqual(g.notices.map((n) => n[0]), [met ? 'Wish fulfilled' : 'Wish missed'], label);
       const { plot, pay, bonus } = g.handovers.at(-1);
