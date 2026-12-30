@@ -797,17 +797,17 @@ export class Menus {
     const { timed } = plot, record = timed?.bonus || 0, seals = plot.sealed?.pay || 0;
     const name = t(plot.def.name), pick = this.wishPick(), up = !!(R.offer || R.bought.length);
     this.show('result', `<h2>${t('{name} is finished!', { name })}</h2>
-      <div class="res${g.jobs.plot ? '' : ' last'}${pick ? ' pick' : ''}${up ? ' up' : ''}${timed ? ' timed' : ''}${record ? ' record' : ''}${seals ? ' sealed' : ''}">
-        <figure class="res-photo"><div class="ph">${houseSketch(plot)}</div><figcaption>${name}${this.sealIcons(plot.def.design, plot.sealed?.won || 0, plot.index)}</figcaption></figure>
+      <div class="res${g.jobs.plot ? '' : ' last'}${pick ? ' pick' : ''}${up ? ' up' : ''}${timed ? ' timed' : ''}${record ? ' record' : ''}">
+        <figure class="res-photo"><div class="ph">${houseSketch(plot)}</div><figcaption>${name}</figcaption>
+          <div class="ph-seals">${this.sealIcons(plot.def.design, plot.sealed?.won || 0, plot.index)}${seals ? `<b>+${formatMoney(seals)}</b>` : ''}</div></figure>
         <div class="res-score">
           <div class="stars">${'<i class="star">★</i>'.repeat(stars)}${'<i>☆</i>'.repeat(3 - stars)}</div>
           <div class="result-big">+${formatMoney(R.paid)}</div>
-          ${bonus || plot.wish || record || seals ? `<div class="res-pay">
+          ${bonus || plot.wish || record ? `<div class="res-pay">
             <div><span>${t('Contract')}</span><b>${formatMoney(pay - bonus - wish - record - seals)}</b></div>
             ${bonus ? `<div class="res-star"><span>${t('Star bonus')}</span><b>+${formatMoney(bonus)}</b></div>` : ''}
             ${plot.wish ? `<div${wish ? ' class="res-star"' : ''}><span>${g.jobs.wishTitle(plot)} ${wishes.done}/${wishes.total}</span><b>${wish ? '+' + formatMoney(wish) : '✗'}</b></div>` : ''}
             ${record ? `<div class="res-star"><span>${t('New record!')}</span><b>+${formatMoney(record)}</b></div>` : ''}
-            ${seals ? `<div class="res-star"><span>${sealCount(plot.sealed.won) > 1 ? t('New seals') : t('New seal')}</span><b>+${formatMoney(seals)}</b></div>` : ''}
           </div>` : ''}
           ${timed ? `<div class="res-time"><span>${t('Build time')} <b>${formatTime(timed.time)}</b></span> · <span>${t('Previous best')} <b>${timed.prior ? formatTime(timed.prior) : '—'}</b></span></div>` : ''}
         </div>

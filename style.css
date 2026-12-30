@@ -1001,8 +1001,8 @@ body.portrait .valley-card > b { font-size: 18px; }
 .v-offer:empty { display: none; }
 
 /* ---------- the result card: a photo of the house, the stars and the money ---------- */
-.res-photo { --ph: calc((100vh - 432px - var(--more, 0px) - var(--seal, 0px) - var(--up, 0px)) * 2); box-sizing: border-box; width: clamp(200px, var(--ph), 100%); margin: 2px auto 10px; padding: 7px 7px 0; border-radius: 4px; background: #f4f0e6; box-shadow: 0 8px 22px rgba(0,0,0,.45); transform: rotate(-.7deg); }
-.res.last .res-photo { --ph: calc((100vh - 544px - var(--more, 0px) - var(--seal, 0px)) * 2); }
+.res-photo { --ph: calc((100vh - 432px - var(--more, 0px) - var(--up, 0px)) * 2); box-sizing: border-box; width: clamp(200px, var(--ph), 100%); margin: 2px auto 10px; padding: 7px 7px 0; border-radius: 4px; background: #f4f0e6; box-shadow: 0 8px 22px rgba(0,0,0,.45); transform: rotate(-.7deg); }
+.res.last .res-photo { --ph: calc((100vh - 544px - var(--more, 0px)) * 2); }
 .ph { position: relative; aspect-ratio: 2; overflow: hidden; border-radius: 2px; background: linear-gradient(rgba(190,225,255,.1) 1px, transparent 1px) 0 0 / 100% 14px, linear-gradient(90deg, rgba(190,225,255,.1) 1px, transparent 1px) 0 0 / 14px 100%, #1c4675; }
 .ph .bp, .ph canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .ph canvas { animation: develop .4s ease-out; }
@@ -1037,7 +1037,7 @@ body.portrait .valley-card > b { font-size: 18px; }
 .wish-op.on b::before { content: '✓ '; color: #ffd23f; }
 .wish-op:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .modal-wrap.pad .wish-op:focus-visible:not(.pad-focus) { outline: none; }
-.res.pick .res-photo { --ph: calc((100vh - 534px - var(--more, 0px) - var(--seal, 0px) - var(--up, 0px)) * 2); }
+.res.pick .res-photo { --ph: calc((100vh - 534px - var(--more, 0px) - var(--up, 0px)) * 2); }
 @media (max-width: 600px), (max-height: 640px) {
   .wish-pick { margin-top: 6px; }
   .wish-h { margin-bottom: 3px; font-size: 15px; }
@@ -1552,11 +1552,10 @@ body.portrait .hqs b { font-size: 32px; }
 @media (prefers-reduced-motion: reduce) { .seal.new { animation: none; } }
 .hc-pic { position: relative; flex: none; display: flex; }
 .hc-pic .seals { position: absolute; right: 4px; bottom: 4px; padding: 2px 3px; border-radius: 11px; background: rgba(10,25,45,.78); }
-.res-photo figcaption .seals { margin-left: 6px; }
-.res-photo .seal { width: 16px; height: 16px; }
+.res-photo { position: relative; }
+.ph-seals { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 6px; padding: 2px 6px 2px 4px; border-radius: 12px; background: rgba(10,25,45,.8); color: #ffd23f; font-size: 15px; line-height: 1; }
+.ph-seals b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hc-note { display: block; font-size: 14px; line-height: 1.2; color: var(--mute); }
-.res.sealed { --seal: 22px; }
-.res.last.sealed { --seal: 22px; }
 .sl-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .sl { justify-content: space-between; opacity: 1; }
 .sl .md-tx { min-width: 0; line-height: 1.2; } .sl .md-tx b { display: block; } .sl .md-tx span { display: block; font-size: 15px; color: var(--mute); }

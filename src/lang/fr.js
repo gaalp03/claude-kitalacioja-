@@ -796,8 +796,6 @@ export default {
   "Fulfil the hard wish": "Réaliser le souhait difficile",
   "Build in {time} or less": "Construire en {time} ou moins",
   "Demanding client: when this house stands on another plot": "Client exigeant : quand cette maison est sur une autre parcelle",
-  "New seal": "Nouveau sceau",
-  "New seals": "Nouveaux sceaux",
   "Building seals": "Sceaux de chantier",
   "All three seals: a weathervane on the house": "Les trois sceaux : une girouette sur la maison",
   "{how} (only when it stands on another plot)": "{how} (seulement sur une autre parcelle)",

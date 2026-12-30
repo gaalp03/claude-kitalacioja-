@@ -156,7 +156,7 @@ try {
   assert.ok(r.n === 2 && r.won === 5);
   assert.equal(g.menus.box.querySelectorAll('.seal.new').length, 2);
   assert.equal(g.menus.box.querySelectorAll('.seal.got').length, 2);
-  assert.match(text(g), /New seals\+\$/);
+  assert.match(g.menus.box.querySelector('.ph-seals').textContent, /^\+\$\d/);
   assert.equal(marks(r.p), 0);
   // doubling the payout pays the cash twice, never the seals again
   {
@@ -202,7 +202,7 @@ try {
   r = build(g, bungalow, {});
   assert.deepEqual([r.won, r.n, r.p.sealed.pay], [0, 0, 0]);
   assert.equal(marks(r.p), 1, 'in the next valley');
-  assert.doesNotMatch(text(g), /New seal/);
+  assert.equal(g.menus.box.querySelector('.ph-seals b'), null, 'no seal money');
   assert.ok(g.jobs.money > money3);
   // the garage on plot C of the second street earns the other two seals, each once
   g = next(g, disk);

@@ -163,7 +163,7 @@ function finishPlot(J, p, how) {
   assert.equal(J.money, expected);
   assert.equal(J.earned, expected);
   assert.equal(J.stats.built, 1);
-  assert.deepEqual(g.completed, [['A', p.design.pay + stars, stars]]);
+  assert.deepEqual(g.completed, [['A', p.design.pay + stars + p.sealed.pay, stars]]);
   assert.equal(g.meta.portfolio, p.design.pay, 'the house joins the rental portfolio');
   assert.equal(g.meta.houses, 1);
   assert.equal(J.plot.id, 'B');
@@ -181,7 +181,7 @@ function finishPlot(J, p, how) {
   finishPlot(J, p);
   const m = 1.5;
   const expected = Math.round(p.spoilTarget * PRICES.spoilPerM3 * m) + Math.round(PRICES.pitDone * m) + Math.round(PRICES.slabDone * m)
-    + p.elements.reduce((sum, _, i) => sum + Math.round((PRICES.element + PRICES.perfect + streakBonus(i + 1)) * m), 0) + Math.round(p.design.pay * m) + Math.round(p.design.pay * m * 0.25);
+    + p.elements.reduce((sum, _, i) => sum + Math.round((PRICES.element + PRICES.perfect + streakBonus(i + 1)) * m), 0) + Math.round(p.design.pay * m) + Math.round(p.design.pay * m * 0.25) + p.sealed.pay;
   assert.equal(J.money, expected);
   assert.equal(g.meta.portfolio, Math.round(p.design.pay * m));
 }
@@ -205,7 +205,7 @@ for (const cycle of [0, 2]) for (const [stars, share] of [[1, 0], [2, 0.1], [3, 
   const before = J.money, earned = J.earned;
   J.update(2.5);
   const credited = J.money - before, bonus = Math.round(contract * share);
-  assert.equal(credited, contract + bonus);
+  assert.equal(credited, contract + bonus + p.sealed.pay); // every fit perfect: the flawless seal
   assert.equal(J.earned - earned, credited);
   assert.deepEqual(g.completed, [[p.id, credited, bonus]], 'onPlotComplete gets the multiplied handover pay');
   assert.equal(g.meta.portfolio, value.price, 'the stars do not raise the rent');
