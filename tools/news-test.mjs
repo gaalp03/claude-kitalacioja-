@@ -44,7 +44,7 @@ function makeGame(save) {
   bannerEl.innerHTML = '<div class="b-title"></div><div class="b-text"></div>';
   g.hud = Object.assign(Object.create(Hud.prototype), {
     game: g, root, bannerEl, bannerTimer: 0, news: [], newsWait: 0, cardUp: null,
-    toast: (text, sub) => say(`toast ${sub}`), coinBurst() {}, floatMoney() {}, refreshMeta() {}, hint() {},
+    toast: (text, sub, type, time, note) => say(`toast ${sub}${note ? ' · ' + note : ''}`), coinBurst() {}, floatMoney() {}, refreshMeta() {}, hint() {},
   });
   const { banner, putCard } = g.hud;
   g.hud.banner = (...a) => { say(a[0]); banner.apply(g.hud, a); };

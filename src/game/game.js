@@ -487,7 +487,7 @@ export class Game {
     const v = this.active, kit = v && this.newKit[v.type];
     if (!kit) return;
     delete this.newKit[v.type];
-    for (const u of kit) this.hud.toast(`${t(u.title)} ${u.show(u.at(this.upgrades[u.id]))}`, t('Upgrade installed'), 'money', 3);
+    for (const u of kit) this.hud.toast(`${t(u.title)} ${u.show(u.at(this.upgrades[u.id]))}`, t('Upgrade installed'), 'money kit', 3);
     this.hud.glowMachine();
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2, x = v.pos.x + Math.sin(a) * 2.6, z = v.pos.z + Math.cos(a) * 2.6;

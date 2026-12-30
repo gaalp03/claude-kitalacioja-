@@ -1349,6 +1349,12 @@ test('good news: paid at once, shown after the work and the result card, once ea
   const { fileURLToPath } = await import('node:url');
   execFileSync(process.execPath, [fileURLToPath(new URL('./news-test.mjs', import.meta.url))], { stdio: 'inherit' });
 });
+test('phones held sideways: money and jobs over the machine card, warnings at once below it', async () => {
+  // Its own process: it replaces the clock and the page.
+  const { execFileSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  execFileSync(process.execPath, [fileURLToPath(new URL('./toast-test.mjs', import.meta.url))], { stdio: 'inherit' });
+});
 test('graphics message: the preset drops at once, the message waits for a quiet moment after the first minute', async () => {
   await import('./quality-news-test.mjs');
 });

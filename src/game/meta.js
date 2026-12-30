@@ -301,7 +301,7 @@ export class Meta {
       const info = !j.done && !j.half && this.jobInfo(j);
       if (!info || info.progress < 0.5 || info.progress >= 1 || info.target <= 1) continue;
       j.half = true;
-      this.news('toast', () => this.game.hud?.toast(t('Daily job halfway!'), info.text + ' · +' + formatMoney(info.reward), ''));
+      this.news('toast', () => this.game.hud?.toast(t('Daily job halfway!'), info.text, 'job', undefined, '+' + formatMoney(info.reward)));
     }
     this.finishJobs();
   }
@@ -320,7 +320,7 @@ export class Meta {
         this.credit(info.reward);
         const note = this.weekNote(count); // fixed now: a message that waits keeps the count of its own job
         this.news('toast', () => {
-          this.celebratePayment(info.reward, t('Daily job done: {job}', { job: info.text }) + (note ? ' · ' + note : ''));
+          this.celebratePayment(info.reward, t('Daily job done: {job}', { job: info.text }), note);
           this.game.audio?.play('stageDone', { volume: 0.7 });
         });
       }
@@ -496,8 +496,8 @@ export class Meta {
     this.celebratePayment(amount, reason);
   }
 
-  celebratePayment(amount, reason) {
-    if (reason) this.game.hud?.toast('+' + formatMoney(amount), reason, 'money');
+  celebratePayment(amount, reason, note) {
+    if (reason) this.game.hud?.toast('+' + formatMoney(amount), reason, 'money', undefined, note);
     this.game.hud?.coinBurst?.(amount);
     this.game.audio?.play('cash', { volume: 0.6 });
   }

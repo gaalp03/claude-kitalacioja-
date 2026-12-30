@@ -1134,6 +1134,19 @@ body:not(.portrait):not(.is-touch) .toasts { width: max-content; max-width: min(
 body:not(.portrait):not(.is-touch) .toast { text-align: center; }
 body.is-touch .toasts { width: max-content; max-width: calc(100vw - 16px); }
 body.is-touch:not(.portrait) .toasts { max-width: calc(100vw - 424px); }
+.toast em, .toast i { font-style: normal; }
+/* Phones held sideways: money and jobs stand over the machine card, clear of the work below it. The title
+   and the note share the first line, so two messages fit above the pit. */
+.toasts.over-card { top: max(8px, env(safe-area-inset-top)); gap: 5px; }
+body.is-touch:not(.portrait) .toast.noted span { display: contents; }
+body.is-touch:not(.portrait) .toast.noted b { order: -2; }
+body.is-touch:not(.portrait) .toast.noted i { display: none; }
+body.is-touch:not(.portrait) .toast.noted em { flex: 0 0 100%; text-align: center; font-size: 14px; opacity: .85; }
+body.is-touch:not(.portrait) .toast.noted .t-note { flex: none; order: -1; color: var(--acc2); opacity: 1; }
+.over-card .toast { text-align: center; line-height: 1.15; }
+.over-card .toast.soon { max-width: none; padding: 4px 14px; } .over-card .toast.soon b { font-size: 19px; } .over-card .toast.soon span { font-size: 14px; }
+@media (max-width: 759px) { .over-card .toast.soon span span { white-space: normal; } }
+body.is-touch:not(.portrait) .news-on .hud-br.show { opacity: 0; }
 body.is-touch:not(.portrait) #ui.medal-mid .medal-pop { right: calc(50vw - 135px); transform: translateY(-14px); opacity: 0; transition: transform .3s, opacity .3s, top .25s; }
 body.is-touch:not(.portrait) #ui.medal-mid .medal-pop.in { transform: none; opacity: 1; }
 @media (max-width: 759px) { body.is-touch:not(.portrait) #ui.medal-mid .medal-pop { right: calc(25vw + 71px); } }

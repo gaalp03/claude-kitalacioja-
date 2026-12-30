@@ -72,6 +72,7 @@ export class Hud {
       <div class="hint" id="hint"></div>
       <div class="radio" id="radio"></div>
       <div class="toasts" id="toasts"></div>
+      <div class="toasts over-card" id="news"></div>
       <div class="banner" id="banner"><div class="b-title"></div><div class="b-text"></div></div>
       <div class="waypoint" id="waypoint"><div class="wp-arrow"></div><div class="wp-label"></div></div>
       <div class="fleet" id="fleet"></div>
@@ -102,6 +103,7 @@ export class Hud {
     this.promptEl = this.el('prompt');
     this.hintEl = this.el('hint');
     this.toastsEl = this.el('toasts');
+    this.newsEl = this.el('news'); // phones held sideways: money and jobs, in the place of the machine card
     this.bannerEl = this.el('banner');
     this.wpEl = this.el('waypoint');
     this.digEl = this.el('digsw');
@@ -420,15 +422,51 @@ export class Hud {
   }
 
   // ---------- messages ----------
-  toast(text, sub = '', type = '', time = 2.3) {
+  // type: 'money', 'job' and 'soon' are about money and jobs, anything else about the work itself.
+  // note: a second short text, beside the title where the room is narrow.
+  toast(text, sub = '', type = '', time = 2.3, note = '') {
     const d = document.createElement('div');
-    d.className = 'toast ' + type;
+    d.className = 'toast ' + type + (note ? ' noted' : '');
+    if (note) sub = `<em>${sub}</em><i> · </i><em class="t-note">${note}</em>`;
     d.innerHTML = `<b>${text}</b>${sub ? `<span>${sub}</span>` : ''}`;
-    this.toastsEl.appendChild(d);
+    const home = this.toastHome(d);
+    home.appendChild(d);
     this._stackT = 0; // make room for the new toast before the next paint
-    later(() => d.classList.add('out'), time * 1000);
+    later(() => { d.classList.add('out'); this._stackT = 0; }, time * 1000);
     later(() => d.remove(), time * 1000 + 600);
-    while (this.toastsEl.children.length > (this.game.touch ? 2 : 4)) this.toastsEl.firstChild.remove();
+    this.trimToasts(home);
+  }
+
+  // the oldest message goes when there are too many
+  trimToasts(home) {
+    while (home.children.length > (this.game.touch ? 2 : 4)) home.firstElementChild.remove();
+  }
+
+  // On phones held sideways the middle below the machine card is where the bucket, the hook and the target
+  // are: messages about money and jobs stand over that card instead. Not while the training card or the
+  // radio is there, nor while the card itself warns of an overload.
+  get overCard() {
+    return !!this.game.touch && !this._portrait && !this._radioTop && this.mVals?.cls !== 'over'
+      && !document.querySelector('.tut.show');
+  }
+
+  toastHome(d) {
+    const { classList: c } = d;
+    return this.overCard && !c.contains('kit') && (c.contains('money') || c.contains('job') || c.contains('soon')) ? this.newsEl : this.toastsEl;
+  }
+
+  // Messages follow when their place is taken or the phone is turned; the machine card is back once they fade.
+  placeToasts() {
+    for (const from of [this.newsEl, this.toastsEl]) {
+      for (const d of [...from.children]) {
+        const home = this.toastHome(d);
+        if (home === from) continue;
+        home.appendChild(d);
+        this.trimToasts(home);
+      }
+    }
+    const news = [...this.newsEl.children].some((d) => !d.classList.contains('out'));
+    if (news !== this._newsOn) { this._newsOn = news; this.root.classList.toggle('news-on', news); }
   }
 
   // what the next visit brings, in passing
@@ -901,8 +939,17 @@ export class Hud {
     // the radio card comes first in the middle column, everything else moves down below it
     const radio = this.radio.el, radioOn = radio.classList.contains('show');
     // on the smallest phones held sideways it takes the place of the training or machine card (see style.css)
+    this._radioTop = radioOn && tiny && !portrait;
     if (radioOn) radio.style.top = panel && (portrait || !tiny) ? Math.ceil(panel.bottom + 8) + 'px' : '';
-    const above = radioOn ? { bottom: radio.offsetTop + radio.offsetHeight } : panel;
+    this.placeToasts();
+    let news = this.newsEl.children.length ? box(this.newsEl) : null;
+    // two long messages do not fit over the radio: the older one goes first
+    if (news && radioOn && this.newsEl.children.length > 1 && news.bottom > radio.offsetTop - 2) {
+      this.newsEl.firstElementChild.remove();
+      news = box(this.newsEl);
+    }
+    let above = radioOn ? { bottom: radio.offsetTop + radio.offsetHeight } : panel;
+    if (news && news.bottom > (above?.bottom || 0)) above = news;
     const toastTop = above ? Math.ceil(above.bottom + 8) + 'px' : '';
     if (this.toastsEl.style.top !== toastTop) this.toastsEl.style.top = toastTop;
     let hintTop = above ? above.bottom + 10 : 0;
@@ -950,6 +997,7 @@ export class Hud {
     if (!touch && pop && tb && tb.right + 8 > window.innerWidth - pop.offsetWidth - 14) {
       this.medalTop = Math.max(this.medalTop, Math.ceil(tb.bottom + 8));
     }
+    if (news && pop && news.right + 8 > window.innerWidth - pop.offsetWidth - 14) this.medalTop = Math.max(this.medalTop, Math.ceil(news.bottom + 8));
     // phones held sideways: no room left between those buttons and the thumb's own? Then the middle column.
     const mid = touch && !portrait && !!panel && this.medalTop + (pop?.offsetHeight || 52) + 4 > this.lane.right;
     if (mid) {
@@ -1010,7 +1058,7 @@ export class Hud {
     const now = performance.now();
     if (this._pr && now - this._prT < 500) return this._pr;
     this._prT = now;
-    const sel = ['.hud-tl', '.hud-tr', '#keys', '#machine', '#digsw', '#fleet', '.tut.show', '#toasts', '#radio.show', '#banner.show', '.medal-pop.in', '.touch.show .stick', '.touch.show .tbtn'];
+    const sel = ['.hud-tl', '.hud-tr', '#keys', '#machine', '#digsw', '#fleet', '.tut.show', '#toasts', '#news', '#radio.show', '#banner.show', '.medal-pop.in', '.touch.show .stick', '.touch.show .tbtn'];
     const out = [];
     for (const q of sel) for (const el of document.querySelectorAll(q)) {
       if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;

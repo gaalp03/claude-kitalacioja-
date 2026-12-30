@@ -31,7 +31,7 @@ function player(save) {
     save: { mark() {} }, audio: { play() {}, applyVolumes() {}, setWorldPaused() {} },
   });
   const p = { g, M: null, queue: [], said: [] };
-  g.hud = { toast: (...a) => p.said.push(a.slice(0, 2).join(' | ')), refreshMeta() {}, coinBurst() {}, reward: (kind, show) => p.queue.push([kind, show]) };
+  g.hud = { toast: (text, sub, type, time, note) => p.said.push(`${text} | ${sub}${note ? ' · ' + note : ''}`), refreshMeta() {}, coinBurst() {}, reward: (kind, show) => p.queue.push([kind, show]) };
   const load = (s) => {
     p.M = g.meta = new Meta(g);
     p.M.restore(s);
