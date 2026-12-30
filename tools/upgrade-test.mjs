@@ -205,7 +205,13 @@ for (const body of [1, 2, 3]) {
   const game = { input, meta: {}, jobs: { money: 0 }, audio: { play() { chimes++; } } };
   const goalEl = { box: { classList: { toggle() {} }, setAttribute() {} }, ic: {}, label: {}, name: {}, val: {}, bar: { style: {} } };
   const hud = Object.assign(Object.create(Hud.prototype), { game, goalEl, toast() {} });
+  goalEl.box.setAttribute = (name, value) => { goalEl.box[name] = value; };
+  // both amounts are there, the style sheet picks one: the whole sum, or what is missing on an upright phone
+  game.jobs.money = 450;
   hud.refreshGoal();
+  assert.equal(goalEl.name.textContent, 'Turbo engines');
+  assert.match(goalEl.val.innerHTML, /<span class="g-sum">\$450 \/ \$2,000<\/span><span class="g-left">\$1,550 to go<\/span>/);
+  assert.equal(goalEl.box['aria-label'], 'Next upgrade Turbo engines $450 / $2,000');
   game.jobs.money = hud.goal.need;
   const hint = () => { hud.refreshGoal(); return goalEl.val.innerHTML; };
   const keyboard = hint();

@@ -572,6 +572,7 @@ export default {
   "Next upgrade": "Prossimo potenziamento",
   "Next goal": "Prossimo obiettivo",
   "Ready to buy!": "Pronto da comprare!",
+  "{v} to go": "mancano {v}",
   "Press <b>Space</b> or click: the arm digs, swings and loads by itself.": "Premi <b>Spazio</b> o fai clic: il braccio scava, ruota e carica da solo.",
   "Press <b>A</b>: the arm digs, swings and loads by itself.": "Premi <b>A</b>: il braccio scava, ruota e carica da solo.",
   "Stop": "Stop",

@@ -218,9 +218,11 @@ export class Hud {
     // six figures twice would leave no room for the name on a phone
     const sum = o.kind === 'hq' ? (v) => `$${Math.floor(v / 1000)}k` : formatMoney;
     const val = o.ready ? formatMoney(o.need) : `${sum(o.have)} / ${sum(o.need)}`;
+    // an upright phone shows what is still missing instead, so that the name has a line of its own (style.css)
+    const amount = o.ready ? val : `<span class="g-sum">${val}</span><span class="g-left">${t('{v} to go', { v: formatMoney(o.need - o.have) })}</span>`;
     const route = controller ? `Start → ${t('Upgrades')}` : binding;
-    E.val.innerHTML = controller ? `${val}<span class="g-route">${pad('Start')} → ${t('Upgrades')}</span>`
-      : binding ? `${val} ${keycap(g.input, 'KeyO', { label: binding })}` : val;
+    E.val.innerHTML = controller ? `${amount}<span class="g-route">${pad('Start')} → ${t('Upgrades')}</span>`
+      : binding ? `${amount} ${keycap(g.input, 'KeyO', { label: binding })}` : amount;
     E.bar.style.width = Math.round(o.progress * 100) + '%';
     E.box.setAttribute('aria-label', `${E.label.textContent} ${E.name.textContent} ${val} ${route}`.trim());
   }

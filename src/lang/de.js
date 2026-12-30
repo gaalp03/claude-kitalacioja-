@@ -572,6 +572,7 @@ export default {
   "Next upgrade": "Nächstes Upgrade",
   "Next goal": "Nächstes Ziel",
   "Ready to buy!": "Kaufbereit!",
+  "{v} to go": "noch {v}",
   "Press <b>Space</b> or click: the arm digs, swings and loads by itself.": "Drück die <b>Leertaste</b> oder klick: Der Arm gräbt, schwenkt und lädt von selbst.",
   "Press <b>A</b>: the arm digs, swings and loads by itself.": "Drück <b>A</b>: Der Arm gräbt, schwenkt und lädt von selbst.",
   "Stop": "Stopp",
