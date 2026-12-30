@@ -601,6 +601,8 @@ export class Menus {
     const r = M.rank(), medals = M.medalCount(), kit = nextGear(M.rankShown);
     const offer = M.dailyOffer(), claimNow = offer.amount;
     const rentNow = welcome || M.pendingRent ? Math.floor(M.rent.bank) : 0;
+    // rent from playing is paid along, but it did not come in while the player was away
+    const awayRent = Math.min(rentNow, M.away.rent), moreRent = rentNow - awayRent;
     const total = claimNow + rentNow, kept = claimNow && M.daily.kept;
     const rph = M.rentPerHour();
     const claimBtns = total > 0 ? `<div class="mbtns d-cta">
@@ -608,7 +610,10 @@ export class Menus {
         ${g.sdk.active ? `<button class="mbtn ad" id="d-double">${t('Collect {v} — watch an ad', { v: formatMoney(total * 2) })}</button>` : ''}
       </div>` : '';
     this.show('daily', `<h2>${welcome ? t('Welcome back!') : t('Daily')}</h2>
-      ${rentNow > 0 ? `<div class="wb-rent">${ICON.house}<div>${M.houses === 1 ? t('Your house earned <b>{v}</b> in rent while you were away.', { v: formatMoney(rentNow) }) : t('Your {n} houses earned <b>{v}</b> in rent while you were away.', { n: M.houses, v: formatMoney(rentNow) })}</div></div>` : ''}
+      ${rentNow > 0 ? `<div class="wb-rent">${ICON.house}<div>${[
+        awayRent > 0 && (M.houses === 1 ? t('Your house earned <b>{v}</b> in rent while you were away.', { v: formatMoney(awayRent) }) : t('Your {n} houses earned <b>{v}</b> in rent while you were away.', { n: M.houses, v: formatMoney(awayRent) })),
+        moreRent > 0 && t('More rent waiting for you: <b>{v}</b>', { v: formatMoney(moreRent) }),
+      ].filter(Boolean).join(' ')}</div></div>` : ''}
       ${ready && M.daily.saved ? `<div class="sk-saved">${ICON.umbrella}<div>${t('Your <b>rain day</b> saved your streak: it goes on with <b>day {d}</b>!', { d: M.daily.streak })}</div></div>` : ''}
       <div class="sk-row">${cells}</div>
       <div class="sk-note">${ready ? t('Your <b>day {d}</b> bonus is ready!', { d: M.daily.streak }) + ' ' : ''}${kept ? t('Includes <b>{v}</b> from last time.', { v: formatMoney(kept) }) + ' ' : ''}${t('Day 2 and day 7 come with an exclusive <b>fleet paint</b>.')}</div>
@@ -626,7 +631,7 @@ export class Menus {
     // pays what the buttons show, whatever came in since the card was drawn
     const collect = (times) => {
       M.claimDaily(times, offer);
-      if (rentNow > 0) M.collectRent(times, t('Rent while you were away'), rentNow);
+      if (rentNow > 0) M.collectRent(times, moreRent > 0 ? M.rentReason() : t('Rent while you were away'), rentNow);
       g.audio?.play('cashBig', { volume: 0.7 });
       this.close();
       g.hud?.refreshMeta();

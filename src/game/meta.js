@@ -16,7 +16,8 @@ import { t, tk } from '../core/i18n.js';
 export const STREAK = [500, 2500, 3000, 3500, 4500, 6000, 10000];
 export const RAIN_DAYS = 7; // claimed days until a used rain day (one missed day forgiven) is back
 const RENT_RATE = 0.02; // of a house's price, per hour
-const RENT_PAYOUT_S = 240; // while playing, rent is paid out this often
+const RENT_PAYOUT_S = 240; // while playing, rent is paid out no more often than this ...
+const RENT_PAYOUT_MIN = 250; // ... and not before the box holds this much (times the valley multiplier)
 const NEAR = 0.8; // of a medal step: from here on the result card names it
 const MEDAL_WAIT = 3; // s of play before the first medal, so it does not come up behind the welcome card
 const MOVE_MS = 5 * 60_000; // a new valley opened this soon after its button is the same visit going on
@@ -112,7 +113,8 @@ export class Meta {
     this.medalWait = MEDAL_WAIT;
     this.today = null;
     this.away = { rent: 0, hours: 0 }; // what came in while the player was gone
-    this.pendingRent = false; // that rent still waits in the calendar
+    this.pendingRent = false; // the rent found in the box at the start still waits in the calendar
+    this.heldRent = 0; // how much of the box that is; what comes in on top is paid out while playing
     this.move = null; // from the save: the page was reloaded for a new valley (see Game.newValley)
     this.moved = false; // this start is that reload, not a visit
     this.payoutT = RENT_PAYOUT_S;
@@ -464,14 +466,33 @@ export class Meta {
     const unitsPerDollar = 3_600_000;
     const units = Math.round(this.rent.bank * unitsPerDollar) + this.rentPerHour() * elapsedMs;
     this.rent.last = now;
-    this.rent.bank = Math.min(this.rentCap(), units / unitsPerDollar);
+    // Rent waiting in the calendar takes no room from what comes in while playing. A box is never cut back.
+    const room = this.rentCap() + (this.pendingRent ? this.heldRent : 0);
+    this.rent.bank = Math.max(this.rent.bank, Math.min(room, units / unitsPerDollar));
   }
-  // most: pay no more than this, what came in on top stays in the box
+  rentReason() {
+    return this.houses === 1 ? t('Rent from your house') : t('Rent from {n} houses', { n: this.houses });
+  }
+  // whole dollars in the box, without those that wait in the calendar
+  boxRent() {
+    return Math.floor(this.rent.bank - (this.pendingRent ? this.heldRent : 0));
+  }
+  // Pays those out: with a message, or silently along with a house.
+  payBox(reason) {
+    const due = this.boxRent();
+    if (due <= 0) return;
+    this.rent.bank -= due;
+    this.rent.paid += due;
+    if (reason) this.give(due, reason);
+    else this.credit(due);
+  }
+  // Everything in the box, the calendar's part too. most: pay no more than this, what came in on top stays.
   collectRent(times = 1, reason = t('Rent from your houses'), most = Infinity) {
     this.accrueRent();
     const due = Math.min(most, Math.floor(this.rent.bank)), amount = due * times;
     this.rent.bank -= due;
     this.pendingRent = false;
+    this.heldRent = 0;
     if (amount > 0) {
       this.rent.paid += amount;
       this.give(amount, reason);
@@ -482,6 +503,7 @@ export class Meta {
   // a house is handed over: it joins the rental portfolio
   onHouseBuilt(pay) {
     this.accrueRent();
+    this.payBox();
     this.portfolio += pay;
     this.houses++;
     this.game.save?.mark(true);
@@ -672,14 +694,17 @@ export class Meta {
     if (isNewPlayer) this.stepsKnown = true;
     // what came in while away
     const awayH = Math.max(0, (Date.now() - this.rent.last) / 3.6e6);
+    const before = this.rent.bank, waited = this.pendingRent;
     this.accrueRent();
-    this.away = { rent: Math.floor(this.rent.bank), hours: awayH };
+    // only the time away: the box may still hold rent from playing (the tiny bit absorbs rounding)
+    this.away = { rent: Math.floor(this.rent.bank - before + 1e-6), hours: awayH };
     const newDay = this.checkDay(), { move } = this;
     this.move = null;
     this.moved = !!move && !newDay && Math.abs(Date.now() - move.t) < MOVE_MS;
     if (move) this.game.save?.mark(true); // used up: the next reload is a visit again
     if (!this.moved) this.sessions++;
-    this.pendingRent = this.away.rent > 0 && (this.moved ? move.rent === true : this.wantsWelcome());
+    this.pendingRent = this.rent.bank >= 1 && (this.moved ? move.rent === true : waited || this.wantsWelcome());
+    this.heldRent = this.pendingRent ? Math.floor(this.rent.bank) : 0;
     this.rankShown = Math.max(this.rankShown, this.rank().level);
     if (!isNewPlayer && this.ach.length === 0 && this.game.jobs && this.game.jobs.stats.built > 0) this.checkAchievementsAll();
     // older saves: count the houses already standing
@@ -704,21 +729,24 @@ export class Meta {
     this.checkRank();
     if (this.medalWait > 0) this.medalWait--;
     else this.checkAchievements();
-    // while playing, rent trickles in every few minutes
-    this.payoutT -= 1;
-    if (this.payoutT <= 0) {
+    // while playing, rent comes in every few minutes, once it is worth a message (or the box is full)
+    if (this.payoutT > 0) this.payoutT--;
+    const least = Math.max(1, Math.min(RENT_PAYOUT_MIN * this.mult, this.rentCap()));
+    if (this.payoutT <= 0 && !this.game.menus?.open && this.boxRent() >= least) {
       this.payoutT = RENT_PAYOUT_S;
-      if (this.rent.bank >= 1 && !this.game.menus?.open) this.collectRent(1, this.houses === 1 ? t('Rent from your house') : t('Rent from {n} houses', { n: this.houses }));
+      this.payBox(this.rentReason());
     }
   }
 
   serialize() {
-    return { d: this.daily, r: { b: this.rent.bank, l: this.rent.last, p: this.rent.paid }, pf: this.portfolio, h: this.houses, hq: this.hq, j: this.jobs, w: this.week, rk: this.rankShown, s: this.sessions, a: this.ach, ms: this.stepsKnown };
+    return { d: this.daily, r: { b: this.rent.bank, l: this.rent.last, p: this.rent.paid, c: this.pendingRent }, pf: this.portfolio, h: this.houses, hq: this.hq, j: this.jobs, w: this.week, rk: this.rankShown, s: this.sessions, a: this.ach, ms: this.stepsKnown };
   }
   restore(s) {
     if (!s) return;
     if (s.d) this.daily = Object.assign(this.daily, s.d);
     if (s.r) this.rent = { bank: s.r.b || 0, last: s.r.l || Date.now(), paid: s.r.p || 0 };
+    this.pendingRent = s.r?.c === true; // not in older saves
+    this.heldRent = 0; // start() counts it
     this.portfolio = s.pf || 0;
     this.houses = s.h || 0;
     this.hq = hqStep(s.hq); // not in older saves

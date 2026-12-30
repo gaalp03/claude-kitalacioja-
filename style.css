@@ -561,7 +561,7 @@ body.is-touch .rent-line { font-size: 12px; }
 .bp polygon.on { stroke: #35404c; }
 .swatch { width: 30px; height: 30px; border-radius: 8px; display: inline-block; border: 2px solid rgba(255,255,255,.4); flex: none; }
 .swatch.metal { background-image: linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,0) 45%, rgba(0,0,0,.25)) !important; }
-@media (max-height: 540px) { .wb-rent { margin: 2px 0; padding: 4px 12px; } .sk-saved { margin: 4px 0; padding: 3px 12px; } .modal .sk-row { margin: 8px 0 4px; } .modal .d-cta { margin: 6px 0 4px; } }
+@media (max-height: 540px) { .wb-rent { margin: 2px 0; padding: 4px 12px; font-size: 16px; line-height: 1.1; } .sk-saved { margin: 4px 0; padding: 3px 12px; } .modal .sk-row { margin: 8px 0 4px; } .modal .d-cta { margin: 6px 0 4px; } }
 @media (max-width: 520px) { .sk b { font-size: 12px; } .sk span { font-size: 10px; } }
 .d-cta { margin: 10px 0 4px; }
 .d-cta .mbtn.primary { font-size: 24px; padding: 14px 18px; box-shadow: 0 0 22px rgba(255,194,26,.35); animation: ctaGlow 1.6s infinite; }

@@ -490,6 +490,7 @@ export default {
   "Welcome back!": "¡Bienvenido de nuevo!",
   "Your house earned <b>{v}</b> in rent while you were away.": "Tu casa ha generado <b>{v}</b> de alquiler mientras no estabas.",
   "Your {n} houses earned <b>{v}</b> in rent while you were away.": "Tus {n} casas han generado <b>{v}</b> de alquiler mientras no estabas.",
+  "More rent waiting for you: <b>{v}</b>": "Más alquiler para ti: <b>{v}</b>",
   "Tomorrow": "Mañana",
   "Your <b>day {d}</b> bonus is ready!": "¡Tu bonus del <b>día {d}</b> está listo!",
   "Day 2 and day 7 come with an exclusive <b>fleet paint</b>.": "Los días 2 y 7 traen una <b>pintura exclusiva</b> para la flota.",

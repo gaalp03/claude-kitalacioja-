@@ -140,13 +140,13 @@ try {
     assert.equal(dot(g), false, what);
   }
 
-  // ---------- rent in the box is paid out while playing, as ever ----------
+  // ---------- rent in the box is paid out while playing, once it is worth a message (see rent-test) ----------
   {
-    const { disk, g: old } = company({ bank: 11 });
+    const { disk, g: old } = company({ bank: 240 });
     go(old);
     const g = open(disk);
     run(g, 241);
-    assert.ok(g.meta.rent.paid >= 11 && g.jobs.money === 4000 + g.meta.rent.paid, `${g.meta.rent.paid} paid`);
+    assert.ok(g.meta.rent.paid >= 312.5 && g.jobs.money === 4000 + g.meta.rent.paid, `${g.meta.rent.paid} paid`);
     assert.equal(g.said.length, 1);
   }
 

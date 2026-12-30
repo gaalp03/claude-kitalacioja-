@@ -1191,6 +1191,9 @@ test('weekly goal: every step once over clock changes, reloads and a clock set b
 test('new valley: its banner instead of a welcome card, nothing lost or paid twice, the next visit greeted once', async () => {
   await import('./new-valley-test.mjs');
 });
+test('rent while playing: no message below the limit, nothing lost or paid twice, only the night counts as away', async () => {
+  await import('./rent-test.mjs');
+});
 test('career card: eight ranks, ticks on what is worn, one current rank, and back to the line it was opened from', async () => {
   await import('./career-test.mjs');
 });
