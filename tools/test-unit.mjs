@@ -1197,6 +1197,9 @@ test('way back: every card returns to the pause menu it was opened from, or to t
 test('level-ups: "new rank" only with a new name, otherwise the way to the next one and its equipment, in all languages', async () => {
   await import('./level-text-test.mjs');
 });
+test('potholes: leftover concrete fills three holes from plot C on, each pays once, and wish, smooth hauls and flatbed never notice', async () => {
+  await import('./pothole-test.mjs');
+});
 test('rank equipment: one piece per named rank on all four machines, kept on reload and in the next valley, room for moving parts', async () => {
   await import('./rank-test.mjs');
 });

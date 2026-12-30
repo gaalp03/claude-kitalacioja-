@@ -83,9 +83,10 @@ export class Haul {
     else if (p?.state !== (trip.type === 'truck' ? 'dig' : 'pour')) this.trip = null;
     else if (this.cargo[trip.type].load < EMPTY && g[trip.type].airborne < EMPTY) { // tipped out on the way
       this.trip = null;
-      this.jobs.onRoughHaul();
+      if (!trip.holes) this.jobs.onRoughHaul(); // unless it went into the potholes
     }
-    else if (trip.ok && (trip.left -= dt) <= 0) this.miss();
+    // the clock stands still while the driver fills potholes on the way
+    else if (trip.ok && !(trip.type === 'mixer' && this.jobs.potholes?.busy(g.mixer)) && (trip.left -= dt) <= 0) this.miss();
   }
 
   watch(v, load) {
@@ -135,6 +136,11 @@ export class Haul {
 
   onBump(v) {
     if (this.trip?.ok && this.trip.type === v.type) this.miss();
+  }
+
+  // Some of the load went into a pothole: that costs the running trip nothing.
+  onHole(vol) {
+    if (this.trip?.type === 'mixer') this.trip.holes = (this.trip.holes || 0) + vol;
   }
 
   // The first soil in the yard or concrete in the formwork ends the trip. What is still aboard counts for

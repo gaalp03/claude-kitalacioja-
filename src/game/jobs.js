@@ -1,6 +1,7 @@
 import { craneParking, craneStandsWell, nextStand } from './parking.js';
 import { placementScore, starBonus } from './placement-score.js';
 import { Haul, haulPay, haulStep } from './haul.js';
+import { Potholes } from './potholes.js';
 // Contracts: which plot is being built, what has to be done next, and the money.
 import * as THREE from 'three';
 import { Plot, SLOT_R, lugAt } from './plot.js';
@@ -129,6 +130,7 @@ export class Jobs {
     this._parked = null; // where the crane was last looked at, and whether it stands well there
     this._scoop = null; // where the bucket last cut into the pit, until the next measurement
     this.haul = new Haul(this);
+    this.potholes = new Potholes(this);
   }
 
   // The other one: also after a valley begun before there were two streets.
@@ -567,6 +569,7 @@ export class Jobs {
     const p = this.plot;
     this.craneStill = Math.abs(this.game.crane?.speed) >= 0.3 ? 0 : this.craneStill + dt;
     this.haul?.update(dt);
+    this.potholes?.update(dt);
     const slice = this.pendingSpoil;
     if (slice) {
       slice.remaining -= dt;
@@ -832,6 +835,10 @@ export class Jobs {
     if (!p) return null;
     const a = g.active;
     if (a?.type === 'truck' && this.yardTrip()) return { x: ZONES.spoil.x, z: ZONES.spoil.z, label: tk('Spoil Yard') };
+    if (a?.type === 'mixer' && p.state !== 'pour') { // what is left in the drum
+      const hole = this.potholes?.target(a);
+      if (hole) return hole;
+    }
     if (p.state === 'dig') {
       if (a?.type === 'excavator' && p.stand) return p.stand;
       return { x: p.def.x, z: p.def.z, label: tk('Pit') };
@@ -873,6 +880,7 @@ export class Jobs {
       tip: this._tip ? { paid: this._tip.paid, vol: this._tip.vol } : undefined, // paid, not announced yet
       spoilDue: this.spoilDue || undefined,
       haul: this.haul?.serialize(),
+      holes: this.potholes?.serialize(),
       delivery: this.plot?.state === 'delivery' || this.plot?.shipment ? this.game.delivery?.serialize?.() : undefined,
       plots: this.plots.map((p) => p.serialize()) };
   }
@@ -964,6 +972,7 @@ export class Jobs {
       }
     });
     this.upNext = ['bring', 'seat'].includes(s.next) && this.plot?.state === 'dig' ? s.next : null;
+    this.potholes?.restore(s.holes);
     this.updateValleyRecord(); // include completed valleys from older saves
   }
 

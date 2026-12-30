@@ -8,6 +8,7 @@ import { mats } from '../world/materials.js';
 import { box, cyl, cylZ, mesh, bake, keep, extra, bakeExtra, Ram } from '../world/geo.js';
 import { clamp, damp, approach } from '../core/util.js';
 import { PLANT_BAY } from '../world/layout.js';
+import { SLOW } from '../game/potholes.js';
 
 const WAIT_M = 16; // m around the bay in which a mixer the crew has parked there still waits to be filled
 const AIM_M = 6; // m around the open formwork in which the landing mark helps to aim
@@ -196,6 +197,13 @@ export class Mixer extends Vehicle {
     this.swingRam.set(this.ramBase, this.ramPin, 0.82);
   }
 
+  // Behind the mixer the potholes would be out of the picture: the camera looks at where the concrete lands.
+  focus() {
+    const f = super.focus();
+    if (this.patching && Math.abs(this.speed) < SLOW) f.pour = this._landing;
+    return f;
+  }
+
   // the chute sticks out behind
   outline() {
     super.outline();
@@ -243,7 +251,7 @@ export class Mixer extends Vehicle {
     this.inBay = inBay;
     if (this.waiting && (this.loading || Math.hypot(this.pos.x - PLANT_BAY.x, this.pos.z - PLANT_BAY.z) > WAIT_M)) this.waiting = false;
     // pouring
-    if (this.slabFull(pourIn > 0)) this.pour = pourIn = 0;
+    if (this.slabFull(pourIn > 0) || (pourIn > 0 && this.holeFull())) this.pour = pourIn = 0;
     this.pour = damp(this.pour, this.load > 0 && pourIn > 0 ? pourIn : 0, 5, dt);
     const flowing = this.pour > 0.02 && this.load > 0;
     if (flowing) {
@@ -267,6 +275,7 @@ export class Mixer extends Vehicle {
     // landing mark (predicted landing point of the stream)
     if (!flowing && this.pourAcc > 0) this.flushPour();
     this.aimRing.visible = this.occupied && this.load > 0;
+    this.patching = false;
     if (!flowing && !this.aimRing.visible) return;
     this.root.updateMatrixWorld(true);
     const p = this.chuteEnd.getWorldPosition(this._v);
@@ -290,6 +299,11 @@ export class Mixer extends Vehicle {
     return !!this.filling && this.filling.state !== 'pour';
   }
 
+  // Over a pothole the chute shuts as soon as enough is on its way down, and opens again over the next one.
+  holeFull() {
+    return !!this.game.jobs?.potholes?.enough(this._landing.hole, this.airborne);
+  }
+
   // m³ that have left the drum and not landed yet
   get airborne() {
     return this.pourAcc + this.game.dirt.falling('concrete');
@@ -305,7 +319,8 @@ export class Mixer extends Vehicle {
   // Out on the road the mark only shows while concrete really comes out.
   predictLanding(shot, flowing) {
     const land = this.game.dirt.previewPour(shot), plot = this.game.jobs?.plot;
-    this.aimRing.visible = flowing || (plot?.state === 'pour' && plot.inPit(land.x, land.z, AIM_M));
+    this.patching = !!this.game.jobs?.potholes?.near(land.x, land.z, AIM_M);
+    this.aimRing.visible = flowing || (plot?.state === 'pour' && plot.inPit(land.x, land.z, AIM_M)) || this.patching;
     this.hitMarker.visible = land.hit;
     this.missMarker.visible = !land.hit && !land.surplus; // a full slab needs no mark at all
     this.aimRing.scale.setScalar(0.055 * (1 + this.pour * 0.08 * Math.sin(this.game.time * 9)));

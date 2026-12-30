@@ -36,6 +36,7 @@ const ART = {
   plant: svg('<path d="M4 3h8v9l-2.5 4h-3L4 12zM6.8 17h2.4v4H6.8zM14 9h6v12h-6zM15.5 5h3v3h-3z"/>'),
   spoil: svg('<path d="M1.5 20L8 9l3.5 5L15 8l7.5 12z"/>'),
   quarry: svg('<circle cx="7" cy="16.5" r="4"/><circle cx="16.5" cy="16.5" r="4.4"/><circle cx="12" cy="8.5" r="4.2"/>'),
+  holes: svg('<path d="M12 2l10 10-10 10L2 12z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M6 14.500a3 3 0 0 1 6 0 3 3 0 0 1 6 0z"/>'),
   drop: svg('<path d="M10.4 2h3.2v6.5H18L12 15 6 8.500h4.400zM3 16h3v3h12v-3h3v6H3z"/>'),
   job: svg('<path d="M10 3h4l-.7 11h-2.600zM12 16.200a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.600z"/>'),
   nav: svg('<path d="M6 2h2.200v20H6zM9.5 3.500h10L16.8 8l2.7 4.500h-10z"/>'),
@@ -75,6 +76,11 @@ export function mapPlaces(g) {
   if (p && p.state !== 'finish') { // where the flatbed drops the parts, beside the house
     const at = p.toWorld(-(p.design.W / 2 + p.def.lotW / 2 + 0.6) / 2, 0); // as in Plot.prepareElements()
     out.push({ id: 'drop', kind: 'drop', x: at.x, z: at.z, label: tk('Delivery point'), reach: 5, rank: 6, text: tk('Wall and roof parts are dropped here') });
+  }
+  const holes = J.potholes;
+  if (holes?.open) {
+    const [, at] = holes.holes;
+    out.push({ id: 'holes', kind: 'holes', x: at.x, z: at.z, label: tk('Potholes'), reach: 9, rank: 3, text: tk('Fill them with concrete left in the drum') });
   }
   for (const v of g.vehicles) if (v !== g.active) out.push({ id: v.type, kind: v.type, vehicle: v, x: v.pos.x, z: v.pos.z, label: PLACE_NAMES[v.type] || v.name, reach: 5, rank: 5 });
   const d = g.delivery;
@@ -187,6 +193,7 @@ export class WorldMap {
         ${row('machine', ART.excavator, t('Your machines'))}
         ${row('delivery', ART.delivery, t('Delivery truck'))}
         ${row('drop', ART.drop, t('Delivery point'))}
+        ${row('holes', ART.holes, t('Potholes'))}
         ${row('spoil', ART.spoil, t('Spoil Yard'))}
         ${row('plant', ART.plant, t('Concrete Plant'))}
         ${row('depot', ART.depot, t('Depot'))}
@@ -718,6 +725,7 @@ export class WorldMap {
       const f = g.focusInfo().pos, dist = Math.hypot(p.x - f.x, p.z - f.z), on = this.isSet(p);
       const bar = (text, val, share, stages) => `<div class="c-item${share >= 1 ? ' done' : ''}"><div class="c-row"><span>${text}</span><span class="c-val">${val}</span></div><div class="bar${stages ? ' stages' : ''}"><i style="width:${Math.round(share * 100)}%"></i></div></div>`;
       let title = t(p.label), tag = '', body = p.text ? `<p>${t(p.text)}</p>` : '';
+      if (p.kind === 'holes') body = `<p>${t(p.text)}: <b>${t('+{v} each', { v: g.jobs.potholes.offer() })}</b></p>`;
       if (p.kind === 'point') title = t('Spot on the map');
       if (p.kind === 'plot') {
         const o = g.jobs, plot = p.plot, share = plotProgress(plot);

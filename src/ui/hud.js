@@ -645,6 +645,7 @@ export class Hud {
         const h = a.hud();
         if (h.loading && needsConcrete(a, g.jobs.plot)) txt = t('Loading concrete…') + ' ' + Math.floor(h.load / concreteGoal(a, g.jobs.plot) * 100) + '%';
         else if (h.loading) txt = t('Enough for the slab - drive to the formwork');
+        else if (g.jobs.plot?.state !== 'pour' && g.jobs.potholes?.busy(a)) txt = t('Fill the potholes: +{v} each', { v: g.jobs.potholes.offer() });
         else if (h.inBay && h.load >= a.capacity) txt = t('Drum full - drive to the formwork');
       }
       if (a.type === 'crane' && a.mode === 'work' && a.outrig < 0.98) txt = t('Setting up outriggers…');
@@ -828,7 +829,7 @@ export class Hud {
   updateWaypoint() {
     const g = this.game;
     const w = this._wp;
-    if (!w || g.menus?.open) {
+    if (!w || w.there || g.menus?.open) {
       this.wpShow(false);
       return;
     }

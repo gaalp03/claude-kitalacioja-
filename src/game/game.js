@@ -218,6 +218,8 @@ export class Game {
     if (data) this.restore(data);
     if (this.meta.hq) this.world.hq.set(this.meta.hq);
     if (!data || this.jobs.plots.every((p) => p.state === 'locked')) this.jobs.start();
+    this.jobs.potholes.prepare();
+    this.jobs.potholes.update(0);
     this.bringMachines(); // the page was closed before the result card opened
     this.finds = new FindShow(this);
     if (this.jobs.plot) this.finds.prepare(this.jobs.findIn(this.jobs.plot));
@@ -291,15 +293,18 @@ export class Game {
   // first draw, which would stall the party. (The birds are in every frame, so in this one too.)
   // The same goes for the ranks' equipment, which nobody wears at first.
   warmUp() {
-    const pane = this.world.litPane, find = this.finds.mesh, { paper } = this.dirt, { arrow, beam } = this.guide;
+    const pane = this.world.litPane, find = this.finds.mesh, { paper } = this.dirt, { arrow, beam } = this.guide, holes = this.jobs.potholes.art.mesh, dug = holes.visible;
     const [gear] = this.excavator.rankGear, geared = gear.visible, { count } = gear.geometry.drawRange;
     gear.visible = true;
     gear.frustumCulled = false;
     gear.geometry.setDrawRange(0, Infinity);
-    find.visible = pane.visible = paper.visible = arrow.visible = beam.visible = true;
+    find.visible = pane.visible = paper.visible = arrow.visible = beam.visible = holes.visible = true;
+    holes.frustumCulled = false;
     paper.count = 1;
     this.post.render(this.scene, this.camera, 0, this.sky.sunDir);
     find.visible = pane.visible = arrow.visible = beam.visible = false;
+    holes.visible = dug;
+    holes.frustumCulled = true;
     gear.visible = geared;
     gear.frustumCulled = true;
     gear.geometry.setDrawRange(0, count);

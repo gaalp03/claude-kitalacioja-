@@ -23,6 +23,7 @@ const CRUISE_RATE = 6.5; // 1/s: settled within about a second
 const CRUISE_ROOM = [0.8, 2.6]; // m between the low line of sight and the ground: off below the first, full above the second
 const BOOM_ANGLE = 0.36; // rad to one side of the boom during lifts: right behind it the boom hides the hook
 const BOOM_RATE = 2; // 1/s: how closely that view keeps up with the slewing crane
+const POUR_ANGLE = 0.6; // rad to one side of a mixer at the potholes, to see past its drum
 const FRAME_RATE = 2.5; // 1/s: how fast the picture moves on to the next lifting point
 const LOOK_HOLD = 1800; // ms after looking around until the camera takes over again
 
@@ -137,6 +138,8 @@ export class CameraRig {
             this.boomSide = 0; // choose afresh
           }
           if (!this.manualOrbit) this.followBoom(focus, dt);
+        } else if (focus.pour) {
+          if (!this.manualOrbit) this.yaw = dampAngle(this.yaw, focus.heading + Math.PI + POUR_ANGLE * (this.camera?.aspect < 0.9 ? 0.6 : 1), 1.6, dt);
         } else if (Math.abs(focus.speed) > 1.2 || focus.followAlways) {
           // drift back behind the machine while driving, unless the player looked around recently
           this.manualOrbit = false;
@@ -240,8 +243,14 @@ export class CameraRig {
 
   // The usual orbit centre is halfway between crane and hook. Beside the boom it goes further out, and
   // towards a distant lifting point, so that narrow screens show hook and lugs together.
-  frameLift({ lift, lug }, dt) {
+  // At the potholes it lies just past where the concrete lands, which keeps that above the prompt.
+  frameLift({ lift, lug, pour }, dt) {
     let x = 0, z = 0;
+    if (pour) {
+      const past = this.camera?.aspect < 0.9 ? 1.65 : 1.25; // an upright screen has the prompt higher up
+      x = (pour.x - this.target.x) * past;
+      z = (pour.z - this.target.z) * past;
+    }
     if (lift && this.boomSide) {
       const h = lift.hook, t = this.target;
       const dx = lug ? lug.x - h.x : 0, dz = lug ? lug.z - h.z : 0;

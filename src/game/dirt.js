@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { MAT } from '../world/terrain.js';
 import { puffTexture } from '../world/textures.js';
 import { clamp, makeRng } from '../core/util.js';
+import { HOLE_VOL } from './potholes.js';
 
 const CAPACITY = 350;
 const MAX_CHUNKS = CAPACITY * 7;
@@ -267,6 +268,7 @@ export class DirtSystem {
 
   previewPour(p) {
     p.hit = p.surplus = false;
+    p.hole = null;
     while (!this._stepPacket(p, POUR_STEP, true)) { /* advance to first contact */ }
     return p;
   }
@@ -296,6 +298,14 @@ export class DirtSystem {
       if (plot?.canCatchPacket(p)) {
         p.hit = true;
         p.y = plot.concreteSurface();
+        return true;
+      }
+      const hole = p.mat === 'concrete' && this.game.jobs.potholes?.at(p);
+      if (hole) {
+        p.y = hole.y;
+        p.hole = hole;
+        if (hole.fill < HOLE_VOL) p.hit = true;
+        else p.surplus = true;
         return true;
       }
     } else if (this._catch(p)) return true;
