@@ -208,6 +208,14 @@ export class Input {
     if (this.enabled && movedPx <= slop && ms <= TAP_MS) this.pressedSet.add('tap');
   }
 
+  // A key drawn on the screen was clicked: one press of the button behind it (KEY_BUTTONS), as from the keyboard.
+  click(name) {
+    if (!this.enabled) return;
+    this.hasPlayed = true;
+    this.lastDevice = 'keyboard';
+    this.pressedSet.add(name);
+  }
+
   // Touch UI calls these.
   setTouchAxis(name, x, y) {
     if (x || y) this.hasPlayed = true;

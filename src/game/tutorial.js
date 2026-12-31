@@ -177,11 +177,13 @@ export class Tutorial {
       ...requiresDig, title: t('Scoop and load'), text: { kb: text },
       kb: () => scoopArt(art), progress: () => fraction, hold: true,
     });
-    // locked on by a thumb, or by a click on the key of the card (press): a gamepad has only its button
+    // press: the card asks for one press of one key, and its picture can be clicked instead (pressKey). It names
+    // the button behind the key; 'action' is the row of scoops, as a mouse cannot hold the key down.
+    // locked on by a thumb, or by a click on the key of the card: a gamepad has only its button
     const repeating = () => this.device() !== 'pad' && g.active === ex() && assist() && ex().mode === 'dig'
       && ex().assist?.auto && tr().load() < g.jobs.loadTarget();
     const repeatCue = {
-      ...requiresDig, title: t('Scoop and load'), press: true,
+      ...requiresDig, title: t('Scoop and load'), press: 'action', lit: true,
       kb: () => keys(I, 'Space'), touch: () => tBtn('dig', t('Stop')),
       text: { kb: t('Click or press <b>Space</b> to finish after this scoop.'), touch: t('Lift your thumb. Tap <b>STOP</b> to finish after this scoop.') },
       progress: () => scoopPhases[ex().assist.state]?.progress() ?? 0, hold: true,
@@ -241,7 +243,7 @@ export class Tutorial {
       {
         phase: () => repeating() ? repeatFill : null,
         id: 'fillauto', ph: 1, title: t('Fill the truck'), wants: 'action', way: 'auto', starter: 'load',
-        press: true,
+        press: 'action',
         kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
         text: { kb: t('Hold <b>Space</b> or click it here to dig until the bar is full.'), pad: t('Hold <b>A</b> to keep digging until the bar is full.'), touch: t('Hold <b>SCOOP</b> to repeat until the bar fills.') },
         ...requiresDig,
@@ -298,7 +300,7 @@ export class Tutorial {
         done: () => tr().load() >= g.jobs.loadTarget() || loaded() || st() !== 'dig',
       },
       {
-        id: 'totruck', ph: 2, title: t('Take the truck'),
+        id: 'totruck', ph: 2, title: t('Take the truck'), press: 'v2',
         kb: () => keys(I, 'Digit2'), pad: () => pad('Y'), touch: () => tBtn('truck', t('Truck')),
         text: { get kb() { return t('Press <b>{Digit2}</b> to jump straight into the dump truck.', keyLabels(I, '2')); }, pad: t('Dump Truck') + ' · ' + shortcut, touch: t('Tap the <b>Dump Truck</b> button at the bottom.') },
         target: () => vehTarget(tr(), 4.6),
@@ -341,7 +343,7 @@ export class Tutorial {
       {
         // the pit has just paid for the first upgrade, and the next drive is the one it speeds up.
         // Never in the way: getting into the mixer or half a minute without buying moves on
-        id: 'upgrade', ph: 3, title: t('Your first upgrade'),
+        id: 'upgrade', ph: 3, title: t('Your first upgrade'), press: 'shop',
         when: () => st() === 'pour' && nextGoal(g).ready,
         skipIf: () => st() === 'pour' && (g.active === mx() || plot().poured > 0.3 || (this.cur?.id === 'upgrade' && this.stepTime > 30)),
         kb: () => keys(I, 'KeyO'), pad: () => pad('Start'), touch: () => tBtn('wrench', t('Upgrades')),
@@ -349,7 +351,7 @@ export class Tutorial {
         done: () => Object.values(g.upgrades || {}).some((n) => n > 0),
       },
       {
-        id: 'mixer', ph: 3, title: t('Concrete time!'),
+        id: 'mixer', ph: 3, title: t('Concrete time!'), press: 'v3',
         kb: () => keys(I, 'Digit3'), pad: () => pad('Y'), touch: () => tBtn('pour', t('Mixer')),
         text: { get kb() { return t('The formwork is set. Press <b>{Digit3}</b> to take the concrete mixer.', keyLabels(I, '3')); }, pad: t('Mixer') + ' · ' + shortcut, touch: t('The formwork is set. Tap the <b>Mixer</b> button.') },
         target: () => vehTarget(mx(), 4.6),
@@ -382,7 +384,7 @@ export class Tutorial {
         done: () => elementPhase() || g.active === cr(),
       },
       {
-        id: 'crane', ph: 4, title: t('Take the crane'),
+        id: 'crane', ph: 4, title: t('Take the crane'), press: 'v4',
         kb: () => keys(I, 'Digit4'), pad: () => pad('Y'), touch: () => tBtn('hook', t('Crane')),
         text: { get kb() { return t('Press <b>{Digit4}</b> to take the mobile crane.', keyLabels(I, '4')); }, pad: t('Crane') + ' · ' + shortcut, touch: t('Tap the <b>Crane</b> button.') },
         target: () => vehTarget(cr(), 5),
@@ -398,7 +400,7 @@ export class Tutorial {
         done: () => cr().mode === 'work' || (g.active === cr() && Math.abs(cr().speed) < 0.6 && parked()),
       },
       {
-        id: 'setup', ph: 4, title: t('Set up the crane'), wants: 'mode',
+        id: 'setup', ph: 4, title: t('Set up the crane'), wants: 'mode', press: 'mode',
         kb: () => keys(I, 'Tab'), pad: () => pad('X'), touch: () => tBtn('setup', t('Set up')),
         text: { kb: t('Press <b>Tab</b> to put the outriggers down. No driving while they are out.'), pad: t('Press <b>X</b> to put the outriggers down.'), touch: t('Tap <b>SET UP</b> to put the outriggers down.') },
         pre: () => g.active === cr() && cr().mode === 'drive',
@@ -535,16 +537,24 @@ export class Tutorial {
     this.cur = null;
   }
 
-  // The key on the card can be clicked now: only while filling the truck, everywhere else a click goes
-  // through the card to the open screen.
+  // The key on the card can be clicked now: only where one press of it is the whole step, everywhere else a
+  // click or a drag goes through the card to the open screen.
   get keyOpen() {
     return !!this.prompt?.press && this.preOk && this.dev === 'kb' && !this.off && !!this.cur && this.okTimer <= 0;
   }
 
-  // A mouse holds no key down: a click on the picture starts or stops the row of scoops.
+  // The picture was clicked: the same as its key, except that a click starts or stops the row of scoops.
   pressKey() {
     const g = this.game, ex = g.excavator;
-    if (!this.keyOpen || !g.input.enabled || g.active !== ex || ex.mode !== 'dig' || ex.manual || !ex.assist) return;
+    if (!this.keyOpen || !g.input.enabled) return;
+    const { press, pre } = this.prompt;
+    if (pre && !pre()) return; // the card is up to one tick old: a double click must not take the step back
+    if (press !== 'action') {
+      g.input.click(press);
+      this.timer = 0; // the card answers in the frame that does it
+      return;
+    }
+    if (g.active !== ex || ex.mode !== 'dig' || ex.manual || !ex.assist) return;
     g.input.hasPlayed = true;
     g.input.lastDevice = 'keyboard';
     ex.assist.toggleRepeat();
@@ -607,7 +617,7 @@ export class Tutorial {
     this.q('.tut-g').innerHTML = (controls[dev] || controls.kb)();
     this.sync.scan(this.q('.tut-g'));
     this.el.classList.toggle('press', this.keyOpen);
-    this.el.classList.toggle('repeat', this.keyOpen && prompt !== step);
+    this.el.classList.toggle('repeat', this.keyOpen && !!prompt.lit);
     this.el.classList.toggle('noprog', !prompt.progress);
     this.el.classList.toggle('info', !!step.info);
     this.el.classList.toggle('blocked', !ok);

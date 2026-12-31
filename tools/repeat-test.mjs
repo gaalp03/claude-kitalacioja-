@@ -101,7 +101,7 @@ try {
   assert.ok(a.auto && has('repeat'), 'the card answers at once');
   assert.match(text(), /^Click or press Space to finish/);
   until(() => card() === 'totruck');
-  assert.ok(!has('press'), 'no key to click once the truck is loaded');
+  assert.ok(has('press') && !has('repeat'), 'the next key can be clicked too, and is not lit');
   ended('mouse', 3);
   assert.ok(full());
 

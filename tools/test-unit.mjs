@@ -1352,6 +1352,9 @@ test('locked scoops: a key or gamepad button held down takes over from the thumb
 test('repeated scoops: a click on the key of the card or a long touch stops at one truck load', async () => {
   await import('./repeat-test.mjs');
 });
+test('keys on the training cards: a click does what the one key does, and nothing on any other card', async () => {
+  await import('./card-key-test.mjs');
+});
 test('smooth hauls: one bonus per load, a row that grows, missed by a bump, the clock or another machine', async () => {
   // Measure per-frame allocations without JIT feedback from earlier game fixtures.
   const { execFileSync } = await import('node:child_process');

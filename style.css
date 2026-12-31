@@ -388,7 +388,7 @@ body.np-contract .tut.pit-training .tut-targets:has(b:not(:empty)) {
 .tut.ok { border-color: rgba(80,230,120,.8); box-shadow: 0 0 0 2px rgba(80,230,120,.5), 0 0 34px rgba(60,220,110,.35), 0 14px 34px rgba(0,0,0,.38); }
 .tut.ok .tut-ok { transform: scale(1) rotate(0); }
 .tut.blocked .tut-g { opacity: .4; }
-/* the key can be clicked: a real button for the mouse, lit while the arm repeats */
+/* one press of one key: the picture is a real button for the mouse, lit while the arm repeats */
 .tut.show.press .tut-g { pointer-events: auto; cursor: pointer; border-color: rgba(255,194,26,.6); }
 .tut.show.press .tut-g:hover { background: rgba(255,194,26,.16); }
 .tut.show.press .tut-g:active .kc, .tut.press.repeat .kc { transform: translateY(2px); background: linear-gradient(180deg, #ffe680, #ffbc0a); box-shadow: 0 1px 0 #a87400, 0 0 16px rgba(255,194,26,.9); }
