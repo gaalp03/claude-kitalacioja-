@@ -76,13 +76,17 @@ class Car extends RoadUser {
   reach() { return 1; }
 
   gatherTraffic(range) {
-    const near = super.gatherTraffic(range), truck = this.game.delivery;
-    if (truck.root.visible) {
-      const box = truck.outline()[0];
-      box.who = 'delivery';
-      near.push(box);
-    }
+    const near = super.gatherTraffic(range), { delivery } = this.game;
+    this.addTruck(near, delivery);
+    if (delivery.tail) this.addTruck(near, delivery.tail);
     return near;
+  }
+
+  addTruck(near, truck) {
+    if (!truck.root.visible) return;
+    const box = truck.outline()[0];
+    box.who = 'delivery';
+    near.push(box);
   }
 
   waitForRoad(dt) {
@@ -178,7 +182,7 @@ export class Traffic {
     for (const spot of this.parked) if (spot.plot.state === 'done') done = true;
     if (!done || game.settings.quality === 'low') return car.leave();
     this.next -= dt;
-    if (!car.root.visible && this.next<=0 && !game.delivery.root.visible) {
+    if (!car.root.visible && this.next<=0 && !game.delivery.root.visible && !game.delivery.tail?.root.visible) {
       car.start(this.dir);
       this.dir *= -1;
       this.next = 40+30*Math.random();

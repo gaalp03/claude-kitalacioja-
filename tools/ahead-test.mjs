@@ -1,15 +1,17 @@
 // The next load sets off while the crane still sets the last parts, waits short of the plot and comes
-// in as soon as they stand. Run from tools/test-unit.mjs (plain Node, no renderer).
+// in as soon as they stand; for a quick player it sets off sooner and pulls up while the last part hangs on the
+// hook. Run from tools/test-unit.mjs (plain Node, no renderer). `--pace` runs only the part about the pace.
 import assert from 'node:assert/strict';
 import { Scene, Vector3, Vector4 } from 'three';
 import { Game } from '../src/game/game.js';
 import { Jobs } from '../src/game/jobs.js';
 import { DeliveryTruck } from '../src/game/delivery.js';
+import { Pace } from '../src/game/pace.js';
 import { DirtSystem } from '../src/game/dirt.js';
 import { DumpTruck } from '../src/vehicles/truck.js';
 import { Crane } from '../src/vehicles/crane.js';
 import { Terrain, MAT } from '../src/world/terrain.js';
-import { PLOTS } from '../src/world/layout.js';
+import { PLOTS, streetPlots } from '../src/world/layout.js';
 
 const ctx = new Proxy({}, { get: (_, key) => key === 'getImageData'
   ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
@@ -27,8 +29,9 @@ yard.dirt = new DirtSystem(yard);
 const FLEET = [DumpTruck, Crane].map((Type) => new Type(yard)); // slow to build: every site uses the same two
 
 // `save` restores a site, otherwise plot `index` starts with its first parts on the ground.
-function makeSite(index, save) {
+function makeSite(index, save, street = 0) {
   world.colliders.length = 0;
+  world.street = street;
   const g = Object.assign(Object.create(Game.prototype), {
     scene: new Scene(), world, vehicles: [], active: null, switching: null, settings: { quality: 'low' }, dirt: yard.dirt,
     horns: 0, drops: 0, hints: [], banners: [], teased: 0, sent: 0, arrivals: [],
@@ -109,6 +112,137 @@ function build(index, fps, pace, ahead = true) {
   assert.equal(g.horns, 0);
   return waits;
 }
+
+// ---------- the player's pace ----------
+// Sets every part of a plot in `pace` seconds each, half of them with the part on the hook. `old`: the flatbed
+// as it was, two parts before the end and with no way past its place down the road.
+function play(index, fps, pace, { street = 0, old = false, hook = 0.5 } = {}) {
+  const g = makeSite(index, null, street), J = g.jobs, p = J.plot, d = g.delivery, waits = [], sentAt = [];
+  g.active = g.crane;
+  g.crane.mode = 'work';
+  if (old) J.planDelivery = (plot, left) => { if (!plot.shipment && d.state === 'idle' && left <= 2) J.sendAhead(plot, plot.phaseIndex + 1); };
+  const send = J.sendAhead;
+  J.sendAhead = (...args) => { sentAt.push(p.remaining()); send.apply(J, args); };
+  while (true) {
+    const timber = p.laydown;
+    for (const el of p.activeElements()) {
+      const lying = (seconds) => { for (let i = 0; i < Math.round(seconds * fps); i++) {
+        tick(g, fps);
+        assert.equal(p.laydown, timber, 'the timber stays under the last part');
+        if (d.pack && p.state !== 'delivery') assert.ok(!d.pack.some((item) => item.start), 'nothing is unloaded before the last part stands');
+        if (d.early && d.state === 'unloading') assert.equal(p.remaining(), 1);
+      } };
+      lying(pace * hook);
+      el.state = 'hooked';
+      lying(pace * (1 - hook));
+      p.place(el, true);
+    }
+    if (p.phaseIndex + 1 === p.phases.length) break;
+    waits.push(until(g, fps, () => building(p) && p.remaining() > 0));
+  }
+  const n = p.phases.length - 1;
+  assert.deepEqual(g.arrivals, p.phases.map((_, i) => i).slice(1), 'every phase is delivered once');
+  assert.equal(g.sent, n, 'one drive per phase');
+  assert.equal(g.hints.length, sentAt.length, 'each announced once');
+  assert.equal(g.banners.length, n + (n - sentAt.length), 'and its arrival');
+  assert.deepEqual([g.horns, g.drops], [0, n]);
+  until(g, fps, () => d.state === 'idle' && (d.tail?.state ?? 'idle') === 'idle');
+  assert.ok(!d.root.visible && !d.tail?.root.visible, 'both flatbeds are gone');
+  return { waits, sentAt };
+}
+const secs = (list) => list.map((w) => w.toFixed(1)).join(' ');
+for (const street of [0, 1, 2]) for (let index = street === 2 ? 4 : 0; index < 6; index++) { // (A to D of the third street are those of the first)
+  const { id, design } = streetPlots(street)[index], fps = street ? 30 : 60;
+  for (const pace of [6, 10, 20]) {
+    const before = play(index, fps, pace, { street, old: true }), after = play(index, fps, pace, { street });
+    const name = `street ${street + 1}, plot ${id} (${design}), ${pace} s per part`;
+    console.log(`${name}: waited ${secs(before.waits)} s, now ${secs(after.waits)} s, sent at ${after.sentAt} left`);
+    after.waits.forEach((w, i) => {
+      if (pace === 6) assert.ok(w < before.waits[i] - 3, name);
+      if (pace === 10) assert.ok(w <= 1 + 1e-9, `${name}: ${w.toFixed(2)} s`);
+      if (pace === 20) assert.ok(w <= before.waits[i], name);
+    });
+    for (const n of after.sentAt) assert.ok(n >= 2 && n <= 4, name);
+    if (pace === 20) assert.deepEqual(after.sentAt, before.sentAt, name);
+  }
+}
+{
+  // the time a trip takes is known well enough
+  for (const street of [0, 2]) streetPlots(street).forEach((def, index) => {
+    const g = makeSite(index, null, street), p = g.jobs.plot, guess = g.delivery.tripTime(p);
+    g.jobs.sendAhead = () => {};
+    setUntil(p, 0);
+    const took = until(g, 60, () => building(p) && p.remaining() > 0);
+    assert.ok(Math.abs(took - guess) < 1, `${def.id}: ${took.toFixed(1)} s, expected ${guess.toFixed(1)} s`);
+  });
+
+  // only work with the crane counts, one long break is no new pace, and a new phase starts afresh
+  const pace = new Pace(), phase = {}, work = (s, left, busy = true, ph = phase) => { for (let i = 0; i < s * 10; i++) pace.update(0.1, ph, left, busy); };
+  assert.equal(pace.due(), Infinity, 'nothing known');
+  work(30, 6, false);
+  work(10, 6);
+  assert.equal(pace.due(), Infinity);
+  work(4, 5);
+  assert.ok(Math.abs(pace.perPart - 10) < 0.2 && Math.abs(pace.due() - 46) < 0.5, String(pace.due()));
+  work(60, 5);
+  assert.ok(Math.abs(pace.due() - 40) < 0.5, 'a part that takes long is about to stand, not overdue');
+  work(0.1, 4);
+  assert.ok(Math.abs(pace.perPart - 25) < 0.5, 'a long one counts 40 s at most');
+  for (const left of [3, 2, 1, 0]) work(8, left);
+  work(5, 6, true, {});
+  assert.ok(pace.perPart < 17 && pace.times.length === 4 && Math.abs(pace.clock - 5) < 0.01);
+}
+for (const fps of [30, 60]) {
+  // reloads with a quick player: on the way, waiting, pulling up and with the straps off
+  for (const [when, reached] of [
+    ['on the way', (d) => d.early && !d.called && d.speed > 3],
+    ['waiting', (d) => waiting(d) && !d.called],
+    ['pulling up', (d) => d.called && d.speed > 3],
+    ['at the driveway', (d) => d.called && d.state === 'unloading' && d.waitT >= 0.24],
+  ]) for (const index of [0, 5]) {
+    let g = makeSite(index), p = g.jobs.plot, d = g.delivery;
+    const name = `${when}, plot ${p.id}, ${fps} FPS`;
+    g.active = g.crane;
+    g.crane.mode = 'work';
+    setUntil(p, 2);
+    tick(g, fps);
+    if (when !== 'on the way') until(g, fps, () => waiting(d));
+    if (when === 'pulling up' || when === 'at the driveway') {
+      setUntil(p, 1);
+      p.activeElements().find((el) => el.state !== 'placed').state = 'hooked';
+    }
+    until(g, fps, () => reached(d));
+    const save = g.jobs.serialize(), left = p.remaining(), sent = JSON.stringify(d.serialize());
+    g = makeSite(index, save);
+    p = g.jobs.plot;
+    d = g.delivery;
+    assert.equal(JSON.stringify(d.serialize()), sent, name);
+    pass(g, fps, 25);
+    assert.deepEqual([g.sent, p.remaining(), g.arrivals], [0, left, []], name + ': still waits for the last part');
+    assert.ok(d.early && d.speed === 0 && (d.called ? d.state === 'unloading' && !d.pack[0].start : waiting(d)), name);
+    setUntil(p, 0);
+    const wait = until(g, fps, () => building(p) && p.remaining() > 0);
+    assert.ok(wait <= (d.called || when === 'at the driveway' || when === 'pulling up' ? 1 + 1 / fps : 7), `${name}: ${wait.toFixed(2)} s`);
+    assert.deepEqual([g.sent, g.arrivals, g.drops, g.horns], [0, [1], 1, 0], name);
+  }
+
+  // someone in front of a flatbed that pulls up: no horn while the last part hangs, one as soon as it stands
+  const g = makeSite(3), p = g.jobs.plot, d = g.delivery;
+  g.active = g.crane;
+  g.crane.mode = 'work';
+  setUntil(p, 2);
+  until(g, fps, () => waiting(d));
+  g.truck.place(-18, 1.9, Math.PI / 2);
+  setUntil(p, 1);
+  p.activeElements().find((el) => el.state !== 'placed').state = 'hooked';
+  pass(g, fps, 20);
+  assert.ok(d.called && d.state === 'driving' && d.speed === 0);
+  assert.deepEqual([g.horns, g.hints.length], [0, 1]);
+  setUntil(p, 0);
+  until(g, fps, () => building(p) && p.remaining() > 0);
+  assert.deepEqual([g.horns, g.hints.length, g.arrivals], [1, 2, [1]]);
+}
+if (process.argv.includes('--pace')) process.exit(0);
 
 // ---------- how long the crane stands still, on every plot ----------
 for (const fps of [30, 60]) PLOTS.forEach((def, index) => {

@@ -82,7 +82,7 @@ export function obstacles(game, at, own, reach) {
     for (const root of roots) if (root?.visible) partSolids(root, solids);
     if (solids.length) out.push({ solids, movable });
   };
-  for (const v of [...game.vehicles, game.delivery]) {
+  for (const v of [...game.vehicles, game.delivery, game.delivery?.tail]) {
     if (v?.root) add([v.root, ...(v.hookBlock ? [v.hookBlock, ...v.ropes, ...v.slings] : [])], v.root, v.hookBlock);
   }
   add([game.player?.group], game.player?.group);

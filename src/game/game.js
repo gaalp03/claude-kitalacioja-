@@ -207,6 +207,7 @@ export class Game {
     this.vehicles.push(this.excavator, this.truck, this.mixer, this.crane);
     this.delivery = new DeliveryTruck(this);
     for (const v of [...this.vehicles, this.delivery]) applyGrime(v.root, this.world.tex.macro, v.mud, v.type === 'crane' ? { lo: 0.4, hi: 2.2 } : {});
+    this.delivery.makeTail(); // now, not in the middle of a build
     const S = L.SPAWNS;
     this.excavator.place(S.excavator.x, S.excavator.z, S.excavator.yaw);
     this.truck.place(S.truck.x, S.truck.z, S.truck.yaw);
@@ -1177,6 +1178,7 @@ export class Game {
     if (this.audio.ready && !this.paused) {
       for (const v of this.vehicles) this.audio.updateMachine(v, v === this.active, dt);
       this.audio.updateMachine(this.delivery, false, dt);
+      if (this.delivery.tail) this.audio.updateMachine(this.delivery.tail, false, dt);
       this.audio.updateMachine(this.traffic.car, false, dt);
     }
     this.hud.update(dt);

@@ -3,6 +3,7 @@ import { placementScore, starBonus } from './placement-score.js';
 import { Haul, haulPay, haulStep } from './haul.js';
 import { Potholes } from './potholes.js';
 import { Gravel } from './gravel.js';
+import { Pace } from './pace.js';
 import { MAT } from '../world/terrain.js';
 import { MIN_TIP, tippable } from '../vehicles/truck.js';
 // Contracts: which plot is being built, what has to be done next, and the money.
@@ -112,8 +113,12 @@ export function needsConcrete(mixer, plot) {
 
 const PARKED_S = 0.5; // s the crane has to stand before it counts as parked: changing gear is no stop
 
-// The flatbed with the parts for the next crane phase sets off when this many are left to set.
-const SEND_AHEAD = 2;
+// The flatbed with the parts for the next crane phase sets off when this many are left to set, or sooner if the
+// player would be done before it is there.
+const SEND_AHEAD = 2, SEND_FAST = 4;
+const TRIP_SPARE = 2; // s it may be early
+const PULL_UP = 6.5; // s from where it waits to the driveway, and a little to spare
+const TELL_LATER = 5; // s: the parts that have just arrived have a banner of their own
 
 export class Jobs {
   constructor(game) {
@@ -140,6 +145,8 @@ export class Jobs {
     this.haul = new Haul(this);
     this.potholes = new Potholes(this);
     this.gravel = new Gravel(this);
+    this.pace = new Pace(); // of the player with the crane; not saved, two parts are a good start
+    this._tellT = 0; // s until the load on the road is mentioned
   }
 
   // Counted from the street of this valley, not from its number: an older save may have another one there.
@@ -744,7 +751,9 @@ export class Jobs {
         break;
       default: {
         // element phases
-        if (p.remaining() === 0) {
+        const left = p.remaining(), { crane, active } = this.game;
+        this.pace.update(dt, p.phases[p.phaseIndex], left, !!crane && active === crane && crane.mode === 'work');
+        if (left === 0) {
           if (p.phaseIndex + 1 < p.phases.length) {
             this.requestDelivery(p, p.phaseIndex + 1);
             this.game.audio?.play('stageDone', { volume: 0.8 });
@@ -754,8 +763,7 @@ export class Jobs {
           }
           this.game.save?.mark(true);
         } else if (p.phaseIndex + 1 < p.phases.length) {
-          // one flatbed: after a small phase it first has to get back from the last delivery
-          if (!p.shipment && this.game.delivery?.state === 'idle' && p.remaining() <= SEND_AHEAD) this.sendAhead(p, p.phaseIndex + 1);
+          this.planDelivery(p, left, dt);
         } else if (!p.nextHouse) {
           // Give the delivery, resident and merged panels separate upload windows.
           p.prepTime = (p.prepTime || 0) + dt;
@@ -777,21 +785,46 @@ export class Jobs {
     const arrive = () => this.unloaded(p, idx);
     if (!d) { arrive(); return; }
     if (saved) { d.resume(p, arrive, saved); return; }
-    if (ahead) d.release();
-    else d.dispatch(p, arrive);
+    if (ahead) {
+      d.release();
+      if (this._tellT > 0) this.tellAhead(p, idx);
+    } else d.dispatch(p, arrive);
     // the player can only wait now: a good moment to mention tomorrow, once the banner is gone
     later(() => { if (p.state === 'delivery') this.game.meta?.teaseTomorrow(); }, ahead ? 1200 : 4200);
+  }
+
+  // The crane works on this phase and there is a next one: when does its load set off, and when does it pull up?
+  planDelivery(p, left, dt) {
+    const d = this.game.delivery;
+    if (!d) return;
+    if (p.shipment) {
+      if (this._tellT > 0 && (this._tellT -= dt) <= 0) this.tellAhead(p, p.phaseIndex + 1);
+      if (left === 1 && d.holding && (this.pace.due() < PULL_UP || p.activeElements().some((el) => el.state === 'hooked'))) d.call();
+      return;
+    }
+    if (left > SEND_FAST) return;
+    const due = this.pace.due(), late = due < Infinity && due < d.tripTime(p) + TRIP_SPARE;
+    // after a small phase the flatbed is still driving off: a second one follows, but only when time is short
+    if (d.state === 'idle' ? left <= SEND_AHEAD || late : late && d.emptied) this.sendAhead(p, p.phaseIndex + 1);
   }
 
   // The crane is still busy with the last parts: the next ones wait down the road until they are done.
   sendAhead(p, idx, saved) {
     const d = this.game.delivery, arrive = () => this.unloaded(p, idx);
     p.pendingPhase = idx;
+    this._tellT = 0;
     if (saved) d.resume(p, arrive, saved);
     else {
+      const following = d.state !== 'idle';
       d.dispatch(p, arrive, true);
-      this.game.hud?.hint(t(deliveryText(p.phases[idx])[0]));
+      if (following) this._tellT = TELL_LATER;
+      else this.tellAhead(p, idx);
     }
+  }
+
+  tellAhead(p, idx) {
+    this._tellT = 0;
+    this.game.hud?.hint(t(deliveryText(p.phases[idx])[0]));
   }
 
   unloaded(p, idx) {

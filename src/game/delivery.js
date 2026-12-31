@@ -1,6 +1,6 @@
 // The supplier's flatbed: drives in along Valley Road with the prefab elements, drops them at the
 // plot and drives off again. Scripted: nothing pushes it around, but it gives way to machines and
-// to the player on foot.
+// to the player on foot. When the crane is quick, the next load follows on a second flatbed (`tail` below).
 import * as THREE from 'three';
 import { RoadUser, NEARLY } from './road.js';
 import { buildTruckBase, truckContacts } from '../vehicles/truck.js';
@@ -12,6 +12,9 @@ import { t } from '../core/i18n.js';
 const UNIT = new THREE.Vector3(1, 1, 1);
 const UNLOAD_TIME = 1.2;
 const DRIVE_SHARE = 0.9;
+const STRAPS_OFF = 0.24; // s of it for the straps: they can come off before there is room on the ground
+// How long a trip takes from the gate until the load is on the ground: s, s per metre, s for a bend.
+const TRIP = 5.4, TRIP_M = 0.112, TRIP_BEND = 2;
 
 // Giving way: the bodywork plus some air to both sides, seen from the centre.
 const HALF_W = 1.45, FRONT = 4.3, REAR = -4.2;
@@ -54,6 +57,8 @@ export class DeliveryTruck extends RoadUser {
     this.path = [];
     this.target = 0;
     this.early = false; // the crane still needs the last parts: hold short of the plot
+    this.called = false; // the last one is on its way up: come to the driveway, but do not unload yet
+    this.tail = null; // the flatbed that drives off empty while this one brings the next load
     this.holdAt = 0; // m along the route
     this.clearRoad();
   }
@@ -132,6 +137,7 @@ export class DeliveryTruck extends RoadUser {
     if (!this.pack || !this.cargo.visible) return;
     const save = { state: this.state, x: this.pos.x, z: this.pos.z };
     if (this.early) save.early = true;
+    if (this.called) save.called = true;
     for (const key of MOTION) save[key] = this[key];
     if (this.stopT > 0 || this.passing.length) save.stop = { t: this.stopT, run: this.stopRun, passing: [...this.passing] };
     if (this.pack[0].start) save.origins = this.pack.map(item =>
@@ -142,13 +148,15 @@ export class DeliveryTruck extends RoadUser {
   resume(plot, onArrive, save) {
     this.setupRoute(plot, onArrive);
     this.early = !!save.early && plot.state !== 'delivery';
-    if (!(this.early ? ['driving'] : ['driving', 'unloading']).includes(save.state) ||
+    const called = this.early && !!save.called;
+    if (!['driving', 'unloading'].includes(save.state) || (this.early && save.state === 'unloading' && !(called && save.waitT <= STRAPS_OFF)) ||
         ![save.x, save.z].every(Number.isFinite) || !MOTION.every(key => Number.isFinite(save[key])) ||
         !Number.isInteger(save.target) || save.target < 1 || save.target > this.stopIndex ||
         save.waitT < 0 || save.waitT >= UNLOAD_TIME) return;
     this.place(save.x, save.z, save.heading);
     for (const key of MOTION) this[key] = save[key];
     this.state = save.state;
+    this.called = called;
     const stop = save.stop; // missing in older saves and on an open road
     if (stop && stop.t >= 0 && stop.run >= 0 && Array.isArray(stop.passing)) {
       this.stopT = stop.t;
@@ -162,12 +170,66 @@ export class DeliveryTruck extends RoadUser {
 
   // `early`: wait short of the plot with the load strapped down until release().
   dispatch(plot, onArrive, early = false) {
+    if (this.emptied) this.handOver();
     this.setupRoute(plot, onArrive);
     this.early = early;
   }
 
+  // The last part is about to stand: up to the driveway already, where the straps come off.
+  call() {
+    this.called = this.early;
+  }
+
   release() {
-    this.early = false;
+    this.early = this.called = false;
+  }
+
+  // Waiting, or on its way to the place where it waits.
+  get holding() {
+    return this.early && !this.called;
+  }
+
+  // The load is on the ground and the truck still in sight, with nobody driving off in front of it.
+  get emptied() {
+    return this.state !== 'idle' && !this.pack && (this.tail?.state ?? 'idle') === 'idle';
+  }
+
+  // The same truck once more, down to the geometry and the materials.
+  makeTail() {
+    const tail = this.tail = new DeliveryTruck(this.game), mine = [];
+    this.root.traverse((o) => { if (o.isMesh && !this.within(o, this.cargo)) mine.push(o); });
+    let n = 0;
+    tail.root.traverse((o) => {
+      if (!o.isMesh || tail.within(o, tail.cargo)) return;
+      const { geometry, material } = mine[n++];
+      if (o.geometry !== geometry) o.geometry.dispose();
+      o.geometry = geometry;
+      o.material = material;
+    });
+    tail.cargo.visible = false;
+    return tail;
+  }
+
+  within(o, group) {
+    for (; o; o = o.parent) if (o === group) return true;
+    return false;
+  }
+
+  // The empty truck becomes the tail, which finishes its drive; this one is free for the next load.
+  handOver() {
+    const tail = this.tail || this.makeTail();
+    tail.place(this.pos.x, this.pos.z, this.heading);
+    for (const key of MOTION) tail[key] = this[key];
+    for (const key of ['plot', 'path', 'stopIndex', 'routeLength', 'holdAt', 'state', 'rpm', 'braking', 'blocker', 'stopT', 'stopRun', 'passing']) tail[key] = this[key];
+    tail.engineOn = tail.root.visible = true;
+    tail.applyTransform();
+    tail.updateWheels(0);
+  }
+
+  // Seconds from the gate until the load for this plot is on the ground, on a clear road.
+  tripTime({ def }) {
+    const { x, z } = def.access, bend = Math.abs(z) > 6;
+    return TRIP + (bend ? TRIP_BEND : 0) + TRIP_M * (bend ? 52 + Math.abs(z) : x + 106);
   }
 
   setupRoute(plot, onArrive) {
@@ -195,7 +257,7 @@ export class DeliveryTruck extends RoadUser {
     const stop = this.path[this.stopIndex], { access } = plot.def;
     // the stop is a little past the driveway on the avenue, right at it in Birch Lane
     this.holdAt = this.routeLength - SHORT - (this.stopIndex === 2 ? stop.x - access.x : 0);
-    this.early = false;
+    this.early = this.called = false;
     this.place(this.path[0].x, this.path[0].z, Math.PI / 2);
     this.root.visible = true;
     this.loadCargo(plot);
@@ -219,7 +281,7 @@ export class DeliveryTruck extends RoadUser {
   }
 
   get waitingForCrane() {
-    return this.early && this.holdAt - this.routeDistance() < STOP_GAP;
+    return this.holding && this.holdAt - this.routeDistance() < STOP_GAP;
   }
 
   // Metres driven along the route to the stop.
@@ -233,7 +295,7 @@ export class DeliveryTruck extends RoadUser {
   // through, which only meets it at the stop.
   aim(x, z, target) {
     const b = this.path[target];
-    if (!this.early || target !== this.stopIndex) return b;
+    if (!this.holding || target !== this.stopIndex) return b;
     const a = this.path[target - 1], ux = (b.x - a.x) / b.length, uz = (b.z - a.z) / b.length;
     const along = Math.min(b.length, (x - a.x) * ux + (z - a.z) * uz + LOOK);
     this._aim.x = a.x + ux * along;
@@ -246,9 +308,21 @@ export class DeliveryTruck extends RoadUser {
     return this.state === 'driving' && target === this.stopIndex ? 1.2 : 4;
   }
 
+  // Two flatbeds on the road: the one in front counts as well.
+  gatherTraffic(range) {
+    const near = super.gatherTraffic(range), { tail } = this;
+    if (tail?.root.visible) {
+      const box = tail.outline()[0];
+      box.who = 'delivery';
+      near.push(box);
+    }
+    return near;
+  }
+
   // Standing in front of someone: ask once, and after a while clear the road or drive on.
   waitForRoad(dt) {
     const g = this.game;
+    if (this.called || this.blocker === 'delivery') return; // no hurry before the last part stands, and a colleague drives on
     if (!this.stopT) {
       g.soundHorn(this.pos);
       g.hint(t('The delivery truck is waiting: clear the road.'));
@@ -261,6 +335,7 @@ export class DeliveryTruck extends RoadUser {
   }
 
   update(dt) {
+    this.tail?.update(dt);
     if (this.state === 'idle') return;
     this.baseUpdate(dt);
     this.occupied = true;
@@ -274,7 +349,7 @@ export class DeliveryTruck extends RoadUser {
       const err = angleDiff(this.heading, want);
       steer = clamp(-err * 2.2, -1, 1);
       const stopping = this.state === 'driving' && this.target === this.stopIndex;
-      const rest = this.early ? this.holdAt - this.routeDistance() : Infinity; // m to where it waits
+      const rest = this.holding ? this.holdAt - this.routeDistance() : Infinity; // m to where it waits
       const vmax = Math.min(stopping ? clamp(dist * 0.7, 0, 13) : Math.abs(err) > 0.4 ? 5 : 13, Math.max(0, rest * 0.7));
       thr = this.speed < vmax ? 0.8 : this.speed > vmax + 1 ? -0.6 : 0;
       if (rest < STOP_GAP) hold = true; // the crane is not ready: nobody is asked to clear the road
@@ -298,6 +373,7 @@ export class DeliveryTruck extends RoadUser {
       }
     } else if (this.state === 'unloading') {
       this.waitT += dt;
+      if (this.early) this.waitT = Math.min(this.waitT, STRAPS_OFF); // the crane still has the last part
       thr = 0;
       if (this.cargo.visible) this.transfer(Math.min(1, this.waitT / UNLOAD_TIME));
       if (this.waitT >= UNLOAD_TIME && this.cargo.visible) {
