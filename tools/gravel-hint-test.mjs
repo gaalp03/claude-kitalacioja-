@@ -7,10 +7,13 @@ import { chromium } from 'playwright-core';
 const executablePath = process.env.CHROMIUM_PATH || [chromium.executablePath(), 'node_modules/chromium', '/usr/bin/chromium'].find(existsSync);
 const only = process.argv.find((a) => a.startsWith('--size='))?.slice(7), angle = process.env.SMOKE_ANGLE || 'swiftshader';
 for (const [width, height] of [[844, 390], [1280, 720]].filter((s) => !only || s.join('x') === only)) {
-  const browser = await chromium.launch({ executablePath, args: ['--use-gl=angle', '--use-angle=' + angle, '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath, timeout: 0, args: ['--use-gl=angle', '--use-angle=' + angle, '--enable-unsafe-swiftshader'] });
   try {
     const touch = width === 844;
     const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, locale: 'en-US' });
+    // no wall-clock limits besides the game's own readiness below: a busy machine only makes everything slower
+    page.setDefaultTimeout(0);
+    page.setDefaultNavigationTimeout(0);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -20,8 +23,8 @@ for (const [width, height] of [[844, 390], [1280, 720]].filter((s) => !only || s
       if (url.hostname !== 'localhost') return route.abort();
       return route.fulfill({ path: '.' + url.pathname });
     });
-    await page.goto('http://localhost/index.html?q=low' + (touch ? '&touch=1' : ''));
-    await page.waitForFunction(() => window.__game?.ready, null, { timeout: 180000 });
+    await page.goto('http://localhost/index.html?q=low' + (touch ? '&touch=1' : ''), { waitUntil: 'commit' });
+    await page.waitForFunction(() => window.__game?.ready, null, { timeout: 600000, polling: 250 });
     const phase = await page.evaluate(async seatFirst => {
       const g = window.__game, J = g.jobs, H = g.hud;
       g.renderer.setAnimationLoop(null);
@@ -44,6 +47,11 @@ for (const [width, height] of [[844, 390], [1280, 720]].filter((s) => !only || s
         if (text.includes('Extra job')) offers++;
         hint(text, ...args);
       };
+      // Toasts leave on real-time timers, which a slow machine outlasts while the game steps on: count them as they arrive.
+      let clockNotices = 0;
+      new MutationObserver(list => {
+        for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('toast') && n.innerText.includes('Build clock paused')) clockNotices++;
+      }).observe(document.body, { childList: true, subtree: true });
       const visible = el => el.offsetWidth && +getComputedStyle(el).opacity > 0;
       // Let the browser paint the real fades, sampling both elements on every frame.
       async function run(seconds) {
@@ -69,8 +77,8 @@ for (const [width, height] of [[844, 390], [1280, 720]].filter((s) => !only || s
       } else p.poured = p.pourTarget;
       await run(seatFirst ? 1 : 7.5);
       const phase = p.state;
-      const notices = [...document.querySelectorAll('.toast')].filter(el => el.innerText.includes('Build clock paused'));
-      if (notices.length !== Number(seatFirst)) throw Error('unexpected clock message count ' + notices.length);
+      await new Promise(r => setTimeout(r, 0)); // let the observer deliver
+      if (clockNotices !== Number(seatFirst)) throw Error('unexpected clock message count ' + clockNotices);
       if (offers !== 1 || !visible(H.hintEl) || !H.hintEl.innerText.includes('Extra job')) throw Error('missing gravel hint in ' + phase);
       const r = H.hintEl.getBoundingClientRect();
       if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) throw Error('hint outside viewport');
