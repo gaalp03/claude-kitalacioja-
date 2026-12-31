@@ -1333,6 +1333,9 @@ test('timed scoops: a press as the ring turns green speeds up the next scoop, ho
 test('locked scoops: a key or gamepad button held down takes over from the thumb, a short press stops', async () => {
   await import('./lock-test.mjs');
 });
+test('repeated scoops: a click on the key of the card or a long touch stops at one truck load', async () => {
+  await import('./repeat-test.mjs');
+});
 test('smooth hauls: one bonus per load, a row that grows, missed by a bump, the clock or another machine', async () => {
   // Measure per-frame allocations without JIT feedback from earlier game fixtures.
   const { execFileSync } = await import('node:child_process');
@@ -2139,7 +2142,7 @@ for (const controlScheme of ['assist', 'manual']) test(controlScheme + ' fill re
       check(instruction);
       if (controlScheme === 'assist') {
         ex.assist = { auto: true };
-        check(dev === 'touch' ? /Lift your thumb.*STOP.*after this scoop/ : instruction);
+        check({ kb: /Click or press.*Space.*after this scoop/, pad: instruction, touch: /Lift your thumb.*STOP.*after this scoop/ }[dev]);
         ex.assist.auto = false;
         check(instruction);
       }

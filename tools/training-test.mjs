@@ -281,7 +281,7 @@ try {
     assert.deepEqual([...seen], ['look', 'walk', 'getin', 'digmode', ...(scheme === 'assist' ? AUTO : HAND), ...REST]);
   }
   assert.ok(switched > 500, switched + ' cards that differ by device');
-  // the arm locked on by a thumb: STOP is a button for fingers only
+  // the arm locked on: STOP is a button for fingers only, a mouse clicks the key on the card
   setLang(lang = 'en');
   {
     const g = makeGame('touch', 'assist');
@@ -289,7 +289,7 @@ try {
     Object.assign(g.excavator.assist, { state: 'cut', auto: true });
     g.tutorial.tick();
     assert.match(el('.tut-te').textContent, /Tap STOP/);
-    for (const [device, text] of [['gamepad', /^Hold A /], ['keyboard', /^Hold Space /], ['touch', /Tap STOP/]]) {
+    for (const [device, text] of [['gamepad', /^Hold A /], ['keyboard', /^Click or press Space /], ['touch', /Tap STOP/]]) {
       g.input.lastDevice = device;
       g.tutorial.tick();
       assert.match(el('.tut-te').textContent, text);
@@ -297,7 +297,7 @@ try {
     // a computer whose screen was touched has no such buttons
     g.touch = false;
     g.tutorial.tick();
-    assert.match(el('.tut-te').textContent, /^Hold Space /);
+    assert.match(el('.tut-te').textContent, /^Click or press Space /);
   }
 } finally {
   setLang('en');

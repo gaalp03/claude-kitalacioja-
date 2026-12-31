@@ -6,6 +6,7 @@
 // Pressing again during a cycle (or holding the button) runs the next one straight after it, without
 // a pause in between. On a touchscreen a long press locks the button until the truck has its load; a key
 // or gamepad button held down takes over from the lock, a short press of either (or the finger's STOP) ends it.
+// A mouse gets the same lock from the key drawn on the training card (toggleRepeat).
 // A fresh press just as the marker turns green (hitT) makes the next cycle faster, more so with every
 // hit in a row. Any other press, or none, only ends the row: the arm is never slower than its usual pace.
 // A row waits while a full truck is emptied, or a big bucket could never make a long one.
@@ -50,6 +51,7 @@ export class DigAssist {
     this.queued = false; // pressed again mid-cycle
     this.holding = false; // the button is held down
     this.auto = false; // locked on: keeps going without a finger on the button
+    this.recount = false; // locked on, and the last bucket may not have landed in the truck yet
     this.holdT = this.pushT = this.retryT = 0;
     this.sticksOff = false; // a stick already pushed when the button was pressed: ignored until let go
     this.told = ''; // the hint about them
@@ -79,7 +81,23 @@ export class DigAssist {
     this.endRow();
     this.state = 'idle';
     this.heap = null;
-    this.queued = this.auto = false;
+    this.queued = this.auto = this.recount = false;
+  }
+
+  // The lock without a finger: scoop until the truck has its load, or make the running scoop the last one.
+  toggleRepeat() {
+    if (this.auto) {
+      this.auto = this.queued = false;
+      return;
+    }
+    if (!this.active || this.state === 'rest') this.start(true);
+    this.auto = this.active; // nothing started: no soil in reach, a full truck, or the machines move on
+  }
+
+  // the truck carries what this trip needs
+  get loaded() {
+    const { truck, jobs } = this.game;
+    return !!truck && !!jobs?.loadTarget && truck.load() >= jobs.loadTarget();
   }
 
   // ---------- timing ----------
@@ -185,7 +203,7 @@ export class DigAssist {
     this.holdT = held ? this.holdT + dt : 0;
     // the scoop ended before it was clear that the button stays down
     if (held && maybeTap && this.holdT >= 0 && this.state === 'rest') this.start();
-    if (touch && this.holdT > LOCK_S && this.active) this.auto = true;
+    if (touch && this.holdT > LOCK_S && this.active && this.state !== 'rest') this.auto = true; // resting, it would stay lit with nothing to stop
     // still held after a stick or a mode change ended the cycle: carry on where the arm is
     this.retryT -= dt;
     if (held && !this.active && this.holdT > 0.3 && this.retryT <= 0) {
@@ -308,7 +326,7 @@ export class DigAssist {
       this.queued = true;
       return;
     }
-    this.queued = false;
+    this.queued = this.recount = false;
     if (this.room() < 0.2 && !this.findHeap() && !(this.quotaMet && g.jobs.plot.stand && ex.fill <= ex.capacity * 0.35)) {
       this.cancel();
       this.hint(tk('The truck is full - take it to the Spoil Yard.'));
@@ -365,11 +383,21 @@ export class DigAssist {
     const next = (s) => { this.state = s; this.t = 0; };
     switch (this.state) {
       case 'aim': {
+        let landing = false;
+        if (this.recount && this.auto && !this.quotaMet) {
+          if (this.loaded) { // the rest of the last bucket has landed, and it was enough
+            this.auto = this.queued = this.recount = false;
+            next('rest');
+            this.endRow();
+            return none;
+          }
+          landing = g.truck.load() + (g.dirt?.fallingFrom(ex) ?? 0) >= g.jobs.loadTarget(); // it may be: no cut before it is down
+        }
         const s = this.spot, gy = T.heightAt(s.x, s.z);
         let o = this.steer(s.x, gy + TEETH_BELOW_PIVOT + 0.5, s.z, PHI_CUT);
         // swing back above the heaps, not through them
         if (o.err.yaw > 0.3 && this.quotaMet) o = this.steer(s.x, g.jobs.plot.lotLevel + OVER_HEAPS, s.z, PHI_HOLD);
-        if ((o.err.yaw < 0.07 && o.err.r < 0.45 && o.err.y < 0.45 && o.err.phi < 0.35) || this.t > (this.quotaMet ? 7 : 4)) next('cut');
+        if (!landing && ((o.err.yaw < 0.07 && o.err.r < 0.45 && o.err.y < 0.45 && o.err.phi < 0.35) || this.t > (this.quotaMet ? 7 : 4))) next('cut');
         return o;
       }
       case 'cut': {
@@ -437,13 +465,16 @@ export class DigAssist {
         o.curl = Math.max(o.curl, 0.6);
         if ((ex.fill < 0.01 && this.t > 0.5) || this.t > 3.5) {
           next('rest');
-          const loaded = g.truck && g.jobs?.loadTarget && g.truck.load() >= g.jobs.loadTarget();
+          const { loaded } = this;
           // no press is no miss once the truck has its load
           const flawless = this.hit || (loaded && !this.queued && !this.holding && !this.auto);
           this.kept = flawless ? this.row || this.kept : 0;
           // locked on: the truck has what this trip needs, so the player is up again
           if (this.auto && !this.quotaMet && loaded) this.auto = false;
-          else if (this.queued || this.holding || this.auto) this.start();
+          else if (this.queued || this.holding || this.auto) {
+            this.start();
+            this.recount = this.auto && this.active;
+          }
           if (this.state === 'rest') this.endRow();
         }
         return o;

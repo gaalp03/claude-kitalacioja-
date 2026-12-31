@@ -168,11 +168,13 @@ export class Tutorial {
       ...requiresDig, title: t('Scoop and load'), text: { kb: text },
       kb: () => scoopArt(art), progress: () => fraction, hold: true,
     });
-    const repeating = () => this.device() === 'touch' && g.active === ex() && assist() && ex().mode === 'dig'
+    // locked on by a thumb, or by a click on the key of the card (press): a gamepad has only its button
+    const repeating = () => this.device() !== 'pad' && g.active === ex() && assist() && ex().mode === 'dig'
       && ex().assist?.auto && tr().load() < g.jobs.loadTarget();
     const repeatCue = {
-      ...requiresDig, title: t('Scoop and load'), touch: () => tBtn('dig', t('Stop')),
-      text: { touch: t('Lift your thumb. Tap <b>STOP</b> to finish after this scoop.') },
+      ...requiresDig, title: t('Scoop and load'), press: true,
+      kb: () => keys(I, 'Space'), touch: () => tBtn('dig', t('Stop')),
+      text: { kb: t('Click or press <b>Space</b> to finish after this scoop.'), touch: t('Lift your thumb. Tap <b>STOP</b> to finish after this scoop.') },
       progress: () => scoopPhases[ex().assist.state]?.progress() ?? 0, hold: true,
     };
     const repeatFill = { ...repeatCue, title: t('Fill the truck'), progress: () => tr().load() / g.jobs.loadTarget() };
@@ -230,8 +232,9 @@ export class Tutorial {
       {
         phase: () => repeating() ? repeatFill : null,
         id: 'fillauto', ph: 1, title: t('Fill the truck'), wants: 'action', way: 'auto', starter: 'load',
+        press: true,
         kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
-        text: { kb: t('Hold <b>Space</b> to keep digging until the bar is full.'), pad: t('Hold <b>A</b> to keep digging until the bar is full.'), touch: t('Hold <b>SCOOP</b> to repeat until the bar fills.') },
+        text: { kb: t('Hold <b>Space</b> or click it here to dig until the bar is full.'), pad: t('Hold <b>A</b> to keep digging until the bar is full.'), touch: t('Hold <b>SCOOP</b> to repeat until the bar fills.') },
         ...requiresDig,
         progress: () => tr().load() / g.jobs.loadTarget(),
         done: () => tr().load() >= g.jobs.loadTarget() || loaded() || st() !== 'dig',
@@ -487,6 +490,7 @@ export class Tutorial {
       this.game.audio?.play('uiClose');
       this.game.save?.mark();
     });
+    listen(el.querySelector('.tut-g'), 'click', () => this.pressKey());
     this.targetValues = el.querySelectorAll('.tut-targets b');
     this.el = el;
     this.q = (s) => el.querySelector(s);
@@ -499,6 +503,22 @@ export class Tutorial {
     document.body.classList.remove('tut-on');
     this.marker.group.visible = false;
     this.cur = null;
+  }
+
+  // The key on the card can be clicked now: only while filling the truck, everywhere else a click goes
+  // through the card to the open screen.
+  get keyOpen() {
+    return !!this.prompt?.press && this.preOk && this.dev === 'kb' && !this.off && !!this.cur && this.okTimer <= 0;
+  }
+
+  // A mouse holds no key down: a click on the picture starts or stops the row of scoops.
+  pressKey() {
+    const g = this.game, ex = g.excavator;
+    if (!this.keyOpen || !g.input.enabled || g.active !== ex || ex.mode !== 'dig' || ex.manual || !ex.assist) return;
+    g.input.hasPlayed = true;
+    g.input.lastDevice = 'keyboard';
+    ex.assist.toggleRepeat();
+    this.tick(); // the card answers at once
   }
 
   // touch buttons ask this to pulse the one the current step needs
@@ -552,6 +572,8 @@ export class Tutorial {
     const controls = (!ok && step.recovery?.()) || prompt;
     this.q('.tut-g').innerHTML = (controls[dev] || controls.kb)();
     this.sync.scan(this.q('.tut-g'));
+    this.el.classList.toggle('press', this.keyOpen);
+    this.el.classList.toggle('repeat', this.keyOpen && prompt !== step);
     this.el.classList.toggle('noprog', !prompt.progress);
     this.el.classList.toggle('info', !!step.info);
     this.el.classList.toggle('blocked', !ok);
@@ -778,7 +800,8 @@ export class Tutorial {
 
   complete(s) {
     this.ensureEl();
-    if (this.dev === 'touch' && (s.id === 'auto' || s.id === 'fillauto')) {
+    this.el.classList.remove('press', 'repeat');
+    if ((this.dev === 'touch' && s.id === 'auto') || (s.id === 'fillauto' && (this.dev === 'touch' || this.prompt?.hold))) {
       // The success card lingers while the player can already stop or switch machines.
       this.q('.tut-te').innerHTML = s.id === 'auto' ? t('Dumping into the truck…') : t('Complete');
       this.q('.tut-g').innerHTML = s.id === 'auto' ? scoopArt('dump') : `<span class="tg-ic">${ICON.truck}</span>`;
