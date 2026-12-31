@@ -1,5 +1,5 @@
 import { LoadingStream } from '../game/loading-stream.js';
-import { dustColor } from '../game/dirt.js';
+import { dustColor, POUR_STEP } from '../game/dirt.js';
 // Concrete mixer truck: rotating drum, loads under the plant chute, pours through a swinging chute.
 import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
@@ -18,6 +18,10 @@ const SETTLE_S = 0.6; // s it has to stand there before the drum fills
 const GUIDE_M = 10; // m from the hopper to the chute within which the driver is told how to get it there
 const BODY = { front: 3.3, rear: -2.8, r: 1.25 }; // m, the foremost and rearmost of its round colliders
 const AIM_M = 6; // m around the open formwork in which the landing mark helps to aim
+const CHUTE_MAX = 1.45; // rad the chute swings to either side
+const FLOW = 1.6; // m/s at which concrete leaves the chute
+const SHUNT_M = 8; // m the mixer is told to back up or pull forward at most
+const SURE = 0.15, AMPLE = 0.5; // m inside the formwork the concrete should land after swinging the chute, and after shunting
 
 function aimMarker(hit) {
   const canvas = document.createElement('canvas');
@@ -96,6 +100,8 @@ export class Mixer extends Vehicle {
     this.pourAcc = 0;
     this.loading = false;
     this.bayTimer = 0;
+    this.shuntCue = ''; // which way the driver was told to go last, to get the chute to the formwork
+    this.aiming = false; // has stopped, and only shunts since
     this.waiting = false; // parked in front of the bay by the crew, not filled yet
     this.build();
     this.stream = new LoadingStream();
@@ -225,6 +231,71 @@ export class Mixer extends Vehicle {
     return ahead > 0 ? 'forward' : 'back';
   }
 
+  // Does the concrete land in the open formwork from here? A mixer that rolls backwards throws it further:
+  // it has to land there from a standstill as well.
+  get onTarget() {
+    const plot = this.game.jobs?.plot;
+    return this.aiming && this.load > 0 && plot?.state === 'pour' && !!this._landing.hit && !this._landing.hole && (this.standing || !this.aimAdvice(plot));
+  }
+
+  // What brings the concrete into the open formwork, for whoever has stopped near it: 'left' or 'right' (which
+  // way the control swings the chute), 'back', 'forward' or 'align' when no angle reaches, and 'pour' when it
+  // would land inside. '' on the way, and while it runs into the formwork.
+  get aimCue() {
+    const plot = this.game.jobs?.plot;
+    if (!this.aiming || this.load <= 0 || plot?.state !== 'pour') return '';
+    if (this.onTarget) return this.pour > 0.02 ? '' : 'pour';
+    return this.aimAdvice(plot);
+  }
+
+  // The same for concrete that misses, however fast the mixer is. '' too far away, or if it would land
+  // inside from a standstill.
+  aimAdvice(plot) {
+    const { x, z } = this.pos, land = this._landing;
+    if (!plot.inPit(land.x, land.z, AIM_M) && !plot.inPit(x, z, AIM_M + 2)) return '';
+    const from = this.chutePivot.getWorldPosition(this._v), end = this.chuteEnd.getWorldPosition(this._v2);
+    const px = from.x, pz = from.z, out = Math.hypot(end.x - px, end.z - pz);
+    let y = end.y;
+    const dir = end.set(0, -0.35, -1).transformDirection(this.chuteEnd.matrixWorld);
+    // how far from the chute's pivot the concrete passes the edge of the pit, and where it lands in there
+    const flow = Math.hypot(dir.x, dir.z) * FLOW, surface = plot.concreteSurface() + 0.2, edge = Math.max(surface, plot.slabTop + 0.05);
+    let vy = dir.y * FLOW, reach = out, rim = 0;
+    while (y > surface) {
+      vy -= 9.81 * POUR_STEP;
+      y += vy * POUR_STEP;
+      reach += flow * POUR_STEP;
+      if (!rim && y <= edge) rim = reach;
+    }
+    const s = Math.sin(this.heading), c = Math.cos(this.heading);
+    const lands = (yaw, shunt, inside = SURE) => {
+      const dx = -Math.sin(this.heading + yaw), dz = -Math.cos(this.heading + yaw), x0 = px + s * shunt, z0 = pz + c * shunt;
+      return plot.inPit(x0 + dx * reach, z0 + dz * reach, -inside) && plot.inPit(x0 + dx * rim, z0 + dz * rim, -inside);
+    };
+    if (lands(this.chuteYaw, 0)) return '';
+    for (let d = 0.05; d < CHUTE_MAX * 2; d += 0.05) {
+      if (this.chuteYaw + d <= CHUTE_MAX && lands(this.chuteYaw + d, 0)) return 'left';
+      if (this.chuteYaw - d >= -CHUTE_MAX && lands(this.chuteYaw - d, 0)) return 'right';
+    }
+    // the mixer itself has to stay out of the formwork
+    const clear = (at) => !plot.inPit(x + s * at, z + c * at, BODY.r);
+    // Steps in a row from which some angle reaches. A driver needs more than one to stop at, but the way that
+    // was given last stays right for as long as there is any.
+    const count = (cue, n, shunt) => {
+      const same = this.shuntCue === cue;
+      for (let yaw = -CHUTE_MAX; yaw <= CHUTE_MAX; yaw += 0.145) if (lands(yaw, shunt, same ? SURE : AMPLE)) return same ? 3 : n + 1;
+      return 0;
+    };
+    let back = 0, ahead = 0;
+    for (let d = 0.25; d <= SHUNT_M; d += 0.25) {
+      if (back >= 0) back = clear(BODY.rear - d) ? count('back', back, -d) : -1;
+      if (ahead >= 0) ahead = clear(BODY.front + d) ? count('forward', ahead, d) : -1;
+      if (back >= 3) return (this.shuntCue = 'back');
+      if (ahead >= 3) return (this.shuntCue = 'forward');
+    }
+    this.shuntCue = '';
+    return 'align';
+  }
+
   poseChute() {
     this.chutePivot.rotation.y = this.chuteYaw;
     this.ramPin.copy(this.chutePin).applyQuaternion(this.chutePivot.quaternion).add(this.chutePivot.position);
@@ -248,6 +319,7 @@ export class Mixer extends Vehicle {
   resetTools() {
     this.chuteVel = this.chuteYaw = this.pour = this.pourAcc = this.bayTimer = 0;
     this.filling = null;
+    this.shuntCue = '';
     this.poseChute();
     this.loading = false;
     this.stream.visible = false;
@@ -268,9 +340,13 @@ export class Mixer extends Vehicle {
     this.drive.accel = (2.4 * eb * eb) / (1 + this.load / 12);
     this.drive.maxSpeed = 14 * eb;
     this.driveWheeled(dt, thr, st, brake || !this.occupied);
+    // advice for the chute starts when the mixer stops, and stays while it shunts
+    if (!this.occupied || Math.abs(this.speed) > SLOW) this.aiming = false;
+    else if (this.standing) this.aiming = true;
+    if (!this.aiming) this.shuntCue = '';
     // chute swing
     this.chuteVel = approach(this.chuteVel, swing * 0.9, 3 * dt);
-    this.chuteYaw = clamp(this.chuteYaw + this.chuteVel * dt, -1.45, 1.45);
+    this.chuteYaw = clamp(this.chuteYaw + this.chuteVel * dt, -CHUTE_MAX, CHUTE_MAX);
     this.poseChute();
     // loading at the plant
     const inBay = this.hopperInBay;
@@ -315,9 +391,9 @@ export class Mixer extends Vehicle {
     const dir = this._v2.set(0, -0.35, -1).transformDirection(this.chuteEnd.matrixWorld);
     const shot = this._discharge;
     shot.x = p.x; shot.y = p.y; shot.z = p.z;
-    shot.vx = Math.sin(this.heading) * this.speed + dir.x * 1.6;
-    shot.vy = dir.y * 1.6;
-    shot.vz = Math.cos(this.heading) * this.speed + dir.z * 1.6;
+    shot.vx = Math.sin(this.heading) * this.speed + dir.x * FLOW;
+    shot.vy = dir.y * FLOW;
+    shot.vz = Math.cos(this.heading) * this.speed + dir.z * FLOW;
     shot.age = 0;
     if (this.pourAcc > 0.03 || this.load === 0) this.flushPour();
     if (this.aimRing.visible) this.predictLanding(Object.assign(this._landing, shot), flowing);

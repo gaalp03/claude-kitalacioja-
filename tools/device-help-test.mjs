@@ -45,7 +45,8 @@ try {
   assert.equal(deviceInUse({ input, touch: false }), 'keyboard', 'no touch controls on the screen, none in the text');
 
   // ---------- Help and hints ----------
-  const jobs = Object.assign(Object.create(Jobs.prototype), { game: g, plots: [] });
+  const jobs = Object.assign(Object.create(Jobs.prototype), { game: g, plots: [{ state: 'pour' }], current: 0 });
+  g.mixer = { aimAdvice: () => 'left' }; // the formwork is in the chute's reach
   const hints = () => {
     g.hints.length = 0;
     jobs.notifiedWaste = false;

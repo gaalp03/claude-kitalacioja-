@@ -437,12 +437,23 @@ export class Jobs {
       if (w.hard || w.progress > WISH_WASTE + 1e-9) this.resolveWish(this.plot, false);
       else this.game.save?.mark();
     }
-    if (!this.notifiedWaste && vol > 0) {
-      this.notifiedWaste = true;
-      this.game.hint(deviceInUse(this.game) === 'touch'
-        ? t('Concrete is landing outside the formwork - push the right stick sideways to aim the chute.')
-        : t('Concrete is landing outside the formwork - aim the chute with {a} / {b}.', this.turnKeys()));
-    }
+    if (this.notifiedWaste || !(vol > 0) || this.plot?.state !== 'pour') return;
+    const m = this.game.mixer;
+    if (m?.onTarget) return; // the driver has put it right while this was falling
+    this.notifiedWaste = true;
+    const cue = m?.aimAdvice(this.plot);
+    if (cue !== 'left' && cue !== 'right') this.game.hint(t('Concrete is landing outside the formwork') + ' · ' + this.aimText(cue));
+    else this.game.hint(deviceInUse(this.game) === 'touch'
+      ? t('Concrete is landing outside the formwork - push the right stick sideways to aim the chute.')
+      : t('Concrete is landing outside the formwork - aim the chute with {a} / {b}.', this.turnKeys()));
+  }
+
+  // What the driver of the mixer has to do before the chute can reach the formwork (see Mixer.aimCue).
+  aimText(cue) {
+    if (cue === 'back') return t('Back up - formwork out of reach');
+    if (cue === 'forward') return t('Pull forward - too close to the formwork');
+    if (cue === 'align') return t('Turn the rear towards the formwork');
+    return t('Stop with the rear at the formwork before you pour');
   }
 
   pickupCandidate(hook) {
@@ -917,7 +928,8 @@ export class Jobs {
     }
     if (p.state === 'pour') {
       if (a && a.type === 'mixer' && needsConcrete(a, p)) return { x: PLANT_BAY.x, z: PLANT_BAY.z, label: tk('Concrete Plant') };
-      return { x: p.def.x, z: p.def.z, label: tk('Formwork') };
+      // (once the concrete would land inside, the prompt takes over)
+      return { x: p.def.x, z: p.def.z, label: tk('Formwork'), there: a?.type === 'mixer' && !!a.onTarget };
     }
     if (p.state === 'cure' || p.state === 'finish') return null;
     if (p.state === 'delivery') {

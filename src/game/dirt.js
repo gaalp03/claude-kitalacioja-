@@ -28,7 +28,7 @@ export const MAT_COLORS = {
 };
 
 export const SOIL_VY = -0.3;
-const POUR_STEP = 1 / 60;
+export const POUR_STEP = 1 / 60;
 
 export class DirtSystem {
   constructor(game) {

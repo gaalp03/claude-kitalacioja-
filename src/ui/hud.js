@@ -698,6 +698,14 @@ export class Hud {
     return t('Hold still - loading starts');
   }
 
+  // How to get the concrete into the formwork (see Mixer.aimCue).
+  aimText(cue, press, pushUp) {
+    if (cue === 'pour') return pushUp(t('Hold to pour'), t('Hold the right stick up to pour'));
+    if (cue === 'left') return press('KeyQ', 'LB', t('Aim the chute at the formwork'), t('Push the right stick left to aim the chute'));
+    if (cue === 'right') return press('KeyE', 'RB', t('Aim the chute at the formwork'), t('Push the right stick right to aim the chute'));
+    return this.game.jobs.aimText(cue);
+  }
+
   updatePrompt() {
     const g = this.game;
     let txt = '';
@@ -705,6 +713,8 @@ export class Hud {
     // the key or gamepad button for it; a finger has the button's name in the text instead
     const glyph = (code, button) => (device === 'touch' ? '' : device === 'gamepad' ? pad(button) : keycap(g.input, code));
     const press = (code, button, text, tap = text) => (device === 'touch' ? tap : glyph(code, button) + ' ' + text);
+    // the arrow key or the letter next to it, the stick, or the stick's name
+    const pushUp = (text, tap) => (device === 'touch' ? tap : (device === 'gamepad' ? pad('RS') + '<b>↑</b>' : keycap(g.input, 'ArrowUp') + '<i class="kor">/</i>' + keycap(g.input, 'KeyZ')) + ' ' + text);
     if (g.active && g.stuck) {
       txt = `<button class="rescue" id="rescue">${glyph('KeyR', 'Back')}<span>${t('Stuck? <b>Free the machine</b>')}</span></button>`;
       if (txt !== this._prompt) {
@@ -736,6 +746,7 @@ export class Hud {
         else if (g.jobs.plot?.state !== 'pour' && g.jobs.potholes?.busy(a)) txt = t('Fill the potholes: +{v} each', { v: g.jobs.potholes.offer() });
         else if (g.jobs.plot?.state === 'pour' && a.bayCue && needsConcrete(a, g.jobs.plot)) txt = this.bayText(a.bayCue, press);
         else if (h.inBay && h.load >= a.capacity) txt = t('Drum full - drive to the formwork');
+        else if (a.aimCue && concreteGoal(a, g.jobs.plot) > 0 && !needsConcrete(a, g.jobs.plot)) txt = this.aimText(a.aimCue, press, pushUp);
       }
       if (a.type === 'crane' && a.mode === 'work' && a.outrig < 0.98) txt = t('Setting up outriggers…');
       if (a.type === 'crane' && a.mode === 'work' && a.outrig >= 0.98 && !a.load) {
@@ -746,16 +757,14 @@ export class Hud {
         const h = a.hud();
         if (h.slot?.heightHint) txt = h.slot.heightHint;
         else if (h.slot?.ok) txt = press('Space', 'A', t('Release - it fits!'), t('Tap RELEASE - it fits!'));
-        else if (h.toLift) {
-          // the arrow key or the letter next to it, the stick, or the stick's name
-          const up = device === 'gamepad' ? pad('RS') + '<b>↑</b>' : keycap(g.input, 'ArrowUp') + '<i class="kor">/</i>' + keycap(g.input, 'KeyZ');
-          txt = device === 'touch' ? t('Push the right stick up to lift the load') : up + ' ' + t('Lift the load');
-        } else if (h.held) txt = t('Raise the load');
+        else if (h.toLift) txt = pushUp(t('Lift the load'), t('Push the right stick up to lift the load'));
+        else if (h.held) txt = t('Raise the load');
         else if (h.resting) txt = press('Space', 'A', t('Put it down - not in place yet'), t('Not in place yet - tap RELEASE to put it down'));
       }
     }
     if (txt !== this._prompt) {
       this._prompt = txt;
+      this._pr = null; // the waypoint must not cover it
       this.promptEl.innerHTML = txt;
       this.promptEl.classList.toggle('show', !!txt);
     }
@@ -1154,7 +1163,7 @@ export class Hud {
     const now = performance.now();
     if (this._pr && now - this._prT < 500) return this._pr;
     this._prT = now;
-    const sel = ['.hud-tl', '.hud-tr', '#keys', '#machine', '#digsw', '#fleet', '.tut.show', '#toasts', '#news', '#radio.show', '#banner.show', '#hint.show', '.medal-pop.in', '.touch.show .stick', '.touch.show .tbtn'];
+    const sel = ['.hud-tl', '.hud-tr', '#keys', '#machine', '#digsw', '#fleet', '.tut.show', '#toasts', '#news', '#radio.show', '#banner.show', '#hint.show', '#prompt.show', '.medal-pop.in', '.touch.show .stick', '.touch.show .tbtn'];
     const out = [];
     for (const q of sel) for (const el of document.querySelectorAll(q)) {
       if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;

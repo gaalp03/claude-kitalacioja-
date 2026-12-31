@@ -1327,6 +1327,11 @@ test('mixer trips: load what the slab still needs, never back to the plant for a
 test('plant bay: cues bring the rear hopper under the chute from every side', async () => {
   await import('./bay-test.mjs');
 });
+test('pouring advice: back up, turn or aim before the first spill, on all three streets', async () => {
+  const { execFile } = await import('node:child_process'), { promisify } = await import('node:util');
+  const file = new URL('./aim-test.mjs', import.meta.url).pathname;
+  await Promise.all([[], ['--street2'], ['--street3']].map((args) => promisify(execFile)(process.execPath, [file, ...args]))); // side by side
+});
 test('no false warnings: the landing mark waits for the formwork, a load just hooked on asks to be lifted', async () => {
   await import('./cue-test.mjs');
 });
