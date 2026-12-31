@@ -265,7 +265,7 @@ export class TouchControls {
       this.btn.action._as = 'tip';
       set(this.btn.action, 'tip', true, !a.autoTip);
     }
-    else if (a) set(this.btn.action, 'brake', a.type !== 'excavator');
+    else if (a) set(this.btn.action, 'brake', a.type !== 'excavator', wants('action'));
     else set(this.btn.action, 'jump');
     set(this.btn.camera, 'camera', !!a);
     this.btn.action.classList.toggle('lock', !!(a && (a.assist?.auto || a.autoTip)));

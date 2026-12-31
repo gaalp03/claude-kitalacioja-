@@ -60,6 +60,8 @@ export const SPAWNS = {
 
 // Concrete plant loading bay: mixers stop under the chute here.
 export const PLANT_BAY = { x: 50, z: 44, r: 3.4 };
+// The posts of the tower over it stand this far from its middle, `r` thick.
+export const PLANT_POSTS = { x: 3.3, z: 3, r: 0.4 };
 // Where the crew leaves the empty mixer: beside the plant's drive, 3 m short of the bay and facing it.
 export const PLANT_WAIT = { x: PLANT_BAY.x, z: 33, heading: 0 };
 // Gravel Pit: dump trucks stop with their body under the chute of the screening plant (`y`: m above the ground).

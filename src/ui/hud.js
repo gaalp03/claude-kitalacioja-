@@ -689,6 +689,15 @@ export class Hud {
     this.mapBtn.lastElementChild.innerHTML = device === 'touch' || taken ? ICON.map : ICON.map + (device === 'gamepad' ? pad('Back') : keycap(this.game.input, 'KeyM'));
   }
 
+  // How to get the mixer's hopper under the plant's chute (see Mixer.bayCue).
+  bayText(cue, press) {
+    if (cue === 'forward') return t('Pull forward - rear hopper under the chute');
+    if (cue === 'back') return t('Reverse - rear hopper under the chute');
+    if (cue === 'align') return t('Line the mixer up with the chute');
+    if (cue === 'brake') return press('Space', 'A', t('Brake - the hopper is under the chute'), t('Hold BRAKE - the hopper is under the chute'));
+    return t('Hold still - loading starts');
+  }
+
   updatePrompt() {
     const g = this.game;
     let txt = '';
@@ -725,6 +734,7 @@ export class Hud {
         if (h.loading && needsConcrete(a, g.jobs.plot)) txt = t('Loading concrete…') + ' ' + Math.floor(h.load / concreteGoal(a, g.jobs.plot) * 100) + '%';
         else if (h.loading) txt = t('Enough for the slab - drive to the formwork');
         else if (g.jobs.plot?.state !== 'pour' && g.jobs.potholes?.busy(a)) txt = t('Fill the potholes: +{v} each', { v: g.jobs.potholes.offer() });
+        else if (g.jobs.plot?.state === 'pour' && a.bayCue && needsConcrete(a, g.jobs.plot)) txt = this.bayText(a.bayCue, press);
         else if (h.inBay && h.load >= a.capacity) txt = t('Drum full - drive to the formwork');
       }
       if (a.type === 'crane' && a.mode === 'work' && a.outrig < 0.98) txt = t('Setting up outriggers…');

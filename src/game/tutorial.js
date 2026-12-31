@@ -348,7 +348,8 @@ export class Tutorial {
       {
         id: 'plant', ph: 3, title: t('Load at the plant'),
         kb: () => wasd(I), pad: () => pad('LS'), touch: () => tStick('up', t('left stick')),
-        text: { kb: t('Drive <b>under the chute</b> at the Concrete Plant and stop. The drum fills itself.'), pad: t('Drive <b>under the chute</b> at the Concrete Plant and stop.'), touch: t('Drive <b>under the chute</b> at the Concrete Plant and stop.') },
+        text: { kb: t('Drive <b>under the chute</b> at the Concrete Plant until the <b>hopper at the back</b> is below it, then stop. The drum fills itself.'), pad: t('Drive <b>under the chute</b> at the Concrete Plant until the <b>hopper at the back</b> is below it, then stop.'), touch: t('Drive <b>under the chute</b> at the Concrete Plant until the <b>hopper at the back</b> is below it, then stop.') },
+        phase: () => bayCards[mx().bayCue],
         target: () => ({ x: PLANT_BAY.x, z: PLANT_BAY.z, r: 3.2 }),
         progress: () => mx().load / concreteGoal(mx(), plot()),
         pre: () => g.active === mx(), alt: back('mixer', '3'),
@@ -426,6 +427,17 @@ export class Tutorial {
     cards.plant.recovery = () => g.active !== mx() && cards.mixer;
     cards.park.recovery = cards.setup.recovery = () => g.active !== cr() && cards.crane;
     cards.hook.recovery = () => elementPhase() && (g.active !== cr() ? cards.crane : cards.setup);
+    // Close to the chute the plant's card says what is left to do (Mixer.bayCue). It keeps its size meanwhile.
+    const bayCard = (pictures, text, more) => Object.assign(Object.create(cards.plant), { hold: true, text: { kb: text }, ...pictures, ...more });
+    const pourIcon = () => `<span class="tg-ic">${ICON.pour}</span>`;
+    const underChute = t('The hopper is under the chute. <b>Brake and hold still</b>: the drum fills itself.');
+    const bayCards = {
+      forward: bayCard({ kb: () => keys(I, 'KeyW'), pad: () => pad('LS') + '<b>↑</b>', touch: () => tStick('up', t('left stick')) }, t('Concrete goes into the <b>hopper at the back</b>. <b>Pull forward</b> until it is under the chute.')),
+      back: bayCard({ kb: () => keys(I, 'KeyS'), pad: () => pad('LS') + '<b>↓</b>', touch: () => tStick('down', t('left stick')) }, t('Concrete goes into the <b>hopper at the back</b>. <b>Reverse</b> until it is under the chute.')),
+      align: bayCard({ kb: () => wasd(I), pad: () => pad('LS'), touch: () => tStick('any', t('left stick')) }, t('<b>Line the mixer up</b> straight with the chute, so that it fits between the posts.')),
+      brake: bayCard({ kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('brake', t('Brake')) }, underChute, { wants: 'action' }),
+      hold: bayCard({ kb: pourIcon, pad: pourIcon, touch: pourIcon }, underChute),
+    };
     let lastAction, lastVolume, lastDig, cached;
     function pitPrompt() {
       const p = plot();
@@ -747,7 +759,10 @@ export class Tutorial {
     let prompt = next.phase?.() || next;
     if (next.id === 'plant' || next.id === 'pour') {
       if (g.active !== g.mixer) prompt = this.steps.find(s => s.id === 'mixer');
-      else if (needsConcrete(g.mixer, g.jobs.plot)) prompt = this.steps.find(s => s.id === 'plant');
+      else if (needsConcrete(g.mixer, g.jobs.plot)) {
+        const plant = this.steps.find(s => s.id === 'plant');
+        prompt = plant.phase() || plant;
+      }
     } else if (next.id === 'place') {
       // Only change the instructions. Keep the original placement counter and pay.
       if (g.active !== g.crane) prompt = this.steps.find(s => s.id === 'crane');

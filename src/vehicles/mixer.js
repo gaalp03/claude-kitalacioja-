@@ -7,10 +7,16 @@ import { buildTruckBase, truckColliders, truckContacts } from './truck.js';
 import { mats } from '../world/materials.js';
 import { box, cyl, cylZ, mesh, bake, keep, extra, bakeExtra, Ram } from '../world/geo.js';
 import { clamp, damp, approach } from '../core/util.js';
-import { PLANT_BAY } from '../world/layout.js';
+import { PLANT_BAY, PLANT_POSTS } from '../world/layout.js';
 import { SLOW } from '../game/potholes.js';
 
 const WAIT_M = 16; // m around the bay in which a mixer the crew has parked there still waits to be filled
+const HOPPER_Z = -3.55; // m from the middle of the mixer to the hopper at its rear
+const HOPPER_R = 3.2; // m around the chute in which the hopper catches the concrete
+const STILL = 0.3; // m/s below which the mixer counts as standing under the chute
+const SETTLE_S = 0.6; // s it has to stand there before the drum fills
+const GUIDE_M = 10; // m from the hopper to the chute within which the driver is told how to get it there
+const BODY = { front: 3.3, rear: -2.8, r: 1.25 }; // m, the foremost and rearmost of its round colliders
 const AIM_M = 6; // m around the open formwork in which the landing mark helps to aim
 
 function aimMarker(hit) {
@@ -191,6 +197,34 @@ export class Mixer extends Vehicle {
     return this.body.localToWorld(out.set(0, 3.8, -3.55));
   }
 
+  // Distance of the hopper from the plant's chute.
+  get hopperGap() {
+    const hopper = this.toWorld(0, HOPPER_Z);
+    return Math.hypot(hopper.x - PLANT_BAY.x, hopper.z - PLANT_BAY.z);
+  }
+  get hopperInBay() { return this.hopperGap < HOPPER_R; }
+  get standing() { return Math.abs(this.speed) < STILL; }
+
+  // What brings the hopper under the chute, once it is close: 'forward', 'back' or 'align', and in the bay
+  // 'brake' or 'hold'. '' further away.
+  get bayCue() {
+    const gap = this.hopperGap;
+    if (gap < HOPPER_R) return this.standing ? 'hold' : 'brake';
+    if (gap > GUIDE_M) return '';
+    const s = Math.sin(this.heading), c = Math.cos(this.heading);
+    const dx = PLANT_BAY.x - this.pos.x, dz = PLANT_BAY.z - this.pos.z;
+    const ahead = dx * s + dz * c - HOPPER_Z; // m to drive until the hopper is level with the chute
+    if (Math.abs(dx * c - dz * s) > HOPPER_R - 0.6) return 'align'; // it would pass beside it
+    // or the mixer would run into one of the posts on the way
+    for (let i = 0; i < 4; i++) {
+      const px = dx + (i & 1 ? PLANT_POSTS.x : -PLANT_POSTS.x), pz = dz + (i & 2 ? PLANT_POSTS.z : -PLANT_POSTS.z);
+      const reach = BODY.r + PLANT_POSTS.r, z = px * s + pz * c;
+      if (Math.abs(px * c - pz * s) > reach) continue;
+      if (ahead > 0 ? z > BODY.rear && z < BODY.front + ahead + reach : z < BODY.front && z > BODY.rear + ahead - reach) return 'align';
+    }
+    return ahead > 0 ? 'forward' : 'back';
+  }
+
   poseChute() {
     this.chutePivot.rotation.y = this.chuteYaw;
     this.ramPin.copy(this.chutePin).applyQuaternion(this.chutePivot.quaternion).add(this.chutePivot.position);
@@ -239,11 +273,10 @@ export class Mixer extends Vehicle {
     this.chuteYaw = clamp(this.chuteYaw + this.chuteVel * dt, -1.45, 1.45);
     this.poseChute();
     // loading at the plant
-    const hp = this.toWorld(0, -3.55);
-    const inBay = Math.hypot(hp.x - PLANT_BAY.x, hp.z - PLANT_BAY.z) < 3.2;
-    if (inBay && Math.abs(this.speed) < 0.3 && this.load < this.capacity) this.bayTimer += dt;
+    const inBay = this.hopperInBay;
+    if (inBay && this.standing && this.load < this.capacity) this.bayTimer += dt;
     else this.bayTimer = 0;
-    this.loading = this.bayTimer > 0.6;
+    this.loading = this.bayTimer > SETTLE_S;
     if (this.loading) {
       this.load = Math.min(this.capacity, this.load + 1.5 * dt);
       this.loading = this.load < this.capacity;
