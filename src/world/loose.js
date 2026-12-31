@@ -92,8 +92,8 @@ export class LooseStores {
   update(dt) {
     if (this.quiet > 0) this.quiet -= dt;
     const g = this.game, { pieces } = this;
-    for (let i = 0; i <= g.vehicles.length; i++) {
-      const v = i < g.vehicles.length ? g.vehicles[i] : g.delivery;
+    for (let i = 0, n = g.vehicles.length; i <= n + 1; i++) {
+      const v = i < n ? g.vehicles[i] : i === n ? g.delivery : g.delivery?.tail;
       if (!v || !v.plan || !v.root.visible) continue;
       const moving = Math.abs(v.speed) > 0.02 || Math.abs(v.yawRate) > 0.01;
       if (!moving && !this.awake) continue;

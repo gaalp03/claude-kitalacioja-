@@ -188,6 +188,12 @@ if (part !== '1') {
     assert.deepEqual([...said], ['Second storey', 'Glass front'], name);
     assert.equal(show.on, false, name + ': not later either');
   }
+  // an early flatbed at the driveway waits for the last part, for minutes if need be: no reason to go without
+  Object.assign(g.delivery, { state: 'unloading', early: true });
+  visit(0, 1);
+  assert.equal(show.on, true, 'early flatbed');
+  playOut();
+  Object.assign(g.delivery, { state: 'idle', early: false });
 
   // ---------- a hidden tab, an ad or a menu in the middle of it ----------
   for (const [stop, go] of [

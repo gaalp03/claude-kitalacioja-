@@ -255,6 +255,35 @@ assert.ok(longest < 4, `still moving ${longest} s after the last push`);
   };
   assert.ok(Math.abs(run(true) - run(false)) < 0.05, 'pieces on the road do not slow the flatbed');
 
+  // the empty flatbed that drives off while the next load is on its way pushes them aside as well
+  {
+    const g = makeGame({ start: false }), p = g.jobs.plots[0], { delivery } = g, lane = [];
+    g.jobs.current = 0;
+    g.jobs.fastForward(p, { ph: 0, el: [] }, false, true);
+    for (const v of g.vehicles) v.place(-90 + g.vehicles.indexOf(v) * 9, 90, 0);
+    g.jobs.requestDelivery(p, 0);
+    for (let i = 0; delivery.pack; i++) { assert.ok(i < 3600); delivery.update(1 / 60); }
+    g.jobs.sendAhead(p, 1);
+    const { tail } = delivery;
+    assert.ok(tail.root.visible && delivery.pack);
+    for (const q of g.world.loose.filter((x) => x.kind !== 'barrier').slice(0, 12)) {
+      q.pos.x = tail.pos.x + 9 + lane.length * 3;
+      q.pos.z = 1.9;
+      q.pos.y = g.groundAt(q.pos.x, 1.9) + q.def.com;
+      q.moved = q.awake = true;
+      lane.push(q);
+    }
+    let deep = 0;
+    for (let i = 0; tail.state !== 'idle'; i++) {
+      assert.ok(i < 3600);
+      delivery.update(1 / 60);
+      g.loose.update(1 / 60);
+      g.loose.sync();
+      for (const q of lane) deep = Math.max(deep, inMachine(tail, q));
+    }
+    assert.ok(deep < 0.5, `${deep.toFixed(2)} m under the flatbed that drives off`);
+  }
+
   // the first drive: straight ahead out of the truck's parking spot there is nothing solid before the trees
   {
     const { truck, world } = makeGame(), { x, z, yaw } = SPAWNS.truck;

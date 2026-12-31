@@ -61,8 +61,8 @@ class Worker {
     // keep clear of machines: step away from all of them at once (one at a time used to bounce a
     // worker back and forth between the truck and the excavator)
     let rx = 0, rz = 0, near = 1e9;
-    for (let i = 0; i <= g.vehicles.length; i++) {
-      const v = i < g.vehicles.length ? g.vehicles[i] : g.delivery;
+    for (let i = 0, n = g.vehicles.length; i <= n + 1; i++) {
+      const v = i < n ? g.vehicles[i] : i === n ? g.delivery : g.delivery?.tail;
       if (!v || !v.pos || (v.root && !v.root.visible)) continue;
       const dx = this.pos.x - v.pos.x, dz = this.pos.z - v.pos.z, l = Math.hypot(dx, dz) || 0.01;
       const d = l - (v.boundR || 4) * 0.55;
@@ -182,7 +182,7 @@ export class Crew {
   // a standing spot with no machine (or wall) nearby, out of the pit and off the spoil heaps
   clear(x, z) {
     const g = this.game;
-    for (const v of [...g.vehicles, g.delivery]) {
+    for (const v of [...g.vehicles, g.delivery, g.delivery?.tail]) {
       if (!v || !v.pos || (v.root && !v.root.visible)) continue;
       if (Math.hypot(x - v.pos.x, z - v.pos.z) - (v.boundR || 4) * 0.55 < 4.5) return false;
     }

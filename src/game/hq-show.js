@@ -184,9 +184,10 @@ export class HqShow {
   }
 
   // The work comes first: nothing may hang in the air, or change hands, while the player looks away.
+  // (A flatbed that is early stands at the driveway until the last part is set, however long that takes.)
   get free() {
     const g = this.game;
-    return !(g.crane?.load || g.handovers?.length || g.adPending || g.adPaused || g.delivery?.state === 'unloading'
+    return !(g.crane?.load || g.handovers?.length || g.adPending || g.adPaused || (g.delivery?.state === 'unloading' && !g.delivery.early)
       || g.switching || g.moving || g.contextLost || g.inactive || g.debugCam);
   }
 
