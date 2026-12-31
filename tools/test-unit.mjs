@@ -1241,6 +1241,9 @@ test('Auto / Manual digging: the switch, no automatic scoop by hand, a full cycl
 test('training card: a picture in every phase, numbers 1 to the total on Auto and by hand, also after a reload', async () => {
   await import('./training-test.mjs');
 });
+test('first haul: drive forward and follow the arrow, turn round and back up only close to the yard, on every street and device', async () => {
+  await import('./first-haul-test.mjs');
+});
 test('chase camera: gives way to finished, half-built and neighbouring houses, unchanged in the open', async () => {
   await import('./camera-test.mjs');
 });
@@ -1497,8 +1500,8 @@ test('finishdig restores either quota and Jobs pays once at the slack boundary',
         spoilTarget: 10, spoil: digging ? 9.8 : 7.5, startPour() { this.state = 'pour'; }, updatePour() {} };
       const ex = { mode: 'dig', controlScheme: 'assist' };
       const game = { active: ex, excavator: ex, scene: { add() {} }, clearExcavation() {},
-        input: { keyLabel: k => k }, truck: { load: () => load, canTip: () => false } };
-      game.jobs = { game, plot, stats: {}, _measureT: 1, payMultiplier: () => 1,
+        input: { keyLabel: k => k }, truck: { pos: { x: 0, z: 0 }, load: () => load, canTip: () => false } };
+      game.jobs = { game, plot, stats: {}, inSpoilYard: Jobs.prototype.inSpoilYard, _measureT: 1, payMultiplier: () => 1,
         spoilNeeded: Jobs.prototype.spoilNeeded, yardNeeds: Jobs.prototype.yardNeeds, soilForYard: Jobs.prototype.soilForYard,
         truckAtYard: () => false, pay: () => payments++ };
       let save, tut;
@@ -2134,7 +2137,7 @@ for (const controlScheme of ['assist', 'manual']) test(controlScheme + ' fill re
       const game = { active: ex, mixer: {}, excavator: ex, scene: { add() {} }, touch: dev === 'touch',
         input: { keyLabel: Input.prototype.keyLabel, learnedLabels: new Map(), lastDevice: { kb: 'keyboard', pad: 'gamepad', touch: 'touch' }[dev] },
         truck: { pos: { x: 0, z: 0 }, canTip: () => false, load: () => load, toWorld: () => ({ x: 8, z: 0 }), y: 0 } };
-      game.jobs = { starterPay: Jobs.prototype.starterPay, payStarters: Jobs.prototype.payStarters, game, starters: [],
+      game.jobs = { inSpoilYard: Jobs.prototype.inSpoilYard, starterPay: Jobs.prototype.starterPay, payStarters: Jobs.prototype.payStarters, game, starters: [],
         plot: { state: 'dig', def: { x: 2, z: 0 } }, payMultiplier: () => 1,
         loadTarget: () => 8, pay: amount => { paid += amount; } };
       const tut = new Tutorial(game);

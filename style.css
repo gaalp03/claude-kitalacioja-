@@ -368,10 +368,11 @@ body.is-touch .waypoint .wp-label { font-size: 13px; }
 .tut-g .ms svg { width: 38px; height: 46px; }
 .tut-g .pst { width: 40px; height: 40px; } .tut-g .pst i { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
 .tut-g .pb.face { width: 32px; height: 32px; font-size: 15px; } .tut-g .pb.shoulder { min-width: 38px; height: 25px; font-size: 14px; }
-.tut-tx { flex: 1; min-width: 0; }
+.tut-tx { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .tut-ti { font-size: 25px; font-weight: 800; color: #fff; line-height: 1.08; letter-spacing: .3px; }
 .tut-te { font-size: 17px; color: #d3d9e0; margin-top: 4px; line-height: 1.3; }
 .tut-te b { color: var(--acc2); font-weight: 800; }
+.tut-te { grid-area: 2 / 1; } .tut-tw { visibility: hidden; } /* the card's other text, only for its height */
 .tut-alt { color: #ffb3a6; }
 .tut-targets { display: none; }
 body.np-contract .tut.pit-training .tut-targets:has(b:not(:empty)) {

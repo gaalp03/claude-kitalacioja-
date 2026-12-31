@@ -18,6 +18,8 @@ import { deviceInUse } from '../core/input.js';
 const DEVICE = { keyboard: 'kb', gamepad: 'pad', touch: 'touch' }; // the name of its words and pictures on a card
 const DEMO_S = 9; // seconds of nobody touching the first card before the excavator demonstrates it
 
+const NEAR_M = 25, AWAY_M = 35; // m from the Spoil Yard: closer, the card says to back in; beyond, to drive there again
+
 const PHASES = [tk('On foot'), tk('Digging'), tk('Hauling'), tk('Concrete'), tk('Crane')];
 
 // mini on-screen controls for the touch version of the illustrations
@@ -126,6 +128,13 @@ export class Tutorial {
     const pitTarget = () => { const p = plot(); return { x: p.def.x, z: p.def.z, r: 2.4 }; };
     const bedWorld = () => { const t = tr(); const w = t.toWorld(0, -1.2); return { x: w.x, z: w.z, y: t.y + 3.6, ring: false }; };
     const spoil = ZONES.spoil;
+    // Metres still to drive to the yard, by its road: plot C is closer than that as the crow flies.
+    const yardMetres = () => {
+      const { x, z } = tr().pos;
+      return g.jobs.inSpoilYard(x, z, 4) ? 0 : Math.abs(x - spoil.x) + Math.abs(z - spoil.z - spoil.d / 2);
+    };
+    let near = false;
+    const backingUp = () => (near = yardMetres() < (near ? AWAY_M : NEAR_M));
     // Both cards describe one delivery. Let the driver reposition until unloading starts.
     const unloading = () => this.cur?.id === 'tip' && (tr().tip > 0 || !!tr().autoTip);
     const delivered = () => {
@@ -296,9 +305,11 @@ export class Tutorial {
         done: () => loaded() || st() !== 'dig',
       },
       {
+        // the road there; close to the yard its phase takes over: turn round and back in
         id: 'haul', ph: 2, title: t('Drive to the Spoil Yard'),
-        kb: () => wasd(I), pad: () => pad('RT') + pad('LT'), touch: () => tStick('down', t('left stick')),
-        text: { get kb() { return t('<b>{KeyW}</b> gas, <b>{KeyS}</b> brake / reverse, <b>{KeyA} {KeyD}</b> steer. Back up until the rear is inside the Spoil Yard.', keyLabels(I, 'WSAD')); }, pad: t('<b>RT</b> / <b>LT</b> (reverse). Back up until the rear is inside the Spoil Yard.'), touch: t('Left stick <b>↓</b> (reverse). Back up until the rear is inside the Spoil Yard.') },
+        kb: () => wasd(I), pad: () => pad('RT') + pad('LS'), touch: () => tStick('up', t('left stick')),
+        text: { get kb() { return t('<b>{KeyW}</b> gas, <b>{KeyS}</b> brake / reverse, <b>{KeyA} {KeyD}</b> steer. Follow the arrow to the Spoil Yard.', keyLabels(I, 'WSAD')); }, pad: t('<b>RT</b> gas, <b>left stick</b> steers. Follow the arrow to the Spoil Yard.'), touch: t('Left stick <b>↑</b> drives, <b>← →</b> steers. Follow the arrow to the Spoil Yard.') },
+        phase: () => backingUp() && backIn,
         target: () => ({ x: spoil.x - 8, z: spoil.z + 16, r: 4 }),
         start: () => ({ d0: Math.max(30, Math.hypot(tr().pos.x - spoil.x, tr().pos.z - spoil.z)) }),
         progress: (m) => 1 - Math.hypot(tr().pos.x - spoil.x, tr().pos.z - spoil.z) / m.d0,
@@ -423,6 +434,12 @@ export class Tutorial {
     for (const step of steps) {
       if (step.ph === 1) step.recovery = () => g.active !== ex() ? enter : ex().mode !== 'dig' && cards.digmode;
     }
+    const backIn = {
+      ...cards.haul, twin: cards.haul,
+      pad: () => pad('LT') + pad('LS'), touch: () => tStick('down', t('left stick')),
+      text: { get kb() { return t('Turn round, then back up with <b>{KeyS}</b> until the rear is inside the Spoil Yard.', keyLabels(I, 'S')); }, pad: t('Turn round, then back up with <b>LT</b> until the rear is inside the Spoil Yard.'), touch: t('Turn round, then back up with left stick <b>↓</b> until the rear is inside the Spoil Yard.') },
+    };
+    cards.haul.twin = backIn;
     cards.haul.recovery = cards.tip.recovery = () => g.active !== tr() && cards.totruck;
     cards.plant.recovery = () => g.active !== mx() && cards.mixer;
     cards.park.recovery = cards.setup.recovery = () => g.active !== cr() && cards.crane;
@@ -448,7 +465,7 @@ export class Tutorial {
       let action;
       if (!digging && (g.jobs.soilForYard(tr().load()) || tipping)) {
         if (g.active !== tr()) action = cards.totruck;
-        else action = tipping || tr().canTip() ? cards.tip : cards.haul;
+        else action = tipping || tr().canTip() ? cards.tip : cards.haul.phase() || cards.haul;
       } else if (g.active !== ex()) action = enter;
       else if (ex().mode !== 'dig') action = cards.digmode;
       else action = assist() ? cards.auto : cards.fill;
@@ -481,7 +498,7 @@ export class Tutorial {
     el.innerHTML = `
       <div class="tut-top"><span class="tut-tag">${ICON.school}<b>${t('Training')}</b></span><span class="tut-ph"></span><span class="tut-n"></span><button class="tut-skip" title="${t('Skip the training')}">${t('Skip')}</button></div>
       <div class="tut-seg">${PHASES.map(() => '<i><b></b></i>').join('')}</div>
-      <div class="tut-body"><div class="tut-g"></div><div class="tut-tx"><div class="tut-hd"><div class="tut-ti"></div><span class="tut-pay"></span></div><div class="tut-te"></div></div></div>
+      <div class="tut-body"><div class="tut-g"></div><div class="tut-tx"><div class="tut-hd"><div class="tut-ti"></div><span class="tut-pay"></span></div><div class="tut-te"></div><div class="tut-te tut-tw" aria-hidden="true"></div></div></div>
       <div class="tut-targets"><span>${t('Pit')} <b></b></span><span>${t('Spoil Yard')} <b></b></span></div>
       <div class="tut-pr"><i></i></div>
       <div class="tut-ok">${ICON.check}</div>`;
@@ -582,7 +599,10 @@ export class Tutorial {
     this.q('.tut-pay').textContent = pays ? '+' + formatMoney(pays) : '';
     const alt = typeof prompt.alt === 'function' ? prompt.alt(dev) : prompt.alt;
     this.altShown = ok ? '' : alt;
-    this.q('.tut-te').innerHTML = ok ? prompt.text[dev] || prompt.text.kb : `<span class="tut-alt">${alt}</span>`;
+    const says = (p) => p.text[dev] || p.text.kb;
+    this.q('.tut-te').innerHTML = ok ? says(prompt) : `<span class="tut-alt">${alt}</span>`;
+    // two texts that take turns on one card (twin): the other one lies unseen below, so the card has room for both
+    this.q('.tut-tw').innerHTML = ok && prompt.twin ? says(prompt.twin) : '';
     const controls = (!ok && step.recovery?.()) || prompt;
     this.q('.tut-g').innerHTML = (controls[dev] || controls.kb)();
     this.sync.scan(this.q('.tut-g'));
@@ -854,6 +874,7 @@ export class Tutorial {
     this.q('.tut-pay').textContent = '';
     this.q('.tut-te').innerHTML = earned ? t('You can dig, haul, pour and lift. The valley is yours — <b>+$500</b> training bonus.')
       : t('You can dig, haul, pour and lift. The valley is yours!');
+    this.q('.tut-tw').innerHTML = '';
     this.q('.tut-g').innerHTML = `<span class="tg-ic big">${ICON.star}</span>`;
     this.el.classList.remove('ok', 'blocked', 'info');
     this.el.classList.add('show', 'final', 'noprog');
