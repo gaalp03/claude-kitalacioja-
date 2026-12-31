@@ -7,6 +7,8 @@ import { Tutorial } from '../src/game/tutorial.js';
 import { Jobs } from '../src/game/jobs.js';
 import { ZONES } from '../src/world/layout.js';
 import { setLang, LANGS } from '../src/core/i18n.js';
+import { Game } from '../src/game/game.js';
+import { SaveSystem } from '../src/core/save.js';
 
 const before = { document: globalThis.document, window: globalThis.window };
 globalThis.window = { addEventListener() {} };
@@ -212,6 +214,173 @@ try {
     g.tutorial.restore(s);
     assert.equal(g.tutorial.off, s.off);
     assert.equal(g.tutorial.finished, !!s.fin);
+  }
+
+  // ---------- the $500 for the first course, across return visits ----------
+  // Money, course and lessons go through the real save and Game.restore(); the site stays as it was left.
+  const store = (g, disk) => {
+    g.hud.toast = (title, sub) => disk.toasts.push([title, sub]);
+    g.sdk = { getItem: () => disk.save ?? null, setItem(k, v) { disk.save = v; disk.writes.push(JSON.parse(v)); return true; } };
+    Object.assign(g, { vehicles: [], world: { terrain: { serialize: () => '', deserialize() {} } }, meta: { serialize: () => null, restore() {} } });
+    g.jobs.serialize = function () { return { money: this.money, starters: this.starters, stats: this.stats }; };
+    g.jobs.restore = function (d) { Object.assign(this, d); };
+    g.save = new SaveSystem(g);
+    return g;
+  };
+  const start = (dev, scheme) => {
+    const disk = { toasts: [], writes: [] };
+    return [store(makeGame(dev, scheme), disk), disk];
+  };
+  // leave the page (which saves, unless it crashed) and come back
+  const revisit = (g, disk, { crash = false, edit } = {}) => {
+    if (!crash) g.save.write();
+    const n = store(makeGame(g.touch ? 'touch' : g.input.lastDevice === 'gamepad' ? 'pad' : 'kb', g.settings.scheme), disk);
+    for (const v of ['excavator', 'truck', 'mixer', 'crane', 'player']) n[v] = g[v];
+    n.active = g.active;
+    n.jobs.plots = g.jobs.plots;
+    const data = n.save.load();
+    edit?.(data);
+    assert.deepEqual(Game.prototype.restore.call(n, data), []);
+    return n;
+  };
+  const bonusToasts = (disk) => disk.toasts.filter(([title]) => title === '+$500');
+  // to the end of the course; the site itself leaves the player with $5000
+  const end = (g, disk, paid, what) => {
+    g.jobs.money = 5000;
+    const from = disk.toasts.length;
+    play(g);
+    assert.equal(g.jobs.money, paid ? 5500 : 5000, what + ': bonus');
+    assert.deepEqual(disk.toasts.slice(from), paid ? [['+$500', 'Training bonus']] : [], what + ': message');
+    assert.equal(/\+\$500/.test(el('.tut-te').textContent), paid, what + ': final card');
+    // one save holds the payment, the used up bonus and the end of the course
+    const writes = disk.writes.length;
+    g.save.update(0.02);
+    assert.equal(disk.writes.length, writes + 1, what + ': saved at once');
+    const { jobs, tutorial } = disk.writes.at(-1);
+    assert.deepEqual([jobs.money, tutorial.fin, tutorial.bonus], [paid ? 5500 : 5000, true, false], what);
+  };
+  // whatever happens after the end, the money stays
+  const neverAgain = (g, disk, what) => {
+    const { money } = g.jobs, shown = disk.toasts.length;
+    const same = (step) => {
+      assert.equal(g.jobs.money, money, `${what}, ${step}: money`);
+      assert.equal(disk.toasts.length, shown, `${what}, ${step}: message`);
+    };
+    for (const crash of [true, false]) {
+      g = revisit(g, disk, { crash });
+      assert.equal(g.tutorial.finished, true, what);
+      g.tutorial.tick();
+      g.save.update(0.02);
+      same('reload after the end');
+    }
+    for (const reload of ['none', 'left at once', 'crashed after the next frame', 'on the way']) {
+      g.tutorial.restart();
+      if (reload === 'left at once') g = revisit(g, disk);
+      if (reload === 'crashed after the next frame') {
+        g.save.update(0.02);
+        g = revisit(g, disk, { crash: true });
+      }
+      assert.deepEqual([g.tutorial.done.size, g.tutorial.finished, g.tutorial.bonus], [0, false, false], what);
+      if (reload === 'on the way') {
+        play(g, { stop: (id) => id === 'place' });
+        g = revisit(g, disk);
+      }
+      play(g);
+      assert.equal(el('.tut-te').textContent.includes('$500'), false);
+      g.save.update(0.02);
+      same('replay, reload: ' + reload);
+      g = revisit(g, disk);
+      g.tutorial.tick();
+      same('after the replay, reload: ' + reload);
+    }
+  };
+  for (const [dev, scheme] of [['kb', 'assist'], ['pad', 'simple'], ['touch', 'assist']]) {
+    const second = scheme === 'assist' ? 'fillauto' : 'fill'; // the card after the first scoop
+    for (const stops of [[], [second], ['haul'], ['plant'], ['place'], [second, 'haul', 'plant', 'place']]) {
+      let [g, disk] = start(dev, scheme);
+      const what = `${dev}, reloads: ${stops.join(' ') || 'none'}`;
+      for (const at of stops) {
+        play(g, { stop: (id) => id === at });
+        assert.ok(g.tutorial.done.size > 0, what);
+        g = revisit(g, disk);
+        g.tutorial.tick();
+        assert.equal(g.tutorial.cur.id, at, what);
+        assert.equal(bonusToasts(disk).length, 0, what);
+      }
+      end(g, disk, true, what);
+      neverAgain(g, disk, what);
+      assert.equal(bonusToasts(disk).length, 1, what);
+    }
+  }
+  // left before the first scoop, and in the moment between the last step and the final card
+  for (const last of [false, true]) {
+    let [g, disk] = start('kb', 'assist');
+    if (last) {
+      play(g, { stop: (id) => id === 'place' });
+      ACTS.place[0](g);
+      g.tutorial.tick();
+      assert.deepEqual([g.tutorial.finished, g.tutorial.okTimer > 0], [false, true]);
+    }
+    g = revisit(g, disk);
+    end(g, disk, true, last ? 'last step done' : 'nothing done');
+    neverAgain(g, disk, 'edge ' + last);
+  }
+  // a crash before the save of the payment loses both, and the return visit pays once
+  {
+    let [g, disk] = start('kb', 'assist');
+    play(g, { stop: (id) => id === 'place' });
+    g.save.write();
+    play(g);
+    assert.equal(g.jobs.money, 5500);
+    g = revisit(g, disk, { crash: true });
+    assert.deepEqual([g.jobs.money, g.tutorial.finished, g.tutorial.bonus], [5000, false, true]);
+    disk.toasts.length = 0;
+    end(g, disk, true, 'crash before the save');
+    neverAgain(g, disk, 'crash before the save');
+  }
+  // a new player's course goes on even if a house was finished in the meantime
+  {
+    let [g, disk] = start('kb', 'assist');
+    play(g, { stop: (id) => id === 'plant' });
+    g.jobs.plots.push({ state: 'done' });
+    g = revisit(g, disk);
+    assert.equal(g.tutorial.off, false);
+    end(g, disk, true, 'a house already built');
+  }
+  // skipped, or started over in the middle: no bonus, neither at once nor after a reload
+  for (const how of ['skip', 'restart']) for (const reload of [false, true]) {
+    let [g, disk] = start('kb', 'assist');
+    play(g, { stop: (id) => id === 'haul' });
+    if (how === 'skip') {
+      const press = () => el('.tut-skip').dispatchEvent(Object.assign(new Event('pointerdown'), { stopPropagation() {} }));
+      press();
+      assert.deepEqual([g.tutorial.off, g.tutorial.bonus], [false, true], 'asks first');
+      press();
+      assert.deepEqual([g.tutorial.off, g.tutorial.bonus], [true, false]);
+      if (reload) g = revisit(g, disk);
+      assert.equal(g.tutorial.off, true);
+    }
+    g.tutorial.restart();
+    if (reload) g = revisit(g, disk);
+    end(g, disk, false, `${how}, reload ${reload}`);
+    neverAgain(g, disk, how);
+  }
+  // Saves from before the flag, damaged ones and those from before the training: nothing says that the bonus is due.
+  for (const [what, tutorial] of Object.entries({
+    'nothing done, or just started over': { d: [], s: [], off: false, fin: false },
+    'on the way': { d: ['look', 'walk', 'getin', 'digmode', 'auto'], off: false, fin: false },
+    'no training': null,
+    'odd flag': { d: [], off: false, fin: false, bonus: 'yes' },
+  })) {
+    let [g, disk] = start('kb', 'assist');
+    g = revisit(g, disk, { edit: (data) => { data.tutorial = tutorial; } });
+    end(g, disk, false, 'older save, ' + what);
+    neverAgain(g, disk, 'older save, ' + what);
+  }
+  for (const state of [{ off: true }, { fin: true }]) {
+    const g = makeGame('kb', 'assist');
+    g.tutorial.restore({ d: [], ...state, bonus: true });
+    assert.equal(g.tutorial.bonus, false);
   }
 
   // ---------- a tablet with a keyboard or a gamepad ----------

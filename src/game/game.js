@@ -1081,7 +1081,7 @@ export class Game {
     if (data.player) part('player', () => this.player.setPosition(data.player.x, data.player.z, 0));
     // the machine being driven at save time; boot seats the operator once the UI is up
     this.restoredSeat = (data.active && this.vehicles.find((v) => v.type === data.active)) || null;
-    if (data.tutorial) part('tutorial', () => this.tutorial.restore(data.tutorial));
+    part('tutorial', () => this.tutorial?.restore(data.tutorial)); // also when a save from before the training has none
     if (data.meta) part('meta', () => this.meta.restore(data.meta));
     if (data.move) this.meta.move = data.move;
     return warnings;

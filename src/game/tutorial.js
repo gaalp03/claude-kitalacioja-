@@ -88,7 +88,7 @@ export class Tutorial {
     this.lastYaw = null;
     this.stepTime = 0;
     this.steps = this.buildSteps();
-    this.fresh = true; // a brand-new player earns the bonus at the end
+    this.bonus = true; // still to be earned: only by a new player's first course, finished without skipping
   }
 
   // ---------- the course ----------
@@ -498,6 +498,7 @@ export class Tutorial {
         return;
       }
       this.off = true;
+      this.bonus = false;
       this.hide();
       this.game.audio?.play('uiClose');
       this.game.save?.mark();
@@ -544,7 +545,7 @@ export class Tutorial {
   }
 
   restart() {
-    this.fresh = false;
+    this.bonus = false;
     this.done.clear();
     this.seen.clear();
     this.off = false;
@@ -554,6 +555,7 @@ export class Tutorial {
     this.cur = null;
     this.yawAcc = 0;
     this.timer = 0;
+    this.game.save?.mark(true);
   }
 
   onEnter() { this.timer = 0; }
@@ -838,33 +840,36 @@ export class Tutorial {
 
   finish() {
     if (this.finished) return;
+    const g = this.game, earned = this.bonus;
+    // paid, used up and finished in one go, so that no save can hold only a part of it
     this.finished = true;
-    const g = this.game;
+    this.bonus = false;
+    if (earned) g.jobs.money += 500;
+    g.save?.mark(true);
     this.ensureEl();
     this.q('.tut-ph').textContent = t('Complete');
     this.q('.tut-n').textContent = this.counted = '';
     this.holdSize(false);
     this.q('.tut-ti').textContent = t('Training complete!');
     this.q('.tut-pay').textContent = '';
-    this.q('.tut-te').innerHTML = t('You can dig, haul, pour and lift. The valley is yours — <b>+$500</b> training bonus.');
+    this.q('.tut-te').innerHTML = earned ? t('You can dig, haul, pour and lift. The valley is yours — <b>+$500</b> training bonus.')
+      : t('You can dig, haul, pour and lift. The valley is yours!');
     this.q('.tut-g').innerHTML = `<span class="tg-ic big">${ICON.star}</span>`;
     this.el.classList.remove('ok', 'blocked', 'info');
     this.el.classList.add('show', 'final', 'noprog');
     for (const s of this.el.querySelectorAll('.tut-seg b')) s.style.width = '100%';
     this.okTimer = 6;
-    if (this.fresh) {
-      g.jobs.money += 500;
-      g.hud?.toast('+$500', t('Training bonus'), 'money');
-    } else this.q('.tut-te').innerHTML = t('You can dig, haul, pour and lift. The valley is yours!');
+    if (earned) g.hud?.toast('+$500', t('Training bonus'), 'money');
     g.audio?.play('fanfare', { volume: 0.7 });
-    g.save?.mark(true);
   }
 
   serialize() {
-    return { d: [...this.done], s: [...this.seen], off: this.off, fin: this.finished };
+    return { d: [...this.done], s: [...this.seen], off: this.off, fin: this.finished, bonus: this.bonus };
   }
   restore(s) {
-    if (!s) return;
+    // Saves without the flag cannot tell a new player from a replay or a skipped course: no bonus.
+    this.bonus = s?.bonus === true && !s.off && !s.fin;
+    s ||= {};
     this.done = new Set(s.d || []);
     // Older saves completed haul on approach, even with the rear outside.
     if (!this.done.has('tip')) this.done.delete('haul');
@@ -875,8 +880,7 @@ export class Tutorial {
     this.seen = new Set(Array.isArray(s.s) ? s.s : this.steps.filter(shown).map((x) => x.id));
     this.off = !!s.off;
     this.finished = !!s.fin;
-    this.fresh = this.done.size === 0;
     // a save from before the training existed, with a house already built: don't lecture
-    if (!this.finished && !this.off && this.game.jobs?.plots?.some((p) => p.state === 'done')) this.off = true;
+    if (!this.finished && !this.off && !this.bonus && this.game.jobs?.plots?.some((p) => p.state === 'done')) this.off = true;
   }
 }
