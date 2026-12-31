@@ -1335,6 +1335,11 @@ test('pouring advice: back up, turn or aim before the first spill, on all three 
   const file = new URL('./aim-test.mjs', import.meta.url).pathname;
   await Promise.all([[], ['--street2'], ['--street3']].map((args) => promisify(execFile)(process.execPath, [file, ...args]))); // side by side
 });
+test('slab view: chute, stream and landing spot clear of the drum, one side per pour, on all three streets', async () => {
+  const { execFile } = await import('node:child_process'), { promisify } = await import('node:util');
+  const file = new URL('./pour-view-test.mjs', import.meta.url).pathname;
+  await Promise.all([[], ['--street2'], ['--street3']].map((args) => promisify(execFile)(process.execPath, [file, ...args]))); // side by side
+});
 test('no false warnings: the landing mark waits for the formwork, a load just hooked on asks to be lifted', async () => {
   await import('./cue-test.mjs');
 });

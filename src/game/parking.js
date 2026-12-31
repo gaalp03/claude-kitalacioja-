@@ -1,6 +1,8 @@
 import { wrapAngle } from '../core/util.js';
 import { segDist } from '../world/world.js';
 import { ROADS } from '../world/layout.js';
+import { lineHitsSolid } from '../world/sightline.js';
+import { SLAB_ANGLE } from '../core/camera.js';
 
 export const CLEARED = 2; // m around the lot in which the crew clears spoil heaps before the pour
 
@@ -141,6 +143,27 @@ function cornersLost({ def, pit }, x, z, heading, dir) {
 export function digView(plot, colliders, x, z, heading) {
   const cost = (beside) => (treeInView(colliders, x, z, heading + beside) ? 10 : 0) + cornersLost(plot, x, z, heading, heading + beside);
   return cost(BESIDE_OPEN) < cost(BESIDE) ? BESIDE_OPEN : BESIDE;
+}
+
+// How much stands between the concrete landing at `land` and a chase camera to the left (-) or right (+) of
+// the mixer's cab: trees and houses, and other machines too high to look over. Written to `out`.
+export function pourSides({ world, rig, vehicles }, mixer, land, out) {
+  out.left = out.right = 0;
+  const far = CAM.dist * Math.cos(CAM.pitch), up = CAM.up + CAM.dist * Math.sin(CAM.pitch);
+  for (let side = -1; side <= 1; side += 2) {
+    const yaw = mixer.heading + side * SLAB_ANGLE, s = Math.sin(yaw), c = Math.cos(yaw);
+    // does something at x, z, `r` wide and `h` high, reach the line of sight?
+    const hides = (x, z, r, h) => {
+      const at = (x - land.x) * s + (z - land.z) * c;
+      return at > 0 && at < far + r && Math.abs((x - land.x) * c - (z - land.z) * s) < r && h > up * (at - r) / far;
+    };
+    let n = 0;
+    for (const t of world.colliders) if (t.tree && hides(t.x, t.z, 3, Infinity)) n++;
+    for (const v of vehicles) if (v !== mixer && hides(v.pos.x, v.pos.z, 2, 3)) n++;
+    const { x, y, z } = land;
+    for (const b of rig?.buildings || []) if (b.solids.some((o) => lineHitsSolid(o, x, y, z, x + s * far, y + up, z + c * far))) n += 2;
+    if (side < 0) out.left = n; else out.right = n;
+  }
 }
 
 // What is left to dig in the pit, as [x, z, m of soil].

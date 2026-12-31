@@ -9,6 +9,7 @@ import { box, cyl, cylZ, mesh, bake, keep, extra, bakeExtra, Ram } from '../worl
 import { clamp, damp, approach } from '../core/util.js';
 import { PLANT_BAY, PLANT_POSTS } from '../world/layout.js';
 import { SLOW } from '../game/potholes.js';
+import { pourSides } from '../game/parking.js';
 
 const WAIT_M = 16; // m around the bay in which a mixer the crew has parked there still waits to be filled
 const HOPPER_Z = -3.55; // m from the middle of the mixer to the hopper at its rear
@@ -18,6 +19,7 @@ const SETTLE_S = 0.6; // s it has to stand there before the drum fills
 const GUIDE_M = 10; // m from the hopper to the chute within which the driver is told how to get it there
 const BODY = { front: 3.3, rear: -2.8, r: 1.25 }; // m, the foremost and rearmost of its round colliders
 const AIM_M = 6; // m around the open formwork in which the landing mark helps to aim
+const LEAVE_M = 16; // m from the formwork at which a mixer that creeps away has left it
 const CHUTE_MAX = 1.45; // rad the chute swings to either side
 const FLOW = 1.6; // m/s at which concrete leaves the chute
 const SHUNT_M = 8; // m the mixer is told to back up or pull forward at most
@@ -102,6 +104,8 @@ export class Mixer extends Vehicle {
     this.bayTimer = 0;
     this.shuntCue = ''; // which way the driver was told to go last, to get the chute to the formwork
     this.aiming = false; // has stopped, and only shunts since
+    this.slab = null; // the plot whose formwork the camera watches
+    this._slabView = { chute: 0, left: 0, right: 0 }; // for the camera: the chute's angle, and how much hides the concrete from either side
     this.waiting = false; // parked in front of the bay by the crew, not filled yet
     this.build();
     this.stream = new LoadingStream();
@@ -302,10 +306,31 @@ export class Mixer extends Vehicle {
     this.swingRam.set(this.ramBase, this.ramPin, 0.82);
   }
 
+  // The camera watches the slab from the first stop with the rear at the formwork until the mixer drives off,
+  // also while it shunts and once the drum is empty.
+  watchesSlab() {
+    const { x, z } = this.pos, plot = this.game.jobs?.plot, land = this._landing;
+    if (!this.aiming) this.slab = null;
+    else if (this.slab) {
+      if (!this.slab.inPit(x, z, LEAVE_M)) this.slab = null;
+    } else if (this.load > 0 && plot?.state === 'pour' && plot.inPit(land.x, land.z, AIM_M)) {
+      const dx = plot.def.x - x, dz = plot.def.z - z;
+      if (-dx * Math.sin(this.heading) - dz * Math.cos(this.heading) > 0.5 * Math.hypot(dx, dz)) {
+        this.slab = plot;
+        pourSides(this.game, this, land, this._slabView);
+      }
+    }
+    return !!this.slab;
+  }
+
   // Behind the mixer the potholes would be out of the picture: the camera looks at where the concrete lands.
   focus() {
     const f = super.focus();
-    if (this.patching && Math.abs(this.speed) < SLOW) f.pour = this._landing;
+    if (this.watchesSlab()) {
+      f.pour = this._landing;
+      f.slab = this._slabView;
+      f.slab.chute = this.chuteYaw;
+    } else if (this.patching && Math.abs(this.speed) < SLOW) f.pour = this._landing;
     return f;
   }
 
@@ -318,7 +343,7 @@ export class Mixer extends Vehicle {
 
   resetTools() {
     this.chuteVel = this.chuteYaw = this.pour = this.pourAcc = this.bayTimer = 0;
-    this.filling = null;
+    this.filling = this.slab = null;
     this.shuntCue = '';
     this.poseChute();
     this.loading = false;

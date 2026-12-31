@@ -24,6 +24,10 @@ const CRUISE_ROOM = [0.8, 2.6]; // m between the low line of sight and the groun
 const BOOM_ANGLE = 0.36; // rad to one side of the boom during lifts: right behind it the boom hides the hook
 const BOOM_RATE = 2; // 1/s: how closely that view keeps up with the slewing crane
 const POUR_ANGLE = 0.6; // rad to one side of a mixer at the potholes, to see past its drum
+export const SLAB_ANGLE = 0.72; // rad to one side of the cab at the formwork: chute, stream and landing spot are clear of the drum
+const CHUTE_ROOM = 0.3; // rad further round than a chute that swings to the camera's side
+const SLAB_AT = 0.75; // of the way from the mixer to where the concrete lands: the middle of that picture
+const SLAB_LOW = 1.6; // m lower on upright screens, where the prompt sits higher up
 const DIG_WIDE = 0.2, DIG_TALL = 0.55; // of the way from the orbit centre to what the arm works between, on wide and on upright screens
 const DIG_BACK = 1.3; // further out on upright screens, so that pit and truck body fit side by side
 const DIG_STEEP = 0.22; // rad steeper there: over the tops of the trees behind, with the pit filling the tall picture
@@ -52,7 +56,9 @@ export class CameraRig {
     this.boomSide = 0; // 1 or -1: which side of the boom the automatic view stands on, 0 = not chosen
     this.boomTarget = null; // the lifting point it was chosen for
     this.manualOrbit = false; // turned by the player: left alone until the crane slews again
+    this.slabSide = 0; // 1 or -1: which side of the mixer the view of the slab stands on, 0 = not chosen
     this.frameX = this.frameZ = 0; // m from the usual orbit centre towards hook and lifting point
+    this.frameY = 0; // m up
     this.back = 1; // times the usual distance
     this.cabYaw = 0;
     this.cabPitch = -0.08;
@@ -129,6 +135,7 @@ export class CameraRig {
       this.boomSide = 0;
       this.boomTarget = null;
     }
+    if (!focus.slab) this.slabSide = 0;
     if (this.mode === 'orbit') {
       this.yaw -= mouse.dx * sens;
       this.pitch = clamp(this.pitch + mouse.dy * sens, -0.15, 1.35);
@@ -142,6 +149,8 @@ export class CameraRig {
             this.boomSide = 0; // choose afresh
           }
           if (!this.manualOrbit) this.followBoom(focus, dt);
+        } else if (focus.slab) {
+          if (!this.manualOrbit) this.followPour(focus, dt);
         } else if (focus.pour) {
           if (!this.manualOrbit) this.yaw = dampAngle(this.yaw, focus.heading + Math.PI + POUR_ANGLE * (this.camera?.aspect < 0.9 ? 0.6 : 1), 1.6, dt);
         } else if (Math.abs(focus.speed) > 1.2 || focus.followAlways) {
@@ -247,12 +256,21 @@ export class CameraRig {
     this.yaw += clamp(wrapAngle(next - this.yaw), -limit, limit);
   }
 
+  // Pouring the slab: past the cab, on the side with fewer things in the way or else the nearer one, and
+  // there for the whole pour. A chute that swings to that side takes the view with it.
+  followPour({ slab, heading }, dt) {
+    if (!this.slabSide) this.slabSide = Math.sign(slab.left - slab.right) || (wrapAngle(this.yaw - heading) < 0 ? -1 : 1);
+    const side = this.slabSide, to = heading + side * Math.max(SLAB_ANGLE, slab.chute * side + CHUTE_ROOM);
+    this.yaw = this.first ? wrapAngle(to) : dampAngle(this.yaw, to, 1.6, dt);
+  }
+
   // The usual orbit centre is halfway between crane and hook. Beside the boom it goes further out, and
   // towards a distant lifting point, so that narrow screens show hook and lugs together.
   // At the potholes it lies just past where the concrete lands, which keeps that above the prompt.
+  // At the slab, seen from the cab, it stays a little short of that.
   // While digging it moves a little towards the truck body and the pit, whichever way the arm points.
-  frameWork({ lift, lug, pour, beside, between, follow }, dt) {
-    let x = 0, z = 0, back = 1;
+  frameWork({ lift, lug, pour, slab, beside, between, follow }, dt) {
+    let x = 0, y = 0, z = 0, back = 1;
     if (beside && between && follow) {
       const tall = this.camera?.aspect < 0.9, k = tall ? DIG_TALL : DIG_WIDE;
       x = (between.x - this.target.x) * k;
@@ -261,10 +279,11 @@ export class CameraRig {
     }
     this.back = this.first ? back : damp(this.back, back, FRAME_RATE, dt);
     if (Math.abs(this.back - back) < 1e-3) this.back = back;
-    if (pour) {
-      const past = this.camera?.aspect < 0.9 ? 1.65 : 1.25; // an upright screen has the prompt higher up
+    if (pour && (follow || !slab)) {
+      const past = slab ? SLAB_AT : this.camera?.aspect < 0.9 ? 1.65 : 1.25; // an upright screen has the prompt higher up
       x = (pour.x - this.target.x) * past;
       z = (pour.z - this.target.z) * past;
+      if (slab && this.camera?.aspect < 0.9) y = -SLAB_LOW;
     }
     if (lift && this.boomSide) {
       const h = lift.hook, t = this.target;
@@ -275,13 +294,16 @@ export class CameraRig {
     }
     if (this.first) {
       this.frameX = x;
+      this.frameY = y;
       this.frameZ = z;
     } else {
       this.frameX = damp(this.frameX, x, FRAME_RATE, dt);
       this.frameZ = damp(this.frameZ, z, FRAME_RATE, dt);
+      this.frameY = Math.abs(this.frameY - y) < 1e-3 ? y : damp(this.frameY, y, FRAME_RATE, dt);
       if (!lift && Math.abs(this.frameX) + Math.abs(this.frameZ) < 0.005) this.frameX = this.frameZ = 0;
     }
     this.target.x += this.frameX;
+    this.target.y += this.frameY;
     this.target.z += this.frameZ;
   }
 
