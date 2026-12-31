@@ -60,6 +60,7 @@ export class Crane extends Vehicle {
     this.hook = new THREE.Vector3();
     this.hookVel = new THREE.Vector3();
     this.load = null; // attached element
+    this.told = ''; // the help this crane last put on the screen
     this.hang = { x: 0, z: 0 }; // m from the hook to the lugs of a load that was hooked on from beside them
     this.wall = { x: 0, z: 0 }; // directions in which a wall holds the load back (-1, 0 or 1; plots lie along the axes)
     this.held = 0; // s left of the cue to raise it
@@ -324,9 +325,10 @@ export class Crane extends Vehicle {
   setMode(m) {
     if (m === 'work' && Math.abs(this.speed) > 0.3) return;
     if (m === 'drive' && this.load) {
-      this.game.hint?.(t('Set the load down before stowing the outriggers.'));
+      this.tell(t('Set the load down before stowing the outriggers.'));
       return;
     }
+    this.untell();
     this.mode = m;
     this.reach = null;
     this.simpleReady = false;
@@ -339,6 +341,24 @@ export class Crane extends Vehicle {
   enter() {
     super.enter();
     if (!this.hookInit) this.resetHook();
+  }
+
+  exit() {
+    super.exit();
+    this.untell();
+  }
+
+  // Help with the hook. It stays until its time is up or the player has done what it says (untell).
+  tell(text) {
+    this.told = text;
+    this.game.hint?.(text);
+  }
+
+  // Takes that help off the screen; a hint from somewhere else that took its place stays.
+  untell() {
+    if (!this.told) return;
+    this.game.hud?.clearHint?.(this.told);
+    this.told = '';
   }
 
   resetHook() {
@@ -743,6 +763,7 @@ export class Crane extends Vehicle {
         this.game.audio?.play('uiTick', { volume: 0.55 });
         this.nextTick = this.game.time + 0.6;
       }
+      if (chk?.ok && !this.slotCheck?.ok) this.untell(); // from now on the prompt says to release it
       this.slotCheck = chk;
       if (el.ghost) {
         el.ghost.visible = true;
@@ -812,7 +833,7 @@ export class Crane extends Vehicle {
       // Snap within the slot tolerance. Elsewhere only unhook a supported load.
       const fit = this.load.plot?.checkSlot(this.load);
       if (!this.resting && !fit?.ok) {
-        this.game.hint?.(fit?.heightHint || t('Lower the load until it rests, then release it.'));
+        this.tell(fit?.heightHint || t('Lower the load until it rests, then release it.'));
         this.game.audio?.play('uiError', { volume: 0.5 });
         return;
       }
@@ -822,16 +843,18 @@ export class Crane extends Vehicle {
       this.freeLoad();
       this.slotCheck = null;
       el.hooked = false;
+      this.untell();
       jobs?.onRelease(el, this);
       this.game.audio?.play('chain', { pos: this.hook, volume: 0.7 });
       return;
     }
     const el = jobs?.pickupCandidate(this.hook);
     if (!el) {
-      this.game.hint?.(t('Bring the hook right above a lifting point (the steel lugs) to hook on.'));
+      this.tell(t('Bring the hook right above a lifting point (the steel lugs) to hook on.'));
       this.game.audio?.play('uiError', { volume: 0.5 });
       return;
     }
+    this.untell();
     this.load = el;
     this.liftFrom = el.pos.y;
     el.state = 'hooked';

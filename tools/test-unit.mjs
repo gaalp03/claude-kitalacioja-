@@ -1343,6 +1343,9 @@ test('slab view: chute, stream and landing spot clear of the drum, one side per 
 test('no false warnings: the landing mark waits for the formwork, a load just hooked on asks to be lifted', async () => {
   await import('./cue-test.mjs');
 });
+test('help with the hook: gone once the part hangs, is set or the crane is left, other hints keep their time', async () => {
+  await import('./hook-help-test.mjs');
+});
 test('timed scoops: a press as the ring turns green speeds up the next scoop, holding stays as it was', async () => {
   await import('./timing-test.mjs');
 });

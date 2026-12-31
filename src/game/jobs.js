@@ -488,7 +488,8 @@ export class Jobs {
     this.game.audio?.play('uiTick', { volume: 0.5 });
   }
 
-  onRelease(el) {
+  // `crane`: the one that let go of it; it takes the help shown here off again (see Crane.untell).
+  onRelease(el, crane = null) {
     const p = el.plot;
     if (!p) { el.state = 'free'; return; }
     const chk = p.checkSlot(el);
@@ -525,8 +526,8 @@ export class Jobs {
       el.state = 'free';
       p.addCollider(el);
       if (el.ghost) el.ghost.visible = false;
-      if (chk.heightHint) this.game.hint(chk.heightHint);
-      else if (chk.dist < 2.5) this.game.hint(chk.dyaw > 0.22 ? this.turnHint() : t('Not quite - line it up with the blue outline.'));
+      const help = chk.heightHint || (chk.dist >= 2.5 ? '' : chk.dyaw > 0.22 ? this.turnHint() : t('Not quite - line it up with the blue outline.'));
+      if (help) crane ? crane.tell(help) : this.game.hint(help);
     }
   }
 
