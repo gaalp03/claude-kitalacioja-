@@ -21,14 +21,15 @@ try {
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
   // An unhurried driver: from point to point, slow around corners, to a stop at the last one.
-  function drive(v, points, back = false) {
+  // `turn`: speed in tight bends; at a crawl the wheels take their full lock.
+  function drive(v, points, back = false, turn = 4) {
     points.forEach(([x, z], i) => {
       const last = i === points.length - 1;
       for (let n = 0; n < 60 * 25; n++) {
         const dx = x - v.pos.x, dz = z - v.pos.z, d = Math.hypot(dx, dz), err = wrap(Math.atan2(dx, dz) - v.heading - (back ? Math.PI : 0));
         if (d < (last ? 1.5 : 6) || (last && d < 4 && Math.abs(err) > 1.4)) return;
         const corner = last ? 0 : 5, sp = Math.abs(v.speed);
-        const want = Math.min(back ? 3.5 : 15, Math.abs(err) > 0.4 ? 4 : 15, Math.sqrt(corner ** 2 + 8 * Math.max(0, d - (last ? 1 : 4))));
+        const want = Math.min(back ? 3.5 : 15, Math.abs(err) > 0.4 ? turn : 15, Math.sqrt(corner ** 2 + 8 * Math.max(0, d - (last ? 1 : 4))));
         move.y = (back ? -1 : 1) * (sp < want ? 1 : sp > want + 0.7 ? -0.8 : 0);
         move.x = (back ? 1 : -1) * Math.max(-1, Math.min(1, err * 2.5));
         step();
@@ -57,7 +58,17 @@ try {
     run = null;
   };
 
-  const AROUND = J.street === 1 ? { D: [[-20, 16]], E: [[8, 18]] } : { D: [[-22, 37], [-26, 30], [-24, 14]], E: [[5, 36], [2, 28], [4, 14]] }; // the pit, on the way out of the lot
+  // From where the crew parked the truck to the edge of the lot: straight on if it faces the road, else round the pit.
+  const AROUND = { D: [[-22, 37], [-26, 30], [-24, 14]], E: [[5, 36], [2, 28], [4, 14]] };
+  function leaveLot(p) {
+    const { pos: { x, z }, heading } = truck, s = Math.sin(heading), c = Math.cos(heading);
+    if (p.id === 'F') { // its road lies to the west
+      if (s > -0.5) drive(truck, [[-33, -73]], false, 1.5); // facing away: a tight turn between pit and trees
+      return [];
+    }
+    if (!AROUND[p.id]) return [[p.def.access.x, p.def.access.z * 2.2]];
+    return c < -0.9 ? [[x + s / c * (16 - z), 16]] : AROUND[p.id];
+  }
   const PLANT = [[50.5, 53], [58, 59], [67, 56], [70, 46], [69, 36], [60, 29], [58, 18], [56, 6], [48, 0]]; // out of the bay, round the silo
   for (const p of J.plots.filter((q) => plots.includes(q.id))) {
     const i = J.plots.indexOf(p), { x: ax, z: az } = p.def.access, side = p.id === 'F', N = Math.sign(az);
@@ -75,7 +86,7 @@ try {
     truck.heap.h.fill(truck.capacity * 0.9 / truck.heap.h.length / truck.heap.cell ** 2);
     J.update(DT);
     seat(truck);
-    drive(truck, [...(side ? [[-50, az + 8], [-50, -10], [-42, 0]] : [...(AROUND[p.id] || [[ax, az * 2.2]]), [ax + 8, 0]]), [58, 0], [66, -10], [66, -51]]);
+    drive(truck, [...leaveLot(p), ...(side ? [[-50, az + 8], [-50, -10], [-42, 0]] : [[ax + 8, 0]]), [58, 0], [66, -10], [66, -51]]);
     tip = true;
     for (let n = 0; n < 60 * 12 && !run?.took; n++) step();
     check(p, 'truck');
