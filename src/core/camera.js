@@ -24,6 +24,9 @@ const CRUISE_ROOM = [0.8, 2.6]; // m between the low line of sight and the groun
 const BOOM_ANGLE = 0.36; // rad to one side of the boom during lifts: right behind it the boom hides the hook
 const BOOM_RATE = 2; // 1/s: how closely that view keeps up with the slewing crane
 const POUR_ANGLE = 0.6; // rad to one side of a mixer at the potholes, to see past its drum
+const DIG_WIDE = 0.2, DIG_TALL = 0.55; // of the way from the orbit centre to what the arm works between, on wide and on upright screens
+const DIG_BACK = 1.3; // further out on upright screens, so that pit and truck body fit side by side
+const DIG_STEEP = 0.15; // rad steeper there: over the tops of the trees behind, with the pit filling the tall picture
 const FRAME_RATE = 2.5; // 1/s: how fast the picture moves on to the next lifting point
 const LOOK_HOLD = 1800; // ms after looking around until the camera takes over again
 
@@ -50,6 +53,7 @@ export class CameraRig {
     this.boomTarget = null; // the lifting point it was chosen for
     this.manualOrbit = false; // turned by the player: left alone until the crane slews again
     this.frameX = this.frameZ = 0; // m from the usual orbit centre towards hook and lifting point
+    this.back = 1; // times the usual distance
     this.cabYaw = 0;
     this.cabPitch = -0.08;
     this.shake = 0;
@@ -143,11 +147,12 @@ export class CameraRig {
         } else if (Math.abs(focus.speed) > 1.2 || focus.followAlways) {
           // drift back behind the machine while driving, unless the player looked around recently
           this.manualOrbit = false;
-          const behind = focus.heading + Math.PI + (focus.speed < -0.5 ? Math.PI : 0);
-          this.yaw = dampAngle(this.yaw, behind, focus.followAlways ? 1.1 : 1.6, dt);
+          // `beside`: digging, a little to one side of the arm, or it covers the bucket
+          const behind = focus.heading + Math.PI + (focus.beside || 0) + (focus.speed < -0.5 ? Math.PI : 0);
+          this.yaw = this.first && focus.beside ? wrapAngle(behind) : dampAngle(this.yaw, behind, focus.followAlways ? 1.1 : 1.6, dt);
         }
       }
-      this.frameLift(focus, dt);
+      this.frameWork(focus, dt);
       this.target.y += focus.height || 1.6;
       if (this.first) {
         this.smoothTarget.copy(this.target);
@@ -160,8 +165,9 @@ export class CameraRig {
       this.dist = damp(this.dist, this.distTarget, 6, dt);
       // narrow (portrait) screens see little sideways: stand further back
       let d = this.dist * (this.camera && this.camera.aspect < 0.9 ? 1 + (0.9 - this.camera.aspect) * 0.9 : 1);
-      d *= 1 + CRUISE_BACK * this.cruise;
+      d *= (1 + CRUISE_BACK * this.cruise) * this.back;
       this.aim = this.lowAim(this.cruise);
+      if (this.back > 1) this.aim = Math.max(this.aim, Math.min(1.35, this.aim + DIG_STEEP * (this.back - 1) / (DIG_BACK - 1)));
       this.giveWay(dt, d, focus);
       d = this.viewDist;
       const cp = Math.cos(this.viewPitch), sp = Math.sin(this.viewPitch);
@@ -244,8 +250,17 @@ export class CameraRig {
   // The usual orbit centre is halfway between crane and hook. Beside the boom it goes further out, and
   // towards a distant lifting point, so that narrow screens show hook and lugs together.
   // At the potholes it lies just past where the concrete lands, which keeps that above the prompt.
-  frameLift({ lift, lug, pour }, dt) {
-    let x = 0, z = 0;
+  // While digging it moves a little towards the truck body and the pit, whichever way the arm points.
+  frameWork({ lift, lug, pour, beside, between, follow }, dt) {
+    let x = 0, z = 0, back = 1;
+    if (beside && between && follow) {
+      const tall = this.camera?.aspect < 0.9, k = tall ? DIG_TALL : DIG_WIDE;
+      x = (between.x - this.target.x) * k;
+      z = (between.z - this.target.z) * k;
+      if (tall) back = DIG_BACK;
+    }
+    this.back = this.first ? back : damp(this.back, back, FRAME_RATE, dt);
+    if (Math.abs(this.back - back) < 1e-3) this.back = back;
     if (pour) {
       const past = this.camera?.aspect < 0.9 ? 1.65 : 1.25; // an upright screen has the prompt higher up
       x = (pour.x - this.target.x) * past;

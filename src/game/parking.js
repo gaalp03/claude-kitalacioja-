@@ -100,11 +100,46 @@ export const FOOT = 0.95; // boom foot ahead of the slewing centre
 const BED = -1.2; // body centre behind the truck's
 const TAIL = 3.1; // m around the slewing centre that the house needs to turn
 const CELL = 0.6; // m between the samples of a pit
-const VIEW = 18; // m behind the excavator where no tree may hide it from the chase camera
+const VIEW = 18; // m behind the excavator where no tree may hide it from the digging view
+const BESIDE = -0.65, BESIDE_OPEN = 0.45; // rad the digging view stands beside the arm: past the cab, and on the side without one
+const CAM = { dist: 13, pitch: 0.42, ahead: 2.1, up: 2.6, tan: Math.tan(29 * Math.PI / 180) }; // the excavator's chase camera: `ahead` and `up` from the machine to the middle of the picture
 const GAIN = 0.5; // m³ that moving to another stand has to bring into reach
 const GAP = 0.8; // m of firm ground between the pit and the machines
 const BUCKET_R = 1.2; // m around the bucket
 const CLEAR_BODY = 4; // m above the ground at which the bucket clears a truck body
+
+// Does a tree stand between the excavator at x, z and a chase camera looking along `dir`?
+function treeInView(trees, x, z, dir) {
+  const s = Math.sin(dir), c = Math.cos(dir);
+  for (let i = 0; i < trees.length; i++) {
+    const t = trees[i];
+    if (!t.tree) continue;
+    const back = (x - t.x) * s + (z - t.z) * c;
+    if (back > 0 && back < VIEW && Math.abs((t.x - x) * c - (t.z - z) * s) < 4) return true;
+  }
+  return false;
+}
+
+// How many corners of the pit lie outside a wide picture from the chase camera looking along `dir`.
+function cornersLost({ def, pit }, x, z, heading, dir) {
+  const s = Math.sin(dir), c = Math.cos(dir), sp = Math.sin(CAM.pitch), cp = Math.cos(CAM.pitch);
+  const ox = x + CAM.ahead * Math.sin(heading), oz = z + CAM.ahead * Math.cos(heading);
+  let lost = 0;
+  for (let i = 0; i < 4; i++) {
+    const px = def.x + (i & 1 ? pit.hx : -pit.hx) - ox, pz = def.z + (i & 2 ? pit.hz : -pit.hz) - oz;
+    const fwd = px * s + pz * c, depth = CAM.dist + fwd * cp + CAM.up * sp;
+    if (depth <= 0 || Math.abs(px * c - pz * s) > CAM.tan * 1.76 * depth || Math.abs(fwd * sp - CAM.up * cp) > CAM.tan * depth) lost++;
+  }
+  return lost;
+}
+
+// How far beside the arm the camera stands while the excavator digs at x, z, facing `heading`: on the
+// side of the cab, from where the arm hides least and the whole pit shows, unless a tree is in the way there
+// or more of the pit leaves the picture.
+export function digView(plot, colliders, x, z, heading) {
+  const cost = (beside) => (treeInView(colliders, x, z, heading + beside) ? 10 : 0) + cornersLost(plot, x, z, heading, heading + beside);
+  return cost(BESIDE_OPEN) < cost(BESIDE) ? BESIDE_OPEN : BESIDE;
+}
 
 // What is left to dig in the pit, as [x, z, m of soil].
 function soilLeft(plot) {
@@ -223,13 +258,7 @@ export function digStand(plot, ex, truck, { gain = 0, keepOff = false, at: stay 
   }
 
   const trees = world.colliders.filter((c) => c.tree && near(c, VIEW + 12));
-  const hidden = (x, z, heading) => {
-    const s = Math.sin(heading), c = Math.cos(heading);
-    return trees.some((t) => {
-      const back = (x - t.x) * s + (z - t.z) * c;
-      return back > 0 && back < VIEW && Math.abs((t.x - x) * c - (t.z - z) * s) < 4;
-    });
-  };
+  const hidden = (x, z, heading) => treeInView(trees, x, z, heading + digView(plot, trees, x, z, heading));
 
   const soil = soilLeft(plot), stands = [];
   const total = soil.reduce((sum, s) => sum + s[2], 0) * CELL * CELL;

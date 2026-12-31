@@ -9,6 +9,7 @@ import { box, rbox, cyl, cylX, cylZ, mesh, profileX, Ram, bake, keep, outside, e
 import { clamp, damp, approach } from '../core/util.js';
 import { MAT } from '../world/terrain.js';
 import { DigAssist, ScoopFeel } from './dig-assist.js';
+import { digView } from '../game/parking.js';
 
 const L1 = 5.2; // boom pivot -> stick pivot
 const L2 = 2.7; // stick pivot -> bucket pivot
@@ -23,6 +24,8 @@ const shell = (columns) => columns.flatMap((x) => [[0.42, 0.28, 0.3], [0.82, 0.3
   .map(([z, y, r]) => ({ p: new THREE.Vector3(x, y, z), r })));
 const SHELL = shell([-0.36, 0, 0.36]), WIDE_SHELL = shell([-0.36, -0.18, 0, 0.18, 0.36]);
 const STOCK_BUCKET = 1.2; // m³
+const BED_IN_VIEW = 10; // m to the truck body: further off it is not being loaded
+const BED_WEIGHT = 0.5; // of the truck body against the pit, for the middle of the digging view
 
 export class Excavator extends Vehicle {
   constructor(game) {
@@ -757,8 +760,29 @@ export class Excavator extends Vehicle {
       f.heading = this.heading + this.swing;
       f.follow = true;
       f.followAlways = true;
+      if (!this.manual) this._lookPast(f);
     }
     return f;
+  }
+
+  // On Auto the view stands beside the arm. The side is chosen once per stand and kept while the arm works.
+  _lookPast(f) {
+    const p = this.game.jobs?.plot, tr = this.game.truck;
+    if (p?.state !== 'dig' || !p.pit) return;
+    const v = this._view || (this._view = { x: NaN, z: 0, heading: 0, angle: 0, plot: null, at: new THREE.Vector3(), bed: new THREE.Vector3() });
+    if (v.plot !== p || !(Math.hypot(this.pos.x - v.x, this.pos.z - v.z) < 0.5) || Math.abs(this.heading - v.heading) > 0.2) {
+      v.plot = p;
+      v.x = this.pos.x;
+      v.z = this.pos.z;
+      v.heading = this.heading;
+      v.angle = digView(p, this.game.world.colliders, this.pos.x, this.pos.z, this.heading);
+    }
+    f.beside = v.angle;
+    f.between = v.at.set(p.def.x, 0, p.def.z);
+    if (!tr) return;
+    tr.toWorld(0, -1.2, v.bed);
+    // with the truck away only the pit counts
+    if (Math.hypot(v.bed.x - this.pos.x, v.bed.z - this.pos.z) < BED_IN_VIEW) v.at.lerp(v.bed, BED_WEIGHT);
   }
 
   hud() {
