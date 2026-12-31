@@ -1350,6 +1350,13 @@ test('smooth hauls: one bonus per load, a row that grows, missed by a bump, the 
   const { fileURLToPath } = await import('node:url');
   execFileSync(process.execPath, [fileURLToPath(new URL('./haul-test.mjs', import.meta.url))], { stdio: 'inherit' });
 });
+test('truck stands: at most a right angle away from the road on every plot of every street, none moved unnoticed', async () => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { fileURLToPath } = await import('node:url');
+  const file = fileURLToPath(new URL('./truck-stand-test.mjs', import.meta.url));
+  await Promise.all([[], ['--street2'], ['--street3']].map((args) => promisify(execFile)(process.execPath, [file, ...args]))); // side by side
+});
 test('smooth hauls: driven along the roads from every plot, stock engines make the par with room to spare', async () => {
   await import('./haul-drive-test.mjs');
 });

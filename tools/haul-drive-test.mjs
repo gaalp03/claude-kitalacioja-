@@ -21,15 +21,14 @@ try {
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
   // An unhurried driver: from point to point, slow around corners, to a stop at the last one.
-  // `turn`: speed in tight bends; at a crawl the wheels take their full lock.
-  function drive(v, points, back = false, turn = 4) {
+  function drive(v, points, back = false) {
     points.forEach(([x, z], i) => {
       const last = i === points.length - 1;
       for (let n = 0; n < 60 * 25; n++) {
         const dx = x - v.pos.x, dz = z - v.pos.z, d = Math.hypot(dx, dz), err = wrap(Math.atan2(dx, dz) - v.heading - (back ? Math.PI : 0));
         if (d < (last ? 1.5 : 6) || (last && d < 4 && Math.abs(err) > 1.4)) return;
         const corner = last ? 0 : 5, sp = Math.abs(v.speed);
-        const want = Math.min(back ? 3.5 : 15, Math.abs(err) > 0.4 ? turn : 15, Math.sqrt(corner ** 2 + 8 * Math.max(0, d - (last ? 1 : 4))));
+        const want = Math.min(back ? 3.5 : 15, Math.abs(err) > 0.4 ? 4 : 15, Math.sqrt(corner ** 2 + 8 * Math.max(0, d - (last ? 1 : 4))));
         move.y = (back ? -1 : 1) * (sp < want ? 1 : sp > want + 0.7 ? -0.8 : 0);
         move.x = (back ? 1 : -1) * Math.max(-1, Math.min(1, err * 2.5));
         step();
@@ -62,10 +61,7 @@ try {
   const AROUND = { D: [[-22, 37], [-26, 30], [-24, 14]], E: [[5, 36], [2, 28], [4, 14]] };
   function leaveLot(p) {
     const { pos: { x, z }, heading } = truck, s = Math.sin(heading), c = Math.cos(heading);
-    if (p.id === 'F') { // its road lies to the west
-      if (s > -0.5) drive(truck, [[-33, -73]], false, 1.5); // facing away: a tight turn between pit and trees
-      return [];
-    }
+    if (p.id === 'F') return []; // its road lies to the west, straight ahead
     if (!AROUND[p.id]) return [[p.def.access.x, p.def.access.z * 2.2]];
     return c < -0.9 ? [[x + s / c * (16 - z), 16]] : AROUND[p.id];
   }

@@ -106,6 +106,8 @@ const CAM = { dist: 13, pitch: 0.42, ahead: 2.1, up: 2.6, tan: Math.tan(29 * Mat
 const GAIN = 0.5; // m³ that moving to another stand has to bring into reach
 const GAP = 0.8; // m of firm ground between the pit and the machines
 const BUCKET_R = 1.2; // m around the bucket
+const TURN_BACK = 1; // rad of swing worth one rad that the truck faces away from its road beyond a right angle
+const BED_WIDE = 6.2; // m from the slewing centre at which a body behind the excavator's shoulder still shows on an upright phone
 const CLEAR_BODY = 4; // m above the ground at which the bucket clears a truck body
 
 // Does a tree stand between the excavator at x, z and a chase camera looking along `dir`?
@@ -232,11 +234,12 @@ export function digStand(plot, ex, truck, { gain = 0, keepOff = false, at: stay 
         const bx = at.x + d * Math.sin(dir), bz = at.z + d * Math.cos(dir);
         const reach = Math.hypot(bx - fx, bz - fz);
         if (reach < BED_NEAR || reach > BED_FAR || plot.inPit(bx, bz, 1)) continue;
+        const wide = Math.abs(swing) > Math.PI / 2 ? Math.max(0, d - BED_WIDE) * 0.6 : 0;
         for (let k = 0; k < 24; k++) {
           const heading = k * Math.PI / 12, s = Math.sin(heading), c = Math.cos(heading);
           const x = bx - BED * s, z = bz - BED * c;
           const away = Math.abs(wrapAngle(heading - Math.atan2(def.access.x - x, def.access.z - z)));
-          const cost = Math.abs(swing) + away * 0.4 + Math.abs(d - 6.4) * 0.15;
+          const cost = Math.abs(swing) + away * 0.4 + Math.max(0, away - Math.PI / 2) * TURN_BACK + Math.abs(d - 6.4) * 0.15 + wide;
           if (best && cost >= best.cost) continue;
           if (truck.colliders.some((col) => Math.hypot(x + col.z * s - at.x, z + col.z * c - at.z) < TAIL + col.r)) continue;
           if (bucket && truck.colliders.some((col) => Math.hypot(x + col.z * s - bucket.x, z + col.z * c - bucket.z) < BUCKET_R + col.r)) continue;
