@@ -82,7 +82,7 @@ try {
     truck.heap.h.fill(truck.capacity * 0.9 / truck.heap.h.length / truck.heap.cell ** 2);
     J.update(DT);
     seat(truck);
-    drive(truck, [...leaveLot(p), ...(side ? [[-50, az + 8], [-50, -10], [-42, 0]] : [[ax + 8, 0]]), [58, 0], [66, -10], [66, -51]]);
+    drive(truck, [...leaveLot(p), ...(side ? [[-50, az + 8], [-50, -10], [-42, 0]] : [[ax + 8, 0]]), [58, 0], [66, -10], [66, -45.5]]);
     tip = true;
     for (let n = 0; n < 60 * 12 && !run?.took; n++) step();
     check(p, 'truck');

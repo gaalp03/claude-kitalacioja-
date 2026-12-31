@@ -131,6 +131,13 @@ export class World {
         out.floor = null;
       }
     }
+    // the bank round the Spoil Yard's pit, on top of what its drive has levelled
+    const y = L.ZONES.spoil, bank = L.TIP_BANK, rim = rectDist(x, z, y.x, y.z, y.pit.w, y.pit.d);
+    if (rim < bank.w && (rim > 0 || Math.abs(x - y.x) === y.pit.w / 2 || Math.abs(z - y.z) === y.pit.d / 2)) {
+      h += bank.h * (1 - (rim / bank.w) ** 2) * (0.95 + 0.3 * this.noise.fbm(x * 0.6, z * 0.6, 2));
+      out.hard = 1; // tipped soil slides off it, but never takes it along
+      out.floor = null;
+    }
     // roads last
     for (const r of L.ROADS) {
       const hw = r.w / 2;
@@ -458,6 +465,17 @@ export class World {
       this.place(m, x, zz, rng() * 6);
       this.colliders.push({ x, z: zz, r: s * 0.9 });
     }
+    // wheel stops against the bank: two on the entrance side, one on each of the others
+    const stop = (x, zz, yaw) => {
+      const g = new THREE.Group();
+      box(2.7, 0.24, 0.26, M.hazard, g, 0, 0.12);
+      for (const s of [-1, 1]) box(0.12, 0.3, 0.34, M.steelDark, g, s * 1.05, 0.13);
+      this.place(g, x, zz, yaw);
+    };
+    const off = L.TIP_BANK.w - 0.4, ex = z.pit.w / 2 + off, ez = z.pit.d / 2 + off;
+    for (const x of [-2.6, 2.6]) stop(z.x + x, z.z + ez, 0);
+    stop(z.x, z.z - ez, 0);
+    for (const s of [-1, 1]) stop(z.x + s * ex, z.z, Math.PI / 2);
     // on their own, not part of the static props: they can be knocked over
     const cones = new THREE.Group();
     for (let i = 0; i < 6; i++) {

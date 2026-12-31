@@ -1374,6 +1374,13 @@ test('truck stands: at most a right angle away from the road on every plot of ev
   const file = fileURLToPath(new URL('./truck-stand-test.mjs', import.meta.url));
   await Promise.all([[], ['--street2'], ['--street3']].map((args) => promisify(execFile)(process.execPath, [file, ...args]))); // side by side
 });
+test('Spoil Yard bank: every machine on wheels rests against it without a bump, loads land in the pit, and a truck in there drives out', async () => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { fileURLToPath } = await import('node:url');
+  const file = fileURLToPath(new URL('./bank-test.mjs', import.meta.url));
+  await Promise.all([0, 1, 2, 3].map((n) => promisify(execFile)(process.execPath, [file, '--part=' + n]))); // side by side
+});
 test('smooth hauls: driven along the roads from every plot, stock engines make the par with room to spare', async () => {
   await import('./haul-drive-test.mjs');
 });

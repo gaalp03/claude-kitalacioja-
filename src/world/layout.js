@@ -23,6 +23,10 @@ export const ZONES = {
   quarry: { x: -74, z: -64, w: 36, d: 34, surface: 'gravel', name: 'Gravel Pit' },
 };
 
+// The earth bank along the rim of the Spoil Yard's pit: `h` m high and `w` m wide. The middle of a wheel that
+// comes to it from outside stays `hold` m from the rim.
+export const TIP_BANK = { h: 0.42, w: 1, hold: 1.2 };
+
 // Building plots in the order the town is built. yaw turns the building so its front faces the road.
 // access = point on the road edge where the plot's gravel driveway starts.
 export const PLOTS = [

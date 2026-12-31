@@ -5,8 +5,12 @@ import { clamp, damp, approach, wrapAngle } from '../core/util.js';
 
 import { dustColor } from '../game/dirt.js';
 import { MAT } from '../world/terrain.js';
+import { TIP_BANK, ZONES } from '../world/layout.js';
 
 const G = 9.81;
+const BANK_BRAKE = 18; // m/s²: how hard the ground in front of the Spoil Yard's bank slows a wheel that comes too fast
+const BANK_NEAR = 20; // m around the pit: farther away nothing has to be slowed yet
+const BANK_SLIDE = 0.5; // sine of the angle to the bank below which wheels slide along it instead of stopping
 const _v = new THREE.Vector3();
 const _p = { x: 0, z: 0 };
 
@@ -228,12 +232,14 @@ export class Vehicle {
     // too steep to climb
     const climb = (this.groundSlope || 0) * Math.sign(this.speed);
     if (climb > d.climb) this.speed *= Math.max(0, 1 - (climb - d.climb) * 12 * dt);
+    this._slowAtBank(dt);
     this.accel = (this.speed - prevSpeed) / Math.max(dt, 1e-4);
     // steering (less lock at speed)
     const lock = d.maxSteer * (1 - clamp(Math.abs(this.speed) / d.maxSpeed, 0, 1) * 0.55);
     this.steer = approach(this.steer, -steerIn * lock, d.steerRate * dt);
     this.yawRate = (this.speed * Math.tan(this.steer)) / d.wheelbase;
     this._integrate(dt);
+    this._keepOffBank(dt);
     // engine
     const gears = d.gears || [0, 2.8, 5.2, 8, 11.5, 15, 19];
     const sp = Math.abs(this.speed);
@@ -268,6 +274,52 @@ export class Vehicle {
     const effort = Math.max(Math.abs(fwd), Math.abs(turn));
     this.rpm = damp(this.rpm || 750, this.engineOn ? 900 + effort * 900 + (this.hydraulicDemand || 0) * 700 : 0, 5, dt);
     this.engineLoad = damp(this.engineLoad, clamp(effort * 0.6 + (this.hydraulicDemand || 0) * 0.6, 0, 1), 5, dt);
+  }
+
+  // Where every wheel is from the rim of the Spoil Yard's pit: metres and the direction away from it, three
+  // numbers per wheel. Null far away, and with a wheel past the rim: the bank only holds from outside, so
+  // whatever an older save left in the pit drives out.
+  _bankWheels() {
+    const { x, z, pit } = ZONES.spoil, hx = pit.w / 2, hz = pit.d / 2;
+    if (Math.abs(this.pos.x - x) > hx + BANK_NEAR || Math.abs(this.pos.z - z) > hz + BANK_NEAR) return null;
+    const out = this._bank || (this._bank = new Float64Array(this.contacts.length * 3));
+    for (let i = 0; i < this.contacts.length; i++) {
+      const w = this.toWorld(this.contacts[i].x, this.contacts[i].z), dx = w.x - x, dz = w.z - z;
+      const ox = Math.max(0, Math.abs(dx) - hx), oz = Math.max(0, Math.abs(dz) - hz), d = Math.sqrt(ox * ox + oz * oz);
+      if (d === 0) return null;
+      out[i * 3] = d;
+      out[i * 3 + 1] = Math.sign(dx) * ox / d;
+      out[i * 3 + 2] = Math.sign(dz) * oz / d;
+    }
+    return out;
+  }
+
+  // Wheels rolling at the bank come to rest against it, softly from any speed, and that is no bump.
+  _slowAtBank(dt) {
+    const bank = this.speed ? this._bankWheels() : null;
+    if (!bank) return;
+    const dir = Math.sign(this.speed), sx = Math.sin(this.heading) * dir, sz = Math.cos(this.heading) * dir;
+    let most = Math.abs(this.speed);
+    for (let i = 0; i < bank.length; i += 3) {
+      const into = -(sx * bank[i + 1] + sz * bank[i + 2]), room = Math.max(0, bank[i] - TIP_BANK.hold);
+      if (into <= 0) continue;
+      // at a flat angle they may touch it on the move, and only lose what goes into the bank
+      const glance = Math.max(0, 1 - into / BANK_SLIDE);
+      most = Math.min(most, (Math.min(Math.sqrt(2 * BANK_BRAKE * room), room / dt) + 1.5 * glance) / into);
+      if (glance && room < 0.02) most *= 1 - into * into;
+    }
+    this.speed = dir * most;
+  }
+
+  // ...and what still slides or swings into it is moved out sideways, never faster than the machine drives.
+  _keepOffBank(dt) {
+    const bank = this.speed ? this._bankWheels() : null;
+    if (!bank) return;
+    let deep = 0, at = 0;
+    for (let i = 0; i < bank.length; i += 3) if (TIP_BANK.hold - bank[i] > deep) { deep = TIP_BANK.hold - bank[i]; at = i; }
+    const push = Math.min(deep, Math.abs(this.speed) * dt);
+    this.pos.x += bank[at + 1] * push;
+    this.pos.z += bank[at + 2] * push;
   }
 
   _integrate(dt) {
