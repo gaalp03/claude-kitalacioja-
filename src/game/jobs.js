@@ -13,6 +13,7 @@ import { COLOR_PRICE } from './house-colors.js';
 import { FINDS, FIND_PAY, FINDS_BONUS } from './finds.js';
 import { PLOTS, ZONES, PLANT_BAY, streetAfter, streetPlots } from '../world/layout.js';
 import { DESIGNS } from './designs.js';
+import { PERFECT_ROW } from './achievements.js';
 import { SEAL_SHARE, ALL_SEALS, sealSeconds, sealsEarned, sealCount, cleanSeals } from './seals.js';
 import { clamp, formatMoney } from '../core/util.js';
 import { t, tk } from '../core/i18n.js';
@@ -49,6 +50,7 @@ export const PRICES = {
 const STREAK_STEPS = PRICES.streakMax / PRICES.streakStep;
 const streakStep = (run) => Math.min(run - 1, STREAK_STEPS);
 export const streakBonus = (run) => PRICES.streakStep * streakStep(run);
+const LONG_ROW = STREAK_STEPS + 1; // from this fit on the pay stays the same: the row is about the medal now
 // The whole payment for it, before the valley multiplier.
 const perfectPay = (run) => PRICES.element + PRICES.perfect + streakBonus(run);
 const stepRate = (step) => 2 ** (step / 12);
@@ -510,8 +512,11 @@ export class Jobs {
         this.game.dirt.goldSparks(el, run);
         this.game.crew?.onPerfectFit();
       } else {
+        const row = this.perfectRun;
         this.perfectRun = 0;
-        this.pay(PRICES.element, t('Element set'), el.pos);
+        const long = row >= LONG_ROW, paid = this.pay(PRICES.element, long ? '' : t('Element set'), el.pos);
+        // one message in all: a small phone has no room for a second one beside the direction label
+        if (long) this.game.hud?.toast('+' + formatMoney(paid), t('Perfect x{n}: row ended', { n: row }) + ' · ' + t('Best so far: {n}', { n: this.stats.bestPerfectRun }), 'money', 4);
         this.game.audio?.play('placed', { volume: 0.8 });
       }
       this.game.audio?.play('panelDown', { pos: el.pos, volume: 0.9 });
@@ -543,7 +548,20 @@ export class Jobs {
     return this.perfectRun >= 2 ? t('Perfect x{n}', { n: this.perfectRun }) : '';
   }
 
-  // The same while an element hangs on the hook, with what setting it perfectly pays.
+  // What the pill in the contract card says about the row.
+  rowText() {
+    if (this.perfectRun >= LONG_ROW) return this.goalText();
+    return this.game.crane?.load ? this.offerText() : this.streakText();
+  }
+
+  // A long row: the next medal step the career lacks, then its record, or just the count while that is being raised.
+  goalText() {
+    const n = this.perfectRun, best = this.stats.bestPerfectRun, goal = PERFECT_ROW.find((x) => x > best);
+    if (goal) return t('Perfect x{n} · medal at {goal}', { n, goal });
+    return n < best ? t('Perfect x{n} · best {best}', { n, best }) : this.streakText();
+  }
+
+  // The streak while an element hangs on the hook, with what setting it perfectly pays.
   offerText() {
     const v = formatMoney(Math.round(perfectPay(this.perfectRun + 1) * this.payMultiplier()));
     return this.perfectRun >= 2 ? t('Perfect x{n} · next +{v}', { n: this.perfectRun, v }) : t('Perfect fit: +{v}', { v });
@@ -877,7 +895,7 @@ export class Jobs {
             const contract = this.contractPay(p);
             rating += '/' + next + ' → ' + (stars + 1) + '★ +' + formatMoney(starBonus(contract, stars + 1) - starBonus(contract, stars));
           }
-          streak = this.game.crane?.load ? this.offerText() : this.streakText();
+          streak = this.rowText();
           sub = t('Lift them into place with the crane');
           const act = p.activeElements();
           const done = act.filter((e) => e.state === 'placed').length;
@@ -996,7 +1014,7 @@ export class Jobs {
       ? s.priorWishes : this.stats.bestValleyWishes;
     this.current = s.cur || 0;
     this.cycle = s.cycle || 0;
-    this.perfectRun = Number.isInteger(s.pr) && s.pr > 0 ? s.pr : 0;
+    this.perfectRun = Number.isSafeInteger(s.pr) && s.pr > 0 ? s.pr : 0;
     const smooth = this.stats.bestSmoothRun;
     this.stats.bestSmoothRun = Math.max(this.haul?.row || 0, Number.isSafeInteger(smooth) ? smooth : 0);
     const best = this.stats.bestPerfectRun;

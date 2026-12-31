@@ -274,7 +274,7 @@ for (const [cycle, m] of [[0, 1], [2, 1.5]]) {
     assert.equal(paid, J.earned - before[1]);
     if (mode === 'perfect') {
       const v = '+$' + paid.toLocaleString('en-US');
-      assert.equal(offer.streak, run >= 2 ? `Perfect x${run} · next ${v}` : `Perfect fit: ${v}`, 'the hook announces what the fit pays');
+      assert.equal(offer.streak, run >= 6 ? `Perfect x${run} · medal at 10` : run >= 2 ? `Perfect x${run} · next ${v}` : `Perfect fit: ${v}`, 'the hook announces what the fit pays');
       offers.add(run);
     }
     if (mode === 'miss') assert.equal(carried().streak, offer.streak, 'picked up again: the same offer');
@@ -320,7 +320,7 @@ for (const [cycle, m] of [[0, 1], [2, 1.5]]) {
     }
     paid.push(set('perfect'));
     assert.equal(J.perfectRun, n);
-    if (J.plot.remaining()) assert.equal(J.objectives().streak, n > 1 ? 'Perfect x' + n : '');
+    if (J.plot.remaining()) assert.equal(J.objectives().streak, n > 1 ? 'Perfect x' + n + (n >= 6 ? ' · medal at 10' : '') : '');
     if (n === 5) {
       // a reload in the middle of it
       J.game.save.write();
@@ -498,7 +498,7 @@ for (const [cycle, m] of [[0, 1], [2, 1.5]]) {
     elements.length = 0;
     for (let i = 0; i < placed; i++) elements.push({ state: 'placed', perfect: i < perfect });
     assert.deepEqual(placementScore(plot), { total: 7, perfect, stars, next });
-    const { rating } = Jobs.prototype.objectives.call({ game: {}, plot, contractPay: () => 15000, streakText: () => '' });
+    const { rating } = Jobs.prototype.objectives.call({ game: {}, plot, contractPay: () => 15000, rowText: () => '' });
     assert.ok(rating.startsWith('★'.repeat(stars) + '☆'.repeat(3 - stars)));
     assert.ok(rating.endsWith(next ? perfect + '/' + next + ' → ' + (stars + 1) + '★ +' + (stars === 1 ? '$1,500' : '$2,250') : String(perfect)));
   }

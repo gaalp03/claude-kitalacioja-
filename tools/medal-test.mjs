@@ -8,7 +8,7 @@ import { Game } from '../src/game/game.js';
 import { Menus } from '../src/ui/menus.js';
 import { LANGS, setLang, t } from '../src/core/i18n.js';
 
-const STATS = { dug: 0, hauled: 0, poured: 0, lifted: 0, perfect: 0, built: 0, bestTimedRow: 0, bestValleyStars: 0 };
+const STATS = { dug: 0, hauled: 0, poured: 0, lifted: 0, perfect: 0, bestPerfectRun: 0, built: 0, bestTimedRow: 0, bestValleyStars: 0 };
 const timer = globalThis.setTimeout;
 const waiting = []; // the coins right behind a card
 globalThis.setTimeout = (run) => waiting.push(run);
@@ -50,6 +50,7 @@ try {
     pour50: (g, v) => { g.jobs.stats.poured = v; }, perfect25: (g, v) => { g.jobs.stats.perfect = v; }, tycoon: (g, v) => { g.jobs.earned = v; },
     smoothRun: (g, v) => { g.jobs.stats.bestSmoothRun = v; },
     hardWish: (g, v) => { g.jobs.stats.hardWishes = v; },
+    perfectRow: (g, v) => { g.jobs.stats.bestPerfectRun = v; },
     stars12: (g, v) => { g.jobs.stats.bestValleyStars = v; },
   };
   const PLAN = {
@@ -57,6 +58,7 @@ try {
     pour50: [[50, 1500], [200, 3000], [600, 6000]], perfect25: [[25, 3000], [100, 6000], [300, 12000]],
     smoothRun: [[2, 1500], [4, 3000], [6, 6000]],
     hardWish: [[1, 1500], [3, 3000], [5, 6000]],
+    perfectRow: [[10, 1500], [25, 3000], [50, 6000]],
     tycoon: [[500000, 10000], [1500000, 20000], [4000000, 40000]], stars12: [[12, 3000], [15, 6000], [18, 12000]],
   };
   assert.deepEqual(ACHIEVEMENTS.filter((a) => a.more).map((a) => a.id).sort(), Object.keys(PLAN).sort());
@@ -114,7 +116,7 @@ try {
   }
 
   // an older save with 30 houses: everything at once, a few seconds into the game, with one message
-  const first = ACHIEVEMENTS.map((a) => a.id).filter((id) => id !== 'stars12' && id !== 'hardWish'); // that career never had a hard wish
+  const first = ACHIEVEMENTS.map((a) => a.id).filter((id) => !['stars12', 'hardWish', 'perfectRow'].includes(id)); // that career never had a hard wish or a long row
   const old = () => {
     const g = career();
     Object.assign(g.jobs, { money: 1000, earned: 1600000, cycle: 5 });
@@ -182,7 +184,7 @@ try {
     assert.match(dug, /Dig 1,000 m³.*class="t1".*class="t2".*class="".*2 of 3 steps done.*width:82%.*\+\$13,500/);
     assert.match(tiles.find((x) => x.includes('Street builder')), /^ got".*Finish 30 houses.*3 of 3 steps done/);
     assert.ok(!tiles.find((x) => x.includes('Laser eye')).includes('steps'));
-    assert.match(menus.html, /31 of 42 medal steps done/);
+    assert.match(menus.html, /31 of 45 medal steps done/);
 
     // hard wishes: the goal of the next step, in every language, and a career without any starts at zero
     const wish = (n) => {

@@ -54,8 +54,8 @@ plot, until the whole valley is built.
   drawing of the house being built or up next; during play it is one line, once per visit, while the
   first delivery is on the road. A builder rank (Apprentice
   to Tycoon) grows with everything you earn and pays a bonus at every level; its line in the calendar
-  opens the career card with all eight ranks and the equipment each one brings. 24 medals (first scoop,
-  full load, perfect fits, streaks, a whole valley...) pay once each, and nine of them go on in silver
+  opens the career card with all eight ranks and the equipment each one brings. 25 medals (first scoop,
+  full load, perfect fits, streaks, a whole valley...) pay once each, and ten of them go on in silver
   and gold for a longer career; the result screen names the next step when it is close. Rewards can be
   doubled with a rewarded ad where the platform offers one.
 - **Smooth from the first second**: the first run picks Low / Medium / High from the graphics card
@@ -166,7 +166,7 @@ src/game/dirt.js         falling soil / concrete with real volume, dust, truck-b
 src/game/delivery.js     the supplier's flatbed
 src/game/tutorial.js     the training course (steps, checks, world arrow)
 src/game/meta.js         daily streak, rent, daily jobs, weekly goal, what tomorrow brings, builder rank
-src/game/achievements.js the 24 medals and their steps
+src/game/achievements.js the 25 medals and their steps
 src/vehicles/*.js        vehicle base (driving, suspension, collisions) and the four machines
 src/vehicles/grime.js    clear-coat paint, mud and dust on the machines
 src/world/terrain.js     deformable height field, digging, repose, terrain shader

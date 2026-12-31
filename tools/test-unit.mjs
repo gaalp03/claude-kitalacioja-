@@ -1355,6 +1355,9 @@ test('repeated scoops: a click on the key of the card or a long touch stops at o
 test('keys on the training cards: a click does what the one key does, and nothing on any other card', async () => {
   await import('./card-key-test.mjs');
 });
+test('long rows of perfect fits: medal steps at 10, 25 and 50, named in the contract card, and one message at the end', async () => {
+  await import('./perfect-row-test.mjs');
+});
 test('smooth hauls: one bonus per load, a row that grows, missed by a bump, the clock or another machine', async () => {
   // Measure per-frame allocations without JIT feedback from earlier game fixtures.
   const { execFileSync } = await import('node:child_process');
