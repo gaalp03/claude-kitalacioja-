@@ -47,10 +47,10 @@ export function creditsHtml() {
     </div>`;
 }
 
-// The shop's machine upgrades, cheapest first: the goal chip points at the cheapest one left, so the
-// order follows the job - engines for the first concrete run, the winch for the first lifts, then the
-// excavator for the next, bigger pit. at(level) is what the machines get and what the card shows.
-// The third level is what a new valley is worth moving on for: levelLocked() until then.
+// The shop's machine upgrades, cheapest first: while money is short the goal chip points at the cheapest one
+// left (see nextGoal()), so the order follows the job - engines for the first concrete run, the winch for the
+// first lifts, then the excavator for the next, bigger pit. at(level) is what the machines get and what the
+// card shows. The third level is what a new valley is worth moving on for: levelLocked() until then.
 const pct = (v) => '+' + Math.round((v - 1) * 100) + '%';
 const m3 = (v) => +v.toFixed(1) + ' m³';
 export const UPGRADES = [

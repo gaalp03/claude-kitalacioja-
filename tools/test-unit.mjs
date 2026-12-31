@@ -1468,6 +1468,9 @@ test('fleet paint: on all four machines and nothing else, stock look restored, k
 test('upgrade offer: the result card sells what shortens the next house most, for all eight designs', async () => {
   await import('./offer-test.mjs');
 });
+test('goal chip: names the upgrade the result card recommends, for every plot of the three streets', async () => {
+  await import('./goal-test.mjs');
+});
 test('big pits: paid in stages on the way, exactly what the pit pays, in every street', async () => {
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');
