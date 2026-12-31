@@ -26,7 +26,7 @@ const BOOM_RATE = 2; // 1/s: how closely that view keeps up with the slewing cra
 const POUR_ANGLE = 0.6; // rad to one side of a mixer at the potholes, to see past its drum
 const DIG_WIDE = 0.2, DIG_TALL = 0.55; // of the way from the orbit centre to what the arm works between, on wide and on upright screens
 const DIG_BACK = 1.3; // further out on upright screens, so that pit and truck body fit side by side
-const DIG_STEEP = 0.15; // rad steeper there: over the tops of the trees behind, with the pit filling the tall picture
+const DIG_STEEP = 0.22; // rad steeper there: over the tops of the trees behind, with the pit filling the tall picture
 const FRAME_RATE = 2.5; // 1/s: how fast the picture moves on to the next lifting point
 const LOOK_HOLD = 1800; // ms after looking around until the camera takes over again
 

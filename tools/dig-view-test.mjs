@@ -14,7 +14,7 @@ globalThis.document = makeDocument();
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1];
 const REPORT = process.argv.includes('--report'), only = arg('street'), ids = arg('plots') || 'ABCDEF';
 const SIZES = [[1280, 720], [900, 510], [844, 390], [390, 844]];
-const DT = 1 / 60, EVERY = 18, SCOOPS = 5, HIDDEN = 0.3, CROWN = 2.2, still = { dx: 0, dy: 0, wheel: 0 };
+const DT = 1 / 60, EVERY = 18, SCOOPS = 5, HIDDEN = 0.3, CROWN = 2.2, DOME = 2, still = { dx: 0, dy: 0, wheel: 0 };
 const ray = new Raycaster(), dir = new Vector3(), flat = new Vector3(), at = new Vector3(), body = new Vector3();
 const failed = [], expect = (ok, what) => { if (!ok) failed.push(what); };
 
@@ -43,10 +43,11 @@ function crowns(g, { x, z }) {
   assert.equal(out.length, near.length, 'every tree found');
   return out;
 }
-// Does the sightline pass through the crown of a tree?
+// Does the sightline pass through the crown of a tree? The crown is round at the top: a dome over its last metres.
 const treeNear = (trees, a, b) => trees.some((t) => {
   const dx = b.x - a.x, dz = b.z - a.z, k = Math.min(1, Math.max(0, ((t.x - a.x) * dx + (t.z - a.z) * dz) / (dx * dx + dz * dz)));
-  return Math.hypot(a.x + dx * k - t.x, a.z + dz * k - t.z) < CROWN && a.y + (b.y - a.y) * k < t.top;
+  const below = Math.min(1, (t.top - a.y - (b.y - a.y) * k) / DOME);
+  return below > 0 && Math.hypot(a.x + dx * k - t.x, a.z + dz * k - t.z) < CROWN * Math.sqrt(1 - (1 - below) ** 2);
 });
 
 function pit(street, i) {
