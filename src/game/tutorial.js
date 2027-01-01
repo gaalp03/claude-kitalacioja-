@@ -20,6 +20,8 @@ const DEMO_S = 9; // seconds of nobody touching the first card before the excava
 
 const NEAR_M = 25, AWAY_M = 35; // m from the Spoil Yard: closer, the card says to back in; beyond, to drive there again
 
+const AT_PIT_M = 20; // m from the pit: as long as the truck is closer, a part load is to be filled up first
+
 const PHASES = [tk('On foot'), tk('Digging'), tk('Hauling'), tk('Concrete'), tk('Crane')];
 
 // mini on-screen controls for the touch version of the illustrations
@@ -145,6 +147,14 @@ export class Tutorial {
       return plot().spoil > (this.cur?.id === 'tip' ? this.mem.creditTarget : 0);
     };
     const loaded = () => g.active === tr() && (tippable(tr().load()) || unloading());
+    // In the truck with less than the pit still needs, and not yet on the way: no load to send a new player off with.
+    const lacking = () => {
+      const p = plot(), truck = tr(), J = g.jobs;
+      if (st() !== 'dig' || g.active !== truck || J.spoilNeeded(p) <= 0 || d2(truck.pos, p.def) > AT_PIT_M) return false;
+      const load = truck.load();
+      return load < J.loadTarget() && !J.soilForYard(load) && !J.inSpoilYard(truck.pos.x, truck.pos.z, 4);
+    };
+    const filled = () => tr().load() >= g.jobs.loadTarget() || (loaded() && !lacking()) || st() !== 'dig';
     const reload = (dev) => g.active !== tr() ? back('dump truck', '2')(dev) : t('The truck is empty — head back and load it up again.');
     const assist = () => ex().controlScheme === 'assist';
     // "get back into X" in the words of the device in use
@@ -189,6 +199,27 @@ export class Tutorial {
       progress: () => scoopPhases[ex().assist.state]?.progress() ?? 0, hold: true,
     };
     const repeatFill = { ...repeatCue, title: t('Fill the truck'), progress: () => tr().load() / g.jobs.loadTarget() };
+    // "1.2 of 3 m³ loaded": the whole amount reads like the one on the contract card
+    let topped, toppedFor;
+    const topUp = () => {
+      const { spoilTarget, spoil } = plot(), load = tr().load();
+      const n = Math.floor(load * 10 + 1e-6) / 10, of = Math.round(Math.min(tr().capacity * 0.9, spoilTarget - spoil) * 10) / 10;
+      if (toppedFor !== n + '/' + of) {
+        toppedFor = n + '/' + of;
+        topped = {
+          title: t('Fill the truck'), press: 'v1', pre: () => g.active === tr(), alt: back('excavator', '1'),
+          kb: () => keys(I, 'Digit1'), pad: () => pad('Y'), touch: () => tBtn('dig', t('Excavator')),
+          text: {
+            get kb() { return t('<b>{n}</b> of {of} m³ loaded. Back to the excavator (<b>{key}</b>) and fill it up.', { n, of, key: I.keyLabel('Digit1') }); },
+            pad: t('<b>{n}</b> of {of} m³ loaded. Back to the excavator and fill it up.', { n, of }) + ' ' + shortcut,
+            touch: t('<b>{n}</b> of {of} m³ loaded. Tap <b>Excavator</b> and fill it up.', { n, of }),
+          },
+          target: () => vehTarget(ex()),
+          progress: () => tr().load() / g.jobs.loadTarget(),
+        };
+      }
+      return topped;
+    };
     const digging = cycle(t('Digging…'), 'cut', 0.2);
     const dumping = cycle(t('Dumping into the truck…'), 'dump', 0.9);
     const scoopPhases = {
@@ -241,14 +272,14 @@ export class Tutorial {
         done: () => tr().load() > 0.3,
       },
       {
-        phase: () => repeating() ? repeatFill : null,
+        phase: () => lacking() ? topUp() : repeating() ? repeatFill : null,
         id: 'fillauto', ph: 1, title: t('Fill the truck'), wants: 'action', way: 'auto', starter: 'load',
         press: 'action',
         kb: () => keys(I, 'Space'), pad: () => pad('A'), touch: () => tBtn('dig', t('Scoop')),
         text: { kb: t('Hold <b>Space</b> or click it here to dig until the bar is full.'), pad: t('Hold <b>A</b> to keep digging until the bar is full.'), touch: t('Hold <b>SCOOP</b> to repeat until the bar fills.') },
         ...requiresDig,
         progress: () => tr().load() / g.jobs.loadTarget(),
-        done: () => tr().load() >= g.jobs.loadTarget() || loaded() || st() !== 'dig',
+        done: filled,
       },
       {
         id: 'lower', ph: 1, way: 'hand', title: t('Lower the bucket'),
@@ -287,6 +318,7 @@ export class Tutorial {
         done: (m) => tr().load() > Math.max(0.3, (m.load || 0) + 0.25),
       },
       {
+        phase: () => lacking() ? topUp() : null,
         id: 'fill', ph: 1, way: 'hand', title: t('Fill the truck'), starter: 'load',
         kb: () => `<span class="tg-ic">${ICON.truck}</span>`, pad: () => `<span class="tg-ic">${ICON.truck}</span>`, touch: () => `<span class="tg-ic">${ICON.truck}</span>`,
         text: {
@@ -297,14 +329,15 @@ export class Tutorial {
         ...requiresDig,
         // enough for what the plot still needs, never more than the body holds
         progress: () => tr().load() / g.jobs.loadTarget(),
-        done: () => tr().load() >= g.jobs.loadTarget() || loaded() || st() !== 'dig',
+        done: filled,
       },
       {
         id: 'totruck', ph: 2, title: t('Take the truck'), press: 'v2',
         kb: () => keys(I, 'Digit2'), pad: () => pad('Y'), touch: () => tBtn('truck', t('Truck')),
         text: { get kb() { return t('Press <b>{Digit2}</b> to jump straight into the dump truck.', keyLabels(I, '2')); }, pad: t('Dump Truck') + ' · ' + shortcut, touch: t('Tap the <b>Dump Truck</b> button at the bottom.') },
         target: () => vehTarget(tr(), 4.6),
-        done: () => loaded() || st() !== 'dig',
+        // once the truck was filled, a little lost on the way does not count
+        done: () => (loaded() && this.done.has(assist() ? 'fillauto' : 'fill')) || st() !== 'dig',
       },
       {
         // the road there; close to the yard its phase takes over: turn round and back in

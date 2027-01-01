@@ -1357,6 +1357,11 @@ test('timed scoops: a press as the ring turns green speeds up the next scoop, ho
 test('locked scoops: a key or gamepad button held down takes over from the thumb, a short press stops', async () => {
   await import('./lock-test.mjs');
 });
+test('training: a part load at the pit sends the player back to the excavator, a full one or one driven off to the yard', async () => {
+  const { execFile } = await import('node:child_process'), { promisify } = await import('node:util');
+  const file = new URL('./fill-up-test.mjs', import.meta.url).pathname;
+  await Promise.all([0, 1, 2, 3].map((n) => promisify(execFile)(process.execPath, [file, '--part=' + n]))); // side by side
+});
 test('repeated scoops: a click on the key of the card or a long touch stops at one truck load', async () => {
   await import('./repeat-test.mjs');
 });
@@ -2165,9 +2170,9 @@ for (const controlScheme of ['assist', 'manual']) test(controlScheme + ' fill re
       const ex = { mode: 'dig', controlScheme };
       const game = { active: ex, mixer: {}, excavator: ex, scene: { add() {} }, touch: dev === 'touch',
         input: { keyLabel: Input.prototype.keyLabel, learnedLabels: new Map(), lastDevice: { kb: 'keyboard', pad: 'gamepad', touch: 'touch' }[dev] },
-        truck: { pos: { x: 0, z: 0 }, canTip: () => false, load: () => load, toWorld: () => ({ x: 8, z: 0 }), y: 0 } };
+        truck: { capacity: 10, pos: { x: 0, z: 0 }, canTip: () => false, load: () => load, toWorld: () => ({ x: 8, z: 0 }), y: 0 } };
       game.jobs = { inSpoilYard: Jobs.prototype.inSpoilYard, starterPay: Jobs.prototype.starterPay, payStarters: Jobs.prototype.payStarters, game, starters: [],
-        plot: { state: 'dig', def: { x: 2, z: 0 } }, payMultiplier: () => 1,
+        plot: { state: 'dig', def: { x: 2, z: 0 }, spoil: 0, spoilTarget: 8.2 }, payMultiplier: () => 1, spoilNeeded: Jobs.prototype.spoilNeeded, soilForYard: v => v >= 8,
         loadTarget: () => 8, pay: amount => { paid += amount; } };
       const tut = new Tutorial(game);
       tut.steps = tut.steps.filter(s => ['auto', 'fillauto', 'fill', 'totruck', 'haul'].includes(s.id));
@@ -2203,6 +2208,10 @@ for (const controlScheme of ['assist', 'manual']) test(controlScheme + ' fill re
       ex.mode = 'dig';
       check(instruction);
       game.active = game.truck;
+      check({ kb: /2<\/b> of 8\.2 m³ loaded.*>1</, pad: /2<\/b> of 8\.2 m³ loaded.*>Y</, touch: /2<\/b> of 8\.2 m³ loaded.*Excavator/ }[dev]);
+      assert.match(nodes['.tut-g'].innerHTML, { kb: /Digit1/, pad: /pb-Y/, touch: /Excavator/ }[dev]);
+      assert.ok(!tut.done.has('totruck'));
+      game.truck.pos.x = 25;
       tut.tick();
       assert.ok(tut.done.has(step));
       tut.okTimer = 0;
