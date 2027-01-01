@@ -50,6 +50,7 @@ export class Hud {
             <span id="c-clock" role="timer" aria-live="off" hidden></span>
           </div>
           <div class="c-sub" id="c-sub"></div>
+          <button class="c-job" id="c-job" hidden><span class="j-ic">${ICONS.truck}</span><span class="j-tx"><em>${t('Extra job')}</em><b></b></span><span class="j-v"></span><span class="j-k"></span></button>
           <div class="c-rate"><span class="c-rating" id="c-rating"></span><b class="c-streak" id="c-streak"></b></div>
           <div class="c-wish" id="c-wish"></div>
           <div class="c-items" id="c-items"></div>
@@ -93,6 +94,10 @@ export class Hud {
     this.itemsEl = this.el('c-items');
     this.payEl = this.el('c-pay');
     this.contractEl = this.el('contract');
+    const job = this.el('c-job');
+    this.jobEl = { box: job, name: job.querySelector('b'), val: job.querySelector('.j-v'), key: job.querySelector('.j-k') };
+    this.job = { stage: '', pct: 0, pay: 0, device: '', label: '', seat: '' }; // what the line shows now
+    job.onclick = () => game.callMachine(game.truck);
     this.valleyEl = this.el('valley');
     this.valleyEl.onclick = () => game.menus?.openValley();
     // the rescue button lives in the prompt
@@ -588,8 +593,38 @@ export class Hud {
     this._clockGoal = goal;
   }
 
+  // The gravel job in the contract card: an offer while the crane waits for its first parts, then how far it
+  // is. One press leads into the truck. Runs on every frame and writes only what has changed.
+  updateJob() {
+    const g = this.game, { gravel } = g.jobs, was = this.job;
+    const stage = gravel?.stage?.() || '';
+    if (!stage && !was.stage) return;
+    const seat = !stage ? '' : g.active === g.truck ? 'truck' : g.active === g.crane ? 'crane' : 'other';
+    const pct = stage === 'load' ? gravel.loaded() : 0, pay = stage ? gravel.worth() : 0;
+    const device = !stage || seat === 'truck' ? '' : deviceInUse(g), label = device === 'keyboard' ? g.input.keyLabel('Digit2') : '';
+    if (stage === was.stage && pct === was.pct && pay === was.pay && seat === was.seat && device === was.device && label === was.label) return;
+    const { box, name, val, key } = this.jobEl, { classList } = this.contractEl;
+    if (device !== was.device || label !== was.label) key.innerHTML = device === 'gamepad' ? pad('Y') : label ? keycap(g.input, 'Digit2') : '';
+    Object.assign(was, { stage, pct, pay, seat, device, label });
+    box.hidden = !stage;
+    classList.toggle('has-job', !!stage);
+    classList.toggle('lifting', seat === 'crane');
+    if (!stage) return;
+    const text = stage === 'offer' ? t('Gravel for the driveway') : stage === 'fetch' ? t('Fetch the gravel') : stage === 'load' ? t('Loading gravel…')
+      : stage === 'bring' ? t('Deliver the gravel') : t('Tip the gravel');
+    name.textContent = text;
+    val.textContent = stage === 'load' ? pct + '%' : '+' + formatMoney(pay);
+    box.classList.toggle('offer', stage === 'offer');
+    box.disabled = seat === 'truck'; // already there
+    const job = `${stage === 'offer' ? t('Extra job') + ': ' : ''}${text}, ${val.textContent}`;
+    box.setAttribute('aria-label', box.disabled ? job : t('Switch to the dump truck. {job}', { job }));
+    if (label) box.setAttribute('aria-keyshortcuts', label);
+    else box.removeAttribute?.('aria-keyshortcuts');
+  }
+
   updateContract() {
     const g = this.game, finished = g.handovers?.[0]?.plot;
+    this.updateJob();
     this.updateBuildClock(finished || g.jobs.plot);
     // Keep the finishing card with its final time until the results take over.
     if (finished) return;

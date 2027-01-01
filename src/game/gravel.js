@@ -43,6 +43,7 @@ export class Gravel {
     this.waited = 0;
     this.held = 0;
     this.returning = this.spent = false;
+    this.taken = false; // the player has set off for it: from then on the contract card follows the job
     this.wasSeated = this.hintDue = false;
     this.bayT = 0;
     this.acc = 0;
@@ -67,7 +68,7 @@ export class Gravel {
     this.plot = plot;
     this.spot = SPOTS[plot?.id] || null;
     this.fill = this.sweep = this.level = this.held = this.bayT = this.acc = 0;
-    this.returning = this.spent = false;
+    this.returning = this.spent = this.taken = false;
     this.wasSeated = this.hintDue = false;
     this.grown = 1;
     this.done = this.loading = false;
@@ -88,7 +89,13 @@ export class Gravel {
     const J = this.jobs, g = J.game, plot = J.plot?.state === 'locked' ? null : J.plot;
     if (plot !== this.plot) this.begin(plot);
     this.loading = this.fillTruck(dt);
-    if (this.open) this.tell();
+    if (this.open) {
+      this.tell();
+      if (!this.taken && this.setOff(g.truck)) {
+        this.taken = true;
+        g.save?.mark();
+      }
+    }
     this.wasSeated = g.active === g.truck;
     this.crew(dt);
     if (!g.scene || g.partyStarts?.()) return; // the handover's first moments have enough to do
@@ -159,8 +166,12 @@ export class Gravel {
   }
 
   // What the load pays in this valley.
+  worth() {
+    return Math.round(GRAVEL_PAY * this.jobs.payMultiplier());
+  }
+
   offer() {
-    return formatMoney(Math.round(GRAVEL_PAY * this.jobs.payMultiplier()));
+    return formatMoney(this.worth());
   }
 
   // ---------- at the Gravel Pit ----------
@@ -272,6 +283,39 @@ export class Gravel {
   }
 
   // ---------- for the player ----------
+  // While the slab cures and the first parts are on the road the crane has nothing to do yet.
+  get offered() {
+    if (!this.open || this.spent) return false;
+    const { state, pendingPhase } = this.plot, { tutorial } = this.jobs.game;
+    return (state === 'cure' || (state === 'delivery' && pendingPhase === 0)) && (!tutorial || !!tutorial.off || !!tutorial.finished);
+  }
+
+  // Has the job begun? Gravel aboard or at the spot, a trip the build clock waits for, or driving off on the offer.
+  setOff(truck) {
+    if (!truck?.heap) return false;
+    return this.held > 0 || this.fill > 0 || this.carries(truck) || (this.jobs.game.active === truck && Math.abs(truck.speed) > 1 && this.offered);
+  }
+
+  // What the contract card says about the job: 'offer', then 'fetch', 'load', 'bring' and 'tip', '' = nothing.
+  // Asked on every frame, so nothing is allocated here.
+  stage() {
+    if (!this.open || this.spent) return '';
+    const { truck, active } = this.jobs.game;
+    if (!truck?.heap) return '';
+    if (this.carries(truck)) {
+      if (this.takes(truck)) return 'tip';
+      return this.loading || !this.enough(truck.load() + truck.airborne) ? 'load' : 'bring';
+    }
+    if (this.loading) return 'load';
+    if (this.taken) return 'fetch';
+    return !this.offered ? '' : active === truck ? 'fetch' : 'offer';
+  }
+
+  // How full the truck is, in whole percent.
+  loaded() {
+    return Math.floor(Math.min(1, this.jobs.game.truck.load() / GRAVEL_LOAD) * 100);
+  }
+
   // Where the truck in use should go: to the chute, and to the spot once it holds enough.
   target(truck) {
     if (!this.open) return null;
@@ -292,9 +336,9 @@ export class Gravel {
 
   // ---------- save ----------
   serialize() {
-    const { fill, done, drives, held, returning, spent, hintDue } = this;
-    if (!fill && !done && !drives.length && !held && !returning && !spent && !hintDue) return;
-    return { f: Math.floor(fill * 1e4) / 1e4, d: done ? 1 : 0, dr: drives, held, returning, spent, hintDue };
+    const { fill, done, drives, held, returning, spent, hintDue, taken } = this;
+    if (!fill && !done && !drives.length && !held && !returning && !spent && !hintDue && !taken) return;
+    return { f: Math.floor(fill * 1e4) / 1e4, d: done ? 1 : 0, dr: drives, held, returning, spent, hintDue, taken };
   }
 
   // Older saves have none of this: their contract still offers the whole job.
@@ -310,6 +354,7 @@ export class Gravel {
     this.returning = s.returning === true;
     this.spent = s.spent === true;
     this.hintDue = s.hintDue === true;
+    this.taken = s.taken === true;
     if (!this.done && s.f > 0 && s.f < GRAVEL_NEED) this.fill = s.f;
     if (this.done) this.sweep = SWEEP_S; // a heap the crew was still busy with
   }

@@ -31,6 +31,35 @@ body.is-touch .c-head .c-title { font-size: 15px; }
 @keyframes clockPulse { 45% { transform: scale(1.07); text-shadow: 0 0 7px #ffae3080; } }
 @media (prefers-reduced-motion: no-preference) { #c-clock.pulse { animation: clockPulse .4s ease-out; } }
 .c-sub { font-size: 15px; opacity: .85; margin: 2px 0 8px; }
+/* the gravel job: takes the place of the line under the title (or, where that is hidden, of the star rating
+   while nobody sits in the crane), so the card never grows beyond its height during the walls */
+#ui .c-job { display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; margin: 3px 0 4px; padding: 1px 6px; border: 1px solid rgba(255,194,26,.28); border-radius: 7px; background: rgba(255,194,26,.08); color: #fff; font: inherit; font-size: 14px; line-height: 17px; text-align: left; cursor: pointer; }
+#ui .c-job[hidden], .contract.has-job .c-sub { display: none; }
+#ui .c-job:disabled { cursor: default; pointer-events: none; border-color: transparent; }
+.c-job:hover { border-color: rgba(255,194,26,.8); }
+.c-job:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.j-ic { flex: none; display: flex; color: var(--acc); }
+.j-ic svg { width: 24px; height: 15px; }
+.j-tx { flex: 1; min-width: 0; }
+.j-tx em { display: none; font-style: normal; font-size: 12px; line-height: 13px; letter-spacing: .7px; text-transform: uppercase; color: var(--mute); }
+.j-tx b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-job.offer .j-tx em { display: block; }
+.j-v { flex: none; color: var(--acc2); font-variant-numeric: tabular-nums; }
+.j-k { flex: none; display: flex; }
+.j-k:empty { display: none; }
+.c-job .kc { min-width: 18px; height: 16px; font-size: 13px; border-radius: 5px; box-shadow: none; }
+.c-job .pb { width: 17px; height: 17px; }
+body.is-touch #ui .c-job, body.portrait #ui .c-job { margin: 2px 0 3px; }
+body.is-touch .c-job.offer .j-tx em, body.portrait .c-job.offer .j-tx em { display: none; }
+body.is-touch .contract.has-job:not(.lifting) .c-rate, body.portrait .contract.has-job:not(.lifting) .c-rate { display: none; }
+.contract.has-job .c-rate:not(:has(:not(:empty))) { display: none; }
+body.is-touch #ui .contract.lifting:has(.c-rating:not(:empty)) .c-job, body.portrait #ui .contract.lifting:has(.c-rating:not(:empty)) .c-job { display: none; }
+/* a key beside the price on a sideways touch screen: the words need the room of the picture */
+body.is-touch:not(.portrait) .c-job:has(.j-k:not(:empty)) .j-ic { display: none; }
+/* more height for a finger, within the 16 px that touch.js accepts around a button (the card is scaled down sideways) */
+body.is-touch .c-job { position: relative; }
+body.is-touch .c-job:not(:disabled)::after { content: ''; position: absolute; inset: -14px 0; }
+body.is-touch:not(.portrait) .c-job:not(:disabled)::after { inset: -20px 0; }
 .c-rate { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: #ffd23f; font-size: 15px; font-weight: 700; }
 .c-wish:not(:empty) { color: #a7ebff; font-size: 14px; line-height: 1.2; margin: 3px 0; }
 body.is-touch .c-wish { font-size: 12px; }

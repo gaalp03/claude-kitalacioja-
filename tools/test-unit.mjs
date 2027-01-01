@@ -1214,6 +1214,14 @@ test('gravel: the dump truck fetches a load for the driveway on B, D and F of ev
   const file = fileURLToPath(new URL('./gravel-test.mjs', import.meta.url));
   for (const level of [0, 3]) await Promise.all([0, 1, 2].map((street) => promisify(execFile)(process.execPath, [file, '--street=' + street, '--level=' + level]))); // side by side
 });
+test('gravel line: the contract card offers the job while the crane waits and follows it until it is paid, also after a reload', async () => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { fileURLToPath } = await import('node:url');
+  const file = fileURLToPath(new URL('./job-line-test.mjs', import.meta.url)), run = (...args) => promisify(execFile)(process.execPath, ['--expose-gc', file, ...args]);
+  await Promise.all([0, 1, 2].map((part) => run('--street=0', '--part=' + part))); // side by side
+  await Promise.all([1, 2].map((street) => run('--street=' + street)));
+});
 test('rank equipment: one piece per named rank on all four machines, kept on reload and in the next valley, room for moving parts', async () => {
   await import('./rank-test.mjs');
 });
