@@ -976,11 +976,13 @@ export class Jobs {
   // Not with a load on the hook, and not during the training, whose cards lead the way. It stands still, so
   // the answer holds until a part is set or put down, or other parts are due.
   craneAway(crane = this.game.crane) {
-    const p = this.plot, { tutorial } = this.game;
-    if (!p || crane?.mode !== 'work' || crane.load || (tutorial && !tutorial.off && !tutorial.finished)) {
+    const { tutorial } = this.game;
+    if (crane?.mode !== 'work' || crane.load || (tutorial && !tutorial.off && !tutorial.finished)) {
       this._away = null;
       return false;
     }
+    const p = this.plot;
+    if (!p) return false;
     const phase = this.cranePhase(p);
     if (phase < 0) return false;
     const { x, z } = crane.pos, { heading, maxReach, capacityTable: { k } } = crane, was = this._away;
