@@ -1,4 +1,4 @@
-import { craneParking, craneStandsWell, nextStand } from './parking.js';
+import { craneParking, craneReachesAny, craneStandsWell, nextStand } from './parking.js';
 import { placementScore, starBonus } from './placement-score.js';
 import { Haul, haulPay, haulStep } from './haul.js';
 import { Potholes } from './potholes.js';
@@ -942,23 +942,61 @@ export class Jobs {
     return { title, sub, items, rating, streak, wish };
   }
 
-  // Where the crane has to drive to lift the parts lying at the plot or, before the first delivery, those
-  // still on the flatbed. null: it is set up or stands well already, or there is no room.
+  // The crane phase whose parts are lying at the plot or, before the first delivery, still on the flatbed.
+  // -1: nothing to lift yet.
+  cranePhase(p) {
+    if (p.state === 'delivery' && p.pendingPhase === 0 && p.shipment) return 0;
+    return p.phases?.[p.phaseIndex]?.id === p.state ? p.phaseIndex : -1;
+  }
+
+  craneParts(p) {
+    return p.state === 'delivery' ? p.shipment.parts : p.activeElements();
+  }
+
+  // Where the crane has to drive to lift those parts. null: it is set up within reach of one or stands well
+  // already, or there is no room.
   parkingSpot(crane = this.game.crane) {
     const p = this.plot;
-    if (!p || crane?.mode !== 'drive') return null;
-    const ahead = p.state === 'delivery' && p.pendingPhase === 0 && !!p.shipment;
-    if (!ahead && (!p.phases?.[p.phaseIndex] || p.phases[p.phaseIndex].id !== p.state)) return null;
-    const phase = ahead ? 0 : p.phaseIndex, parts = () => (ahead ? p.shipment.parts : p.activeElements());
-    if (p.parkingPhase !== phase) p.setParking(phase, craneParking(p, crane, parts()));
+    if (!p || !crane) return null;
+    if (crane.mode !== 'drive') return this.craneAway(crane) ? p.parking : null;
+    const phase = this.cranePhase(p);
+    if (phase < 0) return null;
+    if (p.parkingPhase !== phase) p.setParking(phase, craneParking(p, crane, this.craneParts(p)));
     if (phase === 0 && this.craneStill > PARKED_S) {
       const { x, z } = crane.pos, at = this._parked;
       if (!at || at.plot !== p || Math.hypot(at.x - x, at.z - z) > 0.05 || at.heading !== crane.heading) {
-        this._parked = { plot: p, x, z, heading: crane.heading, well: craneStandsWell(p, crane, parts()) };
+        this._parked = { plot: p, x, z, heading: crane.heading, well: craneStandsWell(p, crane, this.craneParts(p)) };
       }
       if (this._parked.well) return null;
     } else this._parked = null;
     return p.parking;
+  }
+
+  // Is the crane set up where it can lift none of the parts that are left, and is there a mark to drive to?
+  // Not with a load on the hook, and not during the training, whose cards lead the way. It stands still, so
+  // the answer holds until a part is set or put down, or other parts are due.
+  craneAway(crane = this.game.crane) {
+    const p = this.plot, { tutorial } = this.game;
+    if (!p || crane?.mode !== 'work' || crane.load || (tutorial && !tutorial.off && !tutorial.finished)) {
+      this._away = null;
+      return false;
+    }
+    const phase = this.cranePhase(p);
+    if (phase < 0) return false;
+    const { x, z } = crane.pos, { heading, maxReach, capacityTable: { k } } = crane, was = this._away;
+    if (was && was.plot === p && was.phase === phase && was.state === p.state && was.x === x && was.z === z &&
+      was.heading === heading && was.maxReach === maxReach && was.k === k && was.lifted === this.stats?.lifted) return was.away;
+    const left = this.craneParts(p).filter((el) => el.state !== 'placed');
+    let away = left.length > 0 && !craneReachesAny(crane, left, HOOK_R, SLOT_R);
+    if (away) {
+      // a mark chosen for the whole phase may be of no use for the last parts
+      const fits = p.parkingPhase === phase && p.parking && craneReachesAny({ pos: p.parking, heading: p.parking.heading,
+        pivotZ: crane.pivotZ, maxReach, capacityTable: crane.capacityTable }, left, 0, 0);
+      if (!fits) p.setParking(phase, craneParking(p, crane, left));
+      away = !!p.parking;
+    }
+    this._away = { plot: p, phase, state: p.state, x, z, heading, maxReach, k, lifted: this.stats?.lifted, away };
+    return away;
   }
 
   // Where the player should go next (for the waypoint arrow).

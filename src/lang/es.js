@@ -592,6 +592,8 @@ export default {
   "Move to the next digging spot": "Ir al siguiente punto de excavación",
   "Tap DRIVE and go to the yellow outline": "Toca CONDUCIR y ve al contorno amarillo",
   "Drive to the yellow outline": "Conduce hasta el contorno amarillo",
+  "Stow, then drive to the mark": "Recoge la grúa y ve hasta la marca",
+  "Tap STOW, then drive to the mark": "Toca RECOGER y ve hasta la marca",
   "To the excavator - the crew brings the truck": "A la excavadora: el equipo trae el volquete",
   "Tap EXCAVATOR - the crew brings the truck": "Toca EXCAVADORA: el equipo trae el volquete",
   "Bring the dump truck within reach of the arm - the bucket waits for it.": "Acerca el volquete al alcance del brazo: el cazo lo espera.",

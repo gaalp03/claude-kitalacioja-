@@ -1283,6 +1283,11 @@ test('crane: W/S along the boom, A/D around the crane, the same from every view 
 test('first delivery: the crane finds its parking spot while the flatbed is on the road, and keeps it', async () => {
   await import('./park-test.mjs');
 });
+test('between two houses the crane is folded up, and one set up out of reach says how to get on', async () => {
+  const { execFile } = await import('node:child_process'), { promisify } = await import('node:util');
+  const file = new URL('./stow-test.mjs', import.meta.url).pathname;
+  await Promise.all([[], ['--street2'], ['--street3'], ['--cases']].map((args) => promisify(execFile)(process.execPath, [file, ...args]))); // side by side
+});
 test('roof and wall outlines, target distance and release prompt agree on all six plots', async () => {
   await import('./roof-test.mjs');
 });

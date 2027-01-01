@@ -592,6 +592,8 @@ export default {
   "Move to the next digging spot": "Weiter zum nächsten Grabplatz",
   "Tap DRIVE and go to the yellow outline": "FAHREN tippen und zum gelben Umriss fahren",
   "Drive to the yellow outline": "Zum gelben Umriss fahren",
+  "Stow, then drive to the mark": "Einfahren, dann zur Markierung fahren",
+  "Tap STOW, then drive to the mark": "EINFAHREN tippen, dann zur Markierung fahren",
   "To the excavator - the crew brings the truck": "Zum Bagger - die Crew bringt den Kipper",
   "Tap EXCAVATOR - the crew brings the truck": "BAGGER tippen - die Crew bringt den Kipper",
   "Bring the dump truck within reach of the arm - the bucket waits for it.": "Bring den Kipper in Reichweite des Arms – die Schaufel wartet auf ihn.",

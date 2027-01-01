@@ -317,6 +317,11 @@ export class Crane extends Vehicle {
 
   get pivotZ() { return UPPER.z; }
 
+  // m from the slewing centre the hook gets to with the telescope all the way out
+  get maxReach() {
+    return (BASE_LEN + 0.35 + SECTIONS * SEC_MAX + this.boomBoost - 1.9) * 0.97;
+  }
+
   capacityAt(r) {
     const t = this.capacityTable;
     return clamp(t.k / Math.pow(Math.max(r, 2.5), t.p), 0.5, t.max);
@@ -376,6 +381,20 @@ export class Crane extends Vehicle {
     this.outlineBox(1, BOOM_FOOT.x, 0.55, 0, this.luff < 0.1 ? BOOM_FOOT.z + BASE_LEN + this.ext + 0.6 : 0, this.slew, UPPER.z);
     if (this.outrig > 0) this._outline[0].hx = Math.max(this.plan.x, 1.6 + clamp(this.outrig * 1.6, 0, 1) * 2.05);
     return this._outline;
+  }
+
+  // Ready for the road: in drive mode with the outriggers in and the boom down on its rest.
+  get folded() {
+    return this.mode === 'drive' && !this.outrig && !this.luff && !this.ext && !this.slew;
+  }
+
+  // The crew folds the crane up where it stands. Returns false if there was nothing to do.
+  fold() {
+    if (this.folded || this.load) return false;
+    this.place(this.pos.x, this.pos.z, this.heading); // down from its jacks
+    this.resetTools();
+    this.update(0, null); // everything is in place at once: the game stands still behind the result card
+    return true;
   }
 
   resetTools() {
@@ -522,7 +541,7 @@ export class Crane extends Vehicle {
     const tipR = Math.hypot(tip.x - C.x, tip.z - C.z);
     const sp = 3.2 * this.winchBoost;
     const Lmin = BASE_LEN + 0.35, Lmax = BASE_LEN + 0.35 + maxExt;
-    let rMax = (Lmax - 1.9) * 0.97;
+    let rMax = this.maxReach;
     // Never integrate the hook's swing or the sheave offset back into the target.
     if (this.overload) rMax = Math.min(rMax, this.reach ?? tipR);
     // the same pace sideways as outwards, but never faster than the slewing gear turns

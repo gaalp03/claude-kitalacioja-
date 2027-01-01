@@ -592,6 +592,8 @@ export default {
   "Move to the next digging spot": "Passer à l'emplacement suivant",
   "Tap DRIVE and go to the yellow outline": "Touche CONDUIRE et va jusqu'au contour jaune",
   "Drive to the yellow outline": "Va jusqu'au contour jaune",
+  "Stow, then drive to the mark": "Replie la grue, puis va jusqu'au repère",
+  "Tap STOW, then drive to the mark": "Touche REPLIER, puis va jusqu'au repère",
   "To the excavator - the crew brings the truck": "À la pelleteuse : l'équipe ramène le camion",
   "Tap EXCAVATOR - the crew brings the truck": "Touche PELLETEUSE : l'équipe ramène le camion",
   "Bring the dump truck within reach of the arm - the bucket waits for it.": "Amène le camion-benne à portée du bras : le godet l'attend.",

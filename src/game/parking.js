@@ -59,6 +59,20 @@ export function craneStandsWell(plot, crane, elements) {
   return reach(x + crane.pivotZ * s, z + crane.pivotZ * c).count === parts.length && offSite(x, z, c, s, 0);
 }
 
+// Is there a part among `elements` that the crane can hook on and carry to its slot from where it stands?
+// Generous, unlike the search for a parking spot: `hook` and `slot` are how far beside a part's lugs and
+// beside its slot the hook may be.
+export function craneReachesAny(crane, elements, hook, slot) {
+  const x = crane.pos.x + crane.pivotZ * Math.sin(crane.heading), z = crane.pos.z + crane.pivotZ * Math.cos(crane.heading);
+  const { k, p } = crane.capacityTable;
+  return elements.some((el) => {
+    if (el.state === 'placed') return false;
+    const from = lug(el.pos, el.yaw, el.built.lift), to = lug(el.slot, el.slot.yaw, el.built.lift);
+    const far = Math.min(crane.maxReach, Math.pow(k / el.e.weight, 1 / p));
+    return Math.hypot(x - from.x, z - from.z) < far + hook && Math.hypot(x - to.x, z - to.z) < far + slot;
+  });
+}
+
 // Search the slewing centre on a half-metre grid. Rank by coverage, then by allowance.
 export function craneParking(plot, crane, elements) {
   const { parts, footprint, reach, offSite } = craneJob(plot, crane, elements);

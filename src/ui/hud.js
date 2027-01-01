@@ -753,6 +753,8 @@ export class Hud {
         const c = g.jobs.pickupCandidate(a.hook);
         if (c) txt = press('Space', 'A', t('Hook on'), t('Tap HOOK to hook on'));
       }
+      // it has to move: no need to wait for the outriggers, or to hook on what it cannot carry to its place
+      if (a.type === 'crane' && g.jobs.craneAway?.(a)) txt = press('Tab', 'X', t('Stow, then drive to the mark'), t('Tap STOW, then drive to the mark'));
       if (a.type === 'crane' && a.load) {
         const h = a.hud();
         if (h.slot?.heightHint) txt = h.slot.heightHint;

@@ -257,7 +257,7 @@ export class TouchControls {
     this.btn.action._as = '';
     set(this.btn.interact, a ? 'exit' : 'enter', !!a || !!near, !!near);
     if (a && a.type === 'excavator') set(this.btn.mode, a.mode === 'dig' ? 'drive' : 'dig', true, a.mode !== 'dig' && wants('mode'));
-    else if (a && a.type === 'crane') set(this.btn.mode, a.mode === 'work' ? 'stow' : 'setup', true, a.mode !== 'work' && wants('mode'));
+    else if (a && a.type === 'crane') set(this.btn.mode, a.mode === 'work' ? 'stow' : 'setup', true, a.mode === 'work' ? !!g.jobs?.craneAway?.(a) : wants('mode'));
     else set(this.btn.mode, 'dig', false);
     if (a && a.type === 'crane' && a.mode === 'work') set(this.btn.action, a.load ? 'release' : 'hook', true, wants('action'));
     else if (a && a.type === 'excavator' && a.mode === 'dig' && a.controlScheme === 'assist') set(this.btn.action, a.assist?.auto ? 'stop' : 'scoop', true, !a.assist?.active && (wants('action') || a.fill < 0.05));

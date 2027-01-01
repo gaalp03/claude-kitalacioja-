@@ -178,7 +178,7 @@ export class Guide {
     const v = g.active;
     const f = v ? v.pos : g.player.pos;
     if (t && !!t.nav !== this.blue) this.tint(!!t.nav);
-    this.parking.visible = t?.heading != null && v?.type === 'crane' && v.mode === 'drive';
+    this.parking.visible = t?.heading != null && v?.type === 'crane'; // set up as well, where it is of no use
     if (this.parking.visible) {
       this.parking.position.set(t.x, g.world.terrain.heightAt(t.x, t.z) + .11, t.z);
       this.parking.rotation.set(-Math.PI / 2, t.heading, 0, 'YXZ');

@@ -869,11 +869,13 @@ export class Game {
   }
 
   // While the result card is up, the crew brings excavator and truck (with its load) to the next pit.
-  // A machine there is no room for stays where it is.
+  // A machine there is no room for stays where it is. The crane is folded up beside the finished house: it
+  // is needed at the next one, and the player sits in the excavator from here on.
   bringMachines() {
     const { jobs, excavator, truck } = this;
     if (jobs?.upNext !== 'bring' || !excavator || !truck) return;
     jobs.upNext = 'seat';
+    if (this.crane?.fold?.() && this.active === this.crane) this.rig.snap();
     this.parkCrew(digStand(jobs.plot, excavator, truck));
   }
 
